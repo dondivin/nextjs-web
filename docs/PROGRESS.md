@@ -1669,3 +1669,33 @@ See `docs/HANDOFF.md` §4.
   so the biography can be written in it first). After adding, every text gets the new box at once.
 - (Earlier in the session another Claude session, "oddsclub-3d", briefly rewrote `actions/biography.ts` and duplicated
   `bioSchema` in `forms.ts`; by now both are back to this version — one schema, type-check clean.)
+
+## 2026-11-30 — Merged the online database into the local one (nothing lost)
+
+- Owner: two databases (local MongoDB and online Atlas) with data they don't want to lose → merge. Chosen target: **local
+  only** (online untouched); keep all 26 local-only chat messages; local API matches stay.
+- Both had been exported today (`seed-data/snapshot-previous` = local 20:26, `seed-data/snapshot` = online 20:28 — `.env`
+  was switched to Atlas at 20:27). Same chat master key (4e3c452c). Backups (git-ignored) in `seed-data/backup-2026-11-30/`:
+  `local-before-merge`, `local-just-before-merge` (fresh export right before writing), `online-2026-11-30-2028`.
+- Overlap: thousands identical; 12 records differed on both sides. Rule: a record only online → inserted (same ids);
+  in both → online's value wins where set, local keeps fields online lacks (newer features); texts matched by key, per
+  language; nothing deleted; online push subscriptions NOT copied (a dev server must not notify real users' phones).
+  Online won: 1xBet promo DIVNT / sign-up / terms / bonus texts, logo + tab icon, EN/FR flags, "Member" role rights,
+  2 members' passwords, chat rules ids. Local kept: biography, Kirundi, API-Football settings + 20 matches, 118 new texts,
+  chat room "allow forward", members' new chat settings.
+- Result (dry run first, then applied, re-check = nothing left): members 26→30, chat messages 4547→4592, chat pictures
+  8→35, voices 11→15, chat requests 0→3, chat keys 5→8, media 19→25 (files are in the shared R2 bucket), translations 764.
+- Note: `.env` points at Atlas now (local line commented); switch it back to use the merged local database.
+
+## 2026-11-30 — Is API-Football crashing Render (free tier)? · sync retry fix
+
+- Owner asked whether API-Football makes the Render free tier keep crashing. Findings: the API now answers
+  "Your account is suspended, check on https://dashboard.api-football.com" (every call fails). The online database
+  (export 20:28) had no `football-settings`, so on Render the sync is off: no API calls, one small settings read / 15 s.
+  A fixtures-by-date answer is small (224 fixtures earlier today, a few hundred KB). → Very unlikely to be the crash
+  cause; Render's logs / events (e.g. "Ran out of memory (used over 512MB)") are needed to know.
+- Bug found (`src/football/sync.ts`): `due('fixtures') || !S.track.size` re-fetched fixtures every 15 s whenever nothing
+  was tracked (after a restart while calls fail, or leagues without matches) — ~16 calls/min per server; several dev
+  servers ran with the key today. Now fixtures only when due (10 min / 6 h economy; a restart or switch-on makes them due
+  once), and a refused account (suspended, wrong key, plan access) pauses the sync for an hour (`pausedUntil`; Sync now
+  still tries at once). Possibly related to the suspension — only the API-Football dashboard can tell.

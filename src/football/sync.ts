@@ -37,9 +37,10 @@ export type FootballStatus = {
   tracked: number; live: number; quota: typeof QUOTA; economy: boolean
 }
 
-const g = globalThis as unknown as { __ocFootball?: { timer: ReturnType<typeof setInterval> | null; running: boolean; last: Record<Step, number>; lastRun: number | null; lastOk: number | null; lastError: string | null; lastErrorAt: number | null; track: Map<number, Track>; oddsAt: Map<number, number>; wasOn: boolean | null } }
-const S = g.__ocFootball || (g.__ocFootball = { timer: null, running: false, last: { fixtures: 0, live: 0, odds: 0, liveOdds: 0, account: 0 }, lastRun: null, lastOk: null, lastError: null, lastErrorAt: null, track: new Map(), oddsAt: new Map(), wasOn: null })
+const g = globalThis as unknown as { __ocFootball?: { timer: ReturnType<typeof setInterval> | null; running: boolean; last: Record<Step, number>; lastRun: number | null; lastOk: number | null; lastError: string | null; lastErrorAt: number | null; track: Map<number, Track>; oddsAt: Map<number, number>; wasOn: boolean | null; pausedUntil: number } }
+const S = g.__ocFootball || (g.__ocFootball = { timer: null, running: false, last: { fixtures: 0, live: 0, odds: 0, liveOdds: 0, account: 0 }, lastRun: null, lastOk: null, lastError: null, lastErrorAt: null, track: new Map(), oddsAt: new Map(), wasOn: null, pausedUntil: 0 })
 if (!S.oddsAt) S.oddsAt = new Map()   // (state kept across a hot reload in development)
+if (typeof S.pausedUntil !== 'number') S.pausedUntil = 0
 
 async function settings(payload: Payload): Promise<Settings> {
   const s = await payload.findGlobal({ slug: 'football-settings', depth: 0, overrideAccess: true })
@@ -247,7 +248,8 @@ async function pass(payload: Payload, force = false) {
   try {
     if (due('account') || QUOTA.dayLimit == null) { S.last.account = Date.now(); await step('account', async () => { await footballAccount() }) }
     if (exhausted() && !force) return   // quota nearly gone: wait for tomorrow (the account check above notices the reset)
-    if (due('fixtures') || !S.track.size) { S.last.fixtures = Date.now(); await step('fixtures', () => refreshFixtures(payload, cfg)) }
+    if (S.pausedUntil > Date.now() && !force) return   // the account was refused (suspended, wrong key…): wait
+    if (due('fixtures')) { S.last.fixtures = Date.now(); await step('fixtures', () => refreshFixtures(payload, cfg)) }   // (not "also whenever nothing is tracked": with failing calls that retried every 15 s)
     if (liveWindow() && due('live', low() ? Math.max(every('live'), 120e3) : every('live'))) { S.last.live = Date.now(); await step('live', () => refreshLive(payload, cfg)) }
     if (!low() && cfg.bookmakerId && due('odds', 60e3)) {   // a few matches a minute until all are fresh
       await step('odds', async () => { const r = await refreshOdds(payload, cfg); S.last.odds = Date.now(); return r.changed })
@@ -255,6 +257,7 @@ async function pass(payload: Payload, force = false) {
     if (!low() && every('liveOdds') !== Infinity && [...S.track.values()].some((t) => t.status === 'live' && !t.hidden) && due('liveOdds')) { S.last.liveOdds = Date.now(); await step('liveOdds', () => refreshLiveOdds(payload, cfg)) }
     if (errors.length) {
       S.lastError = [...new Set(errors)].join(' · ')
+      if (/suspend|application key|token|subscription|access/i.test(S.lastError)) S.pausedUntil = Date.now() + 3600e3   // refused account: try again in an hour (Sync now still tries at once)
       S.lastErrorAt = Date.now()
       payload.logger.warn(`[football] ${S.lastError}`)
     } else {
