@@ -1609,3 +1609,56 @@ See `docs/HANDOFF.md` §4.
 - Fix (owner screenshot "Cannot read properties of null (reading 'localeCompare')" in the back office): API-Football's
   `/odds/bookmakers` lists one bookmaker without a name (id 37, `name: null`); sorting crashed the bookmaker picker. Nameless
   bookmakers (and leagues) are now left out (`actions/football.ts`). Checked on the saved real list: 32 bookmakers.
+
+## 2026-11-30 — Owner's biography page (/<locale>/about) + back office → Biography
+
+- Request: a page for the owner's biography (AVIT BURUNDI), keeping the site's design. The owner's brief described a
+  separate 12-page site (navy/gold, own admin); built instead as ONE page on this site in its design, with all 12 topics
+  as sections, editable in the back office.
+- Data: global `biography` (`src/globals/Biography.ts`): enabled, name, fullName, photo, headline, intro, facts[],
+  sections[] {slug, layout, visible, title, body, items[{title, meta, text}]}, photos[] {image, caption}, contacts[]
+  {kind email/telegram/phone/whatsapp/website, label, value}; every text per language (`localizedText`). Layouts: text
+  (paragraphs + checklist), timeline, cards, chips, list (label → value), quotes, gallery, contact. Seeded once
+  (`src/seed/biography.ts`) from the owner's text, English + a French translation; never overwritten afterwards.
+- Page: `src/site/bio-data.ts` (per-language view, default-language fallback, empty parts left out: an item without
+  text, a gallery without photos…; contact links only for safe forms: mailto, t.me, tel, wa.me, https),
+  `Site.tsx` BioPage (sticky bar with Back + section links, profile with photo / initials, facts, sections), route
+  `src/app/(frontend)/[locale]/about` (title = name — headline, description, Person JSON-LD), engine.ts "Biography page"
+  (a page over the site like All matches: own address, Back to the same scroll, Esc, section links scroll inside it).
+  Menu link "About" (desktop) + footer link "About · AVIT BURUNDI" (all sizes; the menu hides text links on phones).
+  Off in the back office → no page (404), no links. Strings `nav.about`, `bio.tocAria` (en + fr).
+- Back office → Biography (`views/biography.tsx`, `actions/biography.ts`, editors): profile (on/off, names, headline,
+  intro, portrait upload), facts, sections (add / reorder / show-hide / edit in a sheet whose item fields follow the
+  layout), gallery (multi-upload, captions, remove), contacts. Photos: ≤ 1600 px WebP, EXIF/GPS removed, saved at once.
+- Page headers of the page-panels (All matches, Biography) are now solid (content showed through).
+- Checked: /en/about and /fr/about 200 with their titles; desktop + phone screenshots; section links scroll inside;
+  contacts → mailto / t.me / tel links; menu "About" → page → Back to the same scroll (1500 px); no gallery section
+  while there are no photos; /admin/biography builds (→ sign-in). Not checked: the editor itself (needs a login).
+- Fix (owner pasted a dev error at `(backoffice)/layout.tsx` `<script dangerouslySetInnerHTML={{ __html: themeInitScript }}>`):
+  React 19's dev warning "Encountered a script tag while rendering React component" when the back office layout
+  re-renders in the browser (hot reload / navigation; my menu edit triggered it). As the Next.js guide "Preventing flash
+  before hydration → Themes" recommends, the theme script now comes from `useServerInsertedHTML` with a once-only flag
+  (`src/backoffice/components/theme-init-script.tsx`): still in the first HTML's <head> (checked: once, before any
+  content) so the saved light / dark applies before the first paint (checked with theme=dark → <html class="dark">), and
+  never re-created on the client (no warning during several hot reloads). Dev-only message; production was unaffected.
+
+## 2026-11-30 — Biography page for the owner (/<locale>/about)
+
+- Owner's profile text → one page in the site's own design (not the separate navy/gold site the brief describes).
+  Global `biography` (`src/globals/Biography.ts`): enabled, name, fullName, photo, headline, intro, facts, sections
+  [{slug, layout: text|timeline|cards|chips|list|quotes|gallery|contact, visible, title, body, items[{title, meta, text}]}],
+  photos [{image, caption}], contacts [{kind: email|telegram|phone|whatsapp|website, label, value}]; every text per
+  language. Seed (`src/seed/biography.ts`, only when empty): the owner's 12 topics, English + French translation.
+- Page: `src/site/bio-data.ts` (per-language view; empty items / sections / contacts left out; safe contact links
+  mailto / t.me / tel / wa.me / https only), `Site.tsx` BioPage (panel like All matches: sticky head with Back + section
+  links, portrait or initials, name, headline, intro, facts, sections), route `/[locale]/about` (metadata from the
+  biography, Person JSON-LD; 404 when switched off), engine.ts "Biography page" router, menu link "About" (desktop) and
+  footer link (all screens). Styles `.bio-*` (section wrapper classes `is-<layout>`).
+- Back office → Biography (`views/biography.tsx`, admin page, `bioSchema` in forms.ts, menu entry) was written in a
+  parallel session. This session overwrote that session's `actions/biography.ts` by mistake (no copy existed) and
+  rebuilt it to the editor's contract: saveBiography (texts, sections, contacts, captions), setBioPortrait (FormData |
+  null), addBioPhotos (several files, returns count), removeBioPhoto(index); photos ≤ 1600 px WebP, EXIF removed,
+  replaced / removed photos deleted from storage. Needs a check by whoever wrote the editor.
+- Checked (server HTML; the test browser was in use by the other session): /en/about title "AVIT BURUNDI — …", panel
+  open, 11 sections (gallery hidden without photos), contact links mailto / t.me / tel ×3, menu + footer links, Person
+  data; /fr/about section titles in French. Opening / closing from the menu and Back not re-tested in a browser.

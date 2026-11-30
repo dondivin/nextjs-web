@@ -7,6 +7,7 @@
 import type { Payload } from 'payload'
 import { en, fr, contextFor } from '../i18n/strings'
 import { databaseIsEmpty, restoreSnapshot, snapshotExists } from './snapshot'
+import { seedBiography } from './biography'
 
 const PARTNERS = [
   { name: '1xBet', slug: '1xbet', order: 1, colors: { night: '#264165', navy: '#2F5480', navy2: '#3A69A1', panel: '#2F5480', blue: '#3A69A1', sky: '#D6DEE7', cta: '#88AB45', ink: '#FFFFFF', odds: '#264165', oddBg: '#E9EDF1', tint: '#D6DEE7', deep: '#1E3452', mute: '#B9CBE0', nav: '#2F5480' } },
@@ -121,6 +122,9 @@ export async function seed(payload: Payload, opts: { forceStrings?: boolean } = 
     })
     log('chat settings')
   }
+
+  // the owner's biography page (/<locale>/about)
+  await seedBiography(payload, log)
 
   log('done')
 }

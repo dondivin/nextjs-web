@@ -65,6 +65,8 @@ export const en: Strings = {
   'board.eventChat': 'Event chat',
   'board.eventChatCount': 'Event chat · {n}',
   // All matches page (/en/matches)
+  'nav.about': 'About',
+  'bio.tocAria': 'Biography sections',
   'board.seeAll': 'See all matches ({n})',
   'mp.title': 'All matches',
   'mp.back': 'Back',
@@ -853,6 +855,8 @@ export const fr: Strings = {
   'board.eventChat': 'Chat du match',
   'board.eventChatCount': 'Chat du match · {n}',
   // All matches page (/fr/matches)
+  'nav.about': 'À propos',
+  'bio.tocAria': 'Sections de la biographie',
   'board.seeAll': 'Voir tous les matchs ({n})',
   'mp.title': 'Tous les matchs',
   'mp.back': 'Retour',

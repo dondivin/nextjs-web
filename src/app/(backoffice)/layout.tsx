@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { Inter, JetBrains_Mono } from 'next/font/google'
 import { ThemeProvider } from '@/backoffice/components/theme-provider'
-import { themeInitScript } from '@/backoffice/lib/theme-script'
+import { ThemeInitScript } from '@/backoffice/components/theme-init-script'
 import { Toaster } from '@/backoffice/components/ui/sonner'
 import { TooltipProvider } from '@/backoffice/components/ui/tooltip'
 import './backoffice.css'
@@ -26,11 +26,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function BackofficeRoot({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head>
-        {/* sets light / dark before the first paint (no flash) */}
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
-      </head>
       <body className={`${inter.variable} ${mono.variable} font-sans`}>
+        {/* sets light / dark before the first paint (no flash); server HTML only, so no client-side script warning */}
+        <ThemeInitScript />
         <ThemeProvider>
           <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
           <Toaster position="bottom-right" richColors closeButton />

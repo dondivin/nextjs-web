@@ -8,8 +8,9 @@ import React, { useEffect } from 'react'
 import { rich, plain } from '@/i18n/rich'
 import { startEngine } from './engine/engine'
 import type { EngineConfig } from './engine/types'
+import type { BioLine, BioSection, BioView } from './bio-data'
 
-type Props = { cfg: EngineConfig; initial: { bookmaker: string; promo: string; bonus: string; payments: string; signupUrl: string; termsUrl: string }; extras: { helpline: string; company: string; year: number }; languageSwitcher?: React.ReactNode; logoUrl?: string | null; hero?: { url: string; w: number; h: number } | null; anyHero?: boolean; chat?: { room: string | null }; page?: 'matches' }
+type Props = { cfg: EngineConfig; initial: { bookmaker: string; promo: string; bonus: string; payments: string; signupUrl: string; termsUrl: string }; extras: { helpline: string; company: string; year: number }; languageSwitcher?: React.ReactNode; logoUrl?: string | null; hero?: { url: string; w: number; h: number } | null; anyHero?: boolean; chat?: { room: string | null }; page?: 'matches' | 'about'; bio?: BioView | null }
 
 const I = {
   chat: <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />,
@@ -72,7 +73,7 @@ function BrandMark({ logoUrl }: { logoUrl?: string | null }) {
   )
 }
 
-export default function Site({ cfg, initial, extras, languageSwitcher, logoUrl, hero, anyHero, chat, page }: Props) {
+export default function Site({ cfg, initial, extras, languageSwitcher, logoUrl, hero, anyHero, chat, page, bio }: Props) {
   const chatBase = `/${cfg.locale}/chat`
   const s = cfg.strings
   const t = (k: string) => (s[k] != null ? s[k] : k)
@@ -118,6 +119,7 @@ export default function Site({ cfg, initial, extras, languageSwitcher, logoUrl, 
         <nav className="nav-links" aria-label={t('nav.mainAria')}>
           <a href="#join" {...need('signup code bonus')}>{t('nav.bonus')}</a>
           <a href="#matchday">{t('nav.odds')}</a>
+          {bio ? <a href={`/${cfg.locale}/about`}>{t('nav.about')}</a> : null}
           {languageSwitcher}
           <a href={chatBase} className="btn btn-primary">
             <Icon>{I.chat}</Icon>
@@ -333,6 +335,7 @@ export default function Site({ cfg, initial, extras, languageSwitcher, logoUrl, 
           <div className="foot">
             <span>{p('footer.copyright', { year: extras.year, siteName: cfg.siteName })}</span>
             {extras.company ? <span>{extras.company}</span> : null}
+            {bio ? <a className="foot-about" href={`/${cfg.locale}/about`}>{t('nav.about')} · {bio.name || bio.fullName}</a> : null}
           </div>
         </div>
       </footer>
@@ -364,6 +367,9 @@ export default function Site({ cfg, initial, extras, languageSwitcher, logoUrl, 
         </header>
         <div className="wrap mp-list" id="mpList"></div>
       </section>
+
+      {/* ================= BIOGRAPHY (/<locale>/about) — a page over the site like All matches; engine.ts "Biography page" ================= */}
+      {bio ? <BioPage bio={bio} open={page === 'about'} locale={cfg.locale} t={t} /> : null}
 
       {/* ================= MESSENGER ================= */}
       <div className={'messenger' + (chat ? ' open' + (chat.room ? ' in-convo' : '') : '')} id="messenger" data-ct="oddsclub" role="region" aria-labelledby="chatsTitle" aria-hidden={chat ? 'false' : 'true'}>
@@ -906,5 +912,98 @@ export default function Site({ cfg, initial, extras, languageSwitcher, logoUrl, 
         <span id="toastText"></span>
       </div>
     </>
+  )
+}
+
+
+/* ---------- Biography page (content from the back office → Biography; see src/site/bio-data.ts) ---------- */
+const CONTACT_ICON: Record<string, React.ReactNode> = {
+  email: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></>,
+  telegram: <path d="M21 4L3 11l6 2 2 6 3-4 5 4 2-15zM9 13l9-6" />,
+  phone: <path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" />,
+  whatsapp: <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />,
+  website: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></>,
+}
+
+/** text lines: "- " lines become bullet lists, the others paragraphs (consecutive bullets share one list) */
+function BioLines({ lines }: { lines: BioLine[] }) {
+  const blocks: (string | string[])[] = []
+  for (const l of lines) {
+    const last = blocks[blocks.length - 1]
+    if (l.bullet) { if (Array.isArray(last)) last.push(l.text); else blocks.push([l.text]) }
+    else blocks.push(l.text)
+  }
+  return <>{blocks.map((b, i) => (Array.isArray(b) ? <ul key={i} className="bio-bullets">{b.map((x, j) => <li key={j}>{x}</li>)}</ul> : <p key={i}>{b}</p>))}</>
+}
+
+function BioSectionBody({ s, bio }: { s: BioSection; bio: BioView }) {
+  switch (s.layout) {
+    case 'timeline':
+      return <ol className="bio-timeline">{s.items.map((i, k) => <li key={k}><b>{i.title}</b>{i.meta ? <span className="bio-meta">{i.meta}</span> : null}<BioLines lines={i.lines} /></li>)}</ol>
+    case 'cards':
+      return <div className="bio-cards">{s.items.map((i, k) => <article key={k} className="bio-card">{i.title ? <h3>{i.title}</h3> : null}{i.meta ? <span className="bio-meta">{i.meta}</span> : null}<BioLines lines={i.lines} /></article>)}</div>
+    case 'chips':
+      return <ul className="bio-chips">{s.items.map((i, k) => <li key={k}>{i.title || i.meta}</li>)}</ul>
+    case 'list':
+      return <dl className="bio-list">{s.items.map((i, k) => <div key={k}><dt>{i.title}</dt><dd>{i.meta}{i.lines.length ? <BioLines lines={i.lines} /> : null}</dd></div>)}</dl>
+    case 'quotes':
+      return <div className="bio-quotes">{s.items.map((i, k) => <blockquote key={k}><p>{i.title}</p>{i.meta ? <cite>{i.meta}</cite> : null}</blockquote>)}</div>
+    case 'gallery':
+      return <div className="bio-gallery">{bio.photos.map((p, k) => <figure key={k}><img src={p.url} alt={p.caption || bio.name} width={p.w || undefined} height={p.h || undefined} loading="lazy" decoding="async" />{p.caption ? <figcaption>{p.caption}</figcaption> : null}</figure>)}</div>
+    case 'contact':
+      return (
+        <ul className="bio-contacts">
+          {bio.contacts.map((c, k) => {
+            const inner = <><span className="ic"><Icon>{CONTACT_ICON[c.kind] || CONTACT_ICON.website}</Icon></span><span className="bio-cl"><small>{c.label || c.kind}</small><b>{c.value}</b></span></>
+            return <li key={k}>{c.href ? <a href={c.href} {...(/^https:/.test(c.href) ? { target: '_blank', rel: 'noopener' } : {})}>{inner}</a> : <div>{inner}</div>}</li>
+          })}
+        </ul>
+      )
+    default:   // text: items as a checklist
+      return s.items.length ? <ul className="bio-check">{s.items.map((i, k) => <li key={k}><Icon><path d="M5 12l5 5L20 7" /></Icon><span>{i.title}{i.meta ? <small> · {i.meta}</small> : null}</span></li>)}</ul> : null
+  }
+}
+
+function BioPage({ bio, open, locale, t }: { bio: BioView; open: boolean; locale: string; t: (k: string) => string }) {
+  const initials = (bio.name || bio.fullName).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
+  return (
+    <section className={'mp bio' + (open ? ' open' : '')} id="bio" aria-labelledby="bioName" aria-hidden={open ? 'false' : 'true'} data-lenis-prevent="">
+      <header className="mp-head">
+        <div className="wrap mp-bar">
+          <a className="mp-back" id="bioBack" href={`/${locale}`} aria-label={t('mp.back')}>
+            <Icon><path d="M15 18l-6-6 6-6" /></Icon>
+          </a>
+          <span className="bio-headname">{bio.name || bio.fullName}</span>
+        </div>
+        {bio.sections.length > 1 ? (
+          <nav className="wrap bio-toc" aria-label={t('bio.tocAria')}>
+            {bio.sections.map((s) => <a key={s.slug} href={'#bio-' + s.slug}>{s.title || s.slug}</a>)}
+          </nav>
+        ) : null}
+      </header>
+      <div className="wrap bio-body">
+        <div className="bio-hero">
+          <div className="bio-photo">
+            {bio.photo ? <img src={bio.photo.url} alt={bio.name || bio.fullName} width={bio.photo.w || undefined} height={bio.photo.h || undefined} /> : <span aria-hidden="true">{initials}</span>}
+          </div>
+          <div className="bio-id">
+            {bio.fullName && bio.fullName !== bio.name ? <span className="eyebrow">{bio.fullName}</span> : null}
+            <h1 id="bioName" className="big">{bio.name || bio.fullName}</h1>
+            {bio.headline ? <p className="bio-headline">{bio.headline}</p> : null}
+            {bio.intro.map((p, i) => <p key={i} className="bio-intro">{p}</p>)}
+            {bio.facts.length ? (
+              <dl className="bio-facts">{bio.facts.map((f, i) => <div key={i}><dt>{f.label}</dt><dd>{f.value}</dd></div>)}</dl>
+            ) : null}
+          </div>
+        </div>
+        {bio.sections.map((s) => (
+          <section key={s.slug} id={'bio-' + s.slug} className={'bio-sec is-' + s.layout} aria-labelledby={'bio-h-' + s.slug}>
+            {s.title ? <h2 id={'bio-h-' + s.slug} className="big">{s.title}</h2> : null}
+            {s.paras.map((p, i) => <p key={i} className="bio-p">{p}</p>)}
+            <BioSectionBody s={s} bio={bio} />
+          </section>
+        ))}
+      </div>
+    </section>
   )
 }

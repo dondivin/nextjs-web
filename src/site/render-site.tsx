@@ -3,13 +3,14 @@ import Site from '@/site/Site'
 import { LanguageSwitcher } from '@/site/LanguageSwitcher'
 import { loadSite, payloadClient } from '@/i18n/data'
 import { getBrand, siteUrl } from '@/lib/brand'
+import { loadBio } from '@/site/bio-data'
 
 /**
  * The public site for one language. `/[locale]` renders it normally; `/[locale]/chat[/<room>]` renders the same page with the
  * chat already open (it is a page of its own: own address, refresh-safe, browser Back returns to the site);
  * `/[locale]/matches` the same with the All matches page open.
  */
-export async function renderSite(locale: string, chat?: { room: string | null }, page?: 'matches') {
+export async function renderSite(locale: string, chat?: { room: string | null }, page?: 'matches' | 'about') {
   const data = await loadSite(locale)
   if (!data) notFound()
   const switcher = (
@@ -19,7 +20,11 @@ export async function renderSite(locale: string, chat?: { room: string | null },
       languages={data.languages.map((l) => ({ code: l.code, nativeName: l.nativeName, iconUrl: l.iconUrl }))}
     />
   )
-  const brand = await getBrand(await payloadClient())
+  const payload = await payloadClient()
+  const brand = await getBrand(payload)
+  // the owner's biography (/<locale>/about): null when switched off → no page panel, no menu link
+  const bio = await loadBio(payload, locale, data.defaultLocale)
+  if (page === 'about' && !bio) notFound()
   const base = siteUrl()
   // first-screen picture: each partner's own (none = no picture); the engine swaps it when the partner changes
   const cfg = data.cfg
@@ -34,7 +39,7 @@ export async function renderSite(locale: string, chat?: { room: string | null },
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
-      <Site cfg={cfg} initial={data.initial} extras={data.extras} languageSwitcher={switcher} logoUrl={brand.logoUrl} hero={hero} anyHero={anyHero} chat={chat} page={page} />
+      <Site cfg={cfg} initial={data.initial} extras={data.extras} languageSwitcher={switcher} logoUrl={brand.logoUrl} hero={hero} anyHero={anyHero} chat={chat} page={page} bio={bio} />
     </>
   )
 }

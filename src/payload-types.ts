@@ -132,11 +132,13 @@ export interface Config {
     'site-settings': SiteSetting;
     'chat-settings': ChatSetting;
     'football-settings': FootballSetting;
+    biography: Biography;
   };
   globalsSelect: {
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     'chat-settings': ChatSettingsSelect<false> | ChatSettingsSelect<true>;
     'football-settings': FootballSettingsSelect<false> | FootballSettingsSelect<true>;
+    biography: BiographySelect<false> | BiographySelect<true>;
   };
   locale: null;
   widgets: {
@@ -1900,6 +1902,172 @@ export interface FootballSetting {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "biography".
+ */
+export interface Biography {
+  id: string;
+  /**
+   * Show the page (and its link in the menu)
+   */
+  enabled?: boolean | null;
+  /**
+   * Professional name (e.g. AVIT BURUNDI)
+   */
+  name?: string | null;
+  fullName?: string | null;
+  photo?: (string | null) | Media;
+  /**
+   * One row per language (use the language code, e.g. en, fr).
+   */
+  headline?:
+    | {
+        locale: string;
+        value?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * One row per language (use the language code, e.g. en, fr).
+   */
+  intro?:
+    | {
+        locale: string;
+        value?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Short facts next to the photo (born, country…)
+   */
+  facts?:
+    | {
+        /**
+         * One row per language (use the language code, e.g. en, fr).
+         */
+        label?:
+          | {
+              locale: string;
+              value?: string | null;
+              id?: string | null;
+            }[]
+          | null;
+        /**
+         * One row per language (use the language code, e.g. en, fr).
+         */
+        value?:
+          | {
+              locale: string;
+              value?: string | null;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  sections?:
+    | {
+        /**
+         * Anchor in the address (#education)
+         */
+        slug: string;
+        layout: 'text' | 'timeline' | 'cards' | 'chips' | 'list' | 'quotes' | 'gallery' | 'contact';
+        visible?: boolean | null;
+        /**
+         * One row per language (use the language code, e.g. en, fr).
+         */
+        title?:
+          | {
+              locale: string;
+              value?: string | null;
+              id?: string | null;
+            }[]
+          | null;
+        /**
+         * One row per language (use the language code, e.g. en, fr).
+         */
+        body?:
+          | {
+              locale: string;
+              value?: string | null;
+              id?: string | null;
+            }[]
+          | null;
+        items?:
+          | {
+              /**
+               * One row per language (use the language code, e.g. en, fr).
+               */
+              title?:
+                | {
+                    locale: string;
+                    value?: string | null;
+                    id?: string | null;
+                  }[]
+                | null;
+              /**
+               * One row per language (use the language code, e.g. en, fr).
+               */
+              meta?:
+                | {
+                    locale: string;
+                    value?: string | null;
+                    id?: string | null;
+                  }[]
+                | null;
+              /**
+               * One row per language (use the language code, e.g. en, fr).
+               */
+              text?:
+                | {
+                    locale: string;
+                    value?: string | null;
+                    id?: string | null;
+                  }[]
+                | null;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Photos for a “gallery” section
+   */
+  photos?:
+    | {
+        image: string | Media;
+        /**
+         * One row per language (use the language code, e.g. en, fr).
+         */
+        caption?:
+          | {
+              locale: string;
+              value?: string | null;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Shown in a “contact” section, each as a link
+   */
+  contacts?:
+    | {
+        kind: 'email' | 'telegram' | 'phone' | 'whatsapp' | 'website';
+        /**
+         * e.g. Lumitel Burundi
+         */
+        label?: string | null;
+        value: string;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings_select".
  */
 export interface SiteSettingsSelect<T extends boolean = true> {
@@ -2036,6 +2204,121 @@ export interface FootballSettingsSelect<T extends boolean = true> {
   keepFinishedHours?: T;
   bookmakerId?: T;
   bookmakerName?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "biography_select".
+ */
+export interface BiographySelect<T extends boolean = true> {
+  enabled?: T;
+  name?: T;
+  fullName?: T;
+  photo?: T;
+  headline?:
+    | T
+    | {
+        locale?: T;
+        value?: T;
+        id?: T;
+      };
+  intro?:
+    | T
+    | {
+        locale?: T;
+        value?: T;
+        id?: T;
+      };
+  facts?:
+    | T
+    | {
+        label?:
+          | T
+          | {
+              locale?: T;
+              value?: T;
+              id?: T;
+            };
+        value?:
+          | T
+          | {
+              locale?: T;
+              value?: T;
+              id?: T;
+            };
+        id?: T;
+      };
+  sections?:
+    | T
+    | {
+        slug?: T;
+        layout?: T;
+        visible?: T;
+        title?:
+          | T
+          | {
+              locale?: T;
+              value?: T;
+              id?: T;
+            };
+        body?:
+          | T
+          | {
+              locale?: T;
+              value?: T;
+              id?: T;
+            };
+        items?:
+          | T
+          | {
+              title?:
+                | T
+                | {
+                    locale?: T;
+                    value?: T;
+                    id?: T;
+                  };
+              meta?:
+                | T
+                | {
+                    locale?: T;
+                    value?: T;
+                    id?: T;
+                  };
+              text?:
+                | T
+                | {
+                    locale?: T;
+                    value?: T;
+                    id?: T;
+                  };
+              id?: T;
+            };
+        id?: T;
+      };
+  photos?:
+    | T
+    | {
+        image?: T;
+        caption?:
+          | T
+          | {
+              locale?: T;
+              value?: T;
+              id?: T;
+            };
+        id?: T;
+      };
+  contacts?:
+    | T
+    | {
+        kind?: T;
+        label?: T;
+        value?: T;
+        id?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

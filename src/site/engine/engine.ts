@@ -42,11 +42,11 @@ if (G && !REDUCE){ G.set('.headline .ln span', {transition:'none'}); G.fromTo('.
 // Lenis: smooth page scrolling, kept in sync with ScrollTrigger
 // allowNestedScroll / prevent: the wheel scrolls whatever scrollable box it is over (sheets, chat lists, dropdowns) instead of
 // being taken by the page's smooth scroll
-var lenis = !REDUCE ? new Lenis({lerp:.1, smoothWheel:true, allowNestedScroll:true, prevent:function(node){ return !!(node.classList && (node.classList.contains('sheet') || node.classList.contains('sheet-wrap'))) || node.id === 'messenger'; }}) : null;
+var lenis = !REDUCE ? new Lenis({lerp:.1, smoothWheel:true, allowNestedScroll:true, prevent:function(node){ return !!(node.classList && (node.classList.contains('sheet') || node.classList.contains('sheet-wrap'))) || node.id === 'messenger' || node.id === 'allMatches' || node.id === 'bio'; }}) : null;   // (the chat and the page-panels scroll on their own)
 if (lenis){
   lenis.on('scroll', ScrollTrigger.update); G.ticker.add(function(t){ lenis.raf(t * 1000); }); G.ticker.lagSmoothing(0);
   document.addEventListener('click', function(e){
-    var a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a || document.body.classList.contains('chat-open')) return;
+    var a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a || document.body.classList.contains('chat-open') || a.closest('#bio, #allMatches')) return;   // (links inside a page-panel scroll that panel)
     var h = a.getAttribute('href'); if (!h || h === '#' || /^#chat/.test(h)) return;
     var t = document.querySelector(h); if (!t) return; e.preventDefault(); if (window.__phoneJump) window.__phoneJump(1200); lenis.scrollTo(t, {duration:1.2});
   });
@@ -2371,8 +2371,10 @@ function mpApply(){
     if (!chatOn){ siteInert(true); if (lenis) lenis.stop(); setTitle(S('mp.title') + ' · ' + (cfg.siteName || '')); }
     $('mpQ').value = MP.f.q; mpRender();
   } else if (MP.open){
-    MP.open = false; e.classList.remove('open'); e.setAttribute('aria-hidden', 'true'); document.documentElement.classList.remove('mp-open'); document.body.classList.remove('mp-open');
-    if (!chatOn){ siteInert(false); setTitle(CH.title); if (lenis){ lenis.start(); lenis.scrollTo(MP.scroll, {immediate: true}); } else window.scrollTo(0, MP.scroll); }
+    MP.open = false; e.classList.remove('open'); e.setAttribute('aria-hidden', 'true');
+    var bioOn = typeof BIO !== 'undefined' && BIO.open && location.pathname.replace(/\/+$/, '') === BIO.base;
+    if (!bioOn){ document.documentElement.classList.remove('mp-open'); document.body.classList.remove('mp-open'); }
+    if (!chatOn && !bioOn){ siteInert(false); setTitle(CH.title); if (lenis){ lenis.start(); lenis.scrollTo(MP.scroll, {immediate: true}); } else window.scrollTo(0, MP.scroll); }
   }
 }
 window.addEventListener('popstate', mpApply);
@@ -2396,6 +2398,34 @@ $('mpQ').addEventListener('input', function(){ MP.f.q = this.value.slice(0, 80);
   $(x[0]).addEventListener('change', function(){ MP.f[x[1]] = this.value || (x[1] === 'sport' ? 'all' : ''); if (x[1] !== 'league') MP.f.league = x[1] === 'sport' ? '' : MP.f.league; if (x[1] === 'sport') MP.f.country = ''; mpToUrl(); mpRender(); });
 });
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && MP.open && !isOpen() && document.activeElement !== $('mpQ')) $('mpBack').click(); });
+/* ---------- Biography page (/<locale>/about) ----------
+   The owner's biography (server-rendered in Site.tsx from the back office → Biography). A page over the site like All
+   matches: own address, refresh-safe, Back returns where the visitor was; its section links scroll inside it. */
+var BIO = {base: '/' + cfg.locale + '/about', open: false, scroll: 0};
+function bioApply(){
+  var e = $('bio'); if (!e) return;
+  var open = location.pathname.replace(/\/+$/, '') === BIO.base, chatOn = document.body.classList.contains('chat-open');
+  if (open){
+    if (!BIO.open){ BIO.open = true; e.classList.add('open'); e.setAttribute('aria-hidden', 'false'); document.documentElement.classList.add('mp-open'); document.body.classList.add('mp-open'); if (!location.hash) e.scrollTop = 0; }
+    if (!chatOn){ siteInert(true); if (lenis) lenis.stop(); var h = e.querySelector('#bioName'); setTitle((h ? h.textContent + ' · ' : '') + (cfg.siteName || '')); }
+    if (location.hash && location.hash.indexOf('#bio-') === 0){ var t = e.querySelector(location.hash); if (t) t.scrollIntoView(); }
+  } else if (BIO.open){
+    BIO.open = false; e.classList.remove('open'); e.setAttribute('aria-hidden', 'true');
+    if (!MP.open){ document.documentElement.classList.remove('mp-open'); document.body.classList.remove('mp-open'); }
+    if (!chatOn && !MP.open){ siteInert(false); setTitle(CH.title); if (lenis){ lenis.start(); lenis.scrollTo(BIO.scroll, {immediate: true}); } else window.scrollTo(0, BIO.scroll); }
+  }
+}
+window.addEventListener('popstate', bioApply);
+document.addEventListener('click', function(e){
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  var a = e.target.closest && e.target.closest('a[href]'); if (!a) return;
+  var href = a.getAttribute('href') || '';
+  if (a.id === 'bioBack'){ e.preventDefault(); var st = history.state || {}; if (st.bio && st.fromSite) history.back(); else { history.pushState(null, '', CH.site); bioApply(); } return; }
+  if (href === BIO.base && $('bio')){ e.preventDefault(); if (!BIO.open) BIO.scroll = window.scrollY || 0; history.pushState({bio: 1, fromSite: !BIO.open}, '', href); bioApply(); return; }
+  // a section link inside the page: smooth scroll there (address unchanged, so Back still leaves the page)
+  if (href.indexOf('#bio-') === 0 && a.closest('#bio')){ e.preventDefault(); var t = $('bio').querySelector(href); if (t) t.scrollIntoView({behavior: REDUCE ? 'auto' : 'smooth', block: 'start'}); }
+});
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && BIO.open && !isOpen()) $('bioBack').click(); });
 window.addEventListener('resize', function(){ placeSegPill(); placeRoomPill(); });
 $('backBtn').onclick = function(){ var st = history.state || {}; if ((st.depth || 0) > 1) history.back(); else goChat('', {replace: true}); };
 document.addEventListener('keydown', function(e){
@@ -2711,7 +2741,7 @@ window.addEventListener('pagehide', touchSeen);
 
 /* ================= Data + chat backend ================= */
 LIVE.matches = (cfg.matches || []).map(function(m){ var o = Object.assign({}, m); o.kickoff = kickoffLabel(m.startsAt); return o; });
-renderSportTabs(); renderMatches(); updateTicker(); LIVE.dirty = true; mpApply();
+renderSportTabs(); renderMatches(); updateTicker(); LIVE.dirty = true; mpApply(); bioApply();
 /* A link to a conversation that isn't this viewer's (someone else's private chat, a hidden group, a deleted room…):
    once everything has arrived (groups come last on connect) and it's still not there, stop waiting for it — back to the
    room list with a short note, instead of waiting forever with the lounge showing behind. The server never sends its

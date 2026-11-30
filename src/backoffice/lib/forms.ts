@@ -138,3 +138,29 @@ export const footballSchema = z.object({
   bookmakerName: z.string().max(80).nullable(),
 })
 export type FootballForm = z.infer<typeof footballSchema>
+
+/* ---------- Biography page (back office → Biography) ---------- */
+const loc = (max: number) => z.array(z.object({ locale: z.string().max(10), value: z.string().max(max) })).max(20)
+export const bioItemSchema = z.object({ title: loc(300), meta: loc(200), text: loc(4000) })
+export const bioSectionSchema = z.object({
+  slug: z.string().trim().min(1, 'Required').max(40).regex(/^[a-z0-9-]+$/, 'Lowercase letters, digits and - only'),
+  layout: z.enum(['text', 'timeline', 'cards', 'chips', 'list', 'quotes', 'gallery', 'contact']),
+  visible: z.boolean(),
+  title: loc(120),
+  body: loc(6000),
+  items: z.array(bioItemSchema).max(60),
+})
+export const bioSchema = z.object({
+  enabled: z.boolean(),
+  name: z.string().trim().max(80),
+  fullName: z.string().trim().max(120),
+  headline: loc(200),
+  intro: loc(2000),
+  facts: z.array(z.object({ label: loc(60), value: loc(160) })).max(20),
+  sections: z.array(bioSectionSchema).max(30),
+  contacts: z.array(z.object({ kind: z.enum(['email', 'telegram', 'phone', 'whatsapp', 'website']), label: z.string().trim().max(60), value: z.string().trim().min(1, 'Required').max(200) })).max(20),
+  captions: z.array(loc(200)).max(40),   // the gallery photos' captions, in order (the photos themselves are uploaded one by one)
+})
+export type BioForm = z.infer<typeof bioSchema>
+export type BioSectionForm = z.infer<typeof bioSectionSchema>
+export type BioItemForm = z.infer<typeof bioItemSchema>

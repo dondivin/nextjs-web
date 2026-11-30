@@ -1542,7 +1542,7 @@ button.gs-person:hover{background:color-mix(in srgb, var(--c-menu-text) 7%, tran
 html.mp-open,body.mp-open{overflow:hidden}
 .mp{position:fixed;inset:0;z-index:30;background:var(--night);color:var(--light);overflow-y:auto;overscroll-behavior:contain;visibility:hidden;opacity:0;transform:translateY(16px);transition:opacity .3s ease, transform .4s cubic-bezier(.22,.61,.36,1), visibility 0s linear .4s}
 .mp.open{visibility:visible;opacity:1;transform:none;transition:opacity .3s ease, transform .4s cubic-bezier(.22,.61,.36,1), visibility 0s}
-.mp-head{position:sticky;top:0;z-index:2;background:color-mix(in srgb, var(--nav-bg) 96%, transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 1px 0 var(--line);padding-top:env(safe-area-inset-top,0px)}
+.mp-head{position:sticky;top:0;z-index:2;background:var(--night);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 1px 0 var(--line);padding-top:env(safe-area-inset-top,0px)}
 .mp-bar{display:flex;align-items:center;gap:12px;padding-block:14px 8px}
 .mp-back{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;flex:none;color:var(--light);border:1px solid var(--line);background:var(--navy);transition:background .2s}
 .mp-back:hover{background:var(--blue)}
@@ -1577,3 +1577,69 @@ html.mp-open,body.mp-open{overflow:hidden}
 @media (max-width:620px){.mp-selects{width:100%}.mp-selects select{flex:1 1 140px;max-width:none}}
 @media (prefers-reduced-motion:reduce){.mp,.mp.open{transition:none;transform:none}}
 .r-av .badge.has-logo img{inset:2px;width:calc(100% - 4px);height:calc(100% - 4px)}
+
+/* ================= Biography page (/<locale>/about; Site.tsx BioPage, engine.ts "Biography page") =================
+   Same look as the rest of the site: display headings, navy cards, the partner's colours. */
+.foot-about{color:var(--light);font-weight:700;text-decoration:none;border-bottom:1px solid var(--line)}
+.foot-about:hover{border-color:var(--light)}
+.bio-headname{font:400 22px/1 var(--display);text-transform:uppercase;letter-spacing:.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bio-toc{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-block:2px 12px}
+.bio-toc::-webkit-scrollbar{display:none}
+.bio-toc a{flex:none;min-height:36px;display:inline-flex;align-items:center;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--navy);color:var(--mute);font:800 12px var(--body);letter-spacing:.04em;text-decoration:none;white-space:nowrap;transition:all .2s}
+.bio-toc a:hover{color:#fff;border-color:var(--blue);background:var(--blue)}
+.bio-body{padding-block:36px calc(80px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:64px}
+.bio-hero{display:grid;grid-template-columns:minmax(200px,320px) 1fr;gap:40px;align-items:start}
+.bio-photo{aspect-ratio:4/5;border-radius:24px;overflow:hidden;background:linear-gradient(150deg, var(--blue), var(--navy-2));display:grid;place-items:center;box-shadow:0 30px 60px -30px rgba(0,0,0,.6);border:1px solid var(--line)}
+.bio-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.bio-photo span{font:400 clamp(64px,10vw,120px)/1 var(--display);color:rgba(255,255,255,.9)}
+.bio-id{display:flex;flex-direction:column;gap:14px;min-width:0}
+.bio-id .big{margin:0;font-size:clamp(48px,7.5vw,108px)}
+.bio-headline{margin:0;font:800 clamp(16px,2vw,20px)/1.4 var(--body);color:var(--green)}
+.bio-intro,.bio-p{margin:0;color:var(--mute);font-size:17px;line-height:1.7;max-width:70ch}
+.bio-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:8px 0 0}
+.bio-facts div{padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--navy)}
+.bio-facts dt{font:800 11px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.bio-facts dd{margin:4px 0 0;font:800 16px var(--body);color:var(--light)}
+.bio-sec{display:flex;flex-direction:column;gap:18px;scroll-margin-top:150px}
+.bio-sec .big{margin:0;font-size:clamp(34px,4.6vw,64px)}
+.bio-meta{display:block;color:var(--sky);font:700 13px var(--mono);letter-spacing:.02em}
+.bio-bullets{margin:6px 0 0;padding-left:18px;color:var(--mute);line-height:1.6}
+.bio-bullets li::marker{color:var(--green)}
+.bio-card p,.bio-timeline p,.bio-list p{margin:8px 0 0;color:var(--mute);line-height:1.6}
+.bio-timeline{list-style:none;margin:0;padding:0 0 0 26px;border-left:2px solid var(--line);display:flex;flex-direction:column;gap:22px}
+.bio-timeline li{position:relative}
+.bio-timeline li::before{content:"";position:absolute;left:-34px;top:4px;width:14px;height:14px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px var(--night)}
+.bio-timeline b{display:block;font:800 18px var(--body)}
+.bio-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.bio-card{padding:22px;border-radius:20px;border:1px solid var(--line);background:var(--navy)}
+.bio-card h3{margin:0 0 4px;font:800 19px/1.3 var(--body)}
+.bio-chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.bio-chips li{padding:10px 16px;border-radius:999px;background:var(--navy);border:1px solid var(--line);font:800 14px var(--body)}
+#bio-markets .bio-chips li{background:var(--blue);border-color:var(--blue);color:#fff}
+.bio-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:0}
+.bio-list div{padding:16px 18px;border-radius:16px;border:1px solid var(--line);background:var(--navy)}
+.bio-list dt{font:800 11px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.bio-list dd{margin:6px 0 0;font:800 17px var(--body)}
+.bio-check{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.bio-check li{display:flex;gap:12px;align-items:flex-start;font:700 16px/1.5 var(--body)}
+.bio-check .icon{width:22px;height:22px;flex:none;color:var(--green);margin-top:1px}
+.bio-check small{color:var(--mute);font-weight:600}
+.bio-quotes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.bio-quotes blockquote{margin:0;padding:26px 24px;border-radius:20px;background:linear-gradient(140deg, var(--blue), color-mix(in srgb, var(--blue) 55%, #000));position:relative}
+.bio-quotes blockquote::before{content:"“";position:absolute;top:6px;left:16px;font:400 80px/1 var(--display);color:rgba(255,255,255,.25)}
+.bio-quotes p{margin:0;position:relative;font:800 19px/1.45 var(--body);color:#fff}
+.bio-quotes cite{display:block;margin-top:10px;font-style:normal;color:rgba(255,255,255,.75);font-size:13px}
+.bio-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.bio-gallery figure{margin:0;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:var(--navy)}
+.bio-gallery img{width:100%;aspect-ratio:4/3;height:auto;object-fit:cover;display:block}
+.bio-gallery figcaption{padding:10px 14px;color:var(--mute);font-size:14px}
+.bio-contacts{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.bio-contacts a,.bio-contacts li > div{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:16px;border:1px solid var(--line);background:var(--navy);color:var(--light);text-decoration:none;transition:border-color .2s, transform .2s}
+.bio-contacts a:hover{border-color:var(--green);transform:translateY(-2px)}
+.bio-contacts .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--green);color:var(--green-ink);flex:none}
+.bio-contacts .ic .icon{width:22px;height:22px}
+.bio-cl{display:flex;flex-direction:column;min-width:0}
+.bio-cl small{color:var(--mute);font:800 11px var(--body);letter-spacing:.1em;text-transform:uppercase}
+.bio-cl b{font:800 16px var(--body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:760px){.bio-hero{grid-template-columns:1fr;gap:24px}.bio-photo{max-width:280px;width:100%}.bio-body{gap:48px;padding-top:24px}.bio-sec{scroll-margin-top:130px}}
+.bio-id .eyebrow{color:var(--sky)}
