@@ -1520,3 +1520,92 @@ See `docs/HANDOFF.md` §4.
   only the chats below them are ordered by latest message (`rank`: partner 0, lounge 1, others 2, then newest first).
   Checked: partner · lounge always first; a message in the group or the private chat moves that one above the other.
   (After forwarding, "takes the place" only concerns Back → the chat list; the list position follows the order above.)
+
+## 2026-11-30 — Empty back-office fields: hidden on the site instead of placeholders
+
+- Owner: "when something must come from the server and it's empty, don't show it (promo code, links…)". Before, an empty
+  partner field showed a placeholder ("[BET PROMO CODE]", "[WELCOME BONUS]", "[PAYMENT METHODS]") and an empty sign-up
+  link pointed at #join; the footer showed "[LOCAL GAMBLING HELPLINE]" / "[COMPANY / LICENCE DETAILS]".
+- Now (`data.ts` no placeholders; `Site.tsx` `need()`; `engine.ts` `applySite`): parts that depend on a value carry
+  `data-need="code bonus pay signup terms"` (shown if ANY is set, `!code` = only without a code) and are hidden on the
+  first paint and again on each partner switch (open / close animated like the terms link was):
+  no code → hero promo box, step 2 (steps renumber), code / copy in the code card; no bonus → the bonus row; no code and
+  no bonus → the whole code card (the steps take the width); no payments → step 3's sentence; no sign-up link → both
+  sign-up buttons; no terms link → the terms link; no buttons left → their row. Sign-up without a code reads
+  "Sign up now" (`join.signupNoCode`). Footer: no helpline → `footer.rgNoHelpline`; no company line → not shown.
+  Phone mock-up promo screen draws only what exists (partner name in place of a missing code).
+- Chat rule fix: with no partner code, `SITE.promo` was '' and `indexOf('')` let every member post codes; now refused.
+- Follow-up after a look in the browser: step 1 ("use our button") now needs the sign-up link too; with no link, no
+  code and no bonus the whole "Your bonus" section and the menu's Bonus link are hidden (the phone's scroll turns skip
+  it: `tailPose` ignores hidden sections).
+- Checked locally (5 partners: 4 with nothing filled in, partner-5 with only a code): empty partners → no hero
+  buttons / promo box, no bonus section, no menu link, no "[…]" placeholder anywhere; partner-5 → promo box, code card
+  with code + copy, steps "1 Enter promo code DIVINT · 2 Make your first deposit", no sign-up / terms buttons. Switching
+  back and forth updates it each time. Type-check passes. Still static text in Translations: "Join {bookmaker} with
+  our promo code", "Your bonus in 3 steps".
+
+## 2026-11-30 — Football matches from API-Football (live scores, upcoming, odds)
+
+- Owner: matches, upcoming and live scores now come from api-football.com. Choices (asked): paid plan · competitions
+  picked in the back office · matches typed by the team stay (other sports) · odds from one chosen bookmaker.
+- `src/football/api.ts` (client: `x-apisports-key`, errors, quota from the answer headers) and `src/football/sync.ts`
+  (in the server process, started in `onInit`, a pass every 15 s doing what is due): fixtures of the followed leagues
+  yesterday → today + N days every 10 min; live scores (`/fixtures?live=<league ids>`) every 30 s only while a match
+  is on / about to start, and matches that leave the live list fetched by id for their final score; pre-match odds
+  (`/odds`, bookmaker, bet 1 "Match Winner") every 3 h; live odds (`/odds/live`, "Fulltime Result") every 60 s while
+  live; each league's current season once a day. Low quota (< 300 left today) → no odds, live every 2 min; < 25 → pause.
+- Written into the same `matches` collection (`source: 'api'`, `apiId`, `syncHidden`, `period`, team logos), so the
+  board, the phone, match chat rooms and live push work unchanged. The hook doesn't broadcast each write
+  (`context.footballSync`); the sync sends one `matches` broadcast per pass. `syncHidden` (finished + N hours,
+  postponed / cancelled, league no longer followed, switched off) is the sync's; `active` stays the team's switch.
+  Shared `ON_BOARD` filter used by the page, the chat snapshot, posting in match rooms and the dashboard.
+- Board: team logos (`.team .badge.has-logo`, falls back to initials), "Half time" at HT (`match.halfTime` en + fr),
+  order: team order, then live → upcoming (soonest) → finished.
+- Back office → Matches: API-Football card (on/off, competitions, last update, calls left today, last error,
+  Sync now) and a settings sheet (switch, competition search over `/leagues?current=true` cached a day, days ahead,
+  keep finished hours, bookmaker from `/odds/bookmakers`). API rows carry an "API" badge, open read-only except order
+  and "On the site", and can't be deleted (they would come back). Global `football-settings`; key `API_FOOTBALL_KEY`.
+- Checked against a local stand-in answering in API-Football's format (no key yet; the docs site refuses automated
+  reading, so field names follow the v3 format and must be confirmed with the real key): the sync made the expected
+  calls; live match → score / minute / live odds, upcoming → Bet365 1·X·2, finished kept, postponed never added; the
+  open page updated without reload (goal, 69' → 70'); switched off → the cards left the page within 16 s. Test rows
+  deleted, settings reset. Type-check passes (ESLint can't start: `@eslint/eslintrc` missing).
+
+## 2026-11-30 — API-Football with the real key (Free plan) · board: 5 matches + "All matches" page
+
+- Real key checked: account is on the **Free plan** (100 calls/day). Free refuses current seasons by league ("try 2022
+  to 2024") and dates beyond yesterday → tomorrow; it answers fixtures by date, odds by fixture / date, live scores and
+  live odds. Field names confirmed against real answers (status short / elapsed, timestamp, logos, goals, live odds
+  "Fulltime Result" id 59 Home / Draw / Away + suspended, pre-match bet 1 "Match Winner").
+- Sync changed (`src/football/sync.ts`, `api.ts`): fixtures by date (one call per day of the window, filtered to the
+  followed leagues; no season needed), pre-match odds per match (`/odds?fixture=`, a few per pass), plan + calls left from
+  `/status` (free of charge) every 30 min. **Economy mode** when the plan has ≤ 150 calls/day: fixtures every 6 h,
+  window capped at tomorrow, live every 5 min, odds for the next 10 matches once a day, no live odds; per-minute limit
+  respected (`FootballBusy`: the rest waits for the next pass). Each step on its own (one refused call doesn't stop live
+  scores; a refused day keeps the days that worked). The timer calls the current code (dev reloads). Back office card
+  shows the plan and explains economy mode.
+- Checked live: Premier League + U17 World Cup followed → 17 matches (4 live incl. half time, 4 finished incl. PEN,
+  9 upcoming), real flags / logos; Coventry v Ipswich has Bet365 odds via `/odds?fixture=` (2.38 / 3.50 / 2.88).
+- Board: a match with no odds shows no odds row (board + 3D phone), as asked earlier (empty server data → hidden).
+- Home board: the first 5 matches of the chosen tab (`BOARD_MAX`) + "See all matches (n)" → **All matches page**
+  `/<locale>/matches` (route + metadata; `renderSite(locale, undefined, 'matches')`; engine.ts "All matches page"):
+  opens over the site like the chat (own address, refresh-safe, Back returns to the same scroll position, Esc), filters
+  search · status chips with counts (all / live / upcoming / finished) · sport · country · competition (each offers only
+  what the previous leave; kept in the query `?sport=&status=&country=&league=&q=`, shareable), grouped by competition
+  (logo, country, count), "Clear filters" when nothing matches, live updates. Matches get `country` + `leagueLogo`
+  (sync fills them; wire `co` / `ll`). Strings `board.seeAll`, `mp.*` (en + fr).
+- Checked in the browser: home 5 cards + "See all matches (17)"; Football tab → page opens with sport=football;
+  Live → 4; England → 0 with chips; search "argentina" → 1; Clear filters; Back → home at the same scroll (3524 px);
+  direct /en/matches loads open (title "All matches · OddsClub"); Event chat from the page → chat, close → back on
+  the page. Type-check passes.
+- Local database now follows Premier League + World Cup U17 with Bet365 (test choice — change in the back office).
+- Follow-up (owner: "why not their real icons?"): the chat list's match avatars (two badges) and the 3D phone still used
+  initials. Now one helper `teamBadge(name, logo)` for board cards and chat room avatars (room row cache key includes the
+  logos), `.badge.has-logo` styles generalised; the phone draws logos too (`logoImg`, `crossOrigin='anonymous'` —
+  media.api-sports.io sends `access-control-allow-origin: *`, so the WebGL texture stays usable; initials until loaded).
+  Checked: 17/17 match rooms show both logos (real flags), no errors on the home page with the phone.
+- Owner asked whether only 2 competitions are available: no — that was the test choice. Any competition can be added in
+  the back office; with fixtures fetched by date, more competitions cost no extra calls.
+- Fix (owner screenshot "Cannot read properties of null (reading 'localeCompare')" in the back office): API-Football's
+  `/odds/bookmakers` lists one bookmaker without a name (id 37, `name: null`); sorting crashed the bookmaker picker. Nameless
+  bookmakers (and leagues) are now left out (`actions/football.ts`). Checked on the saved real list: 32 bookmakers.

@@ -14,6 +14,10 @@ export type EngineMatch = {
   id: string; sport: string; league?: string; home: string; away: string
   status: 'upcoming' | 'live' | 'ft'; minute?: number | null; hs?: number | null; as?: number | null
   o1?: number | null; ox?: number | null; o2?: number | null; startsAt?: string | null
+  hl?: string; al?: string // team logos (API-Football)
+  co?: string // country, ll: competition logo (All matches page)
+  ll?: string
+  ph?: string // API-Football period code: HT, ET, P… (the board shows "Half time" for HT)
 }
 export type EngineRule = { icon: string; title: string; body: string }
 export type EngineConfig = {

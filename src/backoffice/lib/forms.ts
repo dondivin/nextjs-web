@@ -127,3 +127,14 @@ export const roleSchema = z.object({
   showBadge: z.boolean(),
 })
 export type RoleForm = z.infer<typeof roleSchema>
+
+/* ---------- API-Football (back office → Matches) ---------- */
+export const footballSchema = z.object({
+  enabled: z.boolean(),
+  leagues: z.array(z.object({ leagueId: z.number().int().positive(), name: z.string().min(1).max(120), country: z.string().max(80), logo: z.string().max(300), season: z.number().int().min(1990).max(2100) })).max(40),
+  daysAhead: z.number().int().min(0).max(7),
+  keepFinishedHours: z.number().int().min(0).max(48),
+  bookmakerId: z.number().int().positive().nullable(),
+  bookmakerName: z.string().max(80).nullable(),
+})
+export type FootballForm = z.infer<typeof footballSchema>

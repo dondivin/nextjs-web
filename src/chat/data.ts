@@ -1,4 +1,4 @@
-import type { Payload, PayloadRequest } from 'payload'
+import type { Payload, PayloadRequest, Where } from 'payload'
 import type { EngineMatch } from '../site/engine/types'
 import { gradientColor } from './gradient'
 
@@ -233,12 +233,25 @@ export function toEngineMatch(m: any): EngineMatch {
     ox: m.oddsDraw ?? null,
     o2: m.oddsAway ?? null,
     startsAt: m.startsAt || null,
+    // API-Football matches: team logos, and the period code (HT shows "Half time")
+    hl: m.homeLogo || undefined,
+    al: m.awayLogo || undefined,
+    ph: m.source === 'api' && m.period ? m.period : undefined,
+    co: m.country || undefined,      // country (All matches page filter)
+    ll: m.leagueLogo || undefined,   // competition logo
   }
 }
 
+const STATUS_RANK: Record<string, number> = { live: 0, upcoming: 1, ft: 2 }
+/** On the board (and so with an open chat room): switched on by the team and not hidden by the API-Football sync. */
+export const ON_BOARD: Where = { and: [{ active: { equals: true } }, { syncHidden: { not_equals: true } }] }
+export const onBoard = (m: { active?: boolean | null; syncHidden?: boolean | null }) => !!m.active && !m.syncHidden
+/** The board: the team's order first, then live → upcoming (soonest first) → finished. */
 export async function activeMatches(payload: Payload, req?: PayloadRequest): Promise<EngineMatch[]> {
-  const res = await payload.find({ collection: 'matches', where: { active: { equals: true } }, sort: 'order', pagination: false, depth: 0, overrideAccess: true, req })
-  return res.docs.map(toEngineMatch)
+  const res = await payload.find({ collection: 'matches', where: ON_BOARD, sort: 'order', pagination: false, depth: 0, overrideAccess: true, req })
+  const t = (m: { startsAt?: string | null }) => (m.startsAt ? Date.parse(m.startsAt) : Infinity)
+  const docs = [...res.docs].sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || STATUS_RANK[a.status] - STATUS_RANK[b.status] || (a.status === 'ft' ? t(b) - t(a) : t(a) - t(b)))
+  return docs.map(toEngineMatch)
 }
 
 /* ---------- member roles (rights in the chat) ---------- */

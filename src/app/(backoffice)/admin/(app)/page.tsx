@@ -1,3 +1,4 @@
+import { ON_BOARD } from '@/chat/data'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { format, formatDistanceToNowStrict, startOfDay, subDays } from 'date-fns'
@@ -21,7 +22,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   const [partners, matches, members, newMembers, reports, reportList, langs, translations, perDay, resets] = await Promise.all([
     payload.find({ collection: 'partners', sort: 'order', pagination: false, depth: 0, select: { name: true, active: true, colors: true, promoCode: true, signupUrl: true } }),
-    payload.find({ collection: 'matches', where: { active: { equals: true } }, sort: 'order', pagination: false, depth: 0 }),
+    payload.find({ collection: 'matches', where: ON_BOARD, sort: 'order', pagination: false, depth: 0 }),
     payload.count({ collection: 'members' }),
     payload.count({ collection: 'members', where: { createdAt: { greater_than: subDays(now, 7).toISOString() } } }),
     payload.count({ collection: 'chat-reports', where: { status: { equals: 'open' } } }),

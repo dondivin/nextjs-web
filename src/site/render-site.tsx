@@ -6,9 +6,10 @@ import { getBrand, siteUrl } from '@/lib/brand'
 
 /**
  * The public site for one language. `/[locale]` renders it normally; `/[locale]/chat[/<room>]` renders the same page with the
- * chat already open (it is a page of its own: own address, refresh-safe, browser Back returns to the site).
+ * chat already open (it is a page of its own: own address, refresh-safe, browser Back returns to the site);
+ * `/[locale]/matches` the same with the All matches page open.
  */
-export async function renderSite(locale: string, chat?: { room: string | null }) {
+export async function renderSite(locale: string, chat?: { room: string | null }, page?: 'matches') {
   const data = await loadSite(locale)
   if (!data) notFound()
   const switcher = (
@@ -33,7 +34,7 @@ export async function renderSite(locale: string, chat?: { room: string | null })
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
-      <Site cfg={cfg} initial={data.initial} extras={data.extras} languageSwitcher={switcher} logoUrl={brand.logoUrl} hero={hero} anyHero={anyHero} chat={chat} />
+      <Site cfg={cfg} initial={data.initial} extras={data.extras} languageSwitcher={switcher} logoUrl={brand.logoUrl} hero={hero} anyHero={anyHero} chat={chat} page={page} />
     </>
   )
 }

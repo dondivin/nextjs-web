@@ -2,7 +2,7 @@ import { getPayload } from 'payload'
 import config from '@payload-config'
 import { en } from './strings'
 import { pickLocalized } from '../fields/localizedText'
-import { toEngineMatch } from '../chat/data'
+import { activeMatches } from '../chat/data'
 import { pushPublicKey } from '../chat/push'
 import type { EngineConfig, EngineMatch, EnginePartner } from '../site/engine/types'
 import { heroMotionOf, heroMotionPlay } from '@/lib/hero-motion'
@@ -45,7 +45,7 @@ export async function loadSite(locale: string) {
   const [strings, partnersRes, matchesRes, site, chat, stickerRes, wallRes] = await Promise.all([
     getDictionary(locale, def),
     payload.find({ collection: 'partners', where: { active: { equals: true } }, sort: 'order', pagination: false, depth: 1 }),
-    payload.find({ collection: 'matches', where: { active: { equals: true } }, sort: 'order', pagination: false, depth: 0 }),
+    activeMatches(payload),
     payload.findGlobal({ slug: 'site-settings', depth: 1 }),
     payload.findGlobal({ slug: 'chat-settings', depth: 0 }),
     payload.find({ collection: 'stickers', where: { active: { equals: true } }, sort: 'order', pagination: false, depth: 1 }),
@@ -81,12 +81,11 @@ export async function loadSite(locale: string) {
     }
   })
 
-  const matches: EngineMatch[] = matchesRes.docs.map(toEngineMatch)
+  const matches: EngineMatch[] = matchesRes
 
   const defaultPartnerDoc = site.defaultPartner && typeof site.defaultPartner === 'object' ? site.defaultPartner : null
   const defaultPartner = defaultPartnerDoc?.slug || partners[0]?.id
   const first = partners.find((p) => p.id === defaultPartner) || partners[0]
-  const sub = (k: string, v: Record<string, string>) => (strings[k] || k).replace(/\{(\w+)\}/g, (m, n) => v[n] ?? m)
 
   const cfg: EngineConfig = {
     locale,
@@ -117,18 +116,22 @@ export async function loadSite(locale: string) {
     wallpapers: wallRes.docs.filter((d) => d.image && typeof d.image === 'object' && d.image.url).map((d) => ({ id: String(d.id), name: d.name, url: (d.image as { url: string }).url, mode: (d.mode === 'tile' ? 'tile' : 'cover') as 'cover' | 'tile', dim: typeof d.dim === 'number' ? d.dim : 20 })),
   }
 
+  // a field the team left empty is not replaced by a placeholder: the page hides whatever depends on it
+  const https = (u?: string) => (u && /^https:\/\//.test(u) ? u : '')
   const initial = first
     ? {
         bookmaker: first.name,
-        promo: first.promo || sub('partner.placeholder.promo', { name: first.name.toUpperCase() }),
-        bonus: first.bonus || sub('partner.placeholder.bonus', { name: first.name }),
-        payments: first.payments || sub('partner.placeholder.payments', {}),
+        promo: first.promo || '',
+        bonus: first.bonus || '',
+        payments: first.payments || '',
+        signupUrl: https(first.signupUrl),
+        termsUrl: https(first.termsUrl),
       }
-    : { bookmaker: '', promo: '', bonus: '', payments: '' }
+    : { bookmaker: '', promo: '', bonus: '', payments: '', signupUrl: '', termsUrl: '' }
 
   const extras = {
-    helpline: pickLocalized(site.helpline, locale, def) || '[LOCAL GAMBLING HELPLINE]',
-    company: pickLocalized(site.companyLine, locale, def) || '[COMPANY / LICENCE DETAILS]',
+    helpline: pickLocalized(site.helpline, locale, def) || '',
+    company: pickLocalized(site.companyLine, locale, def) || '',
     year: new Date().getFullYear(),
   }
 

@@ -25,7 +25,11 @@ export async function saveMatch(id: string | null, input: MatchForm) {
     await actionUser('editor', 'moderator')
     const payload = await payloadClient()
     const data = matchData(input)
-    const doc = id ? await payload.update({ collection: 'matches', id, data }) : await payload.create({ collection: 'matches', data })
+    const existing = id ? await payload.findByID({ collection: 'matches', id, depth: 0 }) : null
+    // an API-Football match: teams, times, scores and odds come from the API — the team only sets order and visibility
+    const doc = existing?.source === 'api'
+      ? await payload.update({ collection: 'matches', id: id as string, data: { order: data.order, active: data.active } })
+      : id ? await payload.update({ collection: 'matches', id, data }) : await payload.create({ collection: 'matches', data })
     revalidatePath('/admin', 'layout')
     return String(doc.id)
   })
@@ -44,6 +48,8 @@ export async function deleteMatch(id: string) {
   return run(async () => {
     await actionUser('editor', 'moderator')
     const payload = await payloadClient()
+    const doc = await payload.findByID({ collection: 'matches', id, depth: 0 })
+    if (doc.source === 'api') throw new Error('This match comes from API-Football and would come back at the next update. Switch “On the site” off instead.')
     await payload.delete({ collection: 'matches', id })
     revalidatePath('/admin', 'layout')
   })

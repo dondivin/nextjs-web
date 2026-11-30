@@ -12,7 +12,7 @@ import { shredRoom } from './crypto'
 import { pushForMessage, pushPublicKey } from './push'
 import { broadcast, hub, peersList, setPresence, type Viewer } from './hub'
 import {
-  agentInfo, cached, chatConfig, imagesFor, isObjectId, mutedMap, permsOf, STAFF_PERMS, type Perms, myReports, profilesFor, reportCounts, threadsFor, toWire, type ChatConfig,
+  agentInfo, cached, chatConfig, imagesFor, isObjectId, mutedMap, ON_BOARD, onBoard, permsOf, STAFF_PERMS, type Perms, myReports, profilesFor, reportCounts, threadsFor, toWire, type ChatConfig,
 } from './data'
 
 /** Thrown by actions; `message` is already in the visitor's language and is shown as a toast. */
@@ -69,7 +69,7 @@ async function latest(payload: Payload, room: string, before?: number) {
 export async function snapshot(ctx: Ctx, connId: string) {
   const { payload, viewer, member, staff } = ctx
   // the lounge and every match room: each its own latest page (a busy lounge can't push a match room's history out)
-  const matchIds = (await payload.find({ collection: 'matches', where: { active: { equals: true } }, pagination: false, depth: 0, overrideAccess: true, select: {} })).docs.map((d) => String(d.id))
+  const matchIds = (await payload.find({ collection: 'matches', where: ON_BOARD, pagination: false, depth: 0, overrideAccess: true, select: {} })).docs.map((d) => String(d.id))
   const pages = await Promise.all(['lounge', ...matchIds].map((r) => latest(payload, r)))
   const roomDocs = pages.flatMap((pg) => pg.docs).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
   const roomImgs = await imagesFor(payload, roomDocs)
@@ -233,7 +233,7 @@ async function prepareSend(ctx: Ctx, b: Body, text: string, opts: { batch?: stri
     if (room !== 'lounge') {
       if (!isObjectId(room)) throw new ChatError(ctx.t('chat.err.notAllowed'))
       const match = await ctx.payload.findByID({ collection: 'matches', id: room, depth: 0, overrideAccess: true, disableErrors: true })
-      if (!match || !match.active) throw new ChatError(ctx.t('chat.err.notAllowed'), 404)
+      if (!match || !onBoard(match)) throw new ChatError(ctx.t('chat.err.notAllowed'), 404)
     }
   }
 

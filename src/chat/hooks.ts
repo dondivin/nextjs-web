@@ -111,14 +111,24 @@ export const onReportChange: CollectionAfterChangeHook = async ({ doc, req }) =>
   return doc
 }
 
-export const onMatchesChange: CollectionAfterChangeHook & CollectionAfterDeleteHook = async ({ doc, req }) => {
-  if (nobodyListening()) return doc
+export const onMatchesChange: CollectionAfterChangeHook & CollectionAfterDeleteHook = async ({ doc, req, context }) => {
+  if (nobodyListening() || context?.footballSync) return doc   // the API-Football sync broadcasts once per pass instead
   try {
     broadcast({ type: 'matches', matches: await activeMatches(req.payload, req) })
   } catch (e) {
     req.payload.logger.error({ err: e, msg: '[chat] matches broadcast failed' })
   }
   return doc
+}
+
+/** Send the board's matches to every open page (used by the API-Football sync after a pass that changed something). */
+export async function broadcastMatches(payload: import('payload').Payload) {
+  if (nobodyListening()) return
+  try {
+    broadcast({ type: 'matches', matches: await activeMatches(payload) })
+  } catch (e) {
+    payload.logger.error({ err: e, msg: '[chat] matches broadcast failed' })
+  }
 }
 
 /** A chat request changed → each of the two members gets their own view of it (declined / blocked stay invisible to the other side). */

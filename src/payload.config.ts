@@ -14,6 +14,8 @@ import { Partners } from './collections/Partners'
 import { Matches } from './collections/Matches'
 import { SiteSettings } from './globals/SiteSettings'
 import { ChatSettings } from './globals/ChatSettings'
+import { FootballSettings } from './globals/FootballSettings'
+import { startFootballSync } from './football/sync'
 import { Members } from './collections/chat/Members'
 import { ChatMessages } from './collections/chat/ChatMessages'
 import { ChatReports } from './collections/chat/ChatReports'
@@ -78,7 +80,7 @@ export default buildConfig({
     },
   },
   collections: [Users, Media, Partners, Matches, Languages, Translations, Members, ChatMessages, ChatReports, PasswordResets, ChatImages, ChatRequests, ChatRooms, ChatRoomMembers, MemberRoles, ChatReceipts, ChatVoice, Stickers, MemberStickers, Wallpapers, ChatKeys, PushSubscriptions],
-  globals: [SiteSettings, ChatSettings],
+  globals: [SiteSettings, ChatSettings, FootballSettings],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {
@@ -91,6 +93,8 @@ export default buildConfig({
   plugins,
   // fill an empty database with the prototype content (partners + themes, languages, all texts, matches, chat rules)
   onInit: async (payload) => {
+    // football matches from API-Football (only with API_FOOTBALL_KEY set; switched on in the back office)
+    startFootballSync(payload)
     if (process.env.OC_AUTO_SEED === 'false') return
     try {
       await seed(payload)

@@ -34,7 +34,8 @@ Payload 3 ──► MongoDB (all content, translations, chat)
 | `languages` | site languages | code (en, fr…), name, nativeName, dir (ltr/rtl), enabled, isDefault, order |
 | `translations` | static UI strings | key (unique, e.g. `hero.headline.1`), namespace, context (help for translators), values: [{locale, value}] |
 | `partners` | betting brands + theme | name, slug (used in `#b-slug`), order, active, logo, heroImage (first-screen picture; empty = no picture), promoCode, signupUrl, termsUrl, colors{night,navy,navy2,panel,blue,sky,cta,ink,odds,oddBg,tint,deep,mute,nav}, texts: [{locale, bonus, payments}] |
-| `matches` | board + chat rooms | sport, league, home, away, status (upcoming/live/ft), minute, scoreHome, scoreAway, oddsHome, oddsDraw, oddsAway, startsAt, order, active |
+| `matches` | board + chat rooms | sport, league, home, away, status (upcoming/live/ft), minute, scoreHome, scoreAway, oddsHome, oddsDraw, oddsAway, startsAt, order, active, source (manual/api), apiId, syncHidden, period, homeLogo, awayLogo — API-Football rows are written by `src/football/sync.ts` |
+| global `football-settings` | API-Football | enabled, leagues[{leagueId, name, country, logo, season}], daysAhead, keepFinishedHours, bookmakerId/Name (key: `API_FOOTBALL_KEY` in .env) |
 | `members` | fan chat accounts (auth: email + password) | displayName (unique, via nameKey), avatar (media) / avatarGradient, color, memberRole (→ member-roles), status (active / muted / banned), mutedUntil, rulesAcceptedAt, lastSeenAt |
 | `chat-messages` | messages | room ('lounge' \| match id \| 'dm:<memberId>'), author (member) or staffAuthor (user), text, image (chat-images), reply{id,by,text}, reactions (json), isMod, deleted |
 | `chat-images` | pictures sent in the chat (never public: the file URL checks the same rule as the room) | room, thumb (tiny blurred preview data URL, sent inside the message) |

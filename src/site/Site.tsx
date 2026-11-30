@@ -9,7 +9,7 @@ import { rich, plain } from '@/i18n/rich'
 import { startEngine } from './engine/engine'
 import type { EngineConfig } from './engine/types'
 
-type Props = { cfg: EngineConfig; initial: { bookmaker: string; promo: string; bonus: string; payments: string }; extras: { helpline: string; company: string; year: number }; languageSwitcher?: React.ReactNode; logoUrl?: string | null; hero?: { url: string; w: number; h: number } | null; anyHero?: boolean; chat?: { room: string | null } }
+type Props = { cfg: EngineConfig; initial: { bookmaker: string; promo: string; bonus: string; payments: string; signupUrl: string; termsUrl: string }; extras: { helpline: string; company: string; year: number }; languageSwitcher?: React.ReactNode; logoUrl?: string | null; hero?: { url: string; w: number; h: number } | null; anyHero?: boolean; chat?: { room: string | null }; page?: 'matches' }
 
 const I = {
   chat: <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />,
@@ -72,7 +72,7 @@ function BrandMark({ logoUrl }: { logoUrl?: string | null }) {
   )
 }
 
-export default function Site({ cfg, initial, extras, languageSwitcher, logoUrl, hero, anyHero, chat }: Props) {
+export default function Site({ cfg, initial, extras, languageSwitcher, logoUrl, hero, anyHero, chat, page }: Props) {
   const chatBase = `/${cfg.locale}/chat`
   const s = cfg.strings
   const t = (k: string) => (s[k] != null ? s[k] : k)
@@ -87,6 +87,11 @@ export default function Site({ cfg, initial, extras, languageSwitcher, logoUrl, 
     year: String(extras.year),
   }
   const r = (k: string) => rich(t(k), tok)
+  /* Parts that need a value from the back office (promo code, bonus, payments, sign-up / terms links) carry
+     data-need="code bonus …" (shown if ANY of them is set; "!code" = only when there is no code). Empty → hidden, here on
+     the first paint and again by the engine (applySite) whenever the partner changes. */
+  const have: Record<string, boolean> = { code: !!initial.promo, bonus: !!initial.bonus, pay: !!initial.payments, signup: !!initial.signupUrl, terms: !!initial.termsUrl }
+  const need = (keys: string) => ({ 'data-need': keys, hidden: !keys.split(' ').some((k) => (k[0] === '!' ? !have[k.slice(1)] : have[k])) })
 
   useEffect(() => {
     startEngine(cfg)
@@ -111,7 +116,7 @@ export default function Site({ cfg, initial, extras, languageSwitcher, logoUrl, 
           {cfg.siteName}
         </a>
         <nav className="nav-links" aria-label={t('nav.mainAria')}>
-          <a href="#join">{t('nav.bonus')}</a>
+          <a href="#join" {...need('signup code bonus')}>{t('nav.bonus')}</a>
           <a href="#matchday">{t('nav.odds')}</a>
           {languageSwitcher}
           <a href={chatBase} className="btn btn-primary">
@@ -158,11 +163,11 @@ export default function Site({ cfg, initial, extras, languageSwitcher, logoUrl, 
           <div className="fallback" aria-hidden="true"></div>
           <div className="hero-foot">
             <p>{r('hero.intro')}</p>
-            <div className="hero-cta">
-              <a className="btn btn-primary js-signup" href="#join">
+            <div className="hero-cta" {...need('signup code')}>
+              <a className="btn btn-primary js-signup" href={initial.signupUrl || '#join'} {...need('signup')}>
                 {t('hero.claim')}
               </a>
-              <button className="promo" type="button" data-copy-code="">
+              <button className="promo" type="button" data-copy-code="" {...need('code')}>
                 <span className="lbl">{t('promo.label')}</span>
                 <b className="js-code">{initial.promo}</b>
                 <Icon>{I.copy}</Icon>
@@ -235,7 +240,7 @@ export default function Site({ cfg, initial, extras, languageSwitcher, logoUrl, 
           </div>
         </section>
 
-        <section className="join" id="join" aria-labelledby="jh">
+        <section className="join" id="join" aria-labelledby="jh" {...need('signup code bonus')}>
           <div className="wrap join-grid">
             <div className="join-copy">
               <span className="eyebrow">{r('join.eyebrow')}</span>
@@ -244,34 +249,36 @@ export default function Site({ cfg, initial, extras, languageSwitcher, logoUrl, 
               </h2>
               <ol className="steps">
                 {[1, 2, 3].map((n) => (
-                  <li key={n}>
-                    <span className="n">{n}</span>
-                    <div>
-                      <b>{r(`join.step${n}.title`)}</b>
-                      <span>{r(`join.step${n}.body`)}</span>
-                    </div>
-                  </li>
-                ))}
+                    // step 1 = "use our button" (needs the sign-up link), step 2 = "enter the code"; numbered as shown
+                    <li key={n} {...(n === 1 ? need('signup') : n === 2 ? need('code') : {})}>
+                      <span className="n">{[1, 2, 3].filter((k) => k <= n && (k === 3 || (k === 1 ? have.signup : have.code))).length}</span>
+                      <div>
+                        <b>{r(`join.step${n}.title`)}</b>
+                        <span {...(n === 3 ? need('pay') : {})}>{r(`join.step${n}.body`)}</span>
+                      </div>
+                    </li>
+                  ))}
               </ol>
-              <div className="join-cta">
-                <a className="btn btn-primary js-signup" href="#join">
-                  {t('join.signup')}
+              <div className="join-cta" {...need('signup terms')}>
+                <a className="btn btn-primary js-signup" href={initial.signupUrl || '#join'} {...need('signup')}>
+                  <span {...need('code')}>{t('join.signup')}</span>
+                  <span {...need('!code')}>{t('join.signupNoCode')}</span>
                 </a>
-                <a className="btn-text js-terms" href="#join">
+                <a className="btn-text js-terms" href={initial.termsUrl || '#join'} {...need('terms')}>
                   {t('join.terms')}
                 </a>
               </div>
             </div>
-            <div className="codecard" aria-labelledby="ccl">
-              <span className="cc-label" id="ccl">
+            <div className="codecard" aria-labelledby="ccl" {...need('code bonus')}>
+              <span className="cc-label" id="ccl" {...need('code')}>
                 {t('join.codeLabel')}
               </span>
-              <b className="cc-code js-code">{initial.promo}</b>
-              <button className="btn btn-secondary" type="button" data-copy-code="">
+              <b className="cc-code js-code" {...need('code')}>{initial.promo}</b>
+              <button className="btn btn-secondary" type="button" data-copy-code="" {...need('code')}>
                 <Icon>{I.copy}</Icon>
                 {t('join.copy')}
               </button>
-              <div className="cc-bonus">
+              <div className="cc-bonus" {...need('bonus')}>
                 <span>{t('join.bonusLabel')}</span>
                 <b className="js-bonus">{initial.bonus}</b>
               </div>
@@ -306,6 +313,12 @@ export default function Site({ cfg, initial, extras, languageSwitcher, logoUrl, 
             <div className="matches" id="matches">
               <div className="empty">{t('board.empty')}</div>
             </div>
+            {/* the board shows the first 5 of the chosen tab; this opens the All matches page (filled in by the engine) */}
+            <div className="board-more">
+              <a className="btn btn-secondary" id="seeAll" href={`/${cfg.locale}/matches`} hidden>
+                {t('mp.title')}
+              </a>
+            </div>
           </div>
         </section>
       </main>
@@ -314,15 +327,43 @@ export default function Site({ cfg, initial, extras, languageSwitcher, logoUrl, 
         <div className="wrap">
           <div className="rg" role="note">
             <span className="age">18+</span>
-            <p>{r('footer.rg')}</p>
+            <p>{r(extras.helpline ? 'footer.rg' : 'footer.rgNoHelpline')}</p>
           </div>
           <p className="disclose">{r('footer.disclose')}</p>
           <div className="foot">
             <span>{p('footer.copyright', { year: extras.year, siteName: cfg.siteName })}</span>
-            <span>{extras.company}</span>
+            {extras.company ? <span>{extras.company}</span> : null}
           </div>
         </div>
       </footer>
+
+      {/* ================= ALL MATCHES (/<locale>/matches) — a page over the site like the chat; engine.ts "All matches page" ================= */}
+      <section className={'mp' + (page === 'matches' ? ' open' : '')} id="allMatches" aria-labelledby="mpTitle" aria-hidden={page === 'matches' ? 'false' : 'true'} data-lenis-prevent="">
+        <header className="mp-head">
+          <div className="wrap mp-bar">
+            <a className="mp-back" id="mpBack" href={`/${cfg.locale}`} aria-label={t('mp.back')}>
+              <Icon><path d="M15 18l-6-6 6-6" /></Icon>
+            </a>
+            <div className="mp-titles">
+              <h1 id="mpTitle">{t('mp.title')}</h1>
+              <span id="mpCount"></span>
+            </div>
+          </div>
+          <div className="wrap mp-filters" role="search" aria-label={t('mp.filtersAria')}>
+            <label className="mp-search">
+              <Icon><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></Icon>
+              <input id="mpQ" type="search" placeholder={t('mp.search')} aria-label={t('mp.search')} autoComplete="off" />
+            </label>
+            <div className="mp-status" id="mpStatus" role="group"></div>
+            <div className="mp-selects">
+              <select id="mpSport" aria-label={t('mp.sport')}></select>
+              <select id="mpCountry" aria-label={t('mp.country')}></select>
+              <select id="mpLeague" aria-label={t('mp.league')}></select>
+            </div>
+          </div>
+        </header>
+        <div className="wrap mp-list" id="mpList"></div>
+      </section>
 
       {/* ================= MESSENGER ================= */}
       <div className={'messenger' + (chat ? ' open' + (chat.room ? ' in-convo' : '') : '')} id="messenger" data-ct="oddsclub" role="region" aria-labelledby="chatsTitle" aria-hidden={chat ? 'false' : 'true'}>

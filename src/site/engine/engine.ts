@@ -239,7 +239,8 @@ var BRAND_DATA = {}; (cfg.partners || []).forEach(function(p){ var o = {}; ['pro
 var CUR_BRAND = null;
 function brandById(id){ for (var i = 0; i < BRANDS.length; i++) if (BRANDS[i].id === id) return BRANDS[i]; return null; }
 function brandVars(c){ return {'--night':c.night, '--navy':c.navy, '--navy-2':c.navy2, '--panel':c.panel, '--blue':c.blue, '--sky':c.sky, '--green':c.cta, '--green-ink':c.ink, '--yellow':c.odds, '--odd-bg':c.oddBg, '--tint':c.tint, '--deep':c.deep, '--mute':c.mute, '--nav-bg':c.nav}; }
-function brandFields(b){ return Object.assign({promo:S('partner.placeholder.promo', {name: b.name.toUpperCase()}), bonus:S('partner.placeholder.bonus', {name: b.name}), payments:S('partner.placeholder.payments'), signupUrl:'', termsUrl:''}, BRAND_DATA[b.id] || {}); }
+// a field left empty in the back office stays empty: whatever needs it is hidden (see applySite / data-need)
+function brandFields(b){ return Object.assign({promo:'', bonus:'', payments:'', signupUrl:'', termsUrl:''}, BRAND_DATA[b.id] || {}); }
 function movePartnerPill(btn, instant){
   var pill = $('pPill'); if (!pill || !btn) return;
   var x = btn.offsetLeft, w = btn.offsetWidth;
@@ -260,7 +261,8 @@ var BRAND_TEXTS = '.hero-foot > p:not(.brand-ghost), .steps li > div:not(.brand-
 function brandSizes(){
   var els = Array.prototype.slice.call(document.querySelectorAll(BRAND_SIZED)).filter(function(e){ return e.offsetParent; });
   var before = els.map(function(e){ var r = e.getBoundingClientRect(); return [r.width, r.height]; });
-  var terms = Array.prototype.slice.call(document.querySelectorAll('.js-terms')).map(function(e){ return [e, !e.hidden]; });
+  // parts that show / hide with the partner's data (data-need: code, bonus, terms link…)
+  var terms = Array.prototype.slice.call(document.querySelectorAll('[data-need]')).map(function(e){ return [e, !e.hidden]; });
   // sentences with the partner's name inside re-wrap when the name changes length (words jump between lines): keep a copy
   // of the old sentence exactly where it was and crossfade it into the new one, while the block's height glides
   var ghosts = Array.prototype.slice.call(document.querySelectorAll(BRAND_TEXTS)).filter(function(e){ return e.offsetParent; }).map(function(e){
@@ -287,11 +289,20 @@ function brandSizes(){
       from.overflow = 'hidden';
       G.fromTo(e, from, Object.assign(to, {duration: .6, ease: 'power3.inOut', overwrite: 'auto', clearProps: 'width,height,overflow'}));
     });
-    // the terms link: opens / closes instead of popping in or out (its neighbours follow, as above)
+    // parts that appear / go away: open / close instead of popping in or out (its neighbours follow, as above) —
+    // sideways for the ones in a row (links, buttons, the promo box), downwards for the blocks (a step, the code card)
     terms.forEach(function(t){
       var e = t[0], was = t[1], now = !e.hidden; if (was === now) return;
-      if (now){ var w = e.getBoundingClientRect().width; G.fromTo(e, {width: 0, opacity: 0, overflow: 'hidden', whiteSpace: 'nowrap'}, {width: w, opacity: 1, duration: .5, ease: 'power3.out', clearProps: 'width,opacity,overflow,whiteSpace'}); }
-      else { e.hidden = false; var w2 = e.getBoundingClientRect().width; G.fromTo(e, {width: w2, opacity: 1, overflow: 'hidden', whiteSpace: 'nowrap'}, {width: 0, opacity: 0, duration: .35, ease: 'power2.in', clearProps: 'width,opacity,overflow,whiteSpace', onComplete: function(){ e.hidden = true; }}); }
+      if (e.closest('[data-need][hidden]') !== (now ? null : e)) return;   // inside a part that is hidden anyway
+      if (!now) e.hidden = false;
+      var cs = getComputedStyle(e), side = /^inline/.test(cs.display) || (e.parentNode && /flex/.test(getComputedStyle(e.parentNode).display) && getComputedStyle(e.parentNode).flexDirection === 'row');
+      if (cs.display === 'inline') return;   // a bit of text: no size to animate (the sentence crossfade covers it)
+      var dim = side ? 'width' : 'height', size = e.getBoundingClientRect()[dim], shut = {opacity: 0, overflow: 'hidden'}, open = {opacity: 1, overflow: 'hidden'};
+      shut[dim] = 0; open[dim] = size; if (side){ shut.whiteSpace = open.whiteSpace = 'nowrap'; }
+      if (!side){ shut.paddingTop = shut.paddingBottom = shut.marginTop = shut.marginBottom = 0; }
+      var clear = 'width,height,opacity,overflow,whiteSpace,paddingTop,paddingBottom,marginTop,marginBottom';
+      if (now) G.fromTo(e, shut, Object.assign({}, open, {duration: .5, ease: 'power3.out', clearProps: clear, onComplete: function(){ G.set(e, {clearProps: 'padding,margin'}); }}));
+      else G.fromTo(e, open, Object.assign({}, shut, {duration: .35, ease: 'power2.in', clearProps: clear, onComplete: function(){ e.hidden = true; G.set(e, {clearProps: 'padding,margin'}); }}));
     });
   };
 }
@@ -414,7 +425,11 @@ function applySite(){
   document.querySelectorAll('.js-pay').forEach(function(e){ e.textContent = SITE.payments; });
   var su = safeUrl(SITE.signupUrl), tu = safeUrl(SITE.termsUrl);
   document.querySelectorAll('.js-signup').forEach(function(a){ if (su){ a.href = su; a.target = '_blank'; a.rel = 'noopener sponsored'; } else { a.href = '#join'; a.removeAttribute('target'); } });
-  document.querySelectorAll('.js-terms').forEach(function(a){ a.hidden = !tu; if (tu){ a.href = tu; a.target = '_blank'; a.rel = 'noopener'; } });
+  document.querySelectorAll('.js-terms').forEach(function(a){ if (tu){ a.href = tu; a.target = '_blank'; a.rel = 'noopener'; } });
+  // nothing from the back office → no empty box, no placeholder, no dead link: whatever needs it is hidden
+  var have = {code: !!SITE.promo, bonus: !!SITE.bonus, pay: !!SITE.payments, signup: !!su, terms: !!tu};
+  document.querySelectorAll('[data-need]').forEach(function(e){ e.hidden = !e.getAttribute('data-need').split(' ').some(function(k){ return k.charAt(0) === '!' ? !have[k.slice(1)] : have[k]; }); });
+  var n = 0; document.querySelectorAll('.steps > li').forEach(function(li){ var s = li.querySelector('.n'); if (!li.hidden && s) s.textContent = String(++n); });
   LIVE.dirty = true;
 }
 document.addEventListener('click', function(e){
@@ -424,35 +439,48 @@ document.addEventListener('click', function(e){
 });
 function selectCode(b){ var t = b.querySelector('.js-code') || document.querySelector('.cc-code'); try { var r = document.createRange(); r.selectNodeContents(t); var s = getSelection(); s.removeAllRanges(); s.addRange(r); } catch(e){} toast(S('toast.selectCode')); }
 setBrand(brandFromHash() || store('ps_brand') || cfg.defaultPartner || (BRANDS[0] && BRANDS[0].id), {fromHash:true});
-function statusLabel(m){ if (m.status === 'live') return {cls:'live', text: m.minute ? m.minute + "'" : S('match.live')}; if (m.status === 'ft') return {cls:'ft', text:S('match.fullTime')}; return {cls:'', text: m.kickoff || S('match.upcoming')}; }
-function teamEl(name, away){ var t = el('div', 'team' + (away ? ' away' : '')), b = el('span', 'badge', initials(name)); b.style.background = teamColor(name); var n = el('span', null, name || S('match.tbc')); if (away){ t.appendChild(n); t.appendChild(b); } else { t.appendChild(b); t.appendChild(n); } return t; }
+function statusLabel(m){ if (m.status === 'live') return {cls:'live', text: m.ph === 'HT' ? S('match.halfTime') : m.minute ? m.minute + "'" : S('match.live')}; if (m.status === 'ft') return {cls:'ft', text:S('match.fullTime')}; return {cls:'', text: m.kickoff || S('match.upcoming')}; }
+// the team's logo when the match has one (API-Football), else its initials on a colour made from the name
+/** a team's round badge: its logo (API-Football) on a light disc, else its initials on a colour made from the name */
+function teamBadge(name, logo){ var b = el('span', 'badge', initials(name)); b.style.background = teamColor(name);
+  if (logo){ var im = el('img'); im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; im.src = logo; im.onerror = function(){ im.remove(); b.classList.remove('has-logo'); }; b.classList.add('has-logo'); b.appendChild(im); }
+  return b; }
+function teamEl(name, away, logo){ var t = el('div', 'team' + (away ? ' away' : '')), b = teamBadge(name, logo); var n = el('span', null, name || S('match.tbc')); if (away){ t.appendChild(n); t.appendChild(b); } else { t.appendChild(b); t.appendChild(n); } return t; }
+/* The board on the home page shows the first BOARD_MAX matches of the chosen tab; "See all matches" opens the
+   All matches page (filters, every match) on the same tab. */
+var BOARD_MAX = 5;
 function renderMatches(){
   var box = $('matches'); box.textContent = '';
   var list = LIVE.matches.filter(function(m){ return BOARD.sport === 'all' || sportOf(m) === BOARD.sport; });
-  if (!list.length){ box.appendChild(el('div', 'empty', S('board.emptyEvents'))); return; }
-  list.forEach(function(m){
+  var more = $('seeAll');
+  if (more && MP){ more.hidden = !list.length; more.textContent = S('board.seeAll', {n: list.length}); more.setAttribute('href', mpHref({sport: BOARD.sport})); }
+  if (!list.length){ box.appendChild(el('div', 'empty', S('board.emptyEvents'))); }
+  else list.slice(0, BOARD_MAX).forEach(function(m){ box.appendChild(matchCard(m, prevOdds)); });
+  if (MP && MP.open) mpRender();   // (live scores reach the All matches page through here too)
+}
+/** One match card (board and All matches page). `prev` remembers each price to show ▲ / ▼ when it moves. */
+function matchCard(m, prev){
     var card = el('article', 'match'), top = el('div', 'm-top'), st = statusLabel(m), s = el('span', 'm-status ' + st.cls);
     var lg = el('span', 'lg'); lg.appendChild(svg(SPORTS[sportOf(m)].p)); lg.appendChild(el('span', null, (m.league || SPORTS[sportOf(m)].label))); top.appendChild(lg);
     if (st.cls === 'live'){ var d = el('span', 'live-dot'); d.setAttribute('aria-hidden','true'); s.appendChild(d); }
     s.appendChild(document.createTextNode(st.text)); top.appendChild(s); card.appendChild(top);
     var teams = el('div', 'm-teams'), has = m.status === 'live' || m.status === 'ft';
-    teams.appendChild(teamEl(m.home));
+    teams.appendChild(teamEl(m.home, false, m.hl));
     var sc = el('div', 'score' + (has ? '' : ' pending'), has ? (Number(m.hs)||0) + ' – ' + (Number(m.as)||0) : S('match.vs'));
-    teams.appendChild(sc); teams.appendChild(teamEl(m.away, true)); card.appendChild(teams);
+    teams.appendChild(sc); teams.appendChild(teamEl(m.away, true, m.al)); card.appendChild(teams);
     var two = !(Number(m.ox) > 0), odds = el('div', 'odds' + (two ? ' two' : ''));
     (two ? [['1','o1'],['2','o2']] : [['1','o1'],['X','ox'],['2','o2']]).forEach(function(o){
       var cell = el('div', 'odd'); cell.appendChild(el('small', null, o[0]));
-      var v = el('b', null, fmtOdd(m[o[1]])), key = m.id + o[1], before = prevOdds[key], now = Number(m[o[1]]);
+      var v = el('b', null, fmtOdd(m[o[1]])), key = m.id + o[1], before = prev[key], now = Number(m[o[1]]);
       if (before != null && now !== before){ v.className = now > before ? 'up' : 'down'; v.textContent = (now > before ? '▲ ' : '▼ ') + fmtOdd(now); }
-      prevOdds[key] = now; cell.appendChild(v); odds.appendChild(cell); });
-    card.appendChild(odds);
+      prev[key] = now; cell.appendChild(v); odds.appendChild(cell); });
+    if (Number(m.o1) > 0 || Number(m.ox) > 0 || Number(m.o2) > 0) card.appendChild(odds);   // no prices yet: no empty boxes
     var a = el('div', 'm-actions'), chat = el('a', 'btn-text');
     chat.href = '/' + cfg.locale + '/chat/' + m.id; chat.appendChild(svg('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'));
     var n = LIVE.messages.filter(function(x){ return x.room === m.id; }).length;
     chat.appendChild(document.createTextNode(n ? S('board.eventChatCount', {n: n}) : S('board.eventChat'))); a.appendChild(chat);
     card.appendChild(a);
-    box.appendChild(card);
-  });
+    return card;
 }
 function updateTicker(){
   var live = LIVE.matches.filter(function(m){ return m.status === 'live'; });
@@ -638,7 +666,7 @@ function roomAvatar(r, showOnline){
     ga.appendChild(gi); if (showOnline && online(r.id) > 0) ga.appendChild(el('span', 'on')); return ga; }
   var av = el('div', 'r-av ' + (r.lounge ? 'lounge' : 'pair')); av.setAttribute('aria-hidden', 'true');
   if (r.lounge) av.appendChild(svg('<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5M15 14.5c2.8 0 5 1.6 5 4.5"/>'));
-  else [r.match.home, r.match.away].forEach(function(n){ var b = el('span', 'badge', initials(n)); b.style.background = teamColor(n); av.appendChild(b); });
+  else [[r.match.home, r.match.hl], [r.match.away, r.match.al]].forEach(function(t){ av.appendChild(teamBadge(t[0], t[1])); });   // the two teams (their logos when known)
   if (showOnline && online(r.id) > 1) av.appendChild(el('span', 'on'));
   return av;
 }
@@ -783,7 +811,7 @@ function fillRoom(b, r){
 /* ---------- Header (updated in place, never rebuilt mid-view) ---------- */
 function renderHeader(){
   var r = roomById(CHAT.active), on = r.dm && isOnline(r.uid);
-  var key = r.id + '|' + r.title + '|' + on + '|' + (r.dm && LIVE.profiles[r.uid] ? (LIVE.profiles[r.uid].avatarUrl || LIVE.profiles[r.uid].gradient || '') : '') + '|' + (r.group ? (r.group.photo || r.group.gradient || '') : '');
+  var key = r.id + '|' + r.title + '|' + on + '|' + (r.dm && LIVE.profiles[r.uid] ? (LIVE.profiles[r.uid].avatarUrl || LIVE.profiles[r.uid].gradient || '') : '') + '|' + (r.group ? (r.group.photo || r.group.gradient || '') : '') + '|' + (r.match ? (r.match.hl || '') + (r.match.al || '') : '');   // (a match's avatar changes when its logos arrive)
   if (UI.hdrRoom !== key){ var swap = UI.hdrId !== undefined && UI.hdrId !== r.id; UI.hdrId = r.id;
     if (swap && !REDUCE) [ $('cAvatar'), document.querySelector('.c-head .c-title') ].forEach(function(e){ if (!e) return; e.classList.remove('hdr-in'); void e.offsetWidth; e.classList.add('hdr-in'); });   // another room: name and picture slide in
     var av = $('cAvatar'); av.textContent = ''; av.appendChild(roomAvatar(r, true)); $('cTitle').textContent = r.title; UI.hdrRoom = key; }
@@ -1437,7 +1465,7 @@ function checkMessage(text){
   if (UI.mod.muted[CHAT.uid]) return S('rule.muted');
   if (slowApplies() && Date.now() < UI.slowUntil) return S('rule.slow', {s: Math.ceil((UI.slowUntil - Date.now()) / 1000)});
   if (/(https?:\/\/|www\.|t\.me\/|wa\.me\/|\b[a-z0-9-]{2,}\.(com|net|org|io|bet|xyz|me|co|ly|app|link|site|online|info|biz|tv|gg)\b)/i.test(text)) return S('rule.links');
-  if (!CHAT.canEdit && /(promo\s*-?\s*code|promocode|bonus\s*code|ref(erral)?\s*(code|link)|invite\s*(code|link)|use\s*(my|this)\s*code|code\s*[:=])/i.test(text) && text.toUpperCase().indexOf(String(SITE.promo).toUpperCase()) < 0) return S('rule.codes');
+  if (!CHAT.canEdit && /(promo\s*-?\s*code|promocode|bonus\s*code|ref(erral)?\s*(code|link)|invite\s*(code|link)|use\s*(my|this)\s*code|code\s*[:=])/i.test(text) && (!SITE.promo || text.toUpperCase().indexOf(String(SITE.promo).toUpperCase()) < 0)) return S('rule.codes');
   if (/[^\s@]+@[^\s@]+\.[^\s@]+/.test(text)) return S('rule.emails');
   if (/(\+?\d[\d\s().-]{7,}\d)/.test(text) && text.replace(/\D/g,'').length >= 8) return S('rule.phones');
   if (/(fixed\s*-?\s*match|sure\s*(odds|win|tips?)|guaranteed\s*(win|odds|profit)|vip\s*tips?|send\s*(me\s*)?money|mobile\s*money|inbox\s*me|dm\s*me|whatsapp\s*me|telegram\s*me)/i.test(text)) return S('rule.scams');
@@ -2266,6 +2294,108 @@ document.addEventListener('click', function(e){
     goChat(href === CH.base ? '' : (mm ? mm[1] + ':' + mm[2] : seg));
   }
 });
+/* ---------- All matches page (/<locale>/matches) ----------
+   Every match on the board with filters (search, sport, live / upcoming / finished, country, competition), grouped by
+   competition. A page over the site like the chat: its own address (filters in the query: ?sport=&status=&country=
+   &league=&q=, so a filtered list can be shared), refresh-safe, Back returns where the visitor was. Live scores update it
+   (renderMatches calls mpRender). A match's "Event chat" opens the chat over it; leaving the chat comes back here. */
+var MP = {base: '/' + cfg.locale + '/matches', open: false, f: {q: '', sport: 'all', status: 'all', country: '', league: ''}, prev: {}, scroll: 0};
+var MP_STATUS = ['all', 'live', 'upcoming', 'ft'];
+function mpHref(f){
+  var u = new URLSearchParams(); f = f || {};
+  if (f.q) u.set('q', f.q); if (f.sport && f.sport !== 'all') u.set('sport', f.sport); if (f.status && f.status !== 'all') u.set('status', f.status);
+  if (f.country) u.set('country', f.country); if (f.league) u.set('league', f.league);
+  var qs = u.toString(); return MP.base + (qs ? '?' + qs : '');
+}
+function mpFromUrl(){ var u = new URLSearchParams(location.search); MP.f = {q: u.get('q') || '', sport: u.get('sport') || 'all', status: MP_STATUS.indexOf(u.get('status')) > 0 ? u.get('status') : 'all', country: u.get('country') || '', league: u.get('league') || ''}; }
+function mpToUrl(){ try { history.replaceState(history.state, '', mpHref(MP.f)); } catch(e){} }
+function mpFold(t){ return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+function mpUniq(a){ var o = []; a.forEach(function(x){ if (x && o.indexOf(x) < 0) o.push(x); }); return o; }
+/** a filter <select>: rebuilt only when its choices change (keeps it open / focused while scores tick) */
+function mpSelect(sel, all, opts, value){
+  var sig = all + '|' + opts.map(function(o){ return o[0] + '=' + o[1]; }).join('|');
+  if (sel._sig !== sig){ sel._sig = sig; sel.textContent = ''; [['', all]].concat(opts).forEach(function(o){ var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; sel.appendChild(op); }); }
+  sel.value = value; sel.hidden = !opts.length || (opts.length < 2 && !value);   // nothing to choose between: no select
+}
+function mpRender(){
+  var f = MP.f, all = LIVE.matches, sportLabel = function(k){ return (SPORTS[k] || SPORTS.other).label; };
+  // each filter offers only what the ones before it leave (sport → country → competition)
+  var sports = mpUniq(all.map(sportOf)); if (f.sport !== 'all' && sports.indexOf(f.sport) < 0) f.sport = 'all';
+  var a1 = all.filter(function(m){ return f.sport === 'all' || sportOf(m) === f.sport; });
+  var countries = mpUniq(a1.map(function(m){ return m.co; })).sort(function(x, y){ return x.localeCompare(y); }); if (f.country && countries.indexOf(f.country) < 0) f.country = '';
+  var a2 = a1.filter(function(m){ return !f.country || m.co === f.country; });
+  var leagues = mpUniq(a2.map(function(m){ return m.league; })).sort(function(x, y){ return x.localeCompare(y); }); if (f.league && leagues.indexOf(f.league) < 0) f.league = '';
+  var a3 = a2.filter(function(m){ return !f.league || m.league === f.league; });
+  var words = mpFold(f.q).split(/\s+/).filter(Boolean);
+  var a4 = a3.filter(function(m){ var hay = mpFold([m.home, m.away, m.league, m.co, sportLabel(sportOf(m))].join(' ')); return words.every(function(w){ return hay.indexOf(w) >= 0; }); });
+  mpSelect($('mpSport'), S('board.allSports'), sports.map(function(k){ return [k, sportLabel(k)]; }), f.sport === 'all' ? '' : f.sport);
+  mpSelect($('mpCountry'), S('mp.countryAll'), countries.map(function(c){ return [c, c]; }), f.country);
+  mpSelect($('mpLeague'), S('mp.leagueAll'), leagues.map(function(l){ return [l, l]; }), f.league);
+  // status chips with their counts (a status with no match is left out, unless it's the one chosen)
+  var cnt = {all: a4.length, live: 0, upcoming: 0, ft: 0}; a4.forEach(function(m){ cnt[m.status] = (cnt[m.status] || 0) + 1; });
+  var chips = $('mpStatus'); chips.textContent = '';
+  MP_STATUS.forEach(function(k){
+    if (k !== 'all' && !cnt[k] && f.status !== k) return;
+    var b = el('button', 'stab' + (k === 'live' ? ' is-live' : '')); b.type = 'button'; b.setAttribute('aria-pressed', f.status === k ? 'true' : 'false');
+    if (k === 'live'){ var d = el('span', 'live-dot'); d.setAttribute('aria-hidden', 'true'); b.appendChild(d); }
+    b.appendChild(document.createTextNode(S('mp.status.' + k))); b.appendChild(el('i', null, String(cnt[k] || 0)));
+    b.onclick = function(){ MP.f.status = k; mpToUrl(); mpRender(); }; chips.appendChild(b);
+  });
+  var list = a4.filter(function(m){ return f.status === 'all' || m.status === f.status; });
+  $('mpCount').textContent = list.length === 1 ? S('mp.countOne') : S('mp.count', {n: list.length});
+  // grouped by competition (in board order: the group with the first live match comes first)
+  var box = $('mpList'), groups = [], byKey = {};
+  list.forEach(function(m){ var k = (m.co || '') + '|' + (m.league || sportLabel(sportOf(m))); if (!byKey[k]){ byKey[k] = {m: m, list: []}; groups.push(byKey[k]); } byKey[k].list.push(m); });
+  box.textContent = '';
+  if (!list.length){
+    var e = el('div', 'empty mp-empty'); e.appendChild(el('p', null, all.length ? S('mp.empty') : S('board.emptyEvents')));
+    if (f.q || f.sport !== 'all' || f.status !== 'all' || f.country || f.league){ var r = el('button', 'btn btn-secondary', S('mp.reset')); r.type = 'button'; r.onclick = function(){ MP.f = {q: '', sport: 'all', status: 'all', country: '', league: ''}; $('mpQ').value = ''; mpToUrl(); mpRender(); }; e.appendChild(r); }
+    box.appendChild(e); return;
+  }
+  groups.forEach(function(g){
+    var sec = el('section', 'mp-group'), h = el('header', 'mp-ghead'), m = g.m;
+    if (m.ll){ var im = el('img'); im.alt = ''; im.loading = 'lazy'; im.src = m.ll; im.onerror = function(){ im.remove(); }; h.appendChild(im); } else h.appendChild(svg(SPORTS[sportOf(m)].p));
+    var t = el('div', 'mp-gtitle'); t.appendChild(el('b', null, m.league || sportLabel(sportOf(m)))); if (m.co) t.appendChild(el('span', null, m.co)); h.appendChild(t);
+    h.appendChild(el('i', null, String(g.list.length))); sec.appendChild(h);
+    var grid = el('div', 'matches'); g.list.forEach(function(x){ grid.appendChild(matchCard(x, MP.prev)); }); sec.appendChild(grid);
+    box.appendChild(sec);
+  });
+}
+/** Open / close from the address (on load, Back / Forward, after the chat closes over it). */
+function mpApply(){
+  var e = $('allMatches'); if (!e) return;
+  var open = location.pathname.replace(/\/+$/, '') === MP.base, chatOn = document.body.classList.contains('chat-open');
+  if (open){
+    mpFromUrl();
+    if (!MP.open){ MP.open = true; e.classList.add('open'); e.setAttribute('aria-hidden', 'false'); document.documentElement.classList.add('mp-open'); document.body.classList.add('mp-open'); e.scrollTop = 0; }
+    if (!chatOn){ siteInert(true); if (lenis) lenis.stop(); setTitle(S('mp.title') + ' · ' + (cfg.siteName || '')); }
+    $('mpQ').value = MP.f.q; mpRender();
+  } else if (MP.open){
+    MP.open = false; e.classList.remove('open'); e.setAttribute('aria-hidden', 'true'); document.documentElement.classList.remove('mp-open'); document.body.classList.remove('mp-open');
+    if (!chatOn){ siteInert(false); setTitle(CH.title); if (lenis){ lenis.start(); lenis.scrollTo(MP.scroll, {immediate: true}); } else window.scrollTo(0, MP.scroll); }
+  }
+}
+window.addEventListener('popstate', mpApply);
+document.addEventListener('click', function(e){
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  var a = e.target.closest && e.target.closest('a[href]'); if (!a) return;
+  var href = a.getAttribute('href') || '';
+  if (a.id === 'mpBack'){   // back where the visitor came from (the site), or the home page when the page was opened directly
+    e.preventDefault(); var st = history.state || {};
+    if (st.mp && st.fromSite) history.back(); else { history.pushState(null, '', CH.site); mpApply(); }
+    return;
+  }
+  if (href === MP.base || href.indexOf(MP.base + '?') === 0){
+    e.preventDefault();
+    if (!MP.open) MP.scroll = window.scrollY || 0;
+    history.pushState({mp: 1, fromSite: !MP.open}, '', href); mpApply();
+  }
+});
+$('mpQ').addEventListener('input', function(){ MP.f.q = this.value.slice(0, 80); mpToUrl(); mpRender(); });
+[['mpSport', 'sport'], ['mpCountry', 'country'], ['mpLeague', 'league']].forEach(function(x){
+  $(x[0]).addEventListener('change', function(){ MP.f[x[1]] = this.value || (x[1] === 'sport' ? 'all' : ''); if (x[1] !== 'league') MP.f.league = x[1] === 'sport' ? '' : MP.f.league; if (x[1] === 'sport') MP.f.country = ''; mpToUrl(); mpRender(); });
+});
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && MP.open && !isOpen() && document.activeElement !== $('mpQ')) $('mpBack').click(); });
 window.addEventListener('resize', function(){ placeSegPill(); placeRoomPill(); });
 $('backBtn').onclick = function(){ var st = history.state || {}; if ((st.depth || 0) > 1) history.back(); else goChat('', {replace: true}); };
 document.addEventListener('keydown', function(e){
@@ -2581,7 +2711,7 @@ window.addEventListener('pagehide', touchSeen);
 
 /* ================= Data + chat backend ================= */
 LIVE.matches = (cfg.matches || []).map(function(m){ var o = Object.assign({}, m); o.kickoff = kickoffLabel(m.startsAt); return o; });
-renderSportTabs(); renderMatches(); updateTicker(); LIVE.dirty = true;
+renderSportTabs(); renderMatches(); updateTicker(); LIVE.dirty = true; mpApply();
 /* A link to a conversation that isn't this viewer's (someone else's private chat, a hidden group, a deleted room…):
    once everything has arrived (groups come last on connect) and it's still not there, stop waiting for it — back to the
    room list with a short note, instead of waiting forever with the lounge showing behind. The server never sends its
@@ -2702,7 +2832,15 @@ route();
   function txt(s,x,y,size,w,c,al){ g.font = (w||600)+' '+size+'px Manrope, "Segoe UI", sans-serif'; g.fillStyle = c; g.textAlign = al||'left'; g.fillText(s,x,y); }
   function disp(s,x,y,size,c,al){ g.font = size+'px Anton, Impact, sans-serif'; g.fillStyle = c; g.textAlign = al||'left'; g.fillText(String(s).toUpperCase(),x,y); }
   function fit(s,max,size,w){ g.font = (w||700)+' '+size+'px Manrope, sans-serif'; s = String(s||''); while (s.length > 3 && g.measureText(s).width > max) s = s.slice(0,-2); return s; }
-  function badge(n,x,y,r){ g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.fillStyle = teamColor(n); g.fill(); txt(initials(n), x, y+r*0.35, r*0.9, 800, '#fff', 'center'); }
+  // team logos for the phone screen (the logo host allows cross-origin use, so the WebGL texture stays usable);
+  // drawn once loaded (the screen redraws), initials until then or if one fails
+  var LOGOS = {};
+  function logoImg(url){ if (!url) return null; var im = LOGOS[url];
+    if (!im){ im = LOGOS[url] = new Image(); im.crossOrigin = 'anonymous'; im.decoding = 'async'; im.onload = function(){ LIVE.dirty = true; }; im.onerror = function(){ im.bad = true; }; im.src = url; }
+    return im.complete && im.naturalWidth && !im.bad ? im : null; }
+  function badge(n,x,y,r,logo){ var im = logoImg(logo); g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.fillStyle = im ? '#fff' : teamColor(n); g.fill();
+    if (im){ var k = Math.min((r*1.5)/im.naturalWidth, (r*1.5)/im.naturalHeight), w = im.naturalWidth*k, h = im.naturalHeight*k; g.drawImage(im, x-w/2, y-h/2, w, h); }
+    else txt(initials(n), x, y+r*0.35, r*0.9, 800, '#fff', 'center'); }
   function status(){ txt('9:41',54,62,26,700,C.light); rr(X/2-90,24,180,52,26); g.fillStyle='#000'; g.fill(); for (var i=0;i<4;i++){ g.fillStyle=C.light; g.fillRect(X-150+i*10,56-i*5,6,8+i*5); } rr(X-96,42,46,22,6); g.strokeStyle=C.light; g.lineWidth=2.5; g.stroke(); g.fillStyle=C.light; g.fillRect(X-92,46,32,14); }
   function header(t,s){ g.fillStyle = C.bg; g.fillRect(0,0,X,Y); status(); disp(t,48,174,64,C.light); if (s) txt(s,48,222,26,700,C.mute); }
   // the selected partner's name as a big wordmark at the top of the app
@@ -2738,15 +2876,15 @@ route();
       g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 2; g.beginPath(); g.arc(X/2,cy+175,100,0,Math.PI*2); g.stroke(); g.beginPath(); g.moveTo(X/2,cy); g.lineTo(X/2,cy+350); g.stroke();
       var isLive = m.status === 'live'; rr(X/2-95,cy+22,190,50,14); g.fillStyle = isLive ? C.live : 'rgba(0,0,0,.3)'; g.fill();
       txt(isLive ? S('phone.liveBadge') + ' ' + (m.minute ? m.minute + "'" : '') : (m.status === 'ft' ? S('phone.fullTime') : String(m.kickoff||S('phone.soonUpper'))), X/2, cy+56, 26, 800, '#fff', 'center');
-      badge(m.home,138,cy+165,58); badge(m.away,X-138,cy+165,58);
+      badge(m.home,138,cy+165,58,m.hl); badge(m.away,X-138,cy+165,58,m.al);
       disp((m.status==='upcoming'||!m.status) ? S('match.vs') : (Number(m.hs)||0)+' - '+(Number(m.as)||0), X/2, cy+205, 108, C.light, 'center');
       txt(fit(m.home,210,30,800),138,cy+266,30,800,C.light,'center'); txt(fit(m.away,210,30,800),X-138,cy+266,30,800,C.light,'center');
       txt(fit(SPORTS[sportOf(m)].label + ' · ' + (m.league||''),500,24,700),X/2,cy+318,24,700,'rgba(255,255,255,.8)','center');
       var y = cy + 400; txt(S('phone.alsoToday'),44,y,30,800,C.light); y += 24;
       ms.filter(function(x){ return x !== m; }).slice(0,3).forEach(function(o){
         rr(36,y,X-72,118,22); g.fillStyle = C.card; g.fill();
-        badge(o.home,80,y+38,20); txt(fit(o.home,300,27,700),112,y+47,27,700,C.light);
-        badge(o.away,80,y+84,20); txt(fit(o.away,300,27,700),112,y+93,27,700,C.light);
+        badge(o.home,80,y+38,20,o.hl); txt(fit(o.home,300,27,700),112,y+47,27,700,C.light);
+        badge(o.away,80,y+84,20,o.al); txt(fit(o.away,300,27,700),112,y+93,27,700,C.light);
         var s2 = (o.status==='live'||o.status==='ft') ? (Number(o.hs)||0)+' - '+(Number(o.as)||0) : String(o.kickoff||'');
         txt(s2,X-60,y+58,32,800,o.status==='live' ? C.green : C.light,'right'); txt(SPORTS[sportOf(o)].label.toUpperCase(),X-60,y+92,18,800,C.mute,'right');
         y += 132; });
@@ -2754,19 +2892,20 @@ route();
     function bonus(){ header(S('phone.bonusTitle'), SITE.bookmaker);
       rr(36,250,X-72,520,34); var gr = g.createLinearGradient(0,250,X,770); gr.addColorStop(0,'#1F6FE0'); gr.addColorStop(1,'#123E85'); g.fillStyle = gr; g.fill();
       g.beginPath(); g.arc(36,560,22,0,Math.PI*2); g.arc(X-36,560,22,0,Math.PI*2); g.fillStyle = C.bg; g.fill();
-      txt(S('phone.promoCode'), 76, 320, 22, 800, '#D7E6FF');
-      var code = String(SITE.promo); var size = 92; g.font = size + 'px Anton, Impact, sans-serif'; while (size > 40 && g.measureText(code.toUpperCase()).width > X - 160){ size -= 4; g.font = size + 'px Anton, Impact, sans-serif'; }
-      disp(code, 76, 320 + size + 10, size, C.light);
-      rr(76, 470, 220, 66, 14); g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 3; g.stroke(); txt(S('phone.copyCode'), 186, 512, 22, 800, C.light, 'center');
+      // only what the partner has (no code / bonus / sign-up link → that part isn't drawn)
+      if (SITE.promo) txt(S('phone.promoCode'), 76, 320, 22, 800, '#D7E6FF');
+      var code = String(SITE.promo || SITE.bookmaker); var size = 92; g.font = size + 'px Anton, Impact, sans-serif'; while (size > 40 && g.measureText(code.toUpperCase()).width > X - 160){ size -= 4; g.font = size + 'px Anton, Impact, sans-serif'; }
+      disp(code, 76, 320 + size + 10, size, C.light);   // no code: the partner's name in its place
+      if (SITE.promo){ rr(76, 470, 220, 66, 14); g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 3; g.stroke(); txt(S('phone.copyCode'), 186, 512, 22, 800, C.light, 'center'); }
       g.setLineDash([10,10]); g.beginPath(); g.moveTo(76,600); g.lineTo(X-76,600); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 3; g.stroke(); g.setLineDash([]);
-      txt(S('phone.welcomeBonus'), 76, 650, 22, 700, '#D7E6FF'); txt(fit(SITE.bonus, X-160, 32, 800), 76, 696, 32, 800, C.light);
-      rr(36, 800, X-72, 96, 18); g.fillStyle = C.green; g.fill(); txt(S('phone.signUp'), X/2, 858, 28, 800, C.ink, 'center');
+      if (SITE.bonus){ txt(S('phone.welcomeBonus'), 76, 650, 22, 700, '#D7E6FF'); txt(fit(SITE.bonus, X-160, 32, 800), 76, 696, 32, 800, C.light); }
+      if (safeUrl(SITE.signupUrl)){ rr(36, 800, X-72, 96, 18); g.fillStyle = C.green; g.fill(); txt(SITE.promo ? S('phone.signUp') : S('join.signupNoCode'), X/2, 858, 28, 800, C.ink, 'center'); }
       txt(S('phone.terms'), X/2, 940, 20, 600, C.mute, 'center');
       tabbar(3); },
     function odds(){ var y = Math.min(brandHead(S('phone.oddsSub')), 380);
       matches().slice(0,4).forEach(function(m){ rr(36,y,X-72,196,24); g.fillStyle = C.card; g.fill(); txt(fit(S('chat.matchTitle', {home: m.home, away: m.away}),X-160,24,800),66,y+50,24,800,C.light);
         txt(m.status==='live' ? S('match.live') : (m.kickoff||''), X-66, y+50, 20, 800, m.status==='live' ? C.live : C.mute, 'right');
-        var two = !(Number(m.ox) > 0), cols = two ? [['1','o1'],['2','o2']] : [['1','o1'],['X','ox'],['2','o2']], bw = (X-72-60-12*(cols.length-1))/cols.length; cols.forEach(function(o,i){ var bx = 66+i*(bw+12); rr(bx,y+80,bw,88,14); g.fillStyle = C.oddBg || C.bg; g.fill(); txt(o[0],bx+22,y+134,22,700,C.yellow); txt(fmtOdd(m[o[1]]),bx+bw-22,y+136,30,800,C.yellow,'right'); });
+        var two = !(Number(m.ox) > 0), cols = two ? [['1','o1'],['2','o2']] : [['1','o1'],['X','ox'],['2','o2']], bw = (X-72-60-12*(cols.length-1))/cols.length; if (!(Number(m.o1) > 0 || Number(m.ox) > 0 || Number(m.o2) > 0)) cols = []; cols.forEach(function(o,i){ var bx = 66+i*(bw+12); rr(bx,y+80,bw,88,14); g.fillStyle = C.oddBg || C.bg; g.fill(); txt(o[0],bx+22,y+134,22,700,C.yellow); txt(fmtOdd(m[o[1]]),bx+bw-22,y+136,30,800,C.yellow,'right'); });
         y += 214; }); tabbar(1); },
     function chatS(){ g.fillStyle = C.wall; g.fillRect(0,0,X,Y); status();
       rr(0,88,X,110,0); g.fillStyle = C.card; g.fill(); g.beginPath(); g.arc(84,143,34,0,Math.PI*2); g.fillStyle = C.green; g.fill();
@@ -2861,7 +3000,7 @@ route();
     var maxS = Math.max(s0, document.documentElement.scrollHeight - h);
     // anchor k = scroll position where section k's middle reaches the middle of the screen (clamped to the page end)
     var at = [s0], scr = [FEAT_SCREENS[3]];
-    TAIL.forEach(function(x){ var r = x.el.getBoundingClientRect(); at.push(Math.max(at[at.length - 1], Math.min(maxS, sy + r.top + r.height / 2 - h / 2))); scr.push(x.screen); });
+    TAIL.forEach(function(x){ if (x.el.hidden) return; /* (the bonus section is hidden when the partner has nothing to offer) */ var r = x.el.getBoundingClientRect(); at.push(Math.max(at[at.length - 1], Math.min(maxS, sy + r.top + r.height / 2 - h / 2))); scr.push(x.screen); });
     var k = 0; while (k < at.length - 1 && at[k + 1] <= sy) k++;
     var den = (at[k + 1] || at[k]) - at[k], u = k + (k < at.length - 1 && den >= 1 ? Math.min(1, (sy - at[k]) / den) : 0);
     return {u:u, spin: REDUCE ? 0 : u * Math.PI * 2, screen: scr[Math.min(scr.length - 1, Math.round(u))], scr:scr};
@@ -2923,7 +3062,7 @@ route();
     cur += step; return Math.abs(target - cur) < unit * 1e-4 ? target : cur;
   }
   function frame(){
-    if (document.body.classList.contains('chat-open')) return;
+    if (document.body.classList.contains('chat-open') || document.body.classList.contains('mp-open')) return;   // covered by the chat / All matches page
     var now = performance.now(), t = (now - t0) / 1000, jumping = !REDUCE && now < jumpUntil;
     if (S2.feature < 0){
       if (jumping){}

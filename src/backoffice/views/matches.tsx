@@ -23,8 +23,11 @@ import {
 import { SPORT_OPTIONS } from '@/lib/options'
 import { matchSchema, type MatchForm } from '@/backoffice/lib/forms'
 import { deleteMatch, saveMatch, setMatchActive } from '@/backoffice/actions/content'
+import type { FootballForm } from '@/backoffice/lib/forms'
+import type { FootballStatus } from '@/football/sync'
+import { FootballPanel } from './football-panel'
 
-export type MatchRow = MatchForm & { id: string }
+export type MatchRow = MatchForm & { id: string; source: 'manual' | 'api' }
 
 const sportLabel = (v: string) => SPORT_OPTIONS.find((s) => s.value === v)?.label || v
 const toLocal = (iso: string | null) => (iso ? format(new Date(iso), "yyyy-MM-dd'T'HH:mm") : '')
@@ -55,7 +58,7 @@ function StatusCell({ m }: { m: MatchRow }) {
   return <span className="text-sm text-muted-foreground">{m.startsAt ? format(new Date(m.startsAt), 'EEE d MMM, HH:mm') : 'Upcoming · no time set'}</span>
 }
 
-export function MatchesView({ rows }: { rows: MatchRow[] }) {
+export function MatchesView({ rows, football, footballStatus }: { rows: MatchRow[]; football: FootballForm; footballStatus: FootballStatus }) {
   const router = useRouter()
   const [pending, start] = useTransition()
   const [editing, setEditing] = useState<MatchRow | 'new' | null>(null)
@@ -74,7 +77,7 @@ export function MatchesView({ rows }: { rows: MatchRow[] }) {
       cell: ({ row: { original: m } }) => (
         <button type="button" className="text-left" onClick={() => setEditing(m)}>
           <div className="text-sm font-medium">{m.home} <span className="text-muted-foreground">v</span> {m.away}</div>
-          <div className="text-xs text-muted-foreground">{sportLabel(m.sport)}{m.league ? ` · ${m.league}` : ''}</div>
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">{m.source === 'api' && <Badge variant="outline" className="px-1 py-0 text-[10px]">API</Badge>}{sportLabel(m.sport)}{m.league ? ` · ${m.league}` : ''}</div>
         </button>
       ),
     },
@@ -98,8 +101,10 @@ export function MatchesView({ rows }: { rows: MatchRow[] }) {
             <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={`Actions for ${m.home} v ${m.away}`}><MoreHorizontal /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onSelect={() => setEditing(m)}><Pencil />Edit</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onSelect={() => setConfirm(m)}><Trash2 />Delete</DropdownMenuItem>
+              {m.source !== 'api' && <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onSelect={() => setConfirm(m)}><Trash2 />Delete</DropdownMenuItem>
+              </>}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -113,6 +118,7 @@ export function MatchesView({ rows }: { rows: MatchRow[] }) {
       <PageHeader title="Matches" description={`Shown on the board and the 3D phone, each with its own chat room. ${live ? `${live} live now. ` : ''}Changes appear on the site instantly.`}>
         <Button onClick={() => setEditing('new')}><Plus />Add match</Button>
       </PageHeader>
+      <FootballPanel settings={football} status={footballStatus} />
       <DataTable columns={cols} data={rows} searchPlaceholder="Search teams or leagues" empty={<EmptyState icon={Trophy} title="No matches yet">Add the first match for the board.</EmptyState>} />
 
       <MatchSheet key={editing === 'new' ? 'new' : editing?.id || 'none'} match={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); router.refresh() }} />
@@ -136,6 +142,7 @@ export function MatchesView({ rows }: { rows: MatchRow[] }) {
 function MatchSheet({ match, onClose, onSaved }: { match: MatchRow | 'new' | null; onClose: () => void; onSaved: () => void }) {
   const [pending, start] = useTransition()
   const initial = match && match !== 'new' ? match : EMPTY
+  const api = !!match && match !== 'new' && match.source === 'api'   // from API-Football: only order and visibility are ours
   const form = useForm<MatchForm>({ resolver: zodResolver(matchSchema), defaultValues: initial })
   const { register, control, handleSubmit, formState } = form
   const status = useWatch({ control, name: 'status' })
@@ -155,9 +162,10 @@ function MatchSheet({ match, onClose, onSaved }: { match: MatchRow | 'new' | nul
         <form onSubmit={handleSubmit(onSubmit, () => toast.error('Some fields need fixing'))} className="flex min-h-full flex-col" noValidate>
           <SheetHeader>
             <SheetTitle>{match === 'new' ? 'Add match' : 'Edit match'}</SheetTitle>
-            <SheetDescription>Teams, start time, live score and odds.</SheetDescription>
+            <SheetDescription>{api ? 'From API-Football: teams, time, live score and odds update by themselves. You can change its place on the board and hide it.' : 'Teams, start time, live score and odds.'}</SheetDescription>
           </SheetHeader>
           <div className="grid gap-5 px-4 pb-4">
+            <fieldset disabled={api} className="grid gap-5 disabled:opacity-60">
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-2">
                 <Label>Sport</Label>
@@ -236,6 +244,7 @@ function MatchSheet({ match, onClose, onSaved }: { match: MatchRow | 'new' | nul
               </div>
               <p className="text-xs text-muted-foreground">Leave X empty for sports without a draw (tennis, basketball…).</p>
             </div>
+            </fieldset>
             <div className="grid grid-cols-2 items-end gap-3">
               <div className="grid gap-2">
                 <Label htmlFor="m-order">Order</Label>

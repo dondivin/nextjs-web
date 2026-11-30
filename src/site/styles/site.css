@@ -239,6 +239,10 @@ body.scrolled .nav{background:color-mix(in srgb, var(--nav-bg) 94%, transparent)
 .team span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .team.away{justify-content:flex-end;text-align:right}
 .badge{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:800 12px/1 var(--body);flex:none;color:#fff}
+/* a team logo (API-Football) sits on a light disc over the initials; if it fails to load the initials show again
+   (board cards and the chat list's match avatars) */
+.team .badge{position:relative}.badge.has-logo{background:#fff !important;color:transparent}
+.badge.has-logo img{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);object-fit:contain}
 .score{font-family:var(--display);font-size:36px;line-height:1;letter-spacing:.04em;min-width:80px;text-align:center}
 .score.pending{font-family:var(--mono);font-size:16px;color:var(--mute)}
 .odds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -263,6 +267,7 @@ body.scrolled .nav{background:color-mix(in srgb, var(--nav-bg) 94%, transparent)
 .join{position:relative;z-index:4;background:linear-gradient(180deg,var(--navy),var(--night));padding-block:110px 40px;border-top:1px solid var(--line)}
 .join-grid{display:grid;grid-template-columns:1.2fr .9fr;gap:48px;align-items:center}
 .join-grid > *{min-width:0}
+.join-grid:has(> .codecard[hidden]){grid-template-columns:1fr}   /* no code and no bonus: no card, the steps take the width */
 .join .eyebrow{color:var(--green)}
 .join .big{margin-top:12px}
 .steps{list-style:none;margin:32px 0 28px;padding:0;display:flex;flex-direction:column;gap:12px}
@@ -1530,3 +1535,45 @@ button.gs-person:hover{background:color-mix(in srgb, var(--c-menu-text) 7%, tran
 /* a menu / back-to-top jump flying past the features: the callouts step aside for the flight (the arrival feature
    comes back with its entrance once the page lands) */
 .features.jumping .callout{opacity:0 !important;transition:opacity .2s ease-in}
+
+/* ================= All matches page (/<locale>/matches; engine.ts "All matches page") ================= */
+.board-more{display:flex;justify-content:center;margin-top:22px}
+.board-more .btn[hidden]{display:none}
+html.mp-open,body.mp-open{overflow:hidden}
+.mp{position:fixed;inset:0;z-index:30;background:var(--night);color:var(--light);overflow-y:auto;overscroll-behavior:contain;visibility:hidden;opacity:0;transform:translateY(16px);transition:opacity .3s ease, transform .4s cubic-bezier(.22,.61,.36,1), visibility 0s linear .4s}
+.mp.open{visibility:visible;opacity:1;transform:none;transition:opacity .3s ease, transform .4s cubic-bezier(.22,.61,.36,1), visibility 0s}
+.mp-head{position:sticky;top:0;z-index:2;background:color-mix(in srgb, var(--nav-bg) 96%, transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 1px 0 var(--line);padding-top:env(safe-area-inset-top,0px)}
+.mp-bar{display:flex;align-items:center;gap:12px;padding-block:14px 8px}
+.mp-back{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;flex:none;color:var(--light);border:1px solid var(--line);background:var(--navy);transition:background .2s}
+.mp-back:hover{background:var(--blue)}
+.mp-back .icon{width:22px;height:22px}
+.mp-titles{display:flex;align-items:baseline;gap:12px;min-width:0}
+.mp-titles h1{margin:0;font:400 clamp(28px,5vw,44px)/1 var(--display);text-transform:uppercase;letter-spacing:.01em}
+#mpCount{color:var(--mute);font:700 13px var(--mono);white-space:nowrap}
+.mp-filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-block:6px 14px}
+.mp-search{flex:1 1 260px;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--navy);color:var(--mute)}
+.mp-search:focus-within{border-color:var(--blue)}
+.mp-search .icon{width:18px;height:18px;flex:none}
+.mp-search input{flex:1;min-width:0;border:0;background:transparent;color:var(--light);font:600 15px var(--body);outline:0}
+.mp-search input::-webkit-search-cancel-button{filter:invert(1);opacity:.6}
+.mp-status{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.mp-status::-webkit-scrollbar{display:none}
+.mp-status .stab{min-height:40px;padding:0 14px}
+.mp-status .stab .live-dot{margin-right:-2px}
+.mp-selects{display:flex;flex-wrap:wrap;gap:8px}
+.mp-selects select{min-height:40px;max-width:240px;padding:0 34px 0 12px;border-radius:12px;border:1px solid var(--line);background:var(--navy) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;color:var(--light);font:700 13px var(--body);appearance:none;-webkit-appearance:none;cursor:pointer}
+.mp-selects select:focus{outline:2px solid var(--blue);outline-offset:1px}
+.mp-selects select[hidden]{display:none}
+.mp-list{padding-block:22px calc(60px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:28px}
+.mp-ghead{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.mp-ghead img,.mp-ghead .icon{width:30px;height:30px;object-fit:contain;flex:none;border-radius:6px;background:#fff;padding:3px}
+.mp-ghead .icon{background:var(--navy);color:var(--sky)}
+.mp-gtitle{display:flex;flex-direction:column;min-width:0;flex:1}
+.mp-gtitle b{font:800 16px var(--body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mp-gtitle span{color:var(--mute);font-size:13px}
+.mp-ghead > i{font-style:normal;font:700 12px var(--mono);color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:3px 9px}
+.mp-empty{display:flex;flex-direction:column;align-items:center;gap:14px}
+.mp-empty p{margin:0}
+@media (max-width:620px){.mp-selects{width:100%}.mp-selects select{flex:1 1 140px;max-width:none}}
+@media (prefers-reduced-motion:reduce){.mp,.mp.open{transition:none;transform:none}}
+.r-av .badge.has-logo img{inset:2px;width:calc(100% - 4px);height:calc(100% - 4px)}

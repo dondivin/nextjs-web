@@ -131,10 +131,12 @@ export interface Config {
   globals: {
     'site-settings': SiteSetting;
     'chat-settings': ChatSetting;
+    'football-settings': FootballSetting;
   };
   globalsSelect: {
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     'chat-settings': ChatSettingsSelect<false> | ChatSettingsSelect<true>;
+    'football-settings': FootballSettingsSelect<false> | FootballSettingsSelect<true>;
   };
   locale: null;
   widgets: {
@@ -404,6 +406,17 @@ export interface Match {
   minute?: number | null;
   scoreHome?: number | null;
   scoreAway?: number | null;
+  source?: ('manual' | 'api') | null;
+  apiId?: number | null;
+  syncHidden?: boolean | null;
+  /**
+   * API status code (HT, 2H, ET, P…)
+   */
+  period?: string | null;
+  homeLogo?: string | null;
+  awayLogo?: string | null;
+  country?: string | null;
+  leagueLogo?: string | null;
   /**
    * 1
    */
@@ -1259,6 +1272,14 @@ export interface MatchesSelect<T extends boolean = true> {
   minute?: T;
   scoreHome?: T;
   scoreAway?: T;
+  source?: T;
+  apiId?: T;
+  syncHidden?: T;
+  period?: T;
+  homeLogo?: T;
+  awayLogo?: T;
+  country?: T;
+  leagueLogo?: T;
   oddsHome?: T;
   oddsDraw?: T;
   oddsAway?: T;
@@ -1840,6 +1861,45 @@ export interface ChatSetting {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "football-settings".
+ */
+export interface FootballSetting {
+  id: string;
+  /**
+   * Fill the board with football matches from API-Football
+   */
+  enabled?: boolean | null;
+  /**
+   * Competitions to follow (their matches appear on the board)
+   */
+  leagues?:
+    | {
+        leagueId: number;
+        name: string;
+        country?: string | null;
+        logo?: string | null;
+        season: number;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Upcoming matches shown: today + this many days
+   */
+  daysAhead?: number | null;
+  /**
+   * How long a finished match stays on the board
+   */
+  keepFinishedHours?: number | null;
+  /**
+   * Bookmaker whose 1 · X · 2 odds are shown (empty = no odds)
+   */
+  bookmakerId?: number | null;
+  bookmakerName?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings_select".
  */
 export interface SiteSettingsSelect<T extends boolean = true> {
@@ -1952,6 +2012,30 @@ export interface ChatSettingsSelect<T extends boolean = true> {
         word?: T;
         id?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "football-settings_select".
+ */
+export interface FootballSettingsSelect<T extends boolean = true> {
+  enabled?: T;
+  leagues?:
+    | T
+    | {
+        leagueId?: T;
+        name?: T;
+        country?: T;
+        logo?: T;
+        season?: T;
+        id?: T;
+      };
+  daysAhead?: T;
+  keepFinishedHours?: T;
+  bookmakerId?: T;
+  bookmakerName?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

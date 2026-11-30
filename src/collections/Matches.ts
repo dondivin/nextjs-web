@@ -36,6 +36,23 @@ export const Matches: CollectionConfig = {
       { name: 'scoreAway', type: 'number', admin: { width: '13%', condition: (_, s) => s?.status !== 'upcoming' } },
     ] },
     { type: 'row', fields: [
+      // where the match comes from: typed by the team, or kept up to date by API-Football (src/football/sync.ts)
+      { name: 'source', type: 'select', defaultValue: 'manual', options: [{ label: 'Typed by the team', value: 'manual' }, { label: 'API-Football', value: 'api' }], admin: { width: '25%', readOnly: true } },
+      { name: 'apiId', type: 'number', index: true, admin: { width: '25%', readOnly: true, condition: (_, s) => s?.source === 'api' } },
+      // the sync hides finished / cancelled / no longer followed matches with this (the team's own switch is `active`)
+      { name: 'syncHidden', type: 'checkbox', defaultValue: false, admin: { width: '25%', readOnly: true, condition: (_, s) => s?.source === 'api' } },
+      { name: 'period', type: 'text', admin: { width: '25%', readOnly: true, condition: (_, s) => s?.source === 'api', description: 'API status code (HT, 2H, ET, P…)' } },
+    ] },
+    { type: 'row', fields: [
+      { name: 'homeLogo', type: 'text', admin: { width: '50%', condition: (_, s) => s?.source === 'api' } },
+      { name: 'awayLogo', type: 'text', admin: { width: '50%', condition: (_, s) => s?.source === 'api' } },
+    ] },
+    { type: 'row', fields: [
+      // for the "All matches" page filters (API-Football fills them; a typed match can have a country too)
+      { name: 'country', type: 'text', admin: { width: '50%' } },
+      { name: 'leagueLogo', type: 'text', admin: { width: '50%', condition: (_, s) => s?.source === 'api' } },
+    ] },
+    { type: 'row', fields: [
       { name: 'oddsHome', type: 'number', admin: { width: '33%', step: 0.01, description: '1' } },
       { name: 'oddsDraw', type: 'number', admin: { width: '33%', step: 0.01, description: 'X — leave empty for sports without a draw' } },
       { name: 'oddsAway', type: 'number', admin: { width: '34%', step: 0.01, description: '2' } },
