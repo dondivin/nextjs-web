@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { ArrowDown, ArrowUp, ExternalLink, ImagePlus, ImageUp, Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ExternalLink, ImagePlus, ImageUp, Languages, Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/backoffice/components/page-header'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/backoffice/components/ui/card'
 import { Badge } from '@/backoffice/components/ui/badge'
@@ -16,6 +16,8 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { LocalizedInput, type Lang } from '@/backoffice/components/localized-input'
 import type { BioForm, BioItemForm, BioSectionForm, Localized } from '@/backoffice/lib/forms'
 import { addBioPhotos, removeBioPhoto, saveBiography, setBioPortrait } from '@/backoffice/actions/biography'
+import { addLanguage } from '@/backoffice/actions/translations'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/backoffice/components/ui/dialog'
 
 type Layout = BioSectionForm['layout']
 /* what each layout shows on the page, and which item fields it uses (labels shown in the editor) */
@@ -34,8 +36,8 @@ const KINDS = [['email', 'Email'], ['telegram', 'Telegram'], ['phone', 'Phone'],
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 function move<T>(list: T[], i: number, d: number) { const j = i + d; if (j < 0 || j >= list.length) return list; const c = [...list]; [c[i], c[j]] = [c[j], c[i]]; return c }
 
-export function BiographyView({ initial, languages, updatedAt, portrait, photos, locale }: {
-  initial: BioForm; languages: Lang[]; updatedAt: string | null; portrait: string | null; photos: string[]; locale: string
+export function BiographyView({ initial, languages, hidden, updatedAt, portrait, photos, locale }: {
+  initial: BioForm; languages: Lang[]; hidden: string[]; updatedAt: string | null; portrait: string | null; photos: string[]; locale: string
 }) {
   const router = useRouter()
   const [form, setForm] = useState<BioForm>(initial)
@@ -69,6 +71,8 @@ export function BiographyView({ initial, languages, updatedAt, portrait, photos,
         <Button variant="outline" asChild><a href={`/${locale}/about`} target="_blank" rel="noopener"><ExternalLink />View page</a></Button>
         <Button onClick={save} disabled={pending || !dirty}>{pending && <Loader2 className="animate-spin" />}Save</Button>
       </PageHeader>
+
+      <LanguagesBar languages={languages} hidden={hidden} onAdded={() => router.refresh()} />
 
       <Card>
         <CardHeader>
@@ -307,6 +311,67 @@ function Gallery({ photos, captions, languages, onCaption, onRemoved, onAdded }:
           </div>
         )}
       </CardContent>
+    </Card>
+  )
+}
+
+/* The languages the biography is written in (one box per language in every text). A language added here is the site's
+   language (same as Translations → Add language): it starts hidden on the site, so the biography can be written in it
+   first; switch it on in Translations → Languages when the site's texts are translated too. */
+const PRESETS = [{ code: 'rn', name: 'Kirundi', nativeName: 'Ikirundi' }, { code: 'sw', name: 'Swahili', nativeName: 'Kiswahili' }, { code: 'rw', name: 'Kinyarwanda', nativeName: 'Ikinyarwanda' }]
+
+function LanguagesBar({ languages, hidden, onAdded }: { languages: Lang[]; hidden: string[]; onAdded: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [f, setF] = useState({ code: '', name: '', nativeName: '' })
+  const [pending, start] = useTransition()
+  const have = new Set(languages.map((l) => l.code))
+  function submit(e: React.FormEvent) {
+    e.preventDefault()
+    start(async () => {
+      const r = await addLanguage({ ...f, dir: 'ltr' })
+      if (!r.ok) { toast.error(r.error); return }
+      toast.success(`${f.nativeName || f.name} added: every text below now has a ${f.code.toUpperCase()} box. It stays hidden on the site until you switch it on in Translations.`)
+      setF({ code: '', name: '', nativeName: '' }); setOpen(false); onAdded()
+    })
+  }
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2"><Languages className="size-4" />Languages</CardTitle>
+        <CardDescription>Every text below has one box per language. Add a language to write the biography in it too.</CardDescription>
+        <CardAction><Button variant="outline" size="sm" onClick={() => setOpen(true)}><Plus />Add a language</Button></CardAction>
+      </CardHeader>
+      <CardContent className="flex flex-wrap gap-2">
+        {languages.map((l) => (
+          <Badge key={l.code} variant={hidden.includes(l.code) ? 'outline' : 'secondary'} className="gap-1.5 py-1">
+            <span className="font-mono uppercase">{l.code}</span>{l.name}{l.isDefault ? ' · default' : ''}{hidden.includes(l.code) ? ' · hidden on the site' : ''}
+          </Badge>
+        ))}
+      </CardContent>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <form onSubmit={submit} className="grid gap-4">
+            <DialogHeader>
+              <DialogTitle>Add a language</DialogTitle>
+              <DialogDescription>It’s added to the whole site but stays hidden there, so you can write the biography (and translate the site’s texts in Translations) before visitors see it.</DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-wrap gap-2">
+              {PRESETS.filter((p) => !have.has(p.code)).map((p) => (
+                <Button key={p.code} type="button" variant="secondary" size="sm" onClick={() => setF(p)}>{p.nativeName}</Button>
+              ))}
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="grid gap-2"><Label htmlFor="bl-code">Code</Label><Input id="bl-code" placeholder="rn" required value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} /></div>
+              <div className="col-span-2 grid gap-2"><Label htmlFor="bl-name">Name in English</Label><Input id="bl-name" placeholder="Kirundi" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
+            </div>
+            <div className="grid gap-2"><Label htmlFor="bl-native">Name in the language</Label><Input id="bl-native" placeholder="Ikirundi" required value={f.nativeName} onChange={(e) => setF({ ...f, nativeName: e.target.value })} /></div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={pending}>{pending && <Loader2 className="animate-spin" />}Add</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </Card>
   )
 }

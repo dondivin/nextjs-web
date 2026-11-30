@@ -1662,3 +1662,10 @@ See `docs/HANDOFF.md` §4.
 - Checked (server HTML; the test browser was in use by the other session): /en/about title "AVIT BURUNDI — …", panel
   open, 11 sections (gallery hidden without photos), contact links mailto / t.me / tel ×3, menu + footer links, Person
   data; /fr/about section titles in French. Opening / closing from the menu and Back not re-tested in a browser.
+- Owner: "in the biography I don't see the field or the way to add [Kirundi]". The editor shows one box per site
+  language, and only en + fr exist (Kirundi lives in Translations → Add language, which wasn't obvious). Added a
+  **Languages** card at the top of Biography: the languages with "hidden on the site" marks + **Add a language**
+  (presets Ikirundi `rn`, Kiswahili `sw`, Ikinyarwanda `rw`; same `addLanguage` action as Translations: added hidden,
+  so the biography can be written in it first). After adding, every text gets the new box at once.
+- (Earlier in the session another Claude session, "oddsclub-3d", briefly rewrote `actions/biography.ts` and duplicated
+  `bioSchema` in `forms.ts`; by now both are back to this version — one schema, type-check clean.)

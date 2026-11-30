@@ -39,6 +39,7 @@ export default async function BiographyPage() {
     <BiographyView
       initial={initial}
       languages={languages}
+      hidden={langs.docs.filter((l) => !l.enabled).map((l) => l.code)}
       updatedAt={b.updatedAt || null}
       portrait={url(b.photo as Media)}
       photos={(b.photos || []).map((p) => url(p.image as Media)).map((u) => u || '')}
