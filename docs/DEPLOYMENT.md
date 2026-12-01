@@ -153,11 +153,23 @@ docker run -d --name oddsclub --restart unless-stopped -p 3000:3000 --env-file .
 | Port | `3000` (or the platform's `PORT`) |
 | Node version | 22.23.5+ (`engines` in `package.json`) |
 | Instances | **exactly 1**, auto-scaling **off** |
-| Health check | `/en` |
+| Health check | `/robots.txt` (static, answers instantly; `/en` needs the database and can time out on a cold start, so the platform restarts the app in a loop → "Bad Gateway") |
 | Environment | section 3 |
 
 Long open connections are fine on these platforms (the chat sends a small "ping" every 20 seconds, which keeps them
 open through proxies). Add your domain in the platform; it provides HTTPS.
+
+**Small plans (512 MB, e.g. Render free):** use this start command instead of `pnpm start`:
+
+```bash
+NODE_OPTIONS="--no-deprecation --max-old-space-size=256" node node_modules/next/dist/bin/next start
+```
+
+Measured (production build, ~100 page views): `pnpm start` = pnpm 98 MB + cross-env 38 MB + Next growing past 495 MB
+(≈ 630 MB → the platform kills it: "ELIFECYCLE Command failed" with no error, then "Instance restarted"). Started
+directly with the heap capped: **271 MB in total, flat**. Node only frees memory when it thinks memory is short; the cap
+tells it. `next start` reads the platform's `PORT` by itself. If the log ever shows "JavaScript heap out of memory",
+raise 256 to 320.
 
 ## 5. The database: start fresh or bring your data
 

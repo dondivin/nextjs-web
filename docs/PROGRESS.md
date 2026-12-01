@@ -1699,3 +1699,32 @@ See `docs/HANDOFF.md` §4.
   servers ran with the key today. Now fixtures only when due (10 min / 6 h economy; a restart or switch-on makes them due
   once), and a refused account (suspended, wrong key, plan access) pauses the sync for an hour (`pausedUntil`; Sync now
   still tries at once). Possibly related to the suspension — only the API-Football dashboard can tell.
+
+## 2026-12-01 — Render free tier crash: out of memory (cause found, fix = start command)
+
+- Owner's Render deploy log (commit 07b4b0b): build OK, "service is live" 08:01:11, then `ELIFECYCLE Command failed.`
+  at 08:01:31 with **no error** and "Instance restarted" → the process was killed from outside = over the 512 MB limit.
+  No API-Football activity in the log (not the cause).
+- Measured locally on a production build (`pnpm build` + `pnpm start`, local DB): pnpm 98 MB + cross-env 38 MB +
+  next-server 162 MB at start → 285 MB after the main pages → **495 MB after ~40 views and still climbing ≈ 630 MB total**.
+  Same load with Next started directly and `--max-old-space-size=256`: **163 → 250 → 271 MB total, flat after 100+ views**,
+  every page 200. Not a leak: Node doesn't collect until it thinks memory is short.
+- Fix (Render → Settings → Start Command): `NODE_OPTIONS="--no-deprecation --max-old-space-size=256" node node_modules/next/dist/bin/next start`
+  (written in docs/DEPLOYMENT.md, Option C). Raise to 320 if "JavaScript heap out of memory" ever appears.
+- Follow-up: with the new start command the instance still restarted ~35 s after "live" (Bad Gateway). Re-measured
+  under Render's conditions (seed on, API-Football sync on, 256 MB cap): peak 238 MB over 45 views, never died →
+  memory unlikely now. Suspect: Render's health check on `/en` (heavy page: Atlas connection + Payload start + seed on a
+  cold start, tiny free CPU) times out → Render restarts the instance in a loop; pnpm's "ELIFECYCLE Command failed" is
+  also what a deliberate stop prints. DEPLOYMENT.md now recommends `/robots.txt` (static) as health check path.
+  To confirm: Render → Events shows "health check failed" vs "out of memory".
+
+## 2026-12-01 — Back office: instant navigation with skeleton placeholders
+
+- Owner: moving to another back-office page waits until it has loaded on the server, so people think it's stuck. Fix
+  (Next.js `loading.tsx` convention): `app/(backoffice)/admin/(app)/loading.tsx` shows a placeholder at once while the page
+  loads; the sidebar / top bar stay. It picks the shape from the address (`src/backoffice/components/page-skeletons.tsx`):
+  dashboard → stat cards + chart; settings, biography, profile, account and detail pages (a partner, member, group) →
+  form cards; lists → search bar + table rows. Same file re-exported in `partners/`, `members/`, `groups/`, `settings/`
+  so moving within a section (list → one item, settings → site / chat) is instant too (a boundary only appears where the
+  changing part of the address starts). Screen readers hear "Loading…" (role=status).
+- Checked: type-check, production build. Not clicked through (the back office needs a login).
