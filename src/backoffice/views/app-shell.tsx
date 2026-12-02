@@ -9,7 +9,7 @@ import {
   ExternalLink, LogOut, Search, Moon, Sun, ChevronsUpDown, Monitor,
   KeyRound, CircleUserRound, Users2, BadgeCheck,
   UserSearch,
-  Sticker, Wallpaper, IdCard,
+  Sticker, Wallpaper, IdCard, HardDrive
 } from 'lucide-react'
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInset,
@@ -27,7 +27,7 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbP
 type ShellUser = { name: string; email: string; roles: string[] }
 type NavItem = { title: string; href: string; icon: React.ComponentType<{ className?: string }>; external?: boolean; badge?: number }
 
-const LABELS: Record<string, string> = { admin: 'Dashboard', partners: 'Partners', translations: 'Translations', moderation: 'Moderation', resets: 'Password resets', profile: 'Chat profile', matches: 'Matches', settings: 'Settings', site: 'Site', chat: 'Chat', team: 'Team accounts', account: 'My account', groups: 'Groups & channels', roles: 'Member roles', members: 'Members', lounge: 'Community lounge', stickers: 'Stickers', wallpapers: 'Wallpapers', biography: 'Biography' }
+const LABELS: Record<string, string> = { admin: 'Dashboard', partners: 'Partners', translations: 'Translations', moderation: 'Moderation', resets: 'Password resets', profile: 'Chat profile', matches: 'Matches', settings: 'Settings', site: 'Site', chat: 'Chat', team: 'Team accounts', account: 'My account', groups: 'Groups & channels', roles: 'Member roles', members: 'Members', lounge: 'Community lounge', stickers: 'Stickers', wallpapers: 'Wallpapers', biography: 'Biography', storage: 'Storage' }
 
 export function AppShell({ user, openReports, pendingResets = 0, partners, brand, children }: { user: ShellUser; openReports: number; pendingResets?: number; brand?: { logoUrl: string | null; siteName: string }; partners: { id: string; name: string }[]; children: React.ReactNode }) {
   const pathname = usePathname()
@@ -65,6 +65,7 @@ export function AppShell({ user, openReports, pendingResets = 0, partners, brand
         { title: 'Site settings', href: '/admin/settings/site', icon: Settings2 },
         { title: 'Team accounts', href: '/admin/team', icon: UserCog },
         // raw Payload editor: owners only, as a last resort
+        ...(user.roles.includes('owner') ? [{ title: 'Storage', href: '/admin/settings/storage', icon: HardDrive }] : []),
         ...(user.roles.includes('owner') ? [{ title: 'Raw data editor', href: '/cms', icon: Database, external: true }] : []),
       ],
     },

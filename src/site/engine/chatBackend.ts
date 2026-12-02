@@ -166,6 +166,11 @@ export function createChatBackend(cfg: EngineConfig, h) {
       case 'reports': h.reports(d.counts || {}); break
       case 'myReports': h.myReports(d.ids || []); break
       case 'matches': h.matches(d.matches || []); break
+      case 'peersDelta': {   // only the connections that changed
+        const m = new Map(st.peers.map((p) => [p.c, p]))
+        ;(d.del || []).forEach((c) => m.delete(c)); (d.set || []).forEach((p) => m.set(p.c, p))
+        st.peers = [...m.values()]; h.peers(peers(st.peers)); learnPeers(); renderPeople(); break
+      }
       case 'peers': st.peers = d.peers || []; h.peers(peers(d.peers)); learnPeers(); renderPeople(); break
       case 'receipt': applyReceipt(d.receipt); pushReceipts(); break
       case 'groups': refreshGroups(); if (rs.open && rs.id) loadMembers(); if (gi.open) loadGroupInfo(); break

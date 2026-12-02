@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { requireUser, payloadClient } from '@/backoffice/lib/server'
 import { MembersView, type MemberRow } from '@/backoffice/views/members'
-import { hub } from '@/chat/hub'
+import { onlineUids } from '@/chat/hub'
 
 export const metadata: Metadata = { title: 'Members' }
 export const dynamic = 'force-dynamic'
@@ -19,7 +19,7 @@ export default async function MembersPage() {
   ])
   const count = new Map<string, number>()
   for (const m of msgs.docs) { const a = idOf(m.author); if (a) count.set(a, (count.get(a) || 0) + 1) }
-  const online = new Set([...hub.clients.values()].map((c) => c.viewer.uid).filter(Boolean) as string[])
+  const online = onlineUids()
   const rows: MemberRow[] = members.docs.map((m) => ({
     id: String(m.id), name: m.displayName, email: m.email,
     avatarUrl: m.avatar && typeof m.avatar === 'object' ? m.avatar.url || null : null, gradient: m.avatarGradient || null,

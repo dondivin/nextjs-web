@@ -1,3 +1,4 @@
+import { onCluster, publish } from './cluster'
 import type { Payload, PayloadRequest, Where } from 'payload'
 import type { EngineMatch } from '../site/engine/types'
 import { gradientColor } from './gradient'
@@ -79,10 +80,12 @@ export function toWire(doc: any, images?: Map<string, ChatImage | ChatVoiceInfo>
 const g = globalThis as unknown as { __ocChatCache?: Map<string, { at: number; v: unknown }> }
 const cache = g.__ocChatCache || (g.__ocChatCache = new Map())
 /** Forget cached values (after the back office saves settings). No key = everything. */
+const clearLocal = (key?: string | null) => { if (key) cache.delete(key); else cache.clear() }
 export function clearChatCache(key?: string) {
-  if (key) cache.delete(key)
-  else cache.clear()
+  clearLocal(key)
+  publish('cache', key ?? null)   // the other processes too
 }
+onCluster<string | null>('cache', clearLocal)
 
 export async function cached<T>(key: string, ms: number, fn: () => Promise<T>): Promise<T> {
   const hit = cache.get(key)

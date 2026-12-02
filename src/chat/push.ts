@@ -22,7 +22,7 @@ import { hasRole } from '../access'
 import { siteUrl } from '../lib/brand'
 import { isObjectId } from './data'
 import { groupIdOf, memberUids } from './groups'
-import { hub } from './hub'
+import { peersList } from './hub'
 import { pmMembers } from './pm'
 
 export type PushKind = 'member' | 'staff'
@@ -70,8 +70,7 @@ const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (
 
 /** someone has this conversation open and on screen right now (any tab): no notification for them */
 function watching(uid: string, room: string) {
-  for (const c of hub.clients.values()) if (c.viewer.uid === uid && c.presence.room === room) return true
-  return false
+  return peersList().some((p) => p.by === uid && p.presence.room === room)
 }
 
 /** the conversation's address in the chat, for the notification's tap */

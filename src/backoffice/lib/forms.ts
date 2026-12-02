@@ -164,3 +164,26 @@ export const bioSchema = z.object({
 export type BioForm = z.infer<typeof bioSchema>
 export type BioSectionForm = z.infer<typeof bioSectionSchema>
 export type BioItemForm = z.infer<typeof bioItemSchema>
+
+/* ---------- storage services (Settings → Storage) ---------- */
+export const STORAGE_PROVIDERS = [
+  { value: 'r2', label: 'Cloudflare R2', endpoint: 'https://<account id>.r2.cloudflarestorage.com', region: 'auto', hint: 'R2 → Manage API tokens → Object Read & Write on this bucket. No download fees.' },
+  { value: 'b2', label: 'Backblaze B2', endpoint: 'https://s3.<region>.backblazeb2.com', region: 'e.g. eu-central-003 (in the bucket’s endpoint)', hint: 'Bucket → Endpoint shows the address. Keys: Application Keys → Add a key with Read and Write on this bucket.' },
+  { value: 'wasabi', label: 'Wasabi', endpoint: 'https://s3.<region>.wasabisys.com', region: 'e.g. eu-central-1', hint: 'Access Keys → Create new access key.' },
+  { value: 'aws', label: 'Amazon S3', endpoint: 'https://s3.<region>.amazonaws.com', region: 'e.g. eu-west-1', hint: 'An IAM user limited to this bucket.' },
+  { value: 'spaces', label: 'DigitalOcean Spaces', endpoint: 'https://<region>.digitaloceanspaces.com', region: 'e.g. fra1', hint: 'API → Spaces Keys.' },
+  { value: 'other', label: 'Other (S3-compatible)', endpoint: 'https://…', region: 'as the service says, often auto', hint: 'MinIO, Scaleway, OVH, IDrive e2… anything that speaks S3.' },
+] as const
+export const storageLocationSchema = z.object({
+  lid: z.string().max(20).nullable(),   // null = new
+  name: z.string().trim().min(1, 'Required').max(60),
+  provider: z.enum(['b2', 'r2', 'wasabi', 'aws', 'spaces', 'other']),
+  endpoint: z.string().trim().url('A full address, starting with https://').refine((v) => /^https?:\/\//.test(v) && !v.includes('<'), 'Fill in the address (replace the <…> part)').max(300),
+  region: z.string().trim().max(60),
+  bucket: z.string().trim().min(3, 'Required').max(63).regex(/^[a-zA-Z0-9.\-_]+$/, 'Letters, numbers, dots and dashes only'),
+  accessKeyId: z.string().trim().min(1, 'Required').max(200),
+  secret: z.string().max(300),   // empty when editing = keep the saved one
+  publicUrl: z.union([z.literal(''), z.string().trim().url('A full address, starting with https://').max(300)]),
+  pathStyle: z.boolean(),
+})
+export type StorageLocationForm = z.infer<typeof storageLocationSchema>

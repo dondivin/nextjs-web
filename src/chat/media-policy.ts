@@ -1,6 +1,9 @@
 import type { Payload, Where } from 'payload'
-import { cached, clearChatCache, isObjectId, type WireMsg } from './data'
+import { cached, clearChatCache, isObjectId } from './data'
+import { mediaLock } from './media-lock'
 import type { Viewer } from './hub'
+
+export { lockWire, mediaLock, roomMedia } from './media-lock'
 
 /*
  * Who may see the pictures / voice messages of a room, and whether they may be saved.
@@ -31,44 +34,11 @@ export function mediaPolicy(payload: Payload): Promise<MediaPolicy> {
 }
 export const forgetMediaPolicy = () => clearChatCache('media')
 
-/** The rule for a stored room ('lounge', a match id, 'g:<id>'); null for private rooms (dm / pm: always their own people). */
-export function roomMedia(policy: MediaPolicy, room: string): RoomMedia | null {
-  if (room.startsWith('dm:') || room.startsWith('pm:')) return null
-  if (room.startsWith('g:')) return policy.groups[room.slice(2)] || { view: 'everyone', save: true }
-  return policy.lounge
-}
-
-/** Why this viewer can't see a room's media, or null when they can. inGroup = they joined that group. */
-export function mediaLock(viewer: Viewer, room: string, rm: RoomMedia | null, inGroup: boolean): null | 'signin' | 'group' | 'team' | 'none' {
-  if (!rm || viewer.kind === 'staff') return null
-  if (rm.view === 'none') return 'none'
-  if (rm.view === 'team') return 'team'
-  if (rm.view === 'members') {
-    if (room.startsWith('g:')) return inGroup ? null : 'group'
-    return viewer.kind === 'member' ? null : 'signin'
-  }
-  return null
-}
-
 /** The groups this member has joined (for the 'members' rule of groups). */
 export async function joinedGroups(payload: Payload, uid: string | null): Promise<Set<string>> {
   if (!uid) return new Set()
   const res = await payload.find({ collection: 'chat-room-members', where: { and: [{ member: { equals: uid } }, { status: { equals: 'member' } }] }, pagination: false, depth: 0, overrideAccess: true, select: { room: true } })
   return new Set(res.docs.map((d) => String(typeof d.room === 'object' && d.room ? (d.room as { id: string }).id : d.room)))
-}
-
-/** A message as this viewer may receive it: media replaced by a lock when they may not see it; nosave when saving is off. */
-export function lockWire(w: WireMsg, viewer: Viewer, policy: MediaPolicy, groups: Set<string>): WireMsg {
-  const rm = roomMedia(policy, w.room)
-  if (!rm) return w
-  let out = w
-  if (w.image || w.voice) {
-    const lock = mediaLock(viewer, w.room, rm, w.room.startsWith('g:') && groups.has(w.room.slice(2)))
-    if (lock) out = { ...w, image: undefined, voice: undefined, locked: { kind: w.image ? 'photo' : 'voice', why: lock } }
-  }
-  if (!rm.save && viewer.kind !== 'staff' && (out.image || out.voice)) out = { ...out, nosave: true }
-  if (out.reply?.thumb && mediaLock(viewer, w.room, rm, w.room.startsWith('g:') && groups.has(w.room.slice(2)))) out = { ...out, reply: { ...out.reply, thumb: undefined } }
-  return out
 }
 
 /** File access (chat-images / chat-voice): the rooms whose files this user may download. */

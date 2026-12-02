@@ -36,12 +36,12 @@ The approved design is a working single-file prototype:
 | Framework | Next.js 16 (App Router) + TypeScript, inside a Payload CMS 3 app (created with `create-payload-app`, blank template) |
 | Back office | **Custom back office at `/admin`** (owner chose “fully custom”): Next.js route group `src/app/(backoffice)`, shadcn/ui (new-york, Tailwind v4, Radix) + TanStack Table v9 (via `@tanstack/react-table/legacy` v8-style API) + react-hook-form/zod + react-colorful + Recharts + cmdk + papaparse + sonner + next-themes + lucide-react. Data via server actions using the Payload Local API. Payload’s own admin moved to `/cms` as a raw data editor. |
 | Database | **MongoDB** (`@payloadcms/db-mongodb`) — chosen by the owner |
-| Images / uploads | **Cloudflare R2** through `@payloadcms/storage-s3` (R2 is S3-compatible) — owner switched from Backblaze B2 to Cloudflare (2026-11-24). `R2_*` env vars; `R2_PUBLIC_URL` (bucket custom domain) serves files from Cloudflare's CDN. Without R2 vars: local `./media` |
-| Hosting | **One VPS, one Node process** (owner, 2026-11-24). The live chat keeps its state in memory, so **no Redis** is needed. Run a single instance (no PM2 cluster mode / no multiple replicas); if that ever changes, add Redis pub/sub to `src/chat/hub.ts` first. Behind nginx, turn off proxy buffering for `/chat-api/stream` (SSE). Dockerfile + docker-compose provided |
+| Images / uploads | **Chosen in the back office → Settings → Storage** (owner, 2026-12-02): this server's disk (`STORAGE_DIR`), the Cloudflare R2 bucket from `R2_*` in `.env` (as before, the default), or S3-compatible services added there (R2, Backblaze B2, Wasabi…). Each file records its place; a move tool copies files across. `src/storage/`, `docs/STORAGE.md` |
+| Hosting | **One VPS; one Node process by default, several with Redis** (owner, 2026-12-02: `REDIS_URL`, docs/SCALING.md). Original decision without Redis (owner, 2026-11-24), still valid when `REDIS_URL` is empty: The live chat keeps its state in memory, so **no Redis** is needed. Run a single instance (no PM2 cluster mode / no multiple replicas). Behind nginx, turn off proxy buffering for `/chat-api/stream` (SSE). Dockerfile + docker-compose provided |
 | Package manager | **pnpm** (never run npm in this repo) |
 | Animation libs | three, gsap (+ScrollTrigger, Draggable), lenis, motion, dayjs, @floating-ui/dom — npm packages, same behaviour as the prototype |
 | i18n | Our own `languages` + `translations` collections (NOT Payload's static `localization`), so languages can be added at runtime |
-| Realtime chat | Server-Sent Events (SSE) from Next route handlers (`/chat-api/*`) + an in-process hub on `globalThis` (`src/chat/hub.ts`). One server → no Redis (see Hosting). (socket.io packages were installed early but are not used — can be removed.) |
+| Realtime chat | Server-Sent Events (SSE) from Next route handlers (`/chat-api/*`) + an in-process hub on `globalThis` (`src/chat/hub.ts`). One process → no Redis; several → `src/chat/cluster.ts` (see Hosting). (socket.io packages were installed early but are not used — can be removed.) |
 
 ## 3. Environment notes (important for Claude sessions)
 - Project path on the owner's Mac: `~/Documents/divin/new/prod/oddsclub`.
@@ -83,6 +83,8 @@ Run from the project folder. Use **pnpm** (never npm).
 | `pnpm seed --force-strings` | Same, but **overwrites** existing texts with the built-in English/French | Only to reset texts on purpose (it erases translators' edits) |
 | `pnpm admin:reset-password` | Shows which account is the main admin | Server, recovery |
 | `pnpm admin:reset-password <main-admin-email>` | New password for the **main admin** (the first account created), typed hidden; `--generate` prints a random one instead. Unlocks it and keeps it an owner. Refuses every other account (they use "Forgot your password?" + owner approval) | Server, when the main admin is locked out |
+
+Load test: `pnpm load-test` / `pnpm load-test:clean` (`docs/LOAD-TEST.md`, test database only).
 
 Deploying: `docs/DEPLOYMENT.md` (one long-running server — not serverless; env vars, VPS / Docker / platform, checks, updates, backups).
 

@@ -1,9 +1,9 @@
 import type { CollectionAfterChangeHook, CollectionAfterDeleteHook } from 'payload'
-import { broadcast, dropUid, hub, toStaff, toUid, type Client } from './hub'
+import { broadcast, broadcastMsg, dropUid, nobodyListening, toStaff, toUid } from './hub'
 import { pmMembers, relView } from './pm'
 import { groupIdOf, memberUids, roomVisibility } from './groups'
-import { lockWire, mediaPolicy, type MediaPolicy } from './media-policy'
-import { activeMatches, clearChatCache, imagesFor, type WireMsg, mutedMap, myReports, profilesFor, reportCounts, toWire } from './data'
+import { mediaPolicy } from './media-policy'
+import { activeMatches, clearChatCache, imagesFor, mutedMap, myReports, profilesFor, reportCounts, toWire } from './data'
 
 /*
  * Payload hooks → live chat. Whatever changes a message, member, report or match (the chat API, the custom back office,
@@ -11,7 +11,6 @@ import { activeMatches, clearChatCache, imagesFor, type WireMsg, mutedMap, myRep
  * Hooks never throw: a failed broadcast must not fail the database write.
  */
 
-const nobodyListening = () => hub.clients.size === 0
 const relKey = (x: unknown) => (x && typeof x === 'object' && 'id' in x ? String((x as { id: unknown }).id) : x ? String(x) : '')
 
 /** Staff changed their chat name or avatar in the back office → update open chats. */
@@ -26,17 +25,6 @@ export const onStaffChange: CollectionAfterChangeHook = async ({ doc, previousDo
   return doc
 }
 
-/** Broadcast a message so that each client receives the version it may see (lockWire), grouped to send each variant once. */
-function sendEach(base: Record<string, unknown>, m: WireMsg, policy: MediaPolicy, to: (c: Client) => boolean, groupsOf: (c: Client) => Set<string>) {
-  const variants = new Map<string, WireMsg>()
-  for (const c of hub.clients.values()) {
-    if (!to(c)) continue
-    const w = lockWire(m, c.viewer, policy, groupsOf(c)), key = JSON.stringify([w.locked, w.nosave, !!w.image, !!w.voice])
-    if (!variants.has(key)) variants.set(key, w)
-    try { c.send({ ...base, type: 'msg', m: variants.get(key) }) } catch { /* closed */ }
-  }
-}
-
 export const onMessageChange: CollectionAfterChangeHook = async ({ doc, req, operation }) => {
   if (nobodyListening()) return doc
   try {
@@ -47,24 +35,24 @@ export const onMessageChange: CollectionAfterChangeHook = async ({ doc, req, ope
       if (!room) return doc
       const profiles = operation === 'create' ? await profilesFor(req.payload, [m.by, m.reply?.by], req) : undefined
       // open rooms are readable by everyone; the others only by their members and the team
-      const members = new Set(await memberUids(req.payload, gid, req)), { vis, preview } = roomVisibility(room)
+      const members = [...(await memberUids(req.payload, gid, req))], { vis, preview } = roomVisibility(room)
       // non-members get it live only where they may read it: "read before joining" on, and the room visible to them
-      const guestReads = (c: { viewer: { uid?: string | null } }) => preview && (vis === 'public' || (vis === 'members' && !!c.viewer.uid))
+      const to = { staff: true, uids: members, all: preview && vis === 'public', signedIn: preview && vis === 'members' }
       const policy = await mediaPolicy(req.payload)
       // every client gets the message as they may see it (media locked / no saving per the room's rule)
-      sendEach({ type: 'msg', profiles }, m, policy, (c) => toStaff(c) || (!!c.viewer.uid && members.has(c.viewer.uid)) || guestReads(c), (c) => (!!c.viewer.uid && members.has(c.viewer.uid) ? new Set([gid]) : new Set()))
+      broadcastMsg({ base: { profiles }, m, policy, to, group: { id: gid, members } })
       return doc
     }
     const pair = pmMembers(m.room)
     if (m.room.startsWith('pm:')) {
-      if (pair) broadcast({ type: 'msg', m, profiles: operation === 'create' ? await profilesFor(req.payload, [m.by, m.reply?.by], req) : undefined }, (c) => !!c.viewer.uid && pair.includes(c.viewer.uid))
+      if (pair) broadcast({ type: 'msg', m, profiles: operation === 'create' ? await profilesFor(req.payload, [m.by, m.reply?.by], req) : undefined }, { uids: [...pair] })
       return doc
     }
     const dmMember = m.room.startsWith('dm:') ? m.room.slice(3) : null
     const profiles = operation === 'create' ? await profilesFor(req.payload, [m.by, m.reply?.by], req) : undefined
     // direct chats only go to that member and to staff; room messages go to everyone (media per the lounge's rule)
-    if (dmMember) broadcast({ type: 'msg', m, profiles }, (c) => toStaff(c) || c.viewer.uid === dmMember)
-    else sendEach({ type: 'msg', profiles }, m, await mediaPolicy(req.payload), () => true, () => new Set())
+    if (dmMember) broadcast({ type: 'msg', m, profiles }, { staff: true, uids: [dmMember] })
+    else broadcastMsg({ base: { profiles }, m, policy: await mediaPolicy(req.payload) })
     if (dmMember && operation === 'create') {
       const member = await req.payload.findByID({ collection: 'members', id: dmMember, depth: 0, overrideAccess: true, disableErrors: true, req })
       broadcast(
@@ -181,8 +169,7 @@ export const onMemberDelete: CollectionAfterDeleteHook = async ({ doc }) => {
 
 /** A member role changed → forget cached rights; every open chat refreshes (rights, badges). */
 export const onRolesChange: CollectionAfterChangeHook & CollectionAfterDeleteHook = async ({ doc }) => {
-  const g = globalThis as unknown as { __ocChatCache?: Map<string, unknown> }
-  g.__ocChatCache?.delete('roles')
+  clearChatCache('roles')
   if (!nobodyListening()) broadcast({ type: 'rolesChanged' })
   return doc
 }

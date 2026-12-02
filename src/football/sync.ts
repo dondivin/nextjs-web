@@ -1,12 +1,13 @@
 import type { Payload } from 'payload'
 import { boardStatus, economyPlan, footballAccount, FootballBusy, footballGet, footballKey, oneXTwo, QUOTA, type ApiFixture, type ApiLiveOdds, type ApiOdds } from './api'
 import { broadcastMatches } from '../chat/hooks'
+import { clusterOn, holdLock, onCluster, publish, sharedGet, sharedSet } from '../chat/cluster'
 
 /*
  * API-Football → the `matches` collection (source: 'api'). The board, the 3D phone and the match chat rooms read that
  * collection as before, so they need nothing new; live changes reach open pages through the usual matches broadcast.
  *
- * Runs in the server process (one VPS, one process), every 15 s, doing only what is due:
+ * Runs in the server process (with several: only in the one holding the lock), every 15 s, doing only what is due:
  *                                              paid plan        Free plan (100 calls a day: "economy")
  *   fixtures: one call per day of the window    every 10 min     every 6 h     (/fixtures?date=…, kept: followed leagues)
  *   live scores: one call, followed leagues     every 30 s       every 5 min   (only while a match is on / about to start)
@@ -269,10 +270,17 @@ async function pass(payload: Payload, force = false) {
   }
 }
 
+let lastForced = 0
 async function guarded(payload: Payload, force = false) {
-  if (S.running) return
+  // several processes: one leads (kept while it renews, also during a long pass); another takes over 60 s after it stops
+  if (!(await holdLock('football', 60_000))) return false
+  if (S.running) return true
   S.running = true
+  const at = Date.now()
   try { await pass(payload, force) } catch (e) { payload.logger.error({ err: e, msg: '[football] sync pass failed' }) } finally { S.running = false }
+  if (force) lastForced = at
+  if (clusterOn()) await sharedSet('football', JSON.stringify({ forced: lastForced, status: localStatus() }), 120_000)
+  return true
 }
 
 /** Start once per server process (payload onInit). Doesn't keep scripts (seed…) alive. */
@@ -280,20 +288,39 @@ async function guarded(payload: Payload, force = false) {
 const G = globalThis as unknown as { __ocFootballPass?: typeof guarded }
 G.__ocFootballPass = guarded
 export function startFootballSync(payload: Payload) {
+  onCluster('footballNow', () => { void forceHere(payload) })   // Sync now, pressed in another process
   if (S.timer || process.env.OC_FOOTBALL_SYNC === 'false') return
   S.timer = setInterval(() => { void G.__ocFootballPass?.(payload) }, TICK)
   S.timer.unref?.()
   setTimeout(() => { void G.__ocFootballPass?.(payload) }, 5_000).unref?.()
 }
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+async function forceHere(payload: Payload) {
+  for (let i = 0; S.running && i < 100; i++) await sleep(200)
+  return guarded(payload, true)
+}
 /** Back office "Sync now": everything due at once. */
 export async function syncFootballNow(payload: Payload) {
-  for (let i = 0; S.running && i < 100; i++) await new Promise((r) => setTimeout(r, 200))
-  await guarded(payload, true)
+  const asked = Date.now()
+  if (!(await forceHere(payload))) {
+    publish('footballNow', null)   // another process leads: it does it, we wait for its result
+    for (let i = 0; i < 50; i++) {
+      await sleep(500)
+      const s = await sharedGet('football')
+      if (s && (JSON.parse(s) as { forced: number }).forced >= asked) break
+    }
+  }
   return footballStatus()
 }
 
-export function footballStatus(): FootballStatus {
+/** The leading process's status (its own memory when there is only one process). */
+export async function footballStatus(): Promise<FootballStatus> {
+  const s = await sharedGet('football')
+  return s ? (JSON.parse(s) as { status: FootballStatus }).status : localStatus()
+}
+
+function localStatus(): FootballStatus {
   const tracked = [...S.track.values()].filter((t) => !t.hidden)
   return {
     hasKey: !!footballKey(), running: !!S.timer, lastRun: S.lastRun, lastOk: S.lastOk, lastError: S.lastError, lastErrorAt: S.lastErrorAt,

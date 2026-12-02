@@ -44,6 +44,18 @@ const run = async () => {
       if (!DRY) await db['chat-keys'].updateOne({ _id: k._id }, { $set: { wrapped: c.wrapKey(key, k.room, current!), kv: current!.id } })
       n++
     }
+    // storage service keys (back office → Settings → Storage) are locked with the master key too
+    const st = await payload.findGlobal({ slug: 'storage-settings', depth: 0, overrideAccess: true })
+    const locs = (st.locations || []) as { lid: string; secret?: string | null }[]
+    let sn = 0
+    for (const l of locs) {
+      if (!l.secret || l.secret.startsWith(current!.id + ':')) continue
+      const plain = c.openWithMaster(l.secret, 'storage:' + l.lid)
+      if (!plain) { bad++; continue }
+      l.secret = c.sealWithMaster(plain, 'storage:' + l.lid); sn++
+    }
+    if (sn && !DRY) await payload.updateGlobal({ slug: 'storage-settings', data: { locations: locs } as never, overrideAccess: true })
+    if (sn) console.log(`${DRY ? '[dry run] would re-lock' : 'Re-locked'} ${sn} storage service keys.`)
     c.forgetKeys()
     console.log(`${DRY ? '[dry run] would re-lock' : 'Re-locked'} ${n} conversation keys with the new master key${bad ? `; ${bad} could not be opened with either key` : ''}.`)
     return

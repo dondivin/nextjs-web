@@ -10,7 +10,7 @@ import { groupIdOf, groupRoom, memberUids, participantUids, roomAccess, roomsFor
 import { AvatarError, dropMedia, prepareChatImage, prepareSticker, storeAvatar } from './avatar'
 import { shredRoom } from './crypto'
 import { pushForMessage, pushPublicKey } from './push'
-import { broadcast, hub, peersList, setPresence, type Viewer } from './hub'
+import { albumOf, broadcast, lastPostAt, noteAlbumPhoto, notePost, peersList, setPresence, type Viewer } from './hub'
 import {
   agentInfo, cached, chatConfig, imagesFor, isObjectId, mutedMap, ON_BOARD, onBoard, permsOf, STAFF_PERMS, type Perms, myReports, profilesFor, reportCounts, threadsFor, toWire, type ChatConfig,
 } from './data'
@@ -242,9 +242,9 @@ async function prepareSend(ctx: Ctx, b: Body, text: string, opts: { batch?: stri
   if (ctx.viewer.kind === 'member' && cfg.slowMs && !room.startsWith('dm:') && !room.startsWith('pm:')) {   // shared rooms only
     // several photos picked together (an album, like WhatsApp) count as one post: the 2nd…10th photo of the same batch, in
     // the same room, within 3 minutes of the first, skip the wait
-    const bt = opts.batch ? hub.batches?.get(uid) : undefined
+    const bt = opts.batch ? await albumOf(uid) : undefined
     const inBatch = !!bt && bt.id === opts.batch && bt.room === room && bt.n < ALBUM_MAX && Date.now() - bt.at < 180_000
-    const wait = (hub.lastPost.get(uid) || 0) + cfg.slowMs - Date.now()
+    const wait = (await lastPostAt(uid)) + cfg.slowMs - Date.now()
     if (wait > 0 && !inBatch && !opts.skipSlow) throw new ChatError(ctx.t('rule.slow', { s: Math.ceil(wait / 1000) }), 429)
   }
 
@@ -265,7 +265,7 @@ async function prepareSend(ctx: Ctx, b: Body, text: string, opts: { batch?: stri
 }
 
 async function createMessage(ctx: Ctx, b: Body, p: Awaited<ReturnType<typeof prepareSend>>, text: string, image?: string, voice?: string, extra: { forwarded?: boolean } = {}) {
-  hub.lastPost.set(p.uid, Date.now())
+  await notePost(p.uid)
   const doc = await ctx.payload.create({
     collection: 'chat-messages',
     overrideAccess: true,
@@ -329,11 +329,7 @@ export async function sendImage(ctx: Ctx, form: FormData) {
     data: { room: p.room, thumb },
     file: { data, mimetype: 'image/webp', name: `chat-${randomBytes(12).toString('hex')}.webp`, size: data.length },
   })
-  if (batch && ctx.viewer.uid) {
-    const map = (hub.batches ||= new Map()), cur = map.get(ctx.viewer.uid)
-    if (cur && cur.id === batch && cur.room === p.room) cur.n++
-    else map.set(ctx.viewer.uid, { id: batch, room: p.room, n: 1, at: Date.now() })
-  }
+  if (batch && ctx.viewer.uid) await noteAlbumPhoto(ctx.viewer.uid, batch, p.room)
   return createMessage(ctx, b, p, text, String(img.id))
 }
 
@@ -991,10 +987,10 @@ export async function receipt(ctx: Ctx, b: Body) {
       : await ctx.payload.create({ collection: 'chat-receipts', data: { key, room: t.room, reader: t.reader, delivered, read }, overrideAccess: true })
     const ev = { type: 'receipt' as const, receipt: asReceipt(doc as never) }
     // tell the other side (the two members of a private chat; the member + the team for a direct chat; a group's members + the team)
-    if (t.group) { const ms = new Set(await participantUids(ctx.payload, t.group)); broadcast(ev as never, (c) => c.viewer.kind === 'staff' || (!!c.viewer.uid && ms.has(c.viewer.uid))) }
-    else if (t.room.startsWith('pm:')) broadcast(ev as never, (c) => c.viewer.uid === t.other[0])
-    else if (t.reader === 'team') broadcast(ev as never, (c) => c.viewer.uid === t.other[0])
-    else broadcast(ev as never, (c) => c.viewer.kind === 'staff')
+    if (t.group) broadcast(ev as never, { staff: true, uids: [...(await participantUids(ctx.payload, t.group))] })
+    else if (t.room.startsWith('pm:')) broadcast(ev as never, { uids: [t.other[0]] })
+    else if (t.reader === 'team') broadcast(ev as never, { uids: [t.other[0]] })
+    else broadcast(ev as never, { staff: true })
   }
   return {}
 }

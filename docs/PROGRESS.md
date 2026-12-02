@@ -1728,3 +1728,57 @@ See `docs/HANDOFF.md` §4.
   so moving within a section (list → one item, settings → site / chat) is instant too (a boundary only appears where the
   changing part of the address starts). Screen readers hear "Loading…" (role=status).
 - Checked: type-check, production build. Not clicked through (the back office needs a login).
+
+## 2026-12-02 — Several server processes with Redis (optional)
+
+- Owner is buying a VPS (4 vCPU, 8 GB) and asked for Redis + several Node processes. Off unless `REDIS_URL` is set. Guide: `docs/SCALING.md`.
+- New `src/chat/cluster.ts` (pub/sub, shared values, locks) and `src/chat/media-lock.ts` (pure rules moved out of media-policy).
+  hub: audiences are data instead of functions; presence merged across processes. Also shared: slow mode, albums, caches,
+  conversation-key forgetting (key cache now on globalThis), online marks, push "is watching". Lock: football sync, clean-up, seed.
+- Presence sent the whole online list to every tab on every change (grows with users²): now `peersDelta`, changes only.
+- Checked: type-check, production build, 12 two-process tests (audiences, media locks, takeover, outage…), two `next start`
+  instances on a throwaway database. With a STAND-IN for ioredis, not the real package or a real Redis; no browser
+  click-through, no load test. ESLint can't run (`@eslint/eslintrc` missing).
+- Owner: `pnpm add ioredis`, then the check in docs/SCALING.md.
+- Later the same day: owner installed ioredis 6.1.0. Two-process checks repeated with the real package and real Redis 7.4
+  (password, process joining, Redis frozen / stopped / restarted). Found: a frozen Redis delayed sending by seconds → 1 s
+  timeout, then shared values are skipped for 5 s.
+- Load test added: `src/scripts/load-test.mjs` (`pnpm load-test`), `load-test-clean.ts` (`pnpm load-test:clean`), guide
+  docs/LOAD-TEST.md. Tried on the owner's Mac (production build, one process, no Redis, throwaway database with default
+  content): 600 people, 10% posting every ~15 s, all limits respected (messages p95 37 ms, 16.8 Mbit/s); NOT a figure for the VPS.
+  One earlier 50-person run lost 8 streams while an Xcode test was running; not reproduced, cause not established.
+  Server killed mid-test is detected; clean-up removes only tagged data (tested).
+
+## 2026-12-02 — Storage setting in the back office (this server / Cloudflare R2 / other S3 services)
+
+- Owner: choose in the back office whether uploads are kept on the VPS (100 GB disk) or on a storage service; the owner uses
+  Cloudflare R2 (R2 is the default choice in the form). New `src/storage/` replaces `@payloadcms/storage-s3` in payload.config
+  (that package is no longer imported: can be removed). Global `storage-settings`, page Settings → Storage (owners), guide docs/STORAGE.md.
+- Owner installed `@aws-sdk/client-s3@3.1176.0` and `@payloadcms/plugin-cloud-storage@3.94.1`.
+- Checked (production build, throwaway databases, Adobe S3Mock as the S3 service): 25 engine checks (disk + S3, ranges, ETag,
+  replace, delete, move, public address, older files, keys encrypted), browser click-through (wrong bucket refused, add, switch,
+  real wallpaper upload into the bucket, move, edit keeps the key, remove rules), stress (12 MB file, 20 uploads + 60 downloads
+  at once, service frozen). Real Cloudflare R2 from .env: an existing production file read through the new code, and a test
+  file written / read / deleted.
+- Found and fixed while testing: a frozen service hung pages and uploads forever (now ~20 s then an error); a failed upload
+  left a record without its file (now removed).
+- Not done: a real Backblaze or other provider; replacing a file during an outage leaves the record pointing to the new
+  (missing) name. Throwaway databases oc_storage_test_tmp / _tmp2 still exist locally (deleting was refused).
+
+## 2026-12-02 — VPS security plan
+
+- docs/VPS-SECURITY.md: order of work before going online (provider panel, SSH key, script, Cloudflare, Atlas/R2, app,
+  backups). deploy/vps/harden.sh: Ubuntu 24.04 first setup (updates, users deploy/oddsclub, SSH key-only/no root,
+  ufw with 80/443 from Cloudflare only, fail2ban, auto security updates, sysctl, swap, journald cap).
+- Only syntax-checked so far: it runs for real on the VPS.
+
+## 2026-12-02 — VPS setup A to Z
+
+- docs/VPS-SETUP.md: the whole path from first SSH login to the site online (steps A–L, daily commands, troubleshooting).
+- deploy/vps/setup-server.sh (Node 22 from NodeSource, pnpm 10.33.0, git, Nginx, folders /srv/oddsclub/{releases,shared},
+  read-only GitHub deploy key, systemd service, Nginx with Cloudflare real IP + origin certificate),
+  deploy/vps/deploy.sh (= `oddsclub-deploy`: build in a new release folder, switch, health check on /robots.txt,
+  automatic rollback, keeps 3; `--rollback`), oddsclub.service (sandboxed, 127.0.0.1:3000, heap 2 GB),
+  nginx-oddsclub.conf (drops unknown hosts / bare IP, SSE location for /chat-api/stream, hidden files 404).
+- The GitHub repository is public (no secrets found in history); suggested making it private.
+- Scripts syntax-checked only; first real run on the VPS.

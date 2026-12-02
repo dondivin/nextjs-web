@@ -1,3 +1,4 @@
+import { onCluster, publish } from './cluster'
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
 import type { Payload } from 'payload'
 
@@ -52,8 +53,25 @@ function open(key: Buffer, packed: string, aad: string) {
   return Buffer.concat([d.update(unb64(ct)), d.final()])
 }
 
+/* ---------- other secrets (e.g. storage service keys): locked with the master key, like conversation keys ---------- */
+/** Lock a short secret (stored form "<masterId>:<packed>"). Refuses without a master key: secrets are never stored in clear. */
+export function sealWithMaster(plain: string, aad: string) {
+  const m = masterKeys().current
+  if (!m) throw new Error('CHAT_MASTER_KEY is not set on the server: secret keys can’t be stored safely.')
+  return m.id + ':' + seal(m.key, Buffer.from(plain, 'utf8'), aad)
+}
+/** Unlock it with the current or the previous master key; null when neither fits. */
+export function openWithMaster(stored: string, aad: string): string | null {
+  const { current, old } = masterKeys()
+  const i = stored.indexOf(':'), id = stored.slice(0, i), packed = stored.slice(i + 1)
+  const m = current && current.id === id ? current : old && old.id === id ? old : null
+  if (!m) return null
+  try { return open(m.key, packed, aad).toString('utf8') } catch { return null }
+}
+
 /* ---------- conversation keys ---------- */
-const cache = new Map<string, Buffer>()          // room → plain conversation key (server memory only)
+const gk = globalThis as unknown as { __ocChatKeys?: Map<string, Buffer> }
+const cache = gk.__ocChatKeys || (gk.__ocChatKeys = new Map<string, Buffer>())          // room → plain conversation key (server memory only)
 const pending = new Map<string, Promise<Buffer | null>>()
 const wrapAad = (room: string) => 'chatkey:' + room
 
@@ -97,12 +115,15 @@ export async function roomKey(payload: Payload, room: string, create: boolean): 
   try { return await p } finally { pending.delete(k) }
 }
 /** Forget cached keys (after a master-key rotation or a shred). */
-export function forgetKeys(room?: string) { if (room) cache.delete(room); else cache.clear() }
+const forgetLocal = (room?: string | null) => { if (room) cache.delete(room); else cache.clear() }
+export function forgetKeys(room?: string) { forgetLocal(room); publish('keys', room ?? null) }
+onCluster<string | null>('keys', forgetLocal)
 
 /** Erase a conversation's key: its encrypted texts become unreadable for good (deleted room / account). */
 export async function shredRoom(payload: Payload, room: string) {
   forgetKeys(room)
   await payload.delete({ collection: 'chat-keys', where: { room: { equals: room } }, overrideAccess: true }).catch(() => {})
+  forgetKeys(room)   // again: a process may have re-read the key just before it was deleted
 }
 
 /* ---------- texts ---------- */

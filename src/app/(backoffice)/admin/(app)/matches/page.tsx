@@ -40,5 +40,5 @@ export default async function MatchesPage() {
     bookmakerId: fb.bookmakerId ?? null,
     bookmakerName: fb.bookmakerName ?? null,
   }
-  return <MatchesView rows={rows} football={football} footballStatus={footballStatus()} />
+  return <MatchesView rows={rows} football={football} footballStatus={await footballStatus()} />
 }

@@ -1,6 +1,7 @@
 import { mongooseAdapter } from '@payloadcms/db-mongodb'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
-import { s3Storage } from '@payloadcms/storage-s3'
+import { routedStorage } from './storage/plugin'
+import { stampLocations } from './storage/move'
 import path from 'path'
 import { buildConfig, type Plugin } from 'payload'
 import { fileURLToPath } from 'url'
@@ -16,6 +17,8 @@ import { SiteSettings } from './globals/SiteSettings'
 import { ChatSettings } from './globals/ChatSettings'
 import { FootballSettings } from './globals/FootballSettings'
 import { Biography } from './globals/Biography'
+import { StorageSettings } from './globals/StorageSettings'
+import { holdLock, startCluster } from './chat/cluster'
 import { startFootballSync } from './football/sync'
 import { Members } from './collections/chat/Members'
 import { ChatMessages } from './collections/chat/ChatMessages'
@@ -38,36 +41,10 @@ import { seed } from './seed/seed'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
-// Cloudflare R2 (S3-compatible) for uploads (chat avatars, partner logos…). Enabled when the R2_* variables are set;
-// otherwise uploads stay on local disk in ./media (development).
-// R2_PUBLIC_URL (optional): the bucket's public domain (custom domain or r2.dev). When set, files are served straight from
-// Cloudflare's CDN; without it they are streamed through the site at /api/media/file/<name>.
-const plugins: Plugin[] = []
-const r2Public = (process.env.R2_PUBLIC_URL || '').replace(/\/+$/, '')
-if (process.env.R2_ACCOUNT_ID && process.env.R2_BUCKET && process.env.R2_ACCESS_KEY_ID && process.env.R2_SECRET_ACCESS_KEY) {
-  plugins.push(
-    s3Storage({
-      collections: {
-        media: r2Public
-          ? { disablePayloadAccessControl: true, generateFileURL: ({ filename, prefix }) => `${r2Public}/${prefix ? prefix + '/' : ''}${filename}` }
-          : true,
-        // chat pictures are never public: always served through Payload so the access rule (direct chats) is checked
-        'chat-images': true,
-        'chat-voice': true,
-        'member-stickers': true,
-      },
-      bucket: process.env.R2_BUCKET,
-      config: {
-        endpoint: `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-        region: 'auto',
-        credentials: { accessKeyId: process.env.R2_ACCESS_KEY_ID, secretAccessKey: process.env.R2_SECRET_ACCESS_KEY },
-        // only send checksums when an operation needs them (safe default for S3-compatible stores)
-        requestChecksumCalculation: 'WHEN_REQUIRED',
-        responseChecksumValidation: 'WHEN_REQUIRED',
-      },
-    }),
-  )
-}
+// Uploads (site images, chat pictures, voice messages, personal stickers): stored on this server's disk or on a storage service
+// (Backblaze B2, Cloudflare R2, Wasabi…), chosen in the back office → Settings → Storage. R2_* in .env still works as before.
+// See src/storage/ and docs/STORAGE.md.
+const plugins: Plugin[] = [routedStorage()]
 
 export default buildConfig({
   serverURL: process.env.NEXT_PUBLIC_SERVER_URL || '',
@@ -81,7 +58,7 @@ export default buildConfig({
     },
   },
   collections: [Users, Media, Partners, Matches, Languages, Translations, Members, ChatMessages, ChatReports, PasswordResets, ChatImages, ChatRequests, ChatRooms, ChatRoomMembers, MemberRoles, ChatReceipts, ChatVoice, Stickers, MemberStickers, Wallpapers, ChatKeys, PushSubscriptions],
-  globals: [SiteSettings, ChatSettings, FootballSettings, Biography],
+  globals: [SiteSettings, ChatSettings, FootballSettings, Biography, StorageSettings],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {
@@ -94,9 +71,13 @@ export default buildConfig({
   plugins,
   // fill an empty database with the prototype content (partners + themes, languages, all texts, matches, chat rules)
   onInit: async (payload) => {
+    startCluster()   // several processes (only with REDIS_URL, docs/SCALING.md)
     // football matches from API-Football (only with API_FOOTBALL_KEY set; switched on in the back office)
     startFootballSync(payload)
+    // files uploaded before storage locations existed: record where they are (once; cheap when nothing is left)
+    if (await holdLock('stamp', 60_000)) await stampLocations(payload).catch((e) => payload.logger.error({ err: e, msg: '[storage] recording file locations failed' }))
     if (process.env.OC_AUTO_SEED === 'false') return
+    if (!(await holdLock('seed', 60_000))) return   // another process is doing it
     try {
       await seed(payload)
     } catch (e) {

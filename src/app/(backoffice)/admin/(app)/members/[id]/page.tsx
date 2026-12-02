@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { requireUser, payloadClient } from '@/backoffice/lib/server'
 import { MemberDetail, type MemberDetailData } from '@/backoffice/views/member-detail'
-import { hub } from '@/chat/hub'
+import { onlineUids } from '@/chat/hub'
 
 export const metadata: Metadata = { title: 'Member' }
 export const dynamic = 'force-dynamic'
@@ -41,7 +41,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
     id: String(m.id), name: m.displayName, email: m.email, note: m.moderationNote || '',
     avatarUrl: m.avatar && typeof m.avatar === 'object' ? m.avatar.url || null : null, gradient: m.avatarGradient || null,
     roleId: m.memberRole ? idOf(m.memberRole) : null, status: (m.status || 'active') as MemberDetailData['status'], mutedUntil: m.mutedUntil || null,
-    online: [...hub.clients.values()].some((c) => c.viewer.uid === String(m.id)),
+    online: onlineUids().has(String(m.id)),
     lastSeenAt: m.lastSeenAt || null, createdAt: m.createdAt, rulesAcceptedAt: m.rulesAcceptedAt || null,
     messages: msgCount.totalDocs, reports: reports.totalDocs, openResets: resets.totalDocs,
     recent: recent.docs.map((x) => ({ id: String(x.id), text: x.text || (x.image ? '(photo)' : ''), room: roomTitle(x.room), deleted: !!x.deleted, createdAt: x.createdAt })),

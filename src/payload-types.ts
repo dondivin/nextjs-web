@@ -133,12 +133,14 @@ export interface Config {
     'chat-settings': ChatSetting;
     'football-settings': FootballSetting;
     biography: Biography;
+    'storage-settings': StorageSetting;
   };
   globalsSelect: {
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     'chat-settings': ChatSettingsSelect<false> | ChatSettingsSelect<true>;
     'football-settings': FootballSettingsSelect<false> | FootballSettingsSelect<true>;
     biography: BiographySelect<false> | BiographySelect<true>;
+    'storage-settings': StorageSettingsSelect<false> | StorageSettingsSelect<true>;
   };
   locale: null;
   widgets: {
@@ -243,6 +245,7 @@ export interface User {
 export interface Media {
   id: string;
   alt: string;
+  storageLocation?: string | null;
   _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
@@ -689,6 +692,7 @@ export interface ChatImage {
    * Tiny blurred preview (data URL, ~1 KB) shown before the picture is downloaded
    */
   thumb?: string | null;
+  storageLocation?: string | null;
   _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
@@ -725,6 +729,7 @@ export interface ChatVoice {
     | number
     | boolean
     | null;
+  storageLocation?: string | null;
   _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
@@ -927,6 +932,7 @@ export interface Sticker {
 export interface MemberSticker {
   id: string;
   owner: string;
+  storageLocation?: string | null;
   _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
@@ -1191,6 +1197,7 @@ export interface UsersSelect<T extends boolean = true> {
  */
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
+  storageLocation?: T;
   _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -1436,6 +1443,7 @@ export interface PasswordResetsSelect<T extends boolean = true> {
 export interface ChatImagesSelect<T extends boolean = true> {
   room?: T;
   thumb?: T;
+  storageLocation?: T;
   _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -1543,6 +1551,7 @@ export interface ChatVoiceSelect<T extends boolean = true> {
   room?: T;
   duration?: T;
   peaks?: T;
+  storageLocation?: T;
   _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -1574,6 +1583,7 @@ export interface StickersSelect<T extends boolean = true> {
  */
 export interface MemberStickersSelect<T extends boolean = true> {
   owner?: T;
+  storageLocation?: T;
   _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -2068,6 +2078,34 @@ export interface Biography {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "storage-settings".
+ */
+export interface StorageSetting {
+  id: string;
+  /**
+   * Where new uploads go: local · env · an id below (empty = R2 from the server settings if set, else this server)
+   */
+  active?: string | null;
+  locations?:
+    | {
+        lid: string;
+        name: string;
+        provider: 'b2' | 'r2' | 'wasabi' | 'aws' | 'spaces' | 'other';
+        endpoint: string;
+        region?: string | null;
+        bucket: string;
+        accessKeyId: string;
+        secret?: string | null;
+        publicUrl?: string | null;
+        pathStyle?: boolean | null;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings_select".
  */
 export interface SiteSettingsSelect<T extends boolean = true> {
@@ -2317,6 +2355,31 @@ export interface BiographySelect<T extends boolean = true> {
         kind?: T;
         label?: T;
         value?: T;
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "storage-settings_select".
+ */
+export interface StorageSettingsSelect<T extends boolean = true> {
+  active?: T;
+  locations?:
+    | T
+    | {
+        lid?: T;
+        name?: T;
+        provider?: T;
+        endpoint?: T;
+        region?: T;
+        bucket?: T;
+        accessKeyId?: T;
+        secret?: T;
+        publicUrl?: T;
+        pathStyle?: T;
         id?: T;
       };
   updatedAt?: T;

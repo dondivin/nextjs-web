@@ -52,3 +52,6 @@ node_modules/
 
 # database snapshots (pnpm data:export): accounts, e-mails, password hashes, private messages — never commit
 /seed-data/
+
+# uploads stored on this server (back office → Settings → Storage → This server)
+/uploads

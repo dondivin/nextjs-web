@@ -1,10 +1,11 @@
 import type { Payload, Where } from 'payload'
+import { holdLock } from './cluster'
 
 /*
  * Media clean-up: chat pictures and voice messages older than Chat settings → "Delete pictures and voice messages after N
  * days" are removed from storage (R2). Their messages stay, marked `mediaExpired` ('photo' | 'voice'), so the chat shows
  * "Photo expired" / "Voice message expired". 0 days = keep forever (the default).
- * Runs in the server process: a minute after start, then every 6 hours (one VPS, one process); also on demand from the back office.
+ * Runs in the server process: a minute after start, then every 6 hours (with several processes, only one of them); also on demand from the back office.
  */
 const EVERY_MS = 6 * 3600e3
 const g = globalThis as unknown as { __ocMediaCleanup?: { timer: ReturnType<typeof setInterval> | null; running: boolean } }
@@ -48,7 +49,7 @@ export async function runMediaCleanup(payload: Payload, opts: { days?: number; r
 /** Start the background timer once per server process (called when the chat stream is used). */
 export function scheduleMediaCleanup(payload: Payload) {
   if (state.timer) return
-  const tick = () => { runMediaCleanup(payload).catch((e) => payload.logger.error({ err: e, msg: '[chat] media clean-up failed' })) }
+  const tick = () => { holdLock('cleanup', EVERY_MS - 600e3).then(async (mine) => { if (mine) await runMediaCleanup(payload) }).catch((e) => payload.logger.error({ err: e, msg: '[chat] media clean-up failed' })) }
   state.timer = setInterval(tick, EVERY_MS)
   setTimeout(tick, 60e3)
 }

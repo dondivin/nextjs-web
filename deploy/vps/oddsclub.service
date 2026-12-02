@@ -1,0 +1,47 @@
+# OddsClub site — installed as /etc/systemd/system/oddsclub.service by setup-server.sh
+[Unit]
+Description=OddsClub (Next.js + Payload)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=oddsclub
+Group=oddsclub
+WorkingDirectory=/srv/oddsclub/current
+Environment=NODE_ENV=production
+Environment=PORT=3000
+Environment="NODE_OPTIONS=--no-deprecation --max-old-space-size=2048"
+# 127.0.0.1: only Nginx on this server can reach it
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000
+Restart=always
+RestartSec=3
+TimeoutStopSec=20
+KillSignal=SIGTERM
+MemoryHigh=2800M
+MemoryMax=3500M
+LimitNOFILE=65536
+
+# Sandbox: the site can only write to its own folders
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/oddsclub /var/lib/oddsclub
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

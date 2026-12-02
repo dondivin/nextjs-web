@@ -17,8 +17,7 @@ The live chat (new messages, who is online, typing, ticks) keeps its connections
   App Platform.
 
 **Not Vercel or other serverless hosting.** There, every request may land on a different short-lived copy and
-long connections are cut: the chat would stop being live. (Moving to several instances later is possible but needs
-code changes — a shared message bus such as Redis.)
+long connections are cut: the chat would stop being live. **Several processes are possible with Redis: `docs/SCALING.md`.** Without `REDIS_URL`, the rule above holds.
 
 **2. Files stay on Cloudflare R2.** Images, wallpapers, stickers, chat pictures and voice messages are stored in your
 R2 bucket, not on the server. The server's disk can be thrown away at any time; nothing is lost.
@@ -66,11 +65,13 @@ The database user and password are not separate settings — they are part of `D
    Without `/oddsclub` the data lands in a database called `test`. Special characters in the password
    (`@ : / ? # [ ] %`) must be URL-encoded (`@` → `%40`) — or generate a password with letters and numbers only.
 
-Without `R2_*` the server would store uploads on its own disk (`./media`) — fine for testing, **not for production**.
+Where uploads go is chosen in the back office → **Settings → Storage** (docs/STORAGE.md). Without `R2_*` and without a service added there, uploads stay on this server in `STORAGE_DIR` (default `./uploads`). That folder must then be **backed up** with the database and kept outside the release folder (e.g. `STORAGE_DIR=/var/lib/oddsclub/uploads`), or files are lost on redeploy.
 
 ## 4. Choose how to run it
 
 ### Option A — a VPS (Ubuntu), the most control
+
+**Our VPS: follow `docs/VPS-SETUP.md`** (scripted: security, systemd service, Nginx + Cloudflare, deploy with rollback). The generic steps below remain for other servers.
 
 ```bash
 # once: Node 22 + pnpm
