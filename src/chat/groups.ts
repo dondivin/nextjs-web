@@ -1,6 +1,8 @@
 import type { Payload, PayloadRequest } from 'payload'
 import { isObjectId } from './data'
 import type { Viewer } from './hub'
+import { answersOf, badgesFor, hasAnswered, questionsOf, type Answers, type Question } from './questions'
+import { roomWords } from './words'
 
 /*
  * Groups & channels (created by the team). Stored message room: 'g:<roomId>'.
@@ -19,6 +21,11 @@ export type GroupView = {
   vis: 'public' | 'members' | 'hidden'; preview: boolean   // who sees it · non-members read before joining
   photo: string | null   // the room's picture (else its colours)
   forward: boolean   // its messages can be forwarded
+  questions: Question[]   // asked when joining (src/chat/questions.ts)
+  answered: boolean   // the viewer answered the required ones (false only for a member who still has to: can't post yet)
+  myAnswers?: Answers   // the viewer's own answers (members / people who asked to join)
+  badges?: Record<string, string[]>   // member id → the badges this viewer sees (answers of badge questions)
+  bannedWords?: string[]   // the room's own blocked words (admins only: they edit them)
 }
 
 export const groupRoom = (id: string) => 'g:' + id
@@ -37,7 +44,7 @@ export function roomVisibility(room: any): { vis: 'public' | 'members' | 'hidden
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function rules(room: any, viewer: Viewer, status: GroupStatus, admin: boolean) {
+function rules(room: any, viewer: Viewer, status: GroupStatus, admin: boolean, answered = true) {
   const staff = viewer.kind === 'staff'
   // a member who made the room, or — for a room made by the team — the team account that made it
   const isOwner = !!viewer.uid && (room.owner ? relId(room.owner) === viewer.uid : staff && relId(room.createdBy) === viewer.uid)
@@ -49,7 +56,8 @@ function rules(room: any, viewer: Viewer, status: GroupStatus, admin: boolean) {
   return {
     visible: staff || isOwner || status === 'member' || seesAsGuest,
     canRead: staff || isOwner || status === 'member' || (seesAsGuest && preview),
-    canPost: staff || isOwner || (status === 'member' && (room.kind !== 'channel' || admin)),
+    // a member who hasn't answered the required questions reads but doesn't post (admins never have to answer)
+    canPost: staff || isOwner || (status === 'member' && (room.kind !== 'channel' || admin) && (admin || answered)),
     isAdmin, isOwner,
   }
 }
@@ -59,13 +67,14 @@ export async function roomsFor(payload: Payload, viewer: Viewer, req?: PayloadRe
   const rooms = await payload.find({ collection: 'chat-rooms', where: { active: { equals: true } }, sort: 'order', pagination: false, depth: 0, overrideAccess: true, req })
   if (!rooms.docs.length) return []
   const ids = rooms.docs.map((r) => String(r.id))
-  const all = await payload.find({ collection: 'chat-room-members', where: { room: { in: ids } }, pagination: false, depth: 0, overrideAccess: true, select: { room: true, member: true, status: true, admin: true }, req })
-  const count: Record<string, number> = {}, requests: Record<string, number> = {}, mine: Record<string, GroupStatus> = {}, adm: Record<string, boolean> = {}
+  const all = await payload.find({ collection: 'chat-room-members', where: { room: { in: ids } }, pagination: false, depth: 0, overrideAccess: true, select: { room: true, member: true, status: true, admin: true, answers: true }, req })
+  const count: Record<string, number> = {}, requests: Record<string, number> = {}, mine: Record<string, GroupStatus> = {}, adm: Record<string, boolean> = {}, myAns: Record<string, Answers> = {}
+  const answersIn: Record<string, { uid: string; a: Answers }[]> = {}   // members' answers per room (for badges)
   for (const m of all.docs) {
     const r = relId(m.room)
-    if (m.status === 'member') count[r] = (count[r] || 0) + 1
+    if (m.status === 'member') { count[r] = (count[r] || 0) + 1; if (m.answers) (answersIn[r] = answersIn[r] || []).push({ uid: relId(m.member), a: answersOf(m) }) }
     if (m.status === 'requested') requests[r] = (requests[r] || 0) + 1
-    if (viewer.uid && relId(m.member) === viewer.uid) { mine[r] = m.status as GroupStatus; adm[r] = !!m.admin }
+    if (viewer.uid && relId(m.member) === viewer.uid) { mine[r] = m.status as GroupStatus; adm[r] = !!m.admin; myAns[r] = answersOf(m) }
   }
   // room pictures: one look-up for all of them
   const photoIds = rooms.docs.map((r) => relId(r.photo)).filter(Boolean)
@@ -73,8 +82,15 @@ export async function roomsFor(payload: Payload, viewer: Viewer, req?: PayloadRe
   if (photoIds.length) for (const m of (await payload.find({ collection: 'media', where: { id: { in: photoIds } }, pagination: false, depth: 0, overrideAccess: true, select: { url: true, filename: true }, req })).docs) if (m.url) photos[String(m.id)] = m.url   // (the url is computed from the file name)
   const out: GroupView[] = []
   for (const r of rooms.docs) {
-    const id = String(r.id), status = mine[id] || 'none', can = rules(r, viewer, status, !!adm[id])
+    const id = String(r.id), status = mine[id] || 'none', qs = questionsOf(r), answered = hasAnswered(qs, myAns[id] || {})
+    const can = rules(r, viewer, status, !!adm[id], answered)
     if (!can.visible) continue
+    // badges: answers of badge questions, as this viewer may see them (only for people who can read the room)
+    let badges: Record<string, string[]> | undefined
+    if (can.canRead && qs.some((q) => q.badge === 'everyone' || (q.badge === 'admins' && can.isAdmin))) {
+      badges = {}
+      for (const x of answersIn[id] || []) { const b = badgesFor(qs, x.a, can.isAdmin); if (b.length) badges[x.uid] = b }
+    }
     out.push({
       id, name: r.name, description: r.description || '', rules: r.rules || '', kind: (r.kind || 'group') as GroupView['kind'], join: (r.join || 'open') as GroupView['join'],
       // a room made by the team (no member owner): its creator is part of it, though not stored as a membership
@@ -84,6 +100,10 @@ export async function roomsFor(payload: Payload, viewer: Viewer, req?: PayloadRe
       ...roomVisibility(r),
       photo: photos[relId(r.photo)] || null,
       forward: r.allowForward !== false,
+      questions: qs, answered: status !== 'member' || answered,
+      ...(status === 'member' || status === 'requested' ? { myAnswers: myAns[id] || {} } : {}),
+      ...(badges ? { badges } : {}),
+      ...(can.isAdmin ? { bannedWords: roomWords(r) } : {}),
     })
   }
   return out
@@ -94,14 +114,16 @@ export async function roomAccess(payload: Payload, viewer: Viewer, roomId: strin
   if (!isObjectId(roomId)) return null
   const room = await payload.findByID({ collection: 'chat-rooms', id: roomId, depth: 0, overrideAccess: true, disableErrors: true })
   if (!room || !room.active) return null
-  let status: GroupStatus = 'none', admin = false
+  let status: GroupStatus = 'none', admin = false, answers: Answers = {}
   if (viewer.kind === 'member' && viewer.uid) {
     const m = await payload.find({ collection: 'chat-room-members', where: { key: { equals: `${roomId}_${viewer.uid}` } }, limit: 1, depth: 0, overrideAccess: true })
     status = (m.docs[0]?.status as GroupStatus) || 'none'
     admin = !!m.docs[0]?.admin
+    answers = answersOf(m.docs[0])
   }
-  const can = rules(room, viewer, status, admin)
-  return can.visible ? { room, status, ...can } : null
+  const questions = questionsOf(room)
+  const can = rules(room, viewer, status, admin, hasAnswered(questions, answers))
+  return can.visible ? { room, status, questions, answers, ...can } : null
 }
 
 /** The team account that made a room with no member owner (it takes part like a member, without a membership row). */
@@ -124,13 +146,15 @@ export async function memberUids(payload: Payload, roomId: string, req?: Payload
   return res.docs.map((d) => relId(d.member))
 }
 
-export async function setMembership(payload: Payload, roomId: string, memberId: string, status: GroupStatus | null) {
+/** Sets (or removes, with null / 'none') a membership. `answers`: the member's answers to the room's questions, stored with it. */
+export async function setMembership(payload: Payload, roomId: string, memberId: string, status: GroupStatus | null, answers?: Answers) {
   const key = `${roomId}_${memberId}`
   const found = await payload.find({ collection: 'chat-room-members', where: { key: { equals: key } }, limit: 1, depth: 0, overrideAccess: true })
   const doc = found.docs[0]
   if (!status || status === 'none') { if (doc) await payload.delete({ collection: 'chat-room-members', id: doc.id, overrideAccess: true }); return }
-  if (doc) { if (doc.status !== status) await payload.update({ collection: 'chat-room-members', id: doc.id, data: { status }, overrideAccess: true }); return }
-  await payload.create({ collection: 'chat-room-members', data: { key, room: roomId, member: memberId, status }, overrideAccess: true })
+  const extra = answers ? { answers } : {}
+  if (doc) { if (doc.status !== status || answers) await payload.update({ collection: 'chat-room-members', id: doc.id, data: { status, ...extra }, overrideAccess: true }); return }
+  await payload.create({ collection: 'chat-room-members', data: { key, room: roomId, member: memberId, status, ...extra }, overrideAccess: true })
 }
 
 export async function setRoomAdmin(payload: Payload, roomId: string, memberId: string, admin: boolean) {

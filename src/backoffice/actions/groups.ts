@@ -7,13 +7,25 @@ import { setMembership, setRoomAdmin } from '@/chat/groups'
 import { AvatarError, dropMedia, storeAvatar } from '@/chat/avatar'
 import { isGradient } from '@/chat/gradient'
 import { shredRoom } from '@/chat/crypto'
+import { cleanQuestions, QuestionError } from '@/chat/questions'
+import { cleanWords } from '@/chat/words'
 
 const done = (id?: string) => { revalidatePath('/admin/groups'); if (id) revalidatePath('/admin/groups/' + id) }
+
+const QUESTION_ERRORS: Record<QuestionError['code'], string> = {
+  max: 'A room can have up to {n} questions.', text: 'Question {n} needs a text of 2 to 120 characters.', options: 'Question {n} needs 2 to 12 different choices.',
+  words: 'Question {n} contains a banned word.', required: 'Answer the required questions.', choice: 'Pick one of the choices.', long: 'Answers can be up to {n} characters.',
+}
 
 export async function saveGroup(id: string | null, input: GroupForm) {
   return run(async () => {
     const me = await actionUser('moderator')
-    const data = groupSchema.parse(input)
+    const { questions: rawQs, bannedWords, ...rest } = groupSchema.parse(input)
+    // the questions, checked like the chat does (empty choices dropped, ids kept so answers stay attached)
+    let questions
+    try { questions = cleanQuestions(rawQs.map((q) => ({ ...q, options: q.kind === 'choice' ? q.options.map((o) => o.trim()).filter(Boolean) : [] }))) }
+    catch (e) { if (e instanceof QuestionError) throw new Error(QUESTION_ERRORS[e.code].replace('{n}', String(e.n ?? ''))); throw e }
+    const data = { ...rest, questions, bannedWords: cleanWords(bannedWords) }
     const payload = await payloadClient()
     const doc = id
       ? await payload.update({ collection: 'chat-rooms', id, data })

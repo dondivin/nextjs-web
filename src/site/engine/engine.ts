@@ -48,8 +48,28 @@ if (lenis){
   document.addEventListener('click', function(e){
     var a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a || document.body.classList.contains('chat-open') || a.closest('#bio, #allMatches')) return;   // (links inside a page-panel scroll that panel)
     var h = a.getAttribute('href'); if (!h || h === '#' || /^#chat/.test(h)) return;
-    var t = document.querySelector(h); if (!t) return; e.preventDefault(); if (window.__phoneJump) window.__phoneJump(1200); lenis.scrollTo(t, {duration:1.2});
+    var t = document.querySelector(h); if (!t || e.defaultPrevented) return; e.preventDefault(); goToSection(t);
   });
+}
+/** Scroll the page to a section the way the menu links do: smooth (Lenis), with the 3D phone settling for the flight. */
+function goToSection(t){
+  if (!t) return;
+  if (lenis){ if (window.__phoneJump) window.__phoneJump(1200); lenis.scrollTo(t, {duration:1.2}); }
+  else t.scrollIntoView({behavior: REDUCE ? 'auto' : 'smooth', block: 'start'});
+}
+/** Hero rail card / phone-screen match → the matches section, then the match's card there lights up (if it's shown). */
+function goToMatch(id){
+  goToSection($('matchday'));
+  var c = id && document.querySelector('#matches .match[data-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]'); if (!c) return;
+  setTimeout(function(){ c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit'); setTimeout(function(){ c.classList.remove('hit'); }, 1700); }, lenis ? 1150 : 300);
+}
+/** Live & upcoming matches as the hero shows them (rail + phone screen): live first, then the most popular (people in its
+ *  chat room right now), then the team's own board order (LIVE.matches comes sorted by it). */
+function heroMatches(){
+  var idx = {}; LIVE.matches.forEach(function(m, i){ idx[m.id] = i; });
+  var n = {}; LIVE.matches.forEach(function(m){ n[m.id] = online(m.id); });
+  return LIVE.matches.filter(function(m){ return m.status === 'live' || m.status === 'upcoming'; })
+    .sort(function(a, b){ return (a.status === 'live' ? 0 : 1) - (b.status === 'live' ? 0 : 1) || n[b.id] - n[a.id] || idx[a.id] - idx[b.id]; });
 }
 function $(id){ return document.getElementById(id); }
 // initials, team badges and scores are not words: keep browser translators (Chrome / Google Translate) away from them
@@ -460,7 +480,7 @@ function renderMatches(){
 }
 /** One match card (board and All matches page). `prev` remembers each price to show ▲ / ▼ when it moves. */
 function matchCard(m, prev){
-    var card = el('article', 'match'), top = el('div', 'm-top'), st = statusLabel(m), s = el('span', 'm-status ' + st.cls);
+    var card = el('article', 'match'); card.dataset.id = m.id; var top = el('div', 'm-top'), st = statusLabel(m), s = el('span', 'm-status ' + st.cls);
     var lg = el('span', 'lg'); lg.appendChild(svg(SPORTS[sportOf(m)].p)); lg.appendChild(el('span', null, (m.league || SPORTS[sportOf(m)].label))); top.appendChild(lg);
     if (st.cls === 'live'){ var d = el('span', 'live-dot'); d.setAttribute('aria-hidden','true'); s.appendChild(d); }
     s.appendChild(document.createTextNode(st.text)); top.appendChild(s); card.appendChild(top);
@@ -492,11 +512,87 @@ function matchCard(m, prev){
     if (a.children.length) card.appendChild(a);
     return card;
 }
-function updateTicker(){
-  var live = LIVE.matches.filter(function(m){ return m.status === 'live'; });
-  $('tickerText').textContent = live.length
-    ? S('ticker.live', {home: live[0].home, away: live[0].away, hs: live[0].hs || 0, as: live[0].as || 0}) + (live[0].minute ? ' · ' + live[0].minute + "'" : '')
-    : (LIVE.matches.length ? S('ticker.count', {n: LIVE.matches.length}) : S('ticker.empty'));
+/* ---------- Hero ring: live & upcoming matches circling the 3D phone ----------
+   The board's own match cards (matchCard, without its chat / stats buttons) on a tilted ring around the phone, live first
+   then the most popular (heroMatches). Under the phone's canvas: the far side passes behind it (smaller, fainter), the near
+   side in front of the headline. It turns slowly (one card's place every 6 s, 4 s on phones: RING_SECS); held while pointed at, focused, or while the
+   phone is dragged; still with reduced motion. A card reached with the keyboard turns to the front. Each card → its match on the board
+   (goToMatch). The ring follows the phone's slot (#dragZone): around it on desktop, behind it on phones. */
+var HRG = {sig: '', cards: [], t: 2.5, hold: false, geo: null, prev: {}, bound: false};
+var RING_FRONT = 2.5;   // the angle of the first card: front-left of the phone, large and not hidden by it
+var RING_SECS = {desk: 6, phone: 4};   // seconds for the ring to move one card's place (phones: faster, the ring is small)
+var RING_MQ = window.matchMedia('(max-width:760px), (max-width:1100px) and (orientation:portrait)');
+function updateTicker(){   // (called wherever the matches change)
+  var box = $('hRing'), all = $('hRingAll'); if (!box) return;
+  var list = heroMatches().slice(0, 6);
+  box.hidden = !list.length; if (all) all.hidden = !list.length;
+  if (!list.length){ box.textContent = ''; HRG.cards = []; HRG.sig = ''; return; }
+  var sig = JSON.stringify(list.map(function(m){ return [m.id, m.status, m.minute, m.ph, m.hs, m.as, m.o1, m.ox, m.o2, m.p1, m.p2, m.startsAt, m.home, m.away, m.league, m.hl, m.al]; }));
+  if (sig === HRG.sig) return; HRG.sig = sig;
+  var focused = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+  box.textContent = '';
+  HRG.cards = list.map(function(m, i){
+    var c = matchCard(m, HRG.prev), act = c.querySelector('.m-actions'); if (act) act.remove();
+    c.tabIndex = 0; c.setAttribute('role', 'link'); c.setAttribute('aria-label', S('hero.railShow', {home: m.home, away: m.away}));
+    c.addEventListener('click', function(){ goToMatch(m.id); });
+    c.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); goToMatch(m.id); } });
+    c.addEventListener('focus', function(){   // keyboard focus only (a click focuses too: the card must stay under the pointer)
+      var kb = true; try { kb = c.matches(':focus-visible'); } catch(e){}
+      if (kb){ HRG.t = RING_FRONT - i * Math.PI * 2 / HRG.cards.length; heroRingPlace(); } });
+    c.addEventListener('pointerenter', function(){ HRG.hold = true; }); c.addEventListener('pointerleave', function(){ HRG.hold = false; });
+    box.appendChild(c); return c;
+  });
+  heroRingGeo(); heroRingPlace();
+  if (focused){ var f = box.querySelector('.match[data-id="' + focused + '"]'); if (f) f.focus({preventScroll: true}); }
+  if (!HRG.bound){ HRG.bound = true;
+    box.addEventListener('focusin', function(){ HRG.hold = true; }); box.addEventListener('focusout', function(){ HRG.hold = false; });
+    window.addEventListener('resize', function(){ heroRingGeo(); heroRingPlace(); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ heroRingGeo(); heroRingPlace(); });
+    if (!REDUCE) G.ticker.add(heroRingTick); else setTimeout(function(){ heroRingGeo(); heroRingPlace(); }, 800);
+  }
+}
+// the ring's size and centre: around the phone as drawn (desktop: its projected outline, followed smoothly while it
+// tilts), or its slot (#dragZone, phones: the phone sits in it); each card's size for centring it
+function heroRingGeo(snap){
+  var box = $('hRing'), z = $('dragZone'); if (!box || !z || box.hidden) return;
+  var hero = box.closest('.hero'), hr = hero.getBoundingClientRect(), r = z.getBoundingClientRect(), mob = RING_MQ.matches;
+  if (snap !== false) HRG.cards.forEach(function(c){ c._w = c.offsetWidth; c._h = c.offsetHeight; });
+  var cw = HRG.cards.length ? HRG.cards[0]._w : (mob ? 220 : 340), side = cw / 2 * 0.81;   // (a card at the sides is drawn at ~0.81)
+  var pb = !mob && window.scrollY < 40 && window.__phoneBox ? window.__phoneBox() : null;
+  var to = {
+    cx: (pb ? (pb.left + pb.right) / 2 : r.left + r.width / 2) - hr.left,
+    cy: (pb ? pb.top + (pb.bottom - pb.top) * 0.55 : r.top + r.height * (mob ? 0.42 : 0.52)) - hr.top,
+    rx: mob ? Math.max(40, hr.width / 2 - side - 10) : Math.max(200, Math.min(560, hr.width / 2 - side - 24)),
+    ry: mob ? 110 : Math.min(120, (pb ? pb.bottom - pb.top : r.height) * 0.25),
+    all: mob ? null : (pb ? pb.bottom + 14 : r.bottom + 40) - hr.top
+  };
+  if (!mob && !pb && HRG.geo && snap === false) return;   // (scrolled away: keep where it was)
+  if (snap === false && HRG.geo){ var g = HRG.geo; ['cx', 'cy', 'rx', 'ry', 'all'].forEach(function(k){ g[k] = to[k] == null || g[k] == null ? to[k] : g[k] + (to[k] - g[k]) * 0.15; }); }
+  else HRG.geo = to;
+  var all = $('hRingAll'); if (all) all.style.top = HRG.geo.all == null ? '' : HRG.geo.all.toFixed(1) + 'px';
+}
+// a hero ring card under this point that the phone doesn't cover (for taps landing on the phone's drag zone)
+function ringCardBeside(x, y){
+  if (window.__phoneAt && window.__phoneAt(x, y)) return null;
+  var list = document.elementsFromPoint ? document.elementsFromPoint(x, y) : [];
+  for (var i = 0; i < list.length; i++){ var c = list[i].closest && list[i].closest('#hRing .match'); if (c) return c; }
+  return null;
+}
+function heroRingPlace(){
+  var g = HRG.geo, n = HRG.cards.length; if (!g || !n) return;
+  HRG.cards.forEach(function(c, i){
+    var a = HRG.t + i * Math.PI * 2 / n, s = Math.sin(a), k = (s + 1) / 2;   // k: 0 = far side, 1 = nearest
+    c.style.transform = 'translate(' + (g.cx + Math.cos(a) * g.rx - c._w / 2).toFixed(1) + 'px,' + (g.cy + s * g.ry - c._h / 2).toFixed(1) + 'px) scale(' + (0.62 + 0.38 * k).toFixed(3) + ')';
+    c.style.zIndex = String(Math.round(k * 100)); c.style.opacity = (0.45 + 0.55 * k).toFixed(3);
+    c.style.filter = k < 0.5 ? 'blur(' + ((0.5 - k) * 3).toFixed(2) + 'px)' : '';
+  });
+}
+function heroRingTick(time, dt){   // (GSAP ticker: dt in ms)
+  if (!HRG.cards.length || HRG.hold || document.hidden || window.scrollY > window.innerHeight) return;   // (held: a card stays under the pointer)
+  if (!RING_MQ.matches) heroRingGeo(false);   // follow the phone (intro, tilt)
+  var z = $('dragZone');
+  if (!(z && z.classList.contains('grabbing'))) HRG.t -= (Math.PI * 2 / HRG.cards.length) / (RING_MQ.matches ? RING_SECS.phone : RING_SECS.desk) * Math.min(dt || 16, 100) / 1000;
+  heroRingPlace();
 }
 
 /* ================= Messenger ================= */
@@ -1256,7 +1352,7 @@ function fillRow(row, m, f){
   var rx = m.reactions || {}, rsig = REACTS.map(function(r){ var o = rx[r[0]] || {}; return Object.keys(o).filter(function(k){ return o[k]; }).sort().join(','); }).join('|');
   var grp = !dm && grpOf(CHAT.active), rstate = mine ? tickState(CHAT.active, m) : '';
   row._fwd.hidden = !m.fwd;
-  var sig = [!!m.fwd, m.reply && [m.reply.kind, !!m.reply.thumb, m.reply.text].join('|'), rstate, CHAT.theme, dm, m.text, m.image && m.image.url, m.voice && m.voice.url, m.expired, m.locked && m.locked.why, !!m.nosave, mine, f.first, f.tail, !!on, nameOf(m.by), !!CHAT.pending[m.id], m.reply && m.reply.id, rsig, UI.reports[m.id] || 0, m.mod, LIVE.profiles[m.by] && (LIVE.profiles[m.by].avatarUrl || LIVE.profiles[m.by].gradient), LIVE.profiles[m.by] && LIVE.profiles[m.by].badge && LIVE.profiles[m.by].badge.label].join('§');
+  var sig = [grp && grp.badges && grp.badges[m.by] ? grp.badges[m.by].join('|') : '', !!m.fwd, m.reply && [m.reply.kind, !!m.reply.thumb, m.reply.text].join('|'), rstate, CHAT.theme, dm, m.text, m.image && m.image.url, m.voice && m.voice.url, m.expired, m.locked && m.locked.why, !!m.nosave, mine, f.first, f.tail, !!on, nameOf(m.by), !!CHAT.pending[m.id], m.reply && m.reply.id, rsig, UI.reports[m.id] || 0, m.mod, LIVE.profiles[m.by] && (LIVE.profiles[m.by].avatarUrl || LIVE.profiles[m.by].gradient), LIVE.profiles[m.by] && LIVE.profiles[m.by].badge && LIVE.profiles[m.by].badge.label].join('§');
   if (row._sig === sig) return; row._sig = sig;
   row._av.className = 'av' + ((flat ? f.first : f.tail) ? '' : ' hide'); row._av.hidden = (!!mine || dm) && !flat;
   var p = LIVE.profiles[m.by], ini = row._av.querySelector('.ini');
@@ -1264,7 +1360,9 @@ function fillRow(row, m, f){
   else { row._img.hidden = true; if (!ini){ ini = el('span', 'ini'); row._av.insertBefore(ini, row._img); } ini.textContent = initials(mine && LIVE.me && LIVE.me.name ? LIVE.me.name : nameOf(m.by)); ini.style.background = (p && (p.gradient || p.color)) || teamColor(m.by || 'member'); }
   var dot = row._av.querySelector('.on'); if (on && !dot) row._av.appendChild(el('span', 'on')); if (!on && dot) dot.remove();
   row._name.hidden = (mine && !flat) || (dm && !flat) || !f.first; row._name.textContent = '';
-  if (!row._name.hidden){ row._name.appendChild(el('span', null, mine ? (flat ? ((LIVE.me && LIVE.me.name) || S('chat.you')) : S('chat.you')) : nameOf(m.by))); row._name.style.color = mine && flat ? '' : ((p && p.color) || 'var(--c-accent)'); if (m.mod) row._name.appendChild(el('span', 'mod', S('chat.modTag'))); else if (p && p.badge){ var rb = el('span', 'mod role-badge', p.badge.label); rb.style.background = p.badge.color; rb.style.color = '#fff'; row._name.appendChild(rb); } }
+  if (!row._name.hidden){ row._name.appendChild(el('span', null, mine ? (flat ? ((LIVE.me && LIVE.me.name) || S('chat.you')) : S('chat.you')) : nameOf(m.by))); row._name.style.color = mine && flat ? '' : ((p && p.color) || 'var(--c-accent)'); if (m.mod) row._name.appendChild(el('span', 'mod', S('chat.modTag'))); else if (p && p.badge){ var rb = el('span', 'mod role-badge', p.badge.label); rb.style.background = p.badge.color; rb.style.color = '#fff'; row._name.appendChild(rb); }
+    // badges from their answers to this group's questions (as this viewer may see them)
+    (grp && grp.badges && grp.badges[m.by] || []).forEach(function(b){ row._name.appendChild(el('span', 'q-badge', b)); }); }
   row._quote.hidden = !(m.reply && m.reply.id); row._quote.textContent = '';
   if (!row._quote.hidden){ var qt = el('div', 'q-text'); qt.appendChild(el('b', null, nameOf(m.reply.by))); var ql = el('span'); quoteLine(ql, m.reply); qt.appendChild(ql); row._quote.appendChild(qt);
     if (m.reply.kind === 'photo'){ var qi = el('img', 'q-thumb'); qi.alt = '';
@@ -2202,10 +2300,11 @@ function applyComposer(){
   else if (!UI.accepted){ msg = S('chat.gate.rules'); showBtn = true; }
   else if (CHAT.active === 'lounge' && cfg.chat && cfg.chat.loungeTeamOnly && !CHAT.canEdit) msg = S('chat.gate.loungeTeam');
   else if (grpOf(CHAT.active) && !grpOf(CHAT.active).canPost){ var gr = grpOf(CHAT.active), gid = gr.id;
-    var go = function(fn, ok){ return function(){ fn(gid).then(function(){ if (ok) toast(ok, true); }, function(e){ toast(e.message); }); }; };
+    var go = function(fn, ok){ return function(){ fn(gid).then(function(r){ if (ok && !(r && r.cancelled)) toast(ok, true); }, function(e){ toast(e.message); }); }; };
     if (gr.status === 'invited'){ msg = S('groups.gate.invited', {name: gr.name}); showBtn = true; btnLabel = S('groups.join'); btnAction = go(backend.groupJoin, S('groups.joined', {name: gr.name}));
       gb2 = {label: S('groups.decline'), action: go(backend.groupLeave)}; }
     else if (gr.status === 'requested'){ msg = S('groups.gate.requested'); showBtn = true; btnLabel = S('groups.cancelRequest'); btnAction = go(backend.groupLeave); }
+    else if (gr.status === 'member' && gr.answered === false){ msg = S('groups.gate.answer', {name: gr.name}); showBtn = true; btnLabel = S('groups.answer'); btnAction = go(backend.answerGroup, S('qa.saved')); }   // came in without answering the required questions
     else if (gr.status === 'member') msg = S(gr.owned ? 'groups.gate.channelOwned' : 'groups.gate.channel');
     else if (gr.join === 'open'){ msg = S('groups.gate.open', {name: gr.name}); showBtn = true; btnLabel = S('groups.join'); btnAction = go(backend.groupJoin, S('groups.joined', {name: gr.name})); }
     else if (gr.join === 'invite') msg = S('groups.gate.inviteOnly', {name: gr.name});   // visible, but you can't ask: an invite or the link
@@ -2797,7 +2896,7 @@ var FONT_LINKS = {};
 function fontLink(href){ if (FONT_LINKS[href]) return; var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); FONT_LINKS[href] = l; }
 function loadFont(id){ var f = fontOf(id); if (f[3]) fontLink('https://fonts.googleapis.com/css2?family=' + f[3] + '&display=swap'); }
 /** the chat's elements that carry the theme (+ the palette menu) get the font as CSS variables */
-var FONT_SCOPES = ['messenger', 'ctx', 'rulesSheet', 'themeSheet', 'authSheet', 'personSheet', 'roomSheet', 'confirmSheet', 'groupSheet', 'fwdSheet'];
+var FONT_SCOPES = ['messenger', 'ctx', 'rulesSheet', 'themeSheet', 'authSheet', 'personSheet', 'roomSheet', 'confirmSheet', 'groupSheet', 'answerSheet', 'fwdSheet'];
 function paintFont(e){
   var f = fontOf(CHAT.font), vars = ['--font-chat', '--font-title', '--body'];
   if (!f[1]){ vars.forEach(function(k){ e.style.removeProperty(k); }); e.style.removeProperty('--title-weight'); return; }
@@ -2831,7 +2930,7 @@ function renderFontCards(){
     list.appendChild(b);
   });
 }
-function setThemeAttr(id){ ['messenger','ctx','rulesSheet','themeSheet','authSheet','personSheet','roomSheet','confirmSheet','groupSheet','fwdSheet'].forEach(function(k){ var e = $(k); if (e) e.setAttribute('data-ct', id); }); }
+function setThemeAttr(id){ ['messenger','ctx','rulesSheet','themeSheet','authSheet','personSheet','roomSheet','confirmSheet','groupSheet','answerSheet','fwdSheet'].forEach(function(k){ var e = $(k); if (e) e.setAttribute('data-ct', id); }); }
 function applyTheme(id, animate){
   if (id === CHAT.theme && !animate) { setThemeAttr(id); return; }
   var run = function(){ CHAT.theme = id; setThemeAttr(id); setFontVars(); setTimeout(paintBackdrop, 50); store('ps_chat_theme', id); if ($('toBubbles')) $('toBubbles').hidden = id === 'discord';
@@ -2989,6 +3088,18 @@ loadFont(CHAT.font); setFontVars();
 function syncBubbleBtn(){ $('toBubbles').hidden = CHAT.theme === 'discord'; }
 $('themeSheet').addEventListener('click', function(e){ if (e.target === this) closeThemes(); });
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && $('themeSheet').classList.contains('open')){ e.stopImmediatePropagation(); closeThemes(); } }, true);
+/* the back office's Chat theme page shows the chat in a frame (?theme-preview): the OddsClub theme as everyone gets it (this
+   browser's own theme / font / bubble / wallpaper picks set aside for the frame, not changed), with the values being edited
+   sent live by that page (same site only) */
+if (/[?&]theme-preview(=|&|$)/.test(location.search)){
+  CHAT.theme = 'oddsclub'; CHAT.font = 'theme'; CHAT.bubble = 'theme'; CHAT.wall = 'theme';
+  window.addEventListener('message', function(e){
+    if (e.origin !== location.origin || !e.data || e.data.type !== 'oc-theme') return;
+    var st = $('ocThemePreview'); if (!st){ st = document.createElement('style'); st.id = 'ocThemePreview'; document.head.appendChild(st); }
+    st.textContent = String(e.data.css || '');
+  });
+  if (window.parent !== window) window.parent.postMessage({type: 'oc-theme-ready'}, location.origin);
+}
 applyTheme(CHAT.theme, false); setBubbleAttr(); syncBubbleBtn(); setWallAttr();
 
 function ensureThread(uid){ backend.watchThread(uid); }
@@ -3156,10 +3267,13 @@ route();
     G.to(BA, {t:1, duration:1.05, delay:delay || 0, ease:'none', onUpdate:function(){ if (shown === 0 || shown === 2) showScreen(shown, true); }, onComplete:function(){ showScreen(shown, true); }}); }
   var TABS = [S('phone.tab.live'), S('phone.tab.odds'), S('phone.tab.chat'), S('phone.tab.promo')];
   function tabbar(a){ var y = Y-150; rr(36,y,X-72,104,26); g.fillStyle = C.card; g.fill(); TABS.forEach(function(l,i){ var x = 36+(X-72)*(i+0.5)/4; if (i===a){ rr(x-62,y+18,124,68,18); g.fillStyle=C.green; g.fill(); txt(l,x,y+62,24,800,C.ink,'center'); } else txt(l,x,y+62,24,700,C.mute,'center'); }); rr(X/2-80,Y-26,160,8,4); g.fillStyle=C.light; g.fill(); }
-  function matches(){ return LIVE.matches.length ? LIVE.matches : [{home:S('phone.home'), away:S('phone.away'), status:'upcoming', kickoff:S('phone.soon'), league:S('phone.matchday')}]; }
+  function matches(){ var h = heroMatches(); return h.length ? h : LIVE.matches.length ? LIVE.matches : [{home:S('phone.home'), away:S('phone.away'), status:'upcoming', kickoff:S('phone.soon'), league:S('phone.matchday')}]; }
+  // where the match cards are on the Live screen (canvas px), so a tap on the phone can open that match on the board
+  var HITS = [];
   var screens = [
-    function live(){ var cy = brandHead(S('phone.liveSub')); var ms = matches(), m = ms.filter(function(x){ return x.status === 'live'; })[0] || ms[0];
-      cy = Math.min(cy, 380); rr(36,cy,X-72,350,30); var gr = g.createLinearGradient(0,cy,0,cy+350); gr.addColorStop(0,C.blue); gr.addColorStop(1,C.card); g.fillStyle = gr; g.fill();
+    function live(){ var cy = brandHead(S('phone.liveSub')); var ms = matches(), m = ms[0];   // live first, then the most popular; an upcoming one if nothing is live
+      HITS = [];
+      cy = Math.min(cy, 380); HITS.push({id: m.id, x: 36, y: cy, w: X-72, h: 350}); rr(36,cy,X-72,350,30); var gr = g.createLinearGradient(0,cy,0,cy+350); gr.addColorStop(0,C.blue); gr.addColorStop(1,C.card); g.fillStyle = gr; g.fill();
       g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 2; g.beginPath(); g.arc(X/2,cy+175,100,0,Math.PI*2); g.stroke(); g.beginPath(); g.moveTo(X/2,cy); g.lineTo(X/2,cy+350); g.stroke();
       var isLive = m.status === 'live'; rr(X/2-95,cy+22,190,50,14); g.fillStyle = isLive ? C.live : 'rgba(0,0,0,.3)'; g.fill();
       txt(isLive ? S('phone.liveBadge') + ' ' + (m.minute ? m.minute + "'" : '') : (m.status === 'ft' ? S('phone.fullTime') : String(m.kickoff||S('phone.soonUpper'))), X/2, cy+56, 26, 800, '#fff', 'center');
@@ -3169,7 +3283,7 @@ route();
       txt(fit(SPORTS[sportOf(m)].label + ' · ' + (m.league||''),500,24,700),X/2,cy+318,24,700,'rgba(255,255,255,.8)','center');
       var y = cy + 400; txt(S('phone.alsoToday'),44,y,30,800,C.light); y += 24;
       ms.filter(function(x){ return x !== m; }).slice(0,3).forEach(function(o){
-        rr(36,y,X-72,118,22); g.fillStyle = C.card; g.fill();
+        HITS.push({id: o.id, x: 36, y: y, w: X-72, h: 118}); rr(36,y,X-72,118,22); g.fillStyle = C.card; g.fill();
         badge(o.home,80,y+38,20,o.hl); txt(fit(o.home,300,27,700),112,y+47,27,700,C.light);
         badge(o.away,80,y+84,20,o.al); txt(fit(o.away,300,27,700),112,y+93,27,700,C.light);
         var s2 = (o.status==='live'||o.status==='ft') ? (Number(o.hs)||0)+' - '+(Number(o.as)||0) : String(o.kickoff||'');
@@ -3214,6 +3328,39 @@ route();
       [[S('phone.safe1.title'),S('phone.safe1.body')],[S('phone.safe2.title'),S('phone.safe2.body')],[S('phone.safe3.title'),S('phone.safe3.body')]].forEach(function(t,i){ var y = 600 + i*136; rr(36,y,X-72,120,22); g.fillStyle = C.card; g.fill(); txt(t[0],72,y+54,26,800,C.light); txt(t[1],72,y+92,20,600,C.mute);
         g.beginPath(); g.arc(X-90,y+60,22,0,Math.PI*2); g.strokeStyle = C.green; g.lineWidth = 5; g.stroke(); }); tabbar(-1); }
   ];
+  /* Tap on the phone: which match card of the Live screen is under the pointer? A ray from the camera through the pointer;
+     it must hit the screen's face (only its front counts, so not when the phone is turned away), then the texture point
+     picks the card. (Tested against the screen alone: the glass sheen lies on top of it.)
+     null = not on a card (or the Live screen isn't the one shown). */
+  // the phone's outline on screen (viewport px), for the hero ring around it
+  var pBox = new THREE.Box3(), pV = new THREE.Vector3();
+  window.__phoneBox = function(){
+    spin.updateMatrixWorld(true); pBox.setFromObject(phone); if (pBox.isEmpty()) return null;
+    var r = canvas.getBoundingClientRect(), o = {left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity};
+    for (var i = 0; i < 8; i++){
+      pV.set(i & 1 ? pBox.max.x : pBox.min.x, i & 2 ? pBox.max.y : pBox.min.y, i & 4 ? pBox.max.z : pBox.min.z).project(camera);
+      var x = r.left + (pV.x + 1) / 2 * r.width, y = r.top + (1 - pV.y) / 2 * r.height;
+      o.left = Math.min(o.left, x); o.right = Math.max(o.right, x); o.top = Math.min(o.top, y); o.bottom = Math.max(o.bottom, y);
+    }
+    return o;
+  };
+  var ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  window.__phoneHit = function(cx, cy){
+    if (shown !== 0 || !HITS.length) return null;
+    var r = canvas.getBoundingClientRect(); if (!r.width || !r.height) return null;
+    ndc.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera);
+    var hit = ray.intersectObject(screen, false)[0]; if (!hit || !hit.uv) return null;
+    var px = hit.uv.x * X, py = (1 - hit.uv.y) * Y;
+    for (var i = 0; i < HITS.length; i++){ var h = HITS[i]; if (px >= h.x && px <= h.x + h.w && py >= h.y && py <= h.y + h.h) return h; }
+    return null;
+  };
+  // is the phone itself (body, screen, glass) under this point? (the drag zone is wider than the phone: beside it, a tap
+  // reaches what's behind, e.g. the hero ring's cards)
+  window.__phoneAt = function(cx, cy){
+    var r = canvas.getBoundingClientRect(); if (!r.width || !r.height) return false;
+    ndc.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera);
+    return ray.intersectObject(spin, true).length > 0;
+  };
   var shown = -1; function showScreen(i, force){ if (i === shown && !force) return; shown = i; screens[i](); tex.needsUpdate = true; }
   showScreen(0, true); if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ showScreen(shown, true); });
 
@@ -3461,6 +3608,16 @@ route();
     }
     var proxy = document.createElement('div');
     Draggable.create(proxy, {trigger:zone, type:'x', lockAxis:true, allowNativeTouchScrolling:true, zIndexBoost:false,
-      onPress:press, onDrag:function(){ move(this.x); }, onRelease:function(){ var dx = this.x; G.set(proxy, {x:0}); this.update(); release(dx); }});
+      onPress:press, onDrag:function(){ move(this.x); }, onRelease:function(){ var dx = this.x; G.set(proxy, {x:0}); this.update(); release(dx); },
+      // a tap (no drag) on a match card of the phone's Live screen → that match on the board
+      // beside the phone (the zone is wider than it): a hero ring card under the tap → that match
+      onClick:function(e){ var p = (e && e.changedTouches && e.changedTouches[0]) || e; if (!p) return;
+        var h = window.__phoneHit && window.__phoneHit(p.clientX, p.clientY); if (h){ goToMatch(h.id); return; }
+        var c = ringCardBeside(p.clientX, p.clientY); if (c) goToMatch(c.dataset.id); }});
+    // a hand cursor over a match card, grab elsewhere (inline: Draggable sets the zone's cursor inline too)
+    zone.addEventListener('pointermove', function(e){ if (e.pointerType !== 'mouse' || zone.classList.contains('grabbing')) return;
+      var side = ringCardBeside(e.clientX, e.clientY); HRG.hold = !!side;   // (a ring card under the zone: hold the ring like a hover on it)
+      zone.style.cursor = side || (window.__phoneHit && window.__phoneHit(e.clientX, e.clientY)) ? 'pointer' : 'grab'; }, {passive: true});
+    zone.addEventListener('pointerleave', function(){ HRG.hold = false; });
   })();
 }

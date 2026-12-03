@@ -39,6 +39,10 @@ export const ChatRooms: CollectionConfig = {
     { name: 'name', type: 'text', required: true, maxLength: 60 },
     { name: 'description', type: 'textarea', maxLength: 300 },
     { name: 'rules', type: 'textarea', maxLength: 1000, admin: { description: 'Room rules, shown at the top of the room (on top of the site’s house rules)' } },
+    // words refused in this room's messages, on top of the site's list (src/chat/words.ts)
+    { name: 'bannedWords', type: 'json', admin: { description: 'Words refused in this room (list of strings), on top of the site-wide banned words' } },
+    // questions asked when joining; answers can show as badges (see src/chat/questions.ts — edited from the back office / the chat)
+    { name: 'questions', type: 'json', admin: { description: 'Questions asked when joining (managed from the group page / the chat)' } },
     { name: 'kind', type: 'select', required: true, defaultValue: 'group', options: [{ label: 'Group (everyone posts)', value: 'group' }, { label: 'Channel (only the team posts)', value: 'channel' }] },
     {
       name: 'join', type: 'select', required: true, defaultValue: 'open',

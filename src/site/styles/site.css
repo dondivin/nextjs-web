@@ -170,7 +170,31 @@ body.scrolled .nav{background:color-mix(in srgb, var(--nav-bg) 94%, transparent)
 .hero-foot p{max-width:36ch;color:var(--mute);font-size:17px}
 .hero-foot p b{color:var(--light)}
 .hero-cta{display:flex;flex-wrap:wrap;gap:12px}
-.ticker{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mute);font-weight:700;letter-spacing:.05em;text-transform:uppercase;background:color-mix(in srgb, var(--night) 70%, transparent);border:1px solid var(--line);border-radius:999px;padding:10px 16px}
+/* Hero matches (engine.ts "Hero matches"): desktop = the bottom-right corner, one card at a time; the bottom row keeps
+   room for it so the bonus button and the promo code don't move */
+/* Hero ring: the board's match cards circling the 3D phone (engine.ts "Hero ring" places them). Under the phone's canvas
+   (z-index 3), so it covers the ones passing behind it; the far side smaller, fainter, softly blurred. */
+.hring{position:absolute;inset:0;z-index:2;pointer-events:none}
+.hring[hidden]{display:none}
+.hring .match{position:absolute;left:0;top:0;width:340px;margin:0;pointer-events:auto;cursor:pointer;transform-origin:50% 50%;will-change:transform,opacity;
+  background:color-mix(in srgb,var(--night) 92%,var(--navy));box-shadow:0 24px 60px rgba(0,0,0,.45);transition:border-color .2s}
+.hring .match:hover,.hring .match:focus-visible{border-color:var(--sky);outline:none}
+.hring .team span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.hring .m-teams{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+.hring-all{position:absolute;left:50%;transform:translateX(-50%);z-index:5;display:inline-flex;align-items:center;gap:8px;padding:6px 6px 6px 14px;border-radius:999px;
+  background:var(--green);color:var(--green-ink);font:800 12px var(--body);letter-spacing:.08em;text-transform:uppercase;text-decoration:none;white-space:nowrap;transition:filter .2s}
+.hring-all[hidden]{display:none}
+.hring-all:hover{filter:brightness(1.08)}
+.hring-all i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--green-ink);color:var(--green)}
+.hring-all .icon{width:13px;height:13px}
+@media (max-width:760px), (max-width:1100px) and (orientation:portrait){
+  .hring .match{width:220px;padding:12px 14px;gap:10px;border-radius:16px}
+  .hring .lg,.hring .m-status{font-size:10px}
+  .hring .team{font-size:13px;gap:6px}
+  .hring .score{font-size:24px;min-width:0}
+  .hring .odds{gap:5px}.hring .odd{padding:6px 7px}.hring .odd b{font-size:12px}
+  .hring-all{position:relative;left:auto;transform:none;align-self:center;margin-top:-8px}
+}
 @media (max-width:760px), (max-width:1100px) and (orientation:portrait){.hero-foot{flex-direction:column;align-items:flex-start;gap:14px}.hero-foot p{font-size:16px}.hero{min-height:0;padding-top:128px;justify-content:flex-start;gap:26px}.headline{flex:none;justify-content:flex-start;padding-top:0;font-size:clamp(46px,15vw,96px);line-height:.9}.hero-cta{width:100%}.hero-cta .btn{flex:1 1 auto}.promo{flex:1 1 100%;justify-content:space-between}}
 
 /* SECTION 2 */
@@ -452,7 +476,7 @@ html.chat-open, html.chat-open body{overflow:hidden}
 .liquid{position:fixed;left:0;top:0;z-index:45;pointer-events:none;will-change:transform,width,height;border-radius:30px;background:var(--liquid-bg,#0D2747);box-shadow:0 30px 80px rgba(0,0,0,.35);transition:opacity .22s ease}
 .liquid.fade{opacity:0}
 
-.messenger{position:fixed;inset:0;z-index:40;display:grid;grid-template-columns:minmax(300px,360px) 1fr;
+.messenger{position:fixed;inset:0;z-index:40;display:grid;grid-template-columns:minmax(280px,var(--side-w,360px)) 1fr;
   padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
   background:var(--c-app);color:var(--c-side-text);font-family:var(--font-chat);opacity:0;visibility:hidden;transition:opacity .2s ease, visibility 0s .2s;overflow:hidden}
 .messenger.open{opacity:1;visibility:visible;transition:opacity .24s ease, visibility 0s}
@@ -536,9 +560,9 @@ mark.hl{background:transparent;color:var(--c-accent);font-weight:800}
 .r-av.pair .badge:first-child{left:0;top:0}.r-av.pair .badge:last-child{right:0;bottom:0}
 .r-av .on{position:absolute;right:-1px;bottom:-1px;width:13px;height:13px;border-radius:50%;background:#2FBF5B;border:3px solid var(--c-side)}
 .r-main{min-width:0;display:flex;flex-direction:column;gap:2px}
-.r-title{font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px;min-width:0}
+.r-title{font-weight:700;font-size:var(--fs-room,15px);display:flex;align-items:center;gap:6px;min-width:0}
 .r-title span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.r-last{font-size:14px;color:var(--c-side-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r-last{font-size:var(--fs-last,14px);color:var(--c-side-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .room[aria-current="true"] .r-last,.room[aria-current="true"] .r-time{color:inherit;opacity:.8}
 .r-last.typing{color:var(--c-accent);font-weight:600}
 /* our last message's status in the room list (✓ sent · ✓✓ delivered · ✓✓ coloured seen) */
@@ -558,14 +582,14 @@ mark.hl{background:transparent;color:var(--c-accent);font-weight:800}
 /* conversation */
 .convo{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background-color:var(--c-wall);background-image:var(--c-wall-img);background-size:var(--c-wall-size);isolation:isolate}
 .messenger.open .convo{animation:rise var(--spring-d) var(--spring) .06s both}
-[data-ct="oddsclub"] .convo::before{content:"";position:absolute;left:50%;top:50%;width:min(70vh,560px);aspect-ratio:1;transform:translate(-50%,-50%);border:2px solid var(--chalk);border-radius:50%;pointer-events:none;z-index:0}
+[data-ct="oddsclub"] .convo::before{display:var(--ring-show,block);content:"";position:absolute;left:50%;top:50%;width:min(70vh,560px);aspect-ratio:1;transform:translate(-50%,-50%);border:2px solid var(--chalk);border-radius:50%;pointer-events:none;z-index:0}
 .c-top{position:relative;z-index:4;flex:none}
 .c-head{display:flex;align-items:center;gap:12px;padding:8px 12px 8px 10px;min-height:60px;background:var(--c-head-bg);color:var(--c-head-text);border-bottom:1px solid var(--c-border)}
 .c-head .back{display:none}
 .c-head .r-av{width:42px;height:42px}
 .c-head .r-av.pair .badge{width:25px;height:25px;font-size:9px}
 .c-title{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px}
-.c-title b{font-family:var(--font-chat);font-weight:700;font-size:16px;letter-spacing:0;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-title b{font-family:var(--font-chat);font-weight:700;font-size:var(--fs-head,16px);letter-spacing:0;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .c-title span{font-size:13px;color:var(--c-head-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .25s}
 .c-title span.typing,.c-title span.on{color:var(--c-accent);font-weight:600}
 .c-head{min-height:64px}
@@ -593,9 +617,9 @@ mark.hl{background:transparent;color:var(--c-accent);font-weight:800}
 .day{position:sticky;top:6px;z-index:2;align-self:center;margin:10px 0 6px;padding:5px 12px;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--c-day-text);background:var(--c-day-bg);box-shadow:var(--shadow-bubble)}
 .newline{display:flex;align-items:center;gap:10px;margin:12px 0 8px;color:var(--c-accent);font:700 12px var(--font-chat);letter-spacing:.06em;text-transform:uppercase}
 .newline::before,.newline::after{content:"";flex:1;height:1px;background:currentColor;opacity:.45}
-.row{display:flex;align-items:flex-end;gap:8px;max-width:100%;margin-top:2px}
+.row{display:flex;align-items:flex-end;gap:8px;max-width:100%;margin-top:var(--row-gap,2px)}
 .row.out{justify-content:flex-end}
-.row.gap{margin-top:10px}
+.row.gap{margin-top:var(--group-gap,10px)}
 /* a goal / card from API-Football: a line across the conversation (opaque menu colours: readable on every theme / wallpaper) */
 .row.evrow{justify-content:center;margin:8px 0}
 .row.evrow.enter{transform-origin:center}
@@ -618,14 +642,14 @@ mark.hl{background:transparent;color:var(--c-accent);font-weight:800}
 .row.enter{animation:msgIn var(--spring-d) var(--spring) both;transform-origin:bottom left}
 .row.out.enter{transform-origin:bottom right}
 @keyframes msgIn{from{opacity:0;transform:translateY(14px) scale(.94)}}
-.row .av{position:relative;width:32px;height:32px;flex:none}
-.row .av img{width:32px;height:32px;border-radius:50%;object-fit:cover;display:block}
+.row .av{position:relative;width:var(--av-size,32px);height:var(--av-size,32px);flex:none;display:var(--av-show,block)}
+.row .av img{width:var(--av-size,32px);height:var(--av-size,32px);border-radius:50%;object-fit:cover;display:block}
 .row .av .ini{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;font:700 12px var(--font-chat);color:#fff}
 .row .av .on{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;background:#2FBF5B;border:2px solid var(--c-wall)}
 .row .av.hide{visibility:hidden}
-.bwrap{position:relative;display:flex;flex-direction:column;max-width:min(560px,78%);min-width:0}
+.bwrap{position:relative;display:flex;flex-direction:column;max-width:min(var(--bubble-max-px,560px),var(--bubble-max,78%));min-width:0}
 .row.out .bwrap{align-items:flex-end}
-.bubble{position:relative;padding:6px 9px 7px;border-radius:var(--r-bubble);min-width:0;touch-action:pan-y;-webkit-touch-callout:none;
+.bubble{position:relative;padding:var(--bubble-pad,6px 9px 7px);border-radius:var(--r-bubble);min-width:0;touch-action:pan-y;-webkit-touch-callout:none;
   background:var(--c-in);color:var(--c-in-text);box-shadow:var(--shadow-bubble);transition:transform var(--bounce-d) var(--bounce), opacity .2s}
 .row.out .bubble{background:var(--c-out);color:var(--c-out-text)}
 /* grouped corners: consecutive messages from one person hug each other */
@@ -638,13 +662,13 @@ mark.hl{background:transparent;color:var(--c-accent);font-weight:800}
 .swipe-ic{position:absolute;left:-36px;top:50%;width:28px;height:28px;margin-top:-14px;border-radius:50%;background:var(--c-quote-bg);color:var(--c-in-text);display:grid;place-items:center;opacity:0;transform:scale(.5)}
 .swipe-ic .icon{width:15px;height:15px}
 .swipe-ic.from-right{left:auto;right:-36px}   /* swiping left: the reply icon shows on the right */
-.b-name{font-size:13px;font-weight:700;margin-bottom:1px;display:flex;align-items:center;gap:6px}
+.b-name{font-size:var(--fs-name,13px);font-weight:700;margin-bottom:1px;display:var(--name-show,flex);align-items:center;gap:6px}
 .b-name .mod{font-size:10px;letter-spacing:.06em;text-transform:uppercase;background:var(--c-accent);color:var(--c-accent-ink);border-radius:4px;padding:1px 5px}
 .b-quote{border-left:4px solid var(--c-quote-bar);background:var(--c-quote-bg);border-radius:6px;padding:5px 9px;margin:2px 0 5px;font-size:13px;cursor:pointer}
 .b-quote b{display:block;font-size:12.5px;color:var(--c-quote-name)}
 .b-quote span{display:block;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:420px}
-.b-text{font-size:14.5px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
-.b-meta{float:right;position:relative;top:6px;margin:0 -2px 0 12px;display:inline-flex;align-items:center;gap:3px;font-size:11px;line-height:1.4;color:var(--c-meta-in);font-variant-numeric:tabular-nums;white-space:nowrap}
+.b-text{font-size:var(--fs-msg,14.5px);line-height:var(--lh-msg,1.4);white-space:pre-wrap;overflow-wrap:anywhere}
+.b-meta{float:right;position:relative;top:6px;margin:0 -2px 0 12px;display:inline-flex;align-items:center;gap:3px;font-size:var(--fs-meta,11px);line-height:1.4;color:var(--c-meta-in);font-variant-numeric:tabular-nums;white-space:nowrap}
 .row.out .b-meta{color:var(--c-meta-out)}
 .b-meta .icon{width:16px;height:16px;stroke-width:2.4}
 /* ticks on our own messages: ✓ sent and ✓✓ delivered in a muted colour, ✓✓ seen (one-to-one chats) in a colour that clearly
@@ -1771,3 +1795,46 @@ html.md-open{overflow:hidden}
 .md-xi .tags .rc{background:var(--live)}
 .md-xi .rt{font:800 12px var(--mono);text-align:center;border-radius:6px;padding:2px 0;color:#fff}
 .md-xi .rt.hi{background:#2E9E4A}.md-xi .rt.mid{background:#C98A12}.md-xi .rt.lo{background:#B3473F}
+
+/* board card reached from the hero (rail card / phone screen): a short glow */
+.match.hit{animation:matchHit 1.6s ease}
+@keyframes matchHit{0%,45%{box-shadow:0 0 0 3px var(--green),0 0 34px rgba(124,194,66,.45)}}
+@media (prefers-reduced-motion:reduce){.match.hit{animation:none;box-shadow:0 0 0 3px var(--green)}}
+
+/* ---------- Group questions: editor (room settings), answers sheet, answers in the members lists, badges ---------- */
+.b-name .q-badge{font-size:10.5px;font-weight:700;letter-spacing:.02em;border-radius:999px;padding:1px 7px;max-width:14em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  background:color-mix(in srgb, currentColor 16%, transparent);color:inherit}
+.rs-tag.rs-tag-q{max-width:12em;overflow:hidden;text-overflow:ellipsis;color:var(--c-menu-text);background:color-mix(in srgb, var(--c-menu-text) 10%, transparent)}
+.rs-choice small:empty{display:none}
+.rs-form select{min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--c-border);background:color-mix(in srgb, var(--c-menu-text) 6%, transparent);color:var(--c-menu-text);font:600 14px var(--font-chat)}
+.rs-form select option{background:var(--c-menu-bg);color:var(--c-menu-text)}
+.qe{gap:10px}
+.qe-intro{margin:-4px 0 2px;font-size:13px}
+.qe-card{display:grid;gap:10px;padding:12px;border-radius:14px;border:1px solid var(--c-border);background:color-mix(in srgb, var(--c-menu-text) 4%, transparent)}
+.qe-top{display:flex;align-items:center;gap:8px}
+.qe-top input{flex:1;min-width:0}
+.qe-n{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--c-accent);color:var(--c-accent-ink);font:800 12px var(--font-chat)}
+.qe-del{flex:none;width:36px;height:36px;border-radius:50%;color:var(--c-menu-text);opacity:.7}
+.qe-del:hover{opacity:1;background:var(--c-menu-hover)}
+.qe-kinds{display:flex;gap:6px}
+.qe-kind{flex:1;min-height:36px;border-radius:10px;border:1px solid var(--c-border);background:transparent;color:var(--c-menu-text);font:700 13px var(--font-chat);cursor:pointer}
+.qe-kind.on{border-color:var(--c-accent);background:color-mix(in srgb, var(--c-accent) 14%, transparent)}
+.qe-opts{display:grid;gap:6px}
+.qe-opt{display:flex;align-items:center;gap:6px}
+.qe-opt input{flex:1;min-width:0;min-height:40px}
+.qe-add{justify-self:start}
+.qe-req{display:flex;align-items:center;gap:8px;font:600 14px var(--font-chat);cursor:pointer}
+.qe-req input{width:18px;height:18px;min-height:0;accent-color:var(--c-accent)}
+.qe-badge{display:grid;gap:6px;font:700 13px var(--font-chat)}
+.qa-form .qa-q{gap:6px;margin-bottom:6px}
+.qa-q legend{margin-bottom:2px}
+.qa-req{color:var(--c-danger);font-style:normal}
+.qa-vis{display:block;margin:-2px 0 4px;font-size:12.5px;font-weight:600;opacity:.65}
+.rs-who{flex:1;min-width:0;display:grid;gap:4px}
+.rs-ans{margin:0;display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font:600 12.5px/1.35 var(--font-chat)}
+.rs-ans dt{opacity:.6;font-weight:600}
+.rs-ans dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.rs-ans dd.none,.rs-ans.none{opacity:.55;font-style:italic}
+.gs-answers .rs-ans{margin-bottom:10px}
+/* room settings: a hint under a field (blocked words) */
+.rs-form .rs-hint{display:block;margin-top:6px;font-size:12.5px;line-height:1.4;font-weight:500;opacity:.65}

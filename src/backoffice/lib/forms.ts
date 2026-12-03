@@ -99,6 +99,7 @@ export const groupSchema = z.object({
   name: z.string().trim().min(2, 'At least 2 characters').max(60),
   description: z.string().max(300),
   rules: z.string().max(1000),
+  bannedWords: z.string().max(5000),   // the room's own blocked words, one per line / comma-separated (src/chat/words.ts)
   kind: z.enum(['group', 'channel']),
   join: z.enum(['open', 'request', 'invite']),
   visibility: z.enum(['public', 'members', 'hidden']),
@@ -109,6 +110,15 @@ export const groupSchema = z.object({
   mediaView: z.enum(['everyone', 'members', 'team', 'none']),
   mediaSave: z.boolean(),
   allowForward: z.boolean(),   // its messages can be forwarded to other chats
+  // questions asked when joining (checked again on the server: src/chat/questions.ts)
+  questions: z.array(z.object({
+    id: z.string().optional(),
+    text: z.string().trim().min(2, 'Each question needs 2 to 120 characters').max(120),
+    kind: z.enum(['choice', 'text']),
+    options: z.array(z.string().max(40)),
+    required: z.boolean(),
+    badge: z.enum(['none', 'admins', 'everyone']),
+  })).max(8),
 })
 export type GroupForm = z.infer<typeof groupSchema>
 

@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { useForm, useWatch } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
 import { formatDistanceToNowStrict } from 'date-fns'
@@ -20,8 +20,9 @@ import { groupSchema, type GroupForm } from '@/backoffice/lib/forms'
 import { addAllMembers, deleteGroup, findMembers, groupColor, groupInviteLink, groupPhoto, saveGroup, setGroupMember } from '@/backoffice/actions/groups'
 import { ROOM_COLORS } from '@/chat/gradient'
 import { GroupAvatar, GroupFields } from './group-fields'
+import { QuestionsEditor } from './group-questions'
 
-export type GroupMemberRow = { id: string; name: string; gradient: string | null; status: 'member' | 'requested' | 'invited'; since: string; lastSeen: string | null; admin?: boolean; owner?: boolean }
+export type GroupMemberRow = { id: string; name: string; gradient: string | null; status: 'member' | 'requested' | 'invited'; since: string; lastSeen: string | null; admin?: boolean; owner?: boolean; answers?: { q: string; a: string }[] }
 
 const ini = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || '?'
 function Person({ name, gradient, sub }: { name: string; gradient: string | null; sub?: string }) {
@@ -73,6 +74,13 @@ export function GroupEditor({ id, initial, members, gradient, photo = null, upda
             <CardHeader><CardTitle>Settings</CardTitle><CardDescription>How the room works in the chat.</CardDescription></CardHeader>
             <CardContent><GroupFields control={control} register={register} errors={formState.errors} /></CardContent>
           </Card>
+          <Card>
+            <CardHeader><CardTitle>Questions to join</CardTitle><CardDescription>Asked when someone joins. An answer can become a badge next to the member’s name.</CardDescription></CardHeader>
+            <CardContent>
+              <Controller control={control} name="questions" render={({ field }) => <QuestionsEditor value={field.value} onChange={field.onChange} />} />
+              {formState.errors.questions && <p className="mt-2 text-sm text-destructive">{formState.errors.questions.message || formState.errors.questions.root?.message || 'Check the questions: each needs 2 to 120 characters.'}</p>}
+            </CardContent>
+          </Card>
         </div>
 
         <Card className="xl:sticky xl:top-20">
@@ -100,8 +108,15 @@ export function GroupEditor({ id, initial, members, gradient, photo = null, upda
                   ) : (
                     <ul className="flex max-h-[420px] flex-col divide-y overflow-y-auto">
                       {list[tab].map((m) => (
-                        <li key={m.id} className="flex items-center gap-2 py-2">
-                          <div className="min-w-0 flex-1"><Person name={m.name} gradient={m.gradient} sub={(m.owner ? 'Owner · ' : m.admin ? 'Co-admin · ' : '') + (tab === 'member' ? 'Joined ' : tab === 'requested' ? 'Asked ' : 'Invited ') + formatDistanceToNowStrict(new Date(m.since), { addSuffix: true })} /></div>
+                        <li key={m.id} className="flex items-start gap-2 py-2">
+                          <div className="min-w-0 flex-1">
+                            <Person name={m.name} gradient={m.gradient} sub={(m.owner ? 'Owner · ' : m.admin ? 'Co-admin · ' : '') + (tab === 'member' ? 'Joined ' : tab === 'requested' ? 'Asked ' : 'Invited ') + formatDistanceToNowStrict(new Date(m.since), { addSuffix: true })} />
+                            {!!m.answers?.length && (
+                              <dl className="mt-1.5 ml-10 grid gap-0.5 text-xs">
+                                {m.answers.map((x, i) => <div key={i} className="flex gap-1.5"><dt className="text-muted-foreground">{x.q}</dt><dd className="font-medium">{x.a}</dd></div>)}
+                              </dl>
+                            )}
+                          </div>
                           {tab === 'member' && !m.owner && (
                             <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => act(() => setGroupMember(id, m.id, m.admin ? 'unadmin' : 'admin'), m.admin ? `${m.name} is no longer an admin` : `${m.name} is now an admin`)}>{m.admin ? 'Remove admin' : 'Make admin'}</Button>
                           )}

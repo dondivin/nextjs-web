@@ -29,7 +29,7 @@ const ACTIONS: Record<string, Handler> = {
   'chat-respond': chat.chatRespond,
   groups: chat.groups,
   'group-join': chat.groupJoin,
-  'group-leave': chat.groupLeave,
+  'group-leave': chat.groupLeave, 'group-answers': chat.groupAnswers,
   'room-create': chat.roomCreate,
   'room-update': chat.roomUpdate,
   'room-remove': chat.roomRemove,

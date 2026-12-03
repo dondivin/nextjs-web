@@ -154,6 +154,15 @@ export default function Site({ cfg, initial, extras, languageSwitcher, logoUrl, 
               {t('hero.dragHint')}
             </span>
           </div>
+          {/* live & upcoming matches circling the 3D phone (engine.ts "Hero ring"): the board's own match cards on a tilted
+              ring, under the phone (it covers the ones passing behind it); each card and "All matches" lead to the board */}
+          <div className="hring" id="hRing" role="region" aria-label={t('hero.rail')} hidden></div>
+          <a className="hring-all" id="hRingAll" href="#matchday" hidden>
+            {t('hero.allMatches')}
+            <i aria-hidden="true">
+              <Icon><path d="M5 12h14M13 6l6 6-6 6" /></Icon>
+            </i>
+          </a>
           <h1 className="headline" id="h1">
             <span className="ln">
               <span>{t('hero.headline.1')}</span>
@@ -175,10 +184,6 @@ export default function Site({ cfg, initial, extras, languageSwitcher, logoUrl, 
                 <Icon>{I.copy}</Icon>
                 <span className="sr">{t('promo.copyAria')}</span>
               </button>
-            </div>
-            <div className="ticker" aria-live="polite">
-              <span className="live-dot" aria-hidden="true"></span>
-              <span id="tickerText">{t('ticker.loading')}</span>
             </div>
           </div>
         </section>
@@ -869,6 +874,10 @@ export default function Site({ cfg, initial, extras, languageSwitcher, logoUrl, 
       </div>
       <div className="sheet-wrap" id="groupSheet" data-ct="oddsclub" role="dialog" aria-modal="true" aria-labelledby="gsTitle" aria-hidden="true">
         <div className="sheet glass group-sheet" id="gsBody"></div>
+      </div>
+      {/* a group's rules + questions, answered to join it (or to change the answers): chatBackend.ts "answers" */}
+      <div className="sheet-wrap" id="answerSheet" data-ct="oddsclub" role="dialog" aria-modal="true" aria-labelledby="qaTitle" aria-hidden="true">
+        <div className="sheet glass answer-sheet" id="qaBody"></div>
       </div>
       <div className="sheet-wrap" id="personSheet" data-ct="oddsclub" role="dialog" aria-modal="true" aria-labelledby="psName" aria-hidden="true">
         <div className="sheet glass person-sheet">

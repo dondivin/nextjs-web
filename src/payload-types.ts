@@ -880,6 +880,30 @@ export interface ChatRoom {
    * Room rules, shown at the top of the room (on top of the site’s house rules)
    */
   rules?: string | null;
+  /**
+   * Words refused in this room (list of strings), on top of the site-wide banned words
+   */
+  bannedWords?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Questions asked when joining (managed from the group page / the chat)
+   */
+  questions?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   kind: 'group' | 'channel';
   join: 'open' | 'request' | 'invite';
   visibility?: ('public' | 'members' | 'hidden') | null;
@@ -925,6 +949,15 @@ export interface ChatRoomMember {
   room: string | ChatRoom;
   member: string | Member;
   status: 'member' | 'requested' | 'invited';
+  answers?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   /**
    * Room admin: manages the room from the chat (and posts in a channel)
    */
@@ -1527,6 +1560,8 @@ export interface ChatRoomsSelect<T extends boolean = true> {
   name?: T;
   description?: T;
   rules?: T;
+  bannedWords?: T;
+  questions?: T;
   kind?: T;
   join?: T;
   visibility?: T;
@@ -1550,6 +1585,7 @@ export interface ChatRoomMembersSelect<T extends boolean = true> {
   room?: T;
   member?: T;
   status?: T;
+  answers?: T;
   admin?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -1786,6 +1822,15 @@ export interface SiteSetting {
  */
 export interface ChatSetting {
   id: string;
+  chatTheme?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   /**
    * Seconds a member must wait between messages (0 = off)
    */
@@ -2196,6 +2241,7 @@ export interface SiteSettingsSelect<T extends boolean = true> {
  * via the `definition` "chat-settings_select".
  */
 export interface ChatSettingsSelect<T extends boolean = true> {
+  chatTheme?: T;
   slowModeSeconds?: T;
   maxLength?: T;
   voiceMaxSeconds?: T;

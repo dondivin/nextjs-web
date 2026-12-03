@@ -168,3 +168,12 @@ The database is the cache; API-Football is asked only when someone needs somethi
 - On the board / in the chat = active, not hidden, **not finished** (`ON_BOARD`): finished matches are only in the history.
 - Odds: at kick-off the sync copies the last odds into `preOdds*` (shown on finished cards, the winning outcome marked).
 
+
+## Group join questions and the editable chat theme
+
+- `src/chat/questions.ts`: a room's questions (`chat-rooms.questions`) and members' answers (`chat-room-members.answers`),
+  checked on join / edit; `roomsFor` adds `questions`, `answered`, `myAnswers` and the `badges` this viewer may see. A
+  member who hasn't answered the required questions has `canPost: false`.
+- `src/chat/theme.ts`: the list of editable values of the default (OddsClub) chat theme, their checks, and `themeCss()`.
+  Stored in `chat-settings.chatTheme`; rendered as one `<style id="ocTheme">` by `render-site.tsx`. The back-office page
+  previews the real chat in a frame (`?theme-preview=1`) fed by postMessage.

@@ -1850,3 +1850,135 @@ See `docs/HANDOFF.md` §4.
   sets the `--c-seg-*` colours to the site's. The pill is placed again when its box shows or resizes (ResizeObserver), so it
   is right in a tab that was hidden. The duplicate tab code and CSS are gone. Checked: the pill glides on all three.
 
+
+## 2026-12-03 — Hero: live & upcoming matches rail
+
+- Owner asked for matches in the hero, prominent, leading to the matches section, without breaking the hero. The old
+  ticker line is gone; under the headline there is now a "Live & upcoming" rail (`#hRail` in Site.tsx, rendered by
+  `updateTicker()` / `heroRailShow()` in engine.ts from the board's live data `LIVE.matches`, so it updates with every
+  'matches' broadcast). Up to 6 matches, live first then by kick-off; each card shows status/minute, league, crests,
+  score or kick-off time, and 1 X 2 odds when there are some. Every card and "All matches" go to `#matchday`. Hidden
+  when nothing is live or upcoming.
+- Desktop: one card at a time in the hero's bottom-right corner (the bonus button and promo code share that bottom row,
+  so two cards did not fit); it changes every 6 s, with dots to pick one; it pauses on hover/focus and does not rotate
+  with reduced motion. `.hero.has-rail .hero-foot` keeps room for it. Short screens (≤ 780 px tall) hide the odds row.
+  Phones (≤ 760 px, or ≤ 1100 px portrait): a sideways-scrolling strip of every card plus an "All matches" card.
+- Strings `hero.rail`, `hero.railLive`, `hero.allMatches`, `hero.railAll`, `hero.railAllSub`, `hero.railShow` (en + fr)
+  replace `ticker.*`.
+- Checked on the throwaway database at 1440×900, 1280×720 and phone: no overlap with the headline, the bonus button or
+  the promo code; rotation, dots and card → #matchday work; no errors in the page.
+- Follow-up (owner): the 3D phone's Live screen features the most popular match: live first, then the most people in
+  its chat room right now, then the team's board order; an upcoming one when nothing is live (`heroMatches()`, also used
+  by the rail, so both rank the same way). The phone's match cards are clickable: a tap/click (not a drag) on a card goes
+  to the matches section the way the menu links do (Lenis + the phone's travel pose, `goToSection()`, now shared with the
+  anchor links) and that match's board card glows briefly (`goToMatch()`, `.match.hit`). The hit test casts a ray onto
+  the phone's screen and reads the card under it (`__phoneHit`, card rectangles recorded while drawing); hand cursor over a
+  card. Rail cards do the same. The rail's red dot shows only when something is live.
+- Checked on the throwaway database (1440×900 + phone, touch): 4 cards found on the screen, hand cursor, tap → board,
+  right card lit; with every match switched to upcoming the phone shows the next upcoming one. No errors in the page.
+
+## 2026-12-03 — Hero: match cards circling the 3D phone (replaces the corner rail)
+
+- Owner chose, after mock-ups (corner card, card under the phone, small pills on a ring, cards beside the phone): the
+  board's real match cards circling the phone. Small pills were rejected ("don't look like real matches"). The phone stays
+  as it is.
+- `#hRing` + `#hRingAll` in Site.tsx (after the drag zone); engine.ts "Hero ring": `updateTicker()` builds up to 6 cards
+  with `matchCard()` (the board's component, without its chat / stats buttons), ranked by `heroMatches()` (live, then
+  people in the room, then board order). `heroRingGeo()` / `heroRingPlace()` / `heroRingTick()` put them on a tilted
+  ring: far side smaller, fainter, softly blurred; under the phone's canvas (z-index 2 < 3), so the phone covers what
+  passes behind it. Desktop: centred on the phone as drawn (`window.__phoneBox()`, its projected 3D outline, followed
+  smoothly), "All matches" just under the phone. Phones: a tighter ring behind the phone (it covers the cards), "All
+  matches" in the flow under it, then the headline.
+- Turns one card's place every 6 s; held while a card is pointed at or focused and while the phone is dragged; not with
+  reduced motion. Keyboard: each card is a link (Tab, Enter / Space); a card reached with the keyboard turns to the front
+  (not on click: it must stay under the pointer). Click → `goToMatch()` (matches section like the menu links, card glows).
+- Removed: the corner rail (`.hrail` / `.hrc` CSS, `heroRailShow`, dots, the phone strip) and the strings
+  `hero.railLive`, `hero.railAll`, `hero.railAllSub`.
+- Checked on the throwaway database at 1440×900, 1280×720, phone (touch) and with reduced motion: ring turns (still with
+  reduced motion), card click / Enter → board + right card lit, "All matches" clear of the phone and the bonus button,
+  no errors in the page. Bugs found and fixed while testing: the ring followed the phone's tilt under the pointer, and
+  a click's focus turned the card away before the release.
+- Follow-up (owner: "on mobile make the side cards tappable too"): the phone's drag zone is wider than the phone, so the
+  card edges showing beside it were under the zone. A tap there (Draggable onClick) now checks with a ray whether it hit
+  the phone itself (`window.__phoneAt`); if not, the ring card under it (`ringCardBeside`) opens its match. Dragging from
+  anywhere in the zone still switches partner. Desktop: hand cursor over those cards, and the ring holds while one is
+  under the pointer. Checked on phone (touch) and desktop: side tap → the right match, tap on the phone body → nothing,
+  drag → next partner, no errors.
+- Follow-up (owner): the ring turns faster on phones: one card's place every 4 s (first 3 s; owner: a
+  bit slower; desktop stays 6 s), `RING_SECS` in
+  engine.ts.
+
+## 2026-12-03 — Group join questions + badges; back-office editor for the default chat theme
+
+Owner's choices: answer to join; per question the owner picks no badge / badge for admins / badge for everyone; questions
+are a choice or a short text (≤ 30 chars); the theme editor covers the default OddsClub chat theme only.
+
+**Join questions** (`src/chat/questions.ts`, shared by chat and back office)
+- `chat-rooms.questions` (JSON, ≤ 8: text, choice/text, options, required, badge) and `chat-room-members.answers` (JSON,
+  `{questionId: answer}`). Leaving deletes the membership, so the answers go too. Ids are kept on edit, so answers stay.
+- Join (`group-join`) checks the answers (required, valid choice, length, banned words). Ask-to-join rooms: the answers
+  travel with the request; the owner / admins / team see them in Members (chat and back office). `group-answers` lets a
+  member (or someone waiting) change theirs.
+- Members who came in another way (invite link, "Add all members", joined before a question existed) read the room but
+  can't post until they answer the required questions (gate in the composer, "Answer" button). Owner, co-admins and the
+  team never have to.
+- Badges: `roomsFor` sends each viewer only the badges they may see (`everyone` to readers, `admins` only to admins),
+  shown next to names in messages and in the members list.
+- Editors: room settings in the chat ("Questions to join") and a "Questions to join" card on the back-office group page
+  (`views/group-questions.tsx`), checked again by `cleanQuestions` on the server. Answer sheet `#answerSheet` in Site.tsx.
+- New strings `qe.*`, `qa.*`, `groups.gate.answer`, `groups.answer`, `rooms.err.q.*` (en + fr): run the seed to add the
+  French ones to the database.
+
+**Chat theme editor** (`src/chat/theme.ts`, back office → Community → Chat theme, `/admin/settings/chat-theme`)
+- About 80 values in 7 sections: brand colours, chat list, header, bubbles (colours, roundness, shadow, width, padding,
+  reactions), text (fonts, title style, 7 text sizes, line spacing), wallpaper (colour, pattern, size, centre circle, date
+  labels), layout (avatars on/off + size, names on/off, spacing, list width, message field and menus).
+- Stored in `chat-settings.chatTheme` (hidden JSON, only the changes). `loadSite` → `themeCss()` → `<style id="ocTheme">`
+  `[data-ct="oddsclub"][data-ct]{…}` from render-site.tsx; every value is checked (colour pattern, numbers clamped, choices
+  from a list), so nothing else can reach the CSS. Other themes and members' own font / bubble / wallpaper picks are
+  unaffected.
+- New CSS variables in site.css with today's values as fallbacks: `--fs-msg --lh-msg --fs-name --fs-meta --fs-room
+  --fs-last --fs-head --row-gap --group-gap --av-size --av-show --name-show --bubble-max --bubble-max-px --bubble-pad
+  --side-w --ring-show`.
+- Live preview: the page frames the real chat (`/<lang>/chat/lounge?theme-preview=1`, scaled from 1280×800 or 390×780);
+  in that mode engine.ts uses the OddsClub theme without the browser's own picks (not stored) and applies the CSS sent by
+  the page with postMessage (same origin only). Reset per value, "Back to defaults", "Undo changes", unsaved-changes warning.
+- Also: the answer sheet now follows the member's theme / font (`setThemeAttr` / `FONT_SCOPES`); the back-office menu
+  no longer highlights "Chat settings" on "Chat theme" (exact path match).
+
+**Checked** on the throwaway database (server restarted for the new fields): API (bad questions refused, join without /
+with wrong answers refused, badges per viewer, request answers seen by the owner, posting blocked until answered);
+browser: answer sheet, error, join, badges in messages, owner's member list, room-settings editor; back office (a
+throwaway moderator in the test DB): questions card add / save / empty-question error, member answers, theme page,
+live preview (colour, text size, circle), save → public site gets the style. No page errors. Fixed while testing: desktop
+preview showed the phone layout (now a real width, scaled), hydration warning on "last saved", badge dropdown overflow.
+
+## 2026-12-03 — Blocked words per group / channel
+
+- Owner asked: a group's / channel's own banned words, set when creating or editing the room, like the site-wide list.
+- `src/chat/words.ts` (new, shared): `hitsWord()` (the site list's matching, moved out of service.ts: case, spaces,
+  punctuation and l33t ignored; words in other alphabets matched as written), `cleanWords()` (one per line / commas,
+  duplicates out, ≤ 100 words of ≤ 40 chars), `roomWords()`. The site-wide check in `checkText` now uses it (same result).
+- `chat-rooms.bannedWords` (JSON list). Set from the chat's room settings ("Blocked words", create and edit, `#rsWords`)
+  and the back-office group form (`#g-words`, also in the new-group dialog). `roomFields` only changes it when sent.
+- Enforced in `prepareSend` for group rooms (so messages, picture captions and forwards into the room), for everyone but
+  the team (as with the site list): "This room doesn't allow one of the words in your message." Only the room's admins
+  receive the list (`GroupView.bannedWords`).
+- Matching is by letters inside the message (like the site list): "ref" also blocks "referee" or "prefer".
+- Strings `rooms.words`, `rooms.wordsPh`, `rooms.wordsHint`, `rooms.err.blockedWord` (en + fr; seed for the French).
+- Checked on the throwaway DB: admin saves the list (chat + back office, duplicates removed), member's "Chelsea",
+  "c h e l s 3 a", "REF" refused, other text and other rooms fine, members don't receive the list.
+- Answered: private chats can be turned off per member role (Member roles → "Private chats"); that blocks chat requests
+  but people search still works (it also serves inviting people to rooms). No site-wide switch.
+
+## 2026-12-03 — No people search for roles without private chats
+
+- Owner asked: members whose role has "Private chats" off can't search people; room admins can still find people to
+  invite to their rooms.
+- Server (`people` in service.ts): such a member gets no results unless the search comes with a room they are an admin
+  of (`room`, sent by the room sheet's invite search). The team and other roles unchanged.
+- Chat (chatBackend.ts, `canFindPeople()`): the search box doesn't look people up and reads "Search rooms"
+  (`chat.searchRooms`, en + fr); the person card (still reachable from the "online now" row) says "Your role can't start
+  private chats." instead of offering a request that would fail.
+- Checked on the throwaway DB with a role without private chats: plain search → nothing, invite search in their own
+  room → results, chat request refused; placeholder and empty people section in the browser; a normal member unchanged.

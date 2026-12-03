@@ -25,6 +25,8 @@ export const ChatRoomMembers: CollectionConfig = {
       name: 'status', type: 'select', required: true, defaultValue: 'member', index: true,
       options: [{ label: 'Member', value: 'member' }, { label: 'Asked to join', value: 'requested' }, { label: 'Invited', value: 'invited' }],
     },
+    // answers to the room's questions { questionId: answer } (src/chat/questions.ts)
+    { name: 'answers', type: 'json', admin: { readOnly: true } },
     { name: 'admin', type: 'checkbox', defaultValue: false, admin: { description: 'Room admin: manages the room from the chat (and posts in a channel)' } },
   ],
 }

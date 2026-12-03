@@ -1,3 +1,4 @@
+import { themeCss } from '@/chat/theme'
 import { getPayload } from 'payload'
 import config from '@payload-config'
 import { en } from './strings'
@@ -135,5 +136,7 @@ export async function loadSite(locale: string) {
     year: new Date().getFullYear(),
   }
 
-  return { cfg, initial, extras, languages, language, defaultLocale: def }
+  // the default chat theme's changes made in the back office (a checked <style> rule, '' when none)
+  const themeStyle = themeCss(chat.chatTheme)
+  return { cfg, initial, extras, languages, language, defaultLocale: def, themeStyle }
 }

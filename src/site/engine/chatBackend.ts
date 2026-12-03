@@ -120,6 +120,8 @@ export function createChatBackend(cfg: EngineConfig, h) {
         clearTimeout(failTimer); helloAt = Date.now(); conn = d.conn
         me = { uid: d.uid, staff: !!d.staff }
         info = { uid: d.uid, canPost: d.canPost, canEdit: d.canEdit, me: d.me, profiles: learn(d.profiles), rulesAccepted: d.rulesAccepted, perms: d.perms || {} }
+        // no private chats for this role: the search box finds rooms only (the team and signed-out visitors unchanged)
+        if (P('roomSearch')) P('roomSearch').placeholder = S(canFindPeople() || !d.uid ? 'chat.searchPlaceholder2' : 'chat.searchRooms')
         st.messages = (d.messages || []).map(view); st.myDm = (d.myDm || []).map(view)
         const watched = Object.keys(st.watching); st.dms = {}; st.watching = {}
         st.threads = d.threads || {}
@@ -708,6 +710,10 @@ export function createChatBackend(cfg: EngineConfig, h) {
     } catch (e) { h.toast(e.message) }
   }
 
+  const perms = () => (info && info.perms) || {}
+  /** may look people up and start private chats (the role's "Private chats" right; the team always) */
+  const canFindPeople = () => me.staff || perms().privateChats !== false
+
   function renderPeople() {
     const box = P('people'); if (!box) return
     // incoming chat requests
@@ -773,7 +779,7 @@ export function createChatBackend(cfg: EngineConfig, h) {
   if (search) search.addEventListener('input', () => {
     clearTimeout(searchTimer)
     const q = search.value.trim()
-    if (q.length < 2 || !me.uid) { ++searchSeq; results = null; peoplePending = false; renderPeople(); return }
+    if (q.length < 2 || !me.uid || !canFindPeople()) { ++searchSeq; results = null; peoplePending = false; renderPeople(); return }
     const seq = ++searchSeq
     peoplePending = true; renderPeople()
     searchTimer = setTimeout(() => post('people', { q }).then((d) => { if (seq !== searchSeq) return; peoplePending = false; h.profiles(learn(d.profiles || {})); results = d.people || []; renderPeople() }, () => { if (seq !== searchSeq) return; peoplePending = false; results = []; renderPeople() }), 280)
@@ -806,7 +812,10 @@ export function createChatBackend(cfg: EngineConfig, h) {
     if (me.staff) { if (p.staff) { secondary(S('auth.done'), closeCard) } else { secondary(S('auth.notNow'), closeCard); primary(S('pm.message'), () => { closeCard(); h.openChatWith(uid) }) } return }
     if (p.staff) { secondary(S('auth.notNow'), closeCard); primary(S('pm.messageTeam'), () => { closeCard(); h.openChatWith(uid) }); return }
     const status = rel ? rel.status : 'none'
-    if (status === 'none' && p.pm === 'nobody') {
+    if (status === 'none' && !canFindPeople()) {
+      // their role can't start private chats (from the "online now" row: no request button that would only fail)
+      say(S('roles.err.noPrivateChats')); primary(S('auth.done'), closeCard)
+    } else if (status === 'none' && p.pm === 'nobody') {
       // they don't take new private chats
       say(S('pm.closedHint', { name: p.name || nameOfUid(uid) })); primary(S('auth.done'), closeCard)
     } else if (status === 'none' && p.pm === 'everyone') {
@@ -839,7 +848,7 @@ export function createChatBackend(cfg: EngineConfig, h) {
      Rights come from the member's role (info.perms); the team can do everything. The server re-checks every action. */
   const rs = { open: false, id: null, tab: 'settings', data: null, members: null, results: null, q: '', busy: false, err: '', lastFocus: null }
   let rsSearchTimer = 0, rsSeq = 0
-  const perms = () => (info && info.perms) || {}
+
   function canCreate() { const p = perms(); return !!(me.uid && (p.createGroups || p.createChannels)) }
   const groupOf = (id) => st.groups.find((g) => g.id === id) || null
   function kindAllowed(k) {
@@ -851,8 +860,8 @@ export function createChatBackend(cfg: EngineConfig, h) {
     if (id && !(g && g.isAdmin)) return
     rs.open = true; rs.id = id || null; rs.link = undefined; rs.anim = null; rs.slide = null; rs.tab = g && g.requests ? 'members' : 'settings'; rs.members = null; rs.results = null; rs.q = ''; rs.err = ''; rs.busy = false
     if (P('rsBody')) P('rsBody').textContent = ''   // a fresh sheet: nothing carried over from last time (pill position, scroll)
-    rs.data = g ? { name: g.name, description: g.description || '', rules: g.rules || '', kind: g.kind, join: g.join, visibility: g.vis || (g.join === 'invite' ? 'hidden' : 'public'), preview: typeof g.preview === 'boolean' ? g.preview : g.join === 'open', forward: g.forward !== false }
-      : { name: '', description: '', rules: '', kind: perms().createGroups || me.staff ? 'group' : 'channel', join: 'open', visibility: 'public', preview: true, forward: true }
+    rs.data = g ? { name: g.name, description: g.description || '', rules: g.rules || '', kind: g.kind, join: g.join, visibility: g.vis || (g.join === 'invite' ? 'hidden' : 'public'), preview: typeof g.preview === 'boolean' ? g.preview : g.join === 'open', forward: g.forward !== false, questions: JSON.parse(JSON.stringify(g.questions || [])), bannedWords: (g.bannedWords || []).join('\n') }
+      : { name: '', description: '', rules: '', kind: perms().createGroups || me.staff ? 'group' : 'channel', join: 'open', visibility: 'public', preview: true, forward: true, questions: [], bannedWords: '' }
     rs.lastFocus = document.activeElement
     renderRoomSheet()
     P('rsBody').scrollTop = 0
@@ -873,7 +882,7 @@ export function createChatBackend(cfg: EngineConfig, h) {
       const d = await post('room-members', { id })
       if (rs.id !== id || !rs.open) return
       learn(d.profiles || {}); h.profiles(d.profiles || {})
-      rs.members = d.list || []
+      rs.members = d.list || []; rs.questions = d.questions || []
     } catch (e) { if (rs.id === id) rs.members = rs.members || [] }
     if (rs.open && rs.tab === 'members') renderRoomSheet()
   }
@@ -964,6 +973,11 @@ export function createChatBackend(cfg: EngineConfig, h) {
     const rules = document.createElement('textarea'); rules.maxLength = 1000; rules.rows = 3; rules.placeholder = S('rooms.rulesPh'); rules.value = d.rules
     rules.oninput = () => { d.rules = rules.value }
     f.appendChild(field(S('rooms.rules'), rules))
+    // the room's own blocked words (on top of the site's list): messages containing one are refused
+    const words = document.createElement('textarea'); words.id = 'rsWords'; words.rows = 3; words.maxLength = 4000; words.placeholder = S('rooms.wordsPh'); words.value = d.bannedWords || ''
+    words.spellcheck = false; words.oninput = () => { d.bannedWords = words.value }
+    const wf = field(S('rooms.words'), words); wf.appendChild(mk('small', 'rs-hint', S('rooms.wordsHint'))); f.appendChild(wf)
+    f.appendChild(questionsEditor(d))
     const err = mk('p', 'auth-error', rs.err); err.hidden = !rs.err; err.setAttribute('role', 'alert'); f.appendChild(err)
     const acts = mk('div', 'sheet-actions')
     if (g && (g.isOwner || me.staff)) {
@@ -977,6 +991,56 @@ export function createChatBackend(cfg: EngineConfig, h) {
     acts.appendChild(save); f.appendChild(acts)
     f.onsubmit = (e) => { e.preventDefault(); saveRoom() }
     body.appendChild(f)
+  }
+  /**
+   * Questions asked when joining (src/chat/questions.ts): each one a choice or a short text, required or not, and whether
+   * its answer shows as a badge (to admins / to everyone). Edited in rs.data.questions, saved with the room.
+   */
+  const Q_MAX = 8, OPT_MAX = 12
+  function questionsEditor(d) {
+    const box = mk('fieldset', 'rs-set qe'); box.appendChild(mk('legend', null, S('qe.title')))
+    box.appendChild(mk('p', 'rs-note qe-intro', S('qe.intro')))
+    const qs = d.questions
+    qs.forEach((q, i) => {
+      const card = mk('div', 'qe-card')
+      const top = mk('div', 'qe-top')
+      const t = document.createElement('input'); t.maxLength = 120; t.autocomplete = 'off'; t.placeholder = S('qe.questionPh'); t.value = q.text || ''; t.id = 'qeText' + i
+      t.setAttribute('aria-label', S('qe.question', { n: i + 1 })); t.oninput = () => { q.text = t.value }
+      top.appendChild(mk('span', 'qe-n', String(i + 1))); top.appendChild(t)
+      const del = btn('', 'iconbtn qe-del', () => { qs.splice(i, 1); renderRoomSheet() }); del.setAttribute('aria-label', S('qe.remove'))
+      del.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+      top.appendChild(del); card.appendChild(top)
+      // kind: a choice / a short text
+      const kinds = mk('div', 'qe-kinds'); kinds.setAttribute('role', 'radiogroup'); kinds.setAttribute('aria-label', S('qe.kind'))
+      ;['choice', 'text'].forEach((k) => {
+        const b = btn(S('qe.kind.' + k), 'qe-kind' + (q.kind === k ? ' on' : ''), () => { if (q.kind === k) return; q.kind = k; if (k === 'choice' && (!q.options || q.options.length < 2)) q.options = ['', '']; renderRoomSheet() })
+        b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(q.kind === k)); kinds.appendChild(b)
+      })
+      card.appendChild(kinds)
+      if (q.kind === 'choice') {
+        const opts = mk('div', 'qe-opts')
+        ;(q.options = q.options || ['', '']).forEach((o, j) => {
+          const row = mk('div', 'qe-opt')
+          const oi = document.createElement('input'); oi.maxLength = 40; oi.autocomplete = 'off'; oi.placeholder = S('qe.optionPh', { n: j + 1 }); oi.value = o; oi.id = 'qeOpt' + i + '_' + j
+          oi.setAttribute('aria-label', S('qe.option', { n: j + 1 })); oi.oninput = () => { q.options[j] = oi.value }
+          row.appendChild(oi)
+          if (q.options.length > 2) { const x = btn('', 'iconbtn qe-del', () => { q.options.splice(j, 1); renderRoomSheet() }); x.setAttribute('aria-label', S('qe.removeOption')); x.innerHTML = del.innerHTML; row.appendChild(x) }
+          opts.appendChild(row)
+        })
+        if (q.options.length < OPT_MAX) opts.appendChild(btn(S('qe.addOption'), 'ppl-btn qe-add', () => { q.options.push(''); renderRoomSheet(); const f = P('qeOpt' + i + '_' + (q.options.length - 1)); if (f) f.focus() }))
+        card.appendChild(opts)
+      } else card.appendChild(mk('p', 'rs-note', S('qe.textHint')))
+      const req = mk('label', 'qe-req'); const ri = document.createElement('input'); ri.type = 'checkbox'; ri.checked = !!q.required; ri.onchange = () => { q.required = ri.checked }
+      req.appendChild(ri); req.appendChild(mk('span', null, S('qe.required'))); card.appendChild(req)
+      const bl = mk('label', 'qe-badge'); bl.appendChild(mk('span', null, S('qe.badge')))
+      const sel = document.createElement('select')
+      ;['none', 'admins', 'everyone'].forEach((k) => { const o = document.createElement('option'); o.value = k; o.textContent = S('qe.badge.' + k); o.selected = (q.badge || 'none') === k; sel.appendChild(o) })
+      sel.onchange = () => { q.badge = sel.value }
+      bl.appendChild(sel); card.appendChild(bl)
+      box.appendChild(card)
+    })
+    if (qs.length < Q_MAX) box.appendChild(btn(S('qe.add'), 'ppl-btn qe-add', () => { qs.push({ text: '', kind: 'choice', options: ['', ''], required: true, badge: 'none' }); renderRoomSheet(); const f = P('qeText' + (qs.length - 1)); if (f) f.focus() }))
+    return box
   }
   /**
    * The room's picture in its settings: a photo or one of the colours. A chosen photo is only a preview ("Not saved yet")
@@ -1041,6 +1105,7 @@ export function createChatBackend(cfg: EngineConfig, h) {
     if (rs.busy) return
     const d = rs.data, n = d.name.trim()
     if (n.length < 2 || n.length > 60) { rs.err = S('rooms.err.name'); renderRoomSheet(); return }
+    d.questions = (d.questions || []).map((q) => ({ ...q, options: q.kind === 'choice' ? (q.options || []).map((o) => o.trim()).filter(Boolean) : [] }))
     rs.busy = true; rs.err = ''; renderRoomSheet()
     try {
       if (rs.id) {
@@ -1113,7 +1178,7 @@ export function createChatBackend(cfg: EngineConfig, h) {
       const term = q.value.trim()
       if (term.length < 2) { rs.results = null; paintResults(); return }
       const seq = ++rsSeq
-      rsSearchTimer = setTimeout(() => post('people', { q: term }).then((d) => { if (seq !== rsSeq || !rs.open) return; h.profiles(learn(d.profiles || {})); rs.results = d.people || []; paintResults() }, () => {}), 260)
+      rsSearchTimer = setTimeout(() => post('people', { q: term, room: rs.id }).then((d) => { if (seq !== rsSeq || !rs.open) return; h.profiles(learn(d.profiles || {})); rs.results = d.people || []; paintResults() }, () => {}), 260)
     }
     sb.appendChild(q); wrap.appendChild(sb)
     const res = mk('ul', 'rs-list rs-results'); wrap.appendChild(res)
@@ -1142,9 +1207,16 @@ export function createChatBackend(cfg: EngineConfig, h) {
       const ul = mk('ul', 'rs-list'); list.slice(0, cut).forEach((m) => ul.appendChild(row(m))); wrap.appendChild(ul)
       if (list.length > cut) wrap.appendChild(btn(S('rooms.showMore', { n: list.length - cut }), 'ppl-btn gs-all', () => { rs.more[title] = true; renderRoomSheet() }))
     }
+    const qs = rs.questions || []
     const person = (m) => {
       const li = mk('li', 'rs-row'); li.appendChild(avatar(m.uid, 34))
-      li.appendChild(nameLine(m.uid, [m.owner ? [S('rooms.owner')] : m.admin ? [S('rooms.coadmin')] : null, m.team ? [S('gi.team'), 'rs-tag-team'] : null], m.uid === me.uid ? ' · ' + S('chat.you') : ''))
+      const who = mk('div', 'rs-who')
+      who.appendChild(nameLine(m.uid, [m.owner ? [S('rooms.owner')] : m.admin ? [S('rooms.coadmin')] : null, m.team ? [S('gi.team'), 'rs-tag-team'] : null], m.uid === me.uid ? ' · ' + S('chat.you') : ''))
+      // their answers to the room's questions (admins see them all)
+      const got = qs.filter((q) => m.answers && m.answers[q.id])
+      if (got.length) { const a = mk('dl', 'rs-ans'); got.forEach((q) => { a.appendChild(mk('dt', null, q.text)); a.appendChild(mk('dd', null, m.answers[q.id])) }); who.appendChild(a) }
+      else if (qs.some((q) => q.required) && !m.owner && !m.admin && !m.team && m.status !== 'invited') who.appendChild(mk('div', 'rs-ans none', S('qa.notAnswered')))
+      li.appendChild(who)
       return li
     }
     const L = rs.members
@@ -1226,10 +1298,11 @@ export function createChatBackend(cfg: EngineConfig, h) {
     const acts = mk('div', 'gs-acts')
     const run = (fn, ok, after, label) => () => {
       if (gi.busy) return; gi.busy = label || gi.pressed || true; gi.pressed = null; renderGroupInfo()
-      fn().then(() => { gi.busy = false; if (ok) h.toast(ok, true); refreshGroups().then(() => { if (after) after(); else { renderGroupInfo(); loadGroupInfo() } }) },
+      fn().then((r) => { gi.busy = false; if (r && r.cancelled) { renderGroupInfo(); return }   // (closed the questions without joining)
+        if (ok) h.toast(ok, true); refreshGroups().then(() => { if (after) after(); else { renderGroupInfo(); loadGroupInfo() } }) },
         (e) => { gi.busy = false; h.toast(e.message); renderGroupInfo() })
     }
-    const join = () => post('group-join', { id: g.id }), leave = () => post('group-leave', { id: g.id })
+    const join = () => joinGroup(g.id), leave = () => post('group-leave', { id: g.id })
     const add = (label, cls, fn) => { const b = btn(label, 'ppl-btn ' + cls, () => { gi.pressed = label; fn() }); b.disabled = !!gi.busy; if (gi.busy === label) { b.classList.add('is-busy'); b.setAttribute('aria-busy', 'true') } acts.appendChild(b) }
     if (g.status === 'invited') {
       body.appendChild(mk('p', 'gs-invited', S('gi.invited')))
@@ -1255,6 +1328,15 @@ export function createChatBackend(cfg: EngineConfig, h) {
     const section = (title, text) => { if (!text) return; const sct = mk('section', 'gs-sec'); sct.appendChild(mk('div', 'ppl-h', title)); sct.appendChild(mk('p', 'gs-text', text)); body.appendChild(sct) }
     section(S('gi.about'), d ? d.description : g.description)
     section(S('groups.rulesTitle'), d ? d.rules : g.rules)
+    // my answers to its questions (members / people waiting): what I said, and change it
+    if ((g.questions || []).length && (g.status === 'member' || g.status === 'requested') && !g.isOwner) {
+      const sq = mk('section', 'gs-sec gs-answers'); sq.appendChild(mk('div', 'ppl-h', S('qa.yours')))
+      const a = mk('dl', 'rs-ans'), mine = g.myAnswers || {}
+      g.questions.forEach((q) => { a.appendChild(mk('dt', null, q.text)); a.appendChild(mk('dd', mine[q.id] ? null : 'none', mine[q.id] || S('qa.notAnswered'))) })
+      sq.appendChild(a)
+      const eb = btn(S('qa.edit'), 'ppl-btn', () => answerGroup(g.id, 'edit').then((r) => { if (r && !r.cancelled) { h.toast(S('qa.saved'), true); renderGroupInfo() } }))
+      sq.appendChild(eb); body.appendChild(sq)
+    }
     // members with their role
     const sct = mk('section', 'gs-sec gs-members')
     const hd = mk('div', 'ppl-h', S('rooms.members')); if (d) hd.appendChild(mk('b', null, String(d.members.length))); sct.appendChild(hd)
@@ -1278,7 +1360,8 @@ export function createChatBackend(cfg: EngineConfig, h) {
           const li = mk('li', 'rs-row gs-row'), self = m.uid === me.uid, card = !self && !m.team && !!me.uid
           const inner = card ? btn('', 'gs-person', () => openCard(m.uid)) : mk('div', 'gs-person')
           inner.appendChild(avatar(m.uid, 36))
-          inner.appendChild(nameLine(m.uid, [m.role === 'owner' ? [S('rooms.owner')] : m.role === 'admin' ? [S('gi.admin')] : null, m.team ? [S('gi.team'), 'rs-tag-team'] : null], self ? ' · ' + S('chat.you') : ''))
+          const qb = (g.badges && g.badges[m.uid]) || []   // badges from their answers (as I may see them)
+          inner.appendChild(nameLine(m.uid, [m.role === 'owner' ? [S('rooms.owner')] : m.role === 'admin' ? [S('gi.admin')] : null, m.team ? [S('gi.team'), 'rs-tag-team'] : null].concat(qb.map((b) => [b, 'rs-tag-q'])), self ? ' · ' + S('chat.you') : ''))
           li.appendChild(inner); ul.appendChild(li)
         })
         if (shown.length < found.length) more.appendChild(btn(S('gi.showAll', { n: found.length }), 'ppl-btn gs-all', () => { gi.all = true; paint() }))
@@ -1288,9 +1371,87 @@ export function createChatBackend(cfg: EngineConfig, h) {
     body.appendChild(sct)
     body.scrollTop = scroll
   }
+  /* ---------- answers (#answerSheet): a group's rules + questions, answered to join (or to change them) ----------
+     joinGroup(id): no questions → joins at once; else the sheet, and "Join" / "Ask to join" sends the answers.
+     answerGroup(id, 'edit'): a member's answers (also the gate's "Answer" for people who came in without answering).
+     Both resolve with {cancelled: true} when closed without sending. */
+  const qa = { open: false, id: null, mode: 'join', answers: {}, err: '', busy: false, done: null, lastFocus: null }
+  function joinGroup(id) {
+    const g = groupOf(id)
+    if (!g || !(g.questions || []).length) return post('group-join', { id }).then((d) => { refreshGroups(); return d })
+    return answerGroup(id, 'join')
+  }
+  function answerGroup(id, mode) {
+    const g = groupOf(id); if (!g) return Promise.resolve({ cancelled: true })
+    if (qa.open) closeAnswers()
+    return new Promise((done) => {
+      Object.assign(qa, { open: true, id, mode: mode || 'join', answers: Object.assign({}, g.myAnswers || {}), err: '', busy: false, done, lastFocus: document.activeElement })
+      renderAnswers(); P('qaBody').scrollTop = 0
+      const w = P('answerSheet'); w.classList.add('open'); w.setAttribute('aria-hidden', 'false')
+      setTimeout(() => { const f = P('qaBody').querySelector('input:not([type=hidden])'); if (f) f.focus({ preventScroll: true }) }, 60)
+    })
+  }
+  function closeAnswers(result) {
+    const w = P('answerSheet'); if (!w || !qa.open) return
+    qa.open = false; w.classList.remove('open'); w.setAttribute('aria-hidden', 'true')
+    const done = qa.done; qa.done = null; if (done) done(result || { cancelled: true })
+    if (qa.lastFocus && qa.lastFocus.focus && document.contains(qa.lastFocus)) qa.lastFocus.focus({ preventScroll: true })
+  }
+  function renderAnswers() {
+    const body = P('qaBody'); if (!body || !qa.open) return
+    const g = groupOf(qa.id); if (!g) { closeAnswers(); return }
+    const edit = qa.mode === 'edit', ask = !edit && g.join === 'request' && g.status !== 'invited'
+    body.textContent = ''
+    const head = mk('div', 'rs-head')
+    const t = mk('h3', null, edit ? S('qa.titleEdit') : S('qa.title', { name: g.name })); t.id = 'qaTitle'; head.appendChild(t)
+    head.appendChild(mk('p', null, edit ? S('qa.introEdit') : ask ? S('qa.introAsk') : S('qa.intro')))
+    body.appendChild(head)
+    if (!edit && g.rules) { const r = mk('section', 'gs-sec'); r.appendChild(mk('div', 'ppl-h', S('groups.rulesTitle'))); r.appendChild(mk('p', 'gs-text', g.rules)); body.appendChild(r) }
+    const f = mk('form', 'auth-form rs-form qa-form'); f.noValidate = true
+    g.questions.forEach((q, i) => {
+      const set = mk('fieldset', 'rs-set qa-q')
+      const lg = mk('legend', null, q.text); if (q.required) lg.appendChild(mk('i', 'qa-req', ' *')); set.appendChild(lg)
+      // what happens with the answer (so nobody is surprised by a badge)
+      set.appendChild(mk('small', 'qa-vis', S('qa.vis.' + (q.badge || 'none'))))
+      if (q.kind === 'choice') q.options.forEach((o) => set.appendChild(choice('qa' + i, o, qa.answers[q.id], o, '', false, (v) => { qa.answers[q.id] = v })))
+      else {
+        const inp = document.createElement('input'); inp.maxLength = 30; inp.autocomplete = 'off'; inp.placeholder = S('qa.textPh'); inp.value = qa.answers[q.id] || ''
+        inp.setAttribute('aria-label', q.text); inp.oninput = () => { qa.answers[q.id] = inp.value }
+        set.appendChild(inp)
+      }
+      f.appendChild(set)
+    })
+    f.appendChild(mk('p', 'rs-note', S('qa.required')))
+    const err = mk('p', 'auth-error', qa.err); err.hidden = !qa.err; err.setAttribute('role', 'alert'); f.appendChild(err)
+    // the message goes once they change an answer
+    f.addEventListener('input', () => { if (qa.err) { qa.err = ''; err.hidden = true } })
+    f.addEventListener('change', () => { if (qa.err) { qa.err = ''; err.hidden = true } })
+    const acts = mk('div', 'sheet-actions')
+    acts.appendChild(btn(S('rooms.cancel'), 'btn btn-secondary', () => closeAnswers()))
+    const go = mk('button', 'btn btn-primary' + (qa.busy ? ' is-busy' : ''), edit ? S('qa.save') : ask ? S('groups.requestJoin') : S('groups.join')); go.type = 'submit'; go.disabled = qa.busy
+    acts.appendChild(go); f.appendChild(acts)
+    f.onsubmit = (e) => { e.preventDefault(); sendAnswers() }
+    body.appendChild(f)
+  }
+  async function sendAnswers() {
+    if (qa.busy) return
+    const g = groupOf(qa.id); if (!g) return
+    const miss = g.questions.find((q) => q.required && !String(qa.answers[q.id] || '').trim())
+    if (miss) { qa.err = S('rooms.err.q.required'); renderAnswers(); return }
+    qa.busy = true; qa.err = ''; renderAnswers()
+    try {
+      const d = await post(qa.mode === 'edit' ? 'group-answers' : 'group-join', { id: qa.id, answers: qa.answers })
+      await refreshGroups()
+      qa.busy = false; closeAnswers(d || {})
+    } catch (e) { qa.busy = false; qa.err = e.message; renderAnswers() }
+  }
+  if (P('answerSheet')) {
+    P('answerSheet').addEventListener('click', function (e) { if (e.target === this) closeAnswers() })
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && qa.open) { e.stopImmediatePropagation(); closeAnswers() } }, true)
+  }
   if (P('groupSheet')) {
     P('groupSheet').addEventListener('click', function (e) { if (e.target === this) closeGroupInfo() })
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && gi.open && !P('personSheet').classList.contains('open')) { e.stopImmediatePropagation(); closeGroupInfo() } }, true)
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && gi.open && !qa.open && !P('personSheet').classList.contains('open')) { e.stopImmediatePropagation(); closeGroupInfo() } }, true)
   }
   if (P('roomSheet')) {
     P('roomSheet').addEventListener('click', function (e) { if (e.target === this) closeRoomSheet() })
@@ -1430,7 +1591,8 @@ export function createChatBackend(cfg: EngineConfig, h) {
     },
     watchThread,
     pmRespond: (uid, action) => respond(uid, action),
-    groupJoin: (id) => post('group-join', { id }).then((d) => { refreshGroups(); return d }),
+    groupJoin: (id) => joinGroup(id),   // (asks the room's questions first, if it has some)
+    answerGroup: (id) => answerGroup(id, 'edit'),
     groupLeave: (id) => post('group-leave', { id }).then((d) => { refreshGroups(); return d }),
     openSignIn,
     promptSignIn,

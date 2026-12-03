@@ -4,6 +4,7 @@ import { actionUser, payloadClient, run } from '@/backoffice/lib/server'
 import { chatSchema, matchSchema, siteSchema, type ChatForm, type Localized, type MatchForm, type SiteForm } from '@/backoffice/lib/forms'
 import { clearChatCache } from '@/chat/data'
 import { AvatarError, dropMedia, storeBrandImage, storeHeroImage } from '@/chat/avatar'
+import { cleanTheme, type ThemeValues } from '@/chat/theme'
 
 const clean = (rows: Localized) => rows.map((r) => ({ locale: r.locale, value: r.value.trim() })).filter((r) => r.value)
 
@@ -91,6 +92,16 @@ export async function saveChatSettings(input: ChatForm) {
     })
     clearChatCache()
     revalidatePath('/admin', 'layout')
+  })
+}
+
+/** The default chat theme's changes (Chat theme page): checked in src/chat/theme.ts, only what differs from the defaults is kept. */
+export async function saveChatTheme(values: ThemeValues) {
+  return run(async () => {
+    await actionUser('moderator')
+    const payload = await payloadClient()
+    await payload.updateGlobal({ slug: 'chat-settings', data: { chatTheme: cleanTheme(values) } })
+    revalidatePath('/', 'layout')
   })
 }
 

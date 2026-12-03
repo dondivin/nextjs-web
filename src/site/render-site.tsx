@@ -39,6 +39,8 @@ export async function renderSite(locale: string, chat?: { room: string | null },
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      {/* the default chat theme as edited in the back office (only checked values: src/chat/theme.ts) */}
+      {data.themeStyle && <style id="ocTheme" dangerouslySetInnerHTML={{ __html: data.themeStyle.replace(/</g, '') }} />}
       <Site cfg={cfg} initial={data.initial} extras={data.extras} languageSwitcher={switcher} logoUrl={brand.logoUrl} hero={hero} anyHero={anyHero} chat={chat} page={page} bio={bio} />
     </>
   )

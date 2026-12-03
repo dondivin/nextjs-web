@@ -133,6 +133,11 @@ export function GroupFields({ control, register, errors }: { control: Control<Gr
         <Label htmlFor="g-rules">Room rules (optional)</Label>
         <Textarea id="g-rules" rows={3} placeholder="Shown at the top of the room, on top of the site’s house rules" {...register('rules')} />
       </div>
+      <div className="grid gap-2">
+        <Label htmlFor="g-words">Blocked words (optional)</Label>
+        <Textarea id="g-words" rows={3} spellCheck={false} placeholder="One word per line, or separated by commas" {...register('bannedWords')} />
+        <p className="text-xs text-muted-foreground">Messages containing one of these words can’t be sent in this room, on top of the site-wide banned words (Chat settings). Spelling tricks like b4d are caught too. The team isn’t held to it. The room’s admins can also edit this list in the chat.</p>
+      </div>
       <div className="grid grid-cols-2 items-end gap-3">
         <div className="grid gap-2">
           <Label htmlFor="g-order">Order in the list</Label>

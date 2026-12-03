@@ -9,6 +9,8 @@ import { joinedGroups, lockWire, mediaPolicy, roomMedia } from './media-policy'
 import { groupIdOf, groupRoom, memberUids, participantUids, roomAccess, roomsFor, setMembership, setRoomAdmin, teamCreatorOf } from './groups'
 import { AvatarError, dropMedia, prepareChatImage, prepareSticker, storeAvatar } from './avatar'
 import { shredRoom } from './crypto'
+import { answersOf, cleanAnswers, cleanQuestions, questionsOf, QuestionError } from './questions'
+import { cleanWords, hitsWord, roomWords } from './words'
 import { pushForMessage, pushPublicKey } from './push'
 import { albumOf, broadcast, lastPostAt, noteAlbumPhoto, notePost, peersList, setPresence, type Viewer } from './hub'
 import {
@@ -137,8 +139,6 @@ export async function snapshot(ctx: Ctx, connId: string) {
 }
 
 /* ---------- message rules (same checks as the browser; the server is the one that counts) ---------- */
-const norm = (s: string) =>
-  s.toLowerCase().replace(/[0@]/g, 'o').replace(/[1!|]/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/[5$]/g, 's').replace(/7/g, 't').replace(/[^a-z]/g, '')
 
 function checkText(ctx: Ctx, cfg: ChatConfig, text: string): string | null {
   const { t } = ctx
@@ -151,11 +151,7 @@ function checkText(ctx: Ctx, cfg: ChatConfig, text: string): string | null {
   if (/[^\s@]+@[^\s@]+\.[^\s@]+/.test(text)) return t('rule.emails')
   if (/(\+?\d[\d\s().-]{7,}\d)/.test(text) && text.replace(/\D/g, '').length >= 8) return t('rule.phones')
   if (/(fixed\s*-?\s*match|sure\s*(odds|win|tips?)|guaranteed\s*(win|odds|profit)|vip\s*tips?|send\s*(me\s*)?money|mobile\s*money|inbox\s*me|dm\s*me|whatsapp\s*me|telegram\s*me)/i.test(text)) return t('rule.scams')
-  const n = norm(text)
-  for (const w of cfg.banned) {
-    const b = String(w).toLowerCase().replace(/[^a-z]/g, '')
-    if (b && n.includes(b)) return t('rule.language')
-  }
+  if (hitsWord(text, cfg.banned)) return t('rule.language')   // the site-wide list (src/chat/words.ts)
   const letters = text.replace(/[^A-Za-z]/g, '')
   if (letters.length >= 12 && letters.replace(/[^A-Z]/g, '').length / letters.length > 0.7) return t('rule.caps')
   if (/(.)\1{9,}/.test(text)) return t('rule.spam')
@@ -218,6 +214,8 @@ async function prepareSend(ctx: Ctx, b: Body, text: string, opts: { batch?: stri
     const acc = await roomAccess(ctx.payload, ctx.viewer, gid)
     if (!acc) throw new ChatError(ctx.t('chat.err.notAllowed'), 404)
     if (!acc.canPost) throw new ChatError(acc.room.kind === 'channel' && acc.status === 'member' ? ctx.t(acc.room.owner ? 'groups.err.channelOwned' : 'groups.err.channel') : ctx.t('groups.err.join'), 403)
+    // the room's own blocked words (set by its owner / admins; the team isn't held to them, as with the site's list)
+    if (text && ctx.viewer.kind !== 'staff' && hitsWord(text, roomWords(acc.room))) throw new ChatError(ctx.t('rooms.err.blockedWord'))
     room = groupRoom(gid)
   } else if (dmTo) {
     if (ctx.viewer.kind === 'member' && dmTo !== ctx.viewer.uid) throw new ChatError(ctx.t('chat.err.notAllowed'), 403)
@@ -651,6 +649,11 @@ export async function people(ctx: Ctx, b: Body) {
   if (!ctx.viewer.uid) throw new ChatError(ctx.t('chat.signInToJoin'), 401)
   const q = str(b.q, 40).trim().toLowerCase()
   if (q.length < 2) return { people: [] }
+  // a member whose role can't start private chats can't look people up — except an admin of a room, to invite them to it
+  if (ctx.viewer.kind === 'member' && !ctx.perms.privateChats) {
+    const acc = b.room ? await roomAccess(ctx.payload, ctx.viewer, str(b.room, 40)) : null
+    if (!acc?.isAdmin) return { people: [] }
+  }
   const res = await ctx.payload.find({
     collection: 'members',
     where: { and: [{ nameKey: { like: q } }, { status: { not_equals: 'banned' } }, { id: { not_equals: ctx.viewer.uid } }] },
@@ -749,7 +752,19 @@ export async function groups(ctx: Ctx, b: Body) {
   return { ...r, profiles: await profilesFor(ctx.payload, ids) }
 }
 
-/** join: open → member · request → asks the team · invited → accepts the invite. */
+/** A refused question / answer as a translated message. */
+function questionError(ctx: Ctx, e: unknown): never {
+  if (e instanceof QuestionError) throw new ChatError(ctx.t('rooms.err.q.' + e.code, { n: e.n ?? '' }))
+  throw e
+}
+/** The member's answers to the room's questions (required ones must be there). */
+async function checkedAnswers(ctx: Ctx, questions: ReturnType<typeof questionsOf>, raw: unknown) {
+  if (!questions.length) return undefined
+  const cfg = await chatConfig(ctx.payload)
+  try { return cleanAnswers(questions, raw, (t) => checkText(ctx, cfg, t)) } catch (e) { questionError(ctx, e) }
+}
+
+/** join: open → member · request → asks the team · invited → accepts the invite. With the answers to the room's questions. */
 export async function groupJoin(ctx: Ctx, b: Body) {
   needPoster(ctx)
   if (ctx.viewer.kind !== 'member') return {}
@@ -758,8 +773,20 @@ export async function groupJoin(ctx: Ctx, b: Body) {
   if (acc.status === 'member') return { status: 'member' }
   const next = acc.room.join === 'open' || acc.status === 'invited' ? 'member' : acc.room.join === 'request' ? 'requested' : null
   if (!next) throw new ChatError(ctx.t('groups.err.inviteOnly'), 403)
-  await setMembership(ctx.payload, String(acc.room.id), ctx.viewer.uid as string, next)
+  const answers = await checkedAnswers(ctx, acc.questions, b.answers)
+  await setMembership(ctx.payload, String(acc.room.id), ctx.viewer.uid as string, next, answers)
   return { status: next }
+}
+
+/** A member (or someone waiting to be accepted) answers / changes their answers to the room's questions. */
+export async function groupAnswers(ctx: Ctx, b: Body) {
+  needPoster(ctx)
+  if (ctx.viewer.kind !== 'member') return {}
+  const acc = await roomAccess(ctx.payload, ctx.viewer, str(b.id, 40))
+  if (!acc || (acc.status !== 'member' && acc.status !== 'requested')) throw new ChatError(ctx.t('chat.err.notAllowed'), 404)
+  const answers = await checkedAnswers(ctx, acc.questions, b.answers)
+  if (answers) await setMembership(ctx.payload, String(acc.room.id), ctx.viewer.uid as string, acc.status, answers)
+  return {}
 }
 
 /** leave the room / cancel my request / decline an invite. */
@@ -794,7 +821,12 @@ async function roomFields(ctx: Ctx, b: Body, kindAllowed: (k: string) => boolean
   const join = JOINS.includes(String(b.join)) ? String(b.join) : 'open'
   const visibility = b.visibility === 'members' || b.visibility === 'hidden' ? b.visibility : 'public'
   const gradient = isGradient(b.gradient) ? { gradient: b.gradient } : {}
-  return { name, description: str(b.description, 300).trim(), rules: str(b.rules, 1000).trim(), kind: kind as 'group' | 'channel', join: join as 'open' | 'request' | 'invite', visibility: visibility as 'public' | 'members' | 'hidden', preview: b.preview === true || b.preview === 'true', allowForward: !(b.forward === false || b.forward === 'false'), ...gradient }   // (forwarding: on unless turned off)
+  // questions asked when joining: only when sent (an older page without the editor keeps the room's questions)
+  let questions = {}
+  // its own blocked words: only when sent (one per line / comma-separated, or a list)
+  const words = b.bannedWords !== undefined ? { bannedWords: cleanWords(b.bannedWords) } : {}
+  if (Array.isArray(b.questions)) { try { questions = { questions: cleanQuestions(b.questions, (t) => checkText(ctx, cfg, t)) } } catch (e) { questionError(ctx, e) } }
+  return { ...questions, ...words, name, description: str(b.description, 300).trim(), rules: str(b.rules, 1000).trim(), kind: kind as 'group' | 'channel', join: join as 'open' | 'request' | 'invite', visibility: visibility as 'public' | 'members' | 'hidden', preview: b.preview === true || b.preview === 'true', allowForward: !(b.forward === false || b.forward === 'false'), ...gradient }   // (forwarding: on unless turned off)
 }
 
 export async function roomCreate(ctx: Ctx, b: Body) {
@@ -843,12 +875,13 @@ export async function roomMembers(ctx: Ctx, b: Body) {
   const acc = await adminOf(ctx, b.id)
   const res = await ctx.payload.find({ collection: 'chat-room-members', where: { room: { equals: acc.room.id } }, sort: '-updatedAt', pagination: false, depth: 0, overrideAccess: true })
   const owner = acc.room.owner ? String(typeof acc.room.owner === 'object' ? acc.room.owner.id : acc.room.owner) : null
-  const list: { uid: string; status: string; admin: boolean; owner: boolean; team?: boolean }[] = res.docs.map((d) => ({ uid: String(d.member), status: d.status, admin: !!d.admin, owner: String(d.member) === owner }))
+  // with their answers to the room's questions (admins see every answer, also of questions without a badge)
+  const list: { uid: string; status: string; admin: boolean; owner: boolean; team?: boolean; answers?: Record<string, string> }[] = res.docs.map((d) => ({ uid: String(d.member), status: d.status, admin: !!d.admin, owner: String(d.member) === owner, answers: answersOf(d) }))
   // a room made by the team: its creator (a back-office account) is shown as the owner, first in the list
   const creator = teamCreatorOf(acc.room)
   const profiles = await profilesFor(ctx.payload, [...list.map((x) => x.uid), ...(creator ? [creator] : [])])
   if (creator && profiles[creator]) list.unshift({ uid: creator, status: 'member', admin: true, owner: true, team: true })
-  return { list, owner: owner || creator, profiles }
+  return { list, owner: owner || creator, profiles, questions: acc.questions }
 }
 
 /**

@@ -11,6 +11,8 @@ export const ChatSettings: GlobalConfig = {
   admin: { group: 'Settings' },
   access: { read: anyone, update: roles('moderator') },
   fields: [
+    // the default (OddsClub) chat theme's changes, edited in the back office (Chat theme page) — see src/chat/theme.ts
+    { name: 'chatTheme', type: 'json', admin: { hidden: true } },
     { type: 'row', fields: [
       { name: 'slowModeSeconds', type: 'number', defaultValue: 0, min: 0, max: 120, admin: { width: '50%', description: 'Seconds a member must wait between messages (0 = off)' } },
       { name: 'maxLength', type: 'number', defaultValue: 400, min: 50, max: 2000, admin: { width: '50%', description: 'Maximum characters per message' } },
