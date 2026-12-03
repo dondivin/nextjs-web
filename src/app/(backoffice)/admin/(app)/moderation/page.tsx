@@ -14,7 +14,7 @@ export default async function ModerationPage() {
   const payload = await payloadClient()
   const [reports, messages, members, matches] = await Promise.all([
     payload.find({ collection: 'chat-reports', where: { status: { equals: 'open' } }, sort: '-createdAt', limit: 500, depth: 1 }),
-    payload.find({ collection: 'chat-messages', sort: '-createdAt', limit: 300, depth: 1 }),
+    payload.find({ collection: 'chat-messages', where: { event: { exists: false } }, sort: '-createdAt', limit: 300, depth: 1 }),   // (goals / cards from API-Football aren't people's messages)
     payload.find({ collection: 'members', sort: '-createdAt', limit: 1000, depth: 0 }),
     payload.find({ collection: 'matches', pagination: false, depth: 0, select: { home: true, away: true } }),
   ])

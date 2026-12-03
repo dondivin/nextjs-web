@@ -22,14 +22,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   const [partners, matches, members, newMembers, reports, reportList, langs, translations, perDay, resets] = await Promise.all([
     payload.find({ collection: 'partners', sort: 'order', pagination: false, depth: 0, select: { name: true, active: true, colors: true, promoCode: true, signupUrl: true } }),
-    payload.find({ collection: 'matches', where: ON_BOARD, sort: 'order', pagination: false, depth: 0 }),
+    payload.find({ collection: 'matches', where: ON_BOARD, sort: 'order', pagination: false, depth: 0, select: { details: false } }),
     payload.count({ collection: 'members' }),
     payload.count({ collection: 'members', where: { createdAt: { greater_than: subDays(now, 7).toISOString() } } }),
     payload.count({ collection: 'chat-reports', where: { status: { equals: 'open' } } }),
     payload.find({ collection: 'chat-reports', where: { status: { equals: 'open' } }, sort: '-createdAt', limit: 5, depth: 1 }),
     payload.find({ collection: 'languages', sort: 'order', pagination: false, depth: 0 }),
     payload.find({ collection: 'translations', pagination: false, depth: 0, select: { values: true } }),
-    Promise.all(days.map((d, i) => payload.count({ collection: 'chat-messages', where: { and: [{ createdAt: { greater_than_equal: d.toISOString() } }, { createdAt: { less_than: (days[i + 1] || now).toISOString() } }] } }))),
+    Promise.all(days.map((d, i) => payload.count({ collection: 'chat-messages', where: { and: [{ createdAt: { greater_than_equal: d.toISOString() } }, { createdAt: { less_than: (days[i + 1] || now).toISOString() } }, { event: { exists: false } }] } }))),
     payload.count({ collection: 'password-resets', where: { status: { equals: 'pending' } }, overrideAccess: true }),
   ])
 

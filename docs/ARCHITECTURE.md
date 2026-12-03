@@ -34,10 +34,10 @@ Payload 3 ──► MongoDB (all content, translations, chat)
 | `languages` | site languages | code (en, fr…), name, nativeName, dir (ltr/rtl), enabled, isDefault, order |
 | `translations` | static UI strings | key (unique, e.g. `hero.headline.1`), namespace, context (help for translators), values: [{locale, value}] |
 | `partners` | betting brands + theme | name, slug (used in `#b-slug`), order, active, logo, heroImage (first-screen picture; empty = no picture), promoCode, signupUrl, termsUrl, colors{night,navy,navy2,panel,blue,sky,cta,ink,odds,oddBg,tint,deep,mute,nav}, texts: [{locale, bonus, payments}] |
-| `matches` | board + chat rooms | sport, league, home, away, status (upcoming/live/ft), minute, scoreHome, scoreAway, oddsHome, oddsDraw, oddsAway, startsAt, order, active, source (manual/api), apiId, syncHidden, period, homeLogo, awayLogo — API-Football rows are written by `src/football/sync.ts` |
-| global `football-settings` | API-Football | enabled, leagues[{leagueId, name, country, logo, season}], daysAhead, keepFinishedHours, bookmakerId/Name (key: `API_FOOTBALL_KEY` in .env) |
+| `matches` | board + chat rooms | sport, league, home, away, status (upcoming/live/ft), minute, scoreHome, scoreAway, oddsHome, oddsDraw, oddsAway, startsAt, order, active, source (manual/api), apiId, syncHidden, period, homeLogo, awayLogo, preOddsHome/Draw/Away (odds before kick-off), details (json: round, venue, referee, HT/ET/pens, stats, line-ups, timeline — `src/football/details.ts`), detailsAt — API-Football rows are written by `src/football/sync.ts`; older days and missing details are fetched on demand (`src/football/ondemand.ts`) |
+| global `football-settings` | API-Football | enabled, leagues[{leagueId, name, country, logo, season}], daysAhead, keepFinishedHours, bookmakerId/Name, matchEvents (goals + cards in the match chat), historyFrom/historyKey/historyDone (hidden: how far back the history was fetched) (key: `API_FOOTBALL_KEY` in .env) |
 | `members` | fan chat accounts (auth: email + password) | displayName (unique, via nameKey), avatar (media) / avatarGradient, color, memberRole (→ member-roles), status (active / muted / banned), mutedUntil, rulesAcceptedAt, lastSeenAt |
-| `chat-messages` | messages | room ('lounge' \| match id \| 'dm:<memberId>'), author (member) or staffAuthor (user), text, image (chat-images), reply{id,by,text}, reactions (json), isMod, deleted |
+| `chat-messages` | messages | room ('lounge' \| match id \| 'dm:<memberId>'), author (member) or staffAuthor (user), text, image (chat-images), reply{id,by,text}, reactions (json), isMod, deleted, event (json: a goal / card in a match room, posted by `src/football/events.ts`, no author or text) |
 | `chat-images` | pictures sent in the chat (never public: the file URL checks the same rule as the room) | room, thumb (tiny blurred preview data URL, sent inside the message) |
 | `chat-requests` | fan → fan private chat consent (one per pair) | pairKey, from, to, status (pending / accepted / declined / blocked), blockedBy, note; messages of an accepted pair: chat-messages room `pm:<idA>_<idB>`, sent only to those two |
 | `chat-rooms` | groups & channels (made by the team, or from the chat by a member whose role allows it) | name, description, rules, kind (group / channel), join (open / request / invite), autoAdd, gradient, active, order, createdBy (user) / owner (member), gradient (room colours, from ROOM_COLORS), photo (media, 512 px square), visibility (public / members / hidden) + preview (non-members read before joining; both empty on older rooms → derived from join: invite → hidden, open → preview), mediaView / mediaSave, inviteToken (invite link `/<lang>/chat/join-<token>`; joining by link works even when join = invite); messages: room `g:<id>` |
@@ -153,3 +153,18 @@ Envelope encryption, `src/chat/crypto.ts`:
   the server and the team read messages (moderation), and someone with both the database and the server's environment
   could read them — only end-to-end encryption would change that. Pictures / voice files (R2) are not covered.
 - Operations: `pnpm chat:crypto` (status · `--encrypt [--dry-run]` · `--decrypt` · `--rotate` with `CHAT_MASTER_KEY_OLD`).
+
+## Match history and details (on demand)
+
+The database is the cache; API-Football is asked only when someone needs something not stored yet (`src/football/ondemand.ts`).
+- `GET /match-api/list?status=ft&…&page=` (public, Results page) and back office → Matches → History (`src/football/history.ts`
+  builds the query). When a page of finished matches isn't full, the server first fetches older days (`/fixtures?date=`, up
+  to 3 days a request, followed competitions only, saved hidden from the board; cursor `football-settings.historyFrom`,
+  stops at 400 days or when the plan refuses older dates). `more` tells the browser to offer "Load older matches".
+- `GET /match-api/detail?id=` and back office → Matches → a match: details missing (or stale while live / just after the
+  final whistle) → one `/fixtures?id=` call, saved on the match; the next visitor reads the database.
+- Guards: 20 on-demand calls a minute for the whole site, none when the daily quota is low or the key is missing, one call
+  at a time per match / for the history. The sync also saves details from the by-id answers it already makes (no extra call).
+- On the board / in the chat = active, not hidden, **not finished** (`ON_BOARD`): finished matches are only in the history.
+- Odds: at kick-off the sync copies the last odds into `preOdds*` (shown on finished cards, the winning outcome marked).
+

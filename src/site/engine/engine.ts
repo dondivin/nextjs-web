@@ -456,7 +456,7 @@ function renderMatches(){
   if (more && MP){ more.hidden = !list.length; more.textContent = S('board.seeAll', {n: list.length}); more.setAttribute('href', mpHref({sport: BOARD.sport})); }
   if (!list.length){ box.appendChild(el('div', 'empty', S('board.emptyEvents'))); }
   else list.slice(0, BOARD_MAX).forEach(function(m){ box.appendChild(matchCard(m, prevOdds)); });
-  if (MP && MP.open) mpRender();   // (live scores reach the All matches page through here too)
+  if (MP && MP.open) mpRender(true);   // (live scores reach the All matches page through here too)
 }
 /** One match card (board and All matches page). `prev` remembers each price to show ▲ / ▼ when it moves. */
 function matchCard(m, prev){
@@ -468,18 +468,28 @@ function matchCard(m, prev){
     teams.appendChild(teamEl(m.home, false, m.hl));
     var sc = el('div', 'score' + (has ? '' : ' pending'), has ? (Number(m.hs)||0) + ' – ' + (Number(m.as)||0) : S('match.vs'));
     teams.appendChild(sc); teams.appendChild(teamEl(m.away, true, m.al)); card.appendChild(teams);
-    var two = !(Number(m.ox) > 0), odds = el('div', 'odds' + (two ? ' two' : ''));
+    // the current odds; once it started without live odds: the odds before kick-off (finished: the outcome that came true)
+    var cur = Number(m.o1) > 0 || Number(m.ox) > 0 || Number(m.o2) > 0, pre = !cur && m.status !== 'upcoming' && (Number(m.p1) > 0 || Number(m.p2) > 0);
+    var src = pre ? {o1: m.p1, ox: m.px, o2: m.p2} : m, won = pre && m.status === 'ft' ? (Number(m.hs) > Number(m.as) ? 'o1' : Number(m.hs) < Number(m.as) ? 'o2' : 'ox') : '';
+    var two = !(Number(src.ox) > 0), odds = el('div', 'odds' + (two ? ' two' : '') + (pre ? ' pre' : ''));
     (two ? [['1','o1'],['2','o2']] : [['1','o1'],['X','ox'],['2','o2']]).forEach(function(o){
-      var cell = el('div', 'odd'); cell.appendChild(el('small', null, o[0]));
-      var v = el('b', null, fmtOdd(m[o[1]])), key = m.id + o[1], before = prev[key], now = Number(m[o[1]]);
-      if (before != null && now !== before){ v.className = now > before ? 'up' : 'down'; v.textContent = (now > before ? '▲ ' : '▼ ') + fmtOdd(now); }
-      prev[key] = now; cell.appendChild(v); odds.appendChild(cell); });
-    if (Number(m.o1) > 0 || Number(m.ox) > 0 || Number(m.o2) > 0) card.appendChild(odds);   // no prices yet: no empty boxes
-    var a = el('div', 'm-actions'), chat = el('a', 'btn-text');
-    chat.href = '/' + cfg.locale + '/chat/' + m.id; chat.appendChild(svg('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'));
-    var n = LIVE.messages.filter(function(x){ return x.room === m.id; }).length;
-    chat.appendChild(document.createTextNode(n ? S('board.eventChatCount', {n: n}) : S('board.eventChat'))); a.appendChild(chat);
-    card.appendChild(a);
+      var cell = el('div', 'odd' + (won === o[1] ? ' won' : '')); cell.appendChild(el('small', null, o[0]));
+      var v = el('b', null, fmtOdd(src[o[1]])), key = m.id + o[1], before = prev[key], now = Number(src[o[1]]);
+      if (!pre && before != null && now !== before){ v.className = now > before ? 'up' : 'down'; v.textContent = (now > before ? '▲ ' : '▼ ') + fmtOdd(now); }
+      if (!pre) prev[key] = now; cell.appendChild(v); odds.appendChild(cell); });
+    if (pre) card.appendChild(el('div', 'odds-cap', S('md.preOdds')));
+    if (cur || pre) card.appendChild(odds);   // no prices yet: no empty boxes
+    var a = el('div', 'm-actions');
+    if (m.on || LIVE.matches.some(function(x){ return x.id === m.id; })){   // its chat room is open (matches still on the board)
+      var chat = el('a', 'btn-text'); chat.href = '/' + cfg.locale + '/chat/' + m.id; chat.appendChild(svg('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'));
+      var n = LIVE.messages.filter(function(x){ return x.room === m.id && !x.ev; }).length;
+      chat.appendChild(document.createTextNode(n ? S('board.eventChatCount', {n: n}) : S('board.eventChat'))); a.appendChild(chat);
+    }
+    if (m.dt){   // statistics, line-ups… (API-Football)
+      var st = el('button', 'btn-text md-open'); st.type = 'button'; st.appendChild(svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>')); st.appendChild(document.createTextNode(S('md.open')));
+      st.onclick = function(){ mdOpen(m.id); }; a.appendChild(st);
+    }
+    if (a.children.length) card.appendChild(a);
     return card;
 }
 function updateTicker(){
@@ -524,6 +534,33 @@ function LiquidPill(pill, axis){
   };
 }
 
+/** Segmented tabs with the gliding pill — the one tab component of the site (chat list filters, Match stats tabs, line-up
+    teams). `box`: a .seg element holding <button data-f="…">; `onPick(value)` on a click / arrow key. opts.tabs: ARIA tabs
+    (role tab, aria-selected, ← → keys) instead of toggle buttons (aria-pressed). The pill follows the chosen button and is
+    placed again whenever the box is shown or changes size (a hidden tab, a phone turned sideways…). */
+function Seg(box, onPick, opts){
+  opts = opts || {};
+  var pill = box.querySelector('.pill'); if (!pill){ pill = el('span', 'pill'); box.insertBefore(pill, box.firstChild); } pill.setAttribute('aria-hidden', 'true');
+  var lp = LiquidPill(pill, 'x'), self = {value: null, el: box};
+  var btns = function(){ return Array.prototype.slice.call(box.querySelectorAll('button[data-f]')); };
+  self.place = function(){ var b = box.querySelector('button[data-f].on'); if (b && b.offsetWidth) lp.move(b.offsetLeft, b.offsetLeft + b.offsetWidth, true); };
+  self.set = function(v, focus){ self.value = v;
+    btns().forEach(function(x){ var on = x.dataset.f === v; x.classList.toggle('on', on);
+      if (opts.tabs){ x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1; } else x.setAttribute('aria-pressed', String(on));
+      if (on && focus) x.focus(); });
+    self.place(); };
+  var pick = function(v, focus){ if (v === self.value) return; self.set(v, focus); onPick(v); };
+  if (opts.tabs) box.setAttribute('role', 'tablist');
+  btns().forEach(function(b){ b.type = 'button'; if (opts.tabs) b.setAttribute('role', 'tab');
+    b.addEventListener('click', function(){ pick(b.dataset.f); });
+    if (opts.tabs) b.addEventListener('keydown', function(e){ var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d) return; e.preventDefault();
+      var l = btns(), j = (l.indexOf(b) + d + l.length) % l.length; pick(l[j].dataset.f, true); }); });
+  if (window.ResizeObserver) new ResizeObserver(function(){ self.place(); }).observe(box);
+  var start = btns().filter(function(b){ return b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-selected') === 'true'; })[0];
+  if (opts.value != null) self.set(opts.value); else if (start) self.set(start.dataset.f);
+  return self;
+}
+
 var REACTS = [['goal','⚽'],['fire','🔥'],['laugh','😂'],['clap','👏'],['wow','😮']];
 var RULE_ICONS = {
   age:'<circle cx="12" cy="12" r="9"/><path d="M8 9v6M11 9h3v3h-3v3h3"/>',
@@ -539,7 +576,7 @@ var SLOW_MS = Math.max(0, Number(cfg.chat && cfg.chat.slowSeconds) || 0) * 1000;
 var MAXLEN = Number(cfg.chat && cfg.chat.maxLength) || 400;
 var UI = {filter:'all', rows:new Map(), roomEls:new Map(), days:new Map(), renderedRoom:null, newBefore:null, newEl:null, emptyEl:null, typingEl:null, skels:null,
           mod:{muted:{}}, pic:null, reports:{}, reported:{}, myReports:{}, accepted:false, slowUntil:0, lastText:'', lastTextAt:0, loaded:false, hdrRoom:null};
-var segPill = LiquidPill($('segPill'), 'x'), roomPill = LiquidPill($('roomPill'), 'y');
+var roomPill = LiquidPill($('roomPill'), 'y');
 var wallPush = Spring(0, .5, .9, .2).on(function(v){ $('wallIn').style.transform = Math.abs(v) < .2 ? '' : 'translateY(' + v.toFixed(2) + 'px)'; });
 
 var DM = {agent:{uid:null, lastSeen:0}, mine:[], threads:{}, msgs:{}, subs:{}};
@@ -621,7 +658,29 @@ function reactionLine(ev, r){
   if (ev.by === CHAT.uid) return S('chat.youReacted', {emoji: emoji, text: t});
   return r.dm ? S('chat.reactedDm', {emoji: emoji, text: t}) : S('chat.reacted', {name: nameOf(ev.by), emoji: emoji, text: t});   // (a private chat: the name is already the title)
 }
-function msgPreview(m){ return (m && (m.text || (m.image || m.expired === 'photo' || (m.locked && m.locked.kind === 'photo') ? S('chat.photo') : m.voice || m.expired === 'voice' || (m.locked && m.locked.kind === 'voice') ? S('chat.voice') + (m.voice && m.voice.dur ? ' · ' + fmtDur(m.voice.dur) : '') : ''))) || ''; }
+/* ---------- match events (goals / cards posted by the API-Football sync: src/football/events.ts) ---------- */
+function evKind(ev){ return ev.k === 'yellow' ? 'yellow' : (ev.k === 'red' || ev.k === 'red2') ? 'red' : 'goal'; }
+function evMin(ev){ return ev.min + (ev.x ? '+' + ev.x : '') + "'"; }
+function evTitle(ev){ return S(ev.off ? 'ev.off' : 'ev.' + ev.k); }
+/* one line for the chat list: ⚽ 49' Mateta (Crystal Palace) · 1–1 */
+function evLine(ev){ var ic = {goal:'⚽', yellow:'🟨', red:'🟥'}[evKind(ev)];
+  return ic + ' ' + evMin(ev) + ' ' + (ev.off ? evTitle(ev) + ' · ' : '') + (ev.player ? ev.player + ' (' + ev.team + ')' : evTitle(ev) + ' · ' + ev.team) + (ev.score && !ev.off ? ' · ' + ev.score[0] + '–' + ev.score[1] : ''); }
+var EV_BALL = '<circle cx="12" cy="12" r="9"/><path d="M12 7.5l4.2 3-1.6 5h-5.2l-1.6-5z"/><path d="M12 3v4.5M16.2 10.5l4.4-1.6M14.6 15.5l2.6 3.8M9.4 15.5l-2.6 3.8M7.8 10.5L3.4 8.9"/>';
+/* the line in the conversation: [49'] (icon) GOAL  Mateta · Crystal Palace · assist …   [1–1] */
+function fillEv(row, ev){
+  var sig = JSON.stringify(ev); if (row._sig === sig) return; row._sig = sig; row.textContent = '';
+  var kind = evKind(ev), box = el('div', 'ev ev-' + kind + (ev.off ? ' off' : '') + (ev.side === 'away' ? ' away' : ''));
+  box.setAttribute('role', 'note'); box.setAttribute('aria-label', evLine(ev));
+  box.appendChild(el('span', 'ev-min', evMin(ev)));
+  var ic = el('span', 'ev-ic'); if (kind === 'goal') ic.appendChild(svg(EV_BALL)); box.appendChild(ic);
+  var body = el('span', 'ev-body'); body.appendChild(el('b', 'ev-k', evTitle(ev)));
+  var who = el('span', 'ev-who'); if (ev.player) who.appendChild(el('span', 'ev-player notranslate', ev.player)); who.appendChild(el('span', 'ev-team notranslate', ev.team)); body.appendChild(who);
+  if (ev.assist && !ev.off) body.appendChild(el('span', 'ev-as', S('ev.assist', {name: ev.assist})));
+  box.appendChild(body);
+  if (ev.score && !ev.off) box.appendChild(el('span', 'ev-score', ev.score[0] + '–' + ev.score[1]));
+  row.appendChild(box);
+}
+function msgPreview(m){ if (m && m.ev) return evLine(m.ev); return (m && (m.text || (m.image || m.expired === 'photo' || (m.locked && m.locked.kind === 'photo') ? S('chat.photo') : m.voice || m.expired === 'voice' || (m.locked && m.locked.kind === 'voice') ? S('chat.voice') + (m.voice && m.voice.dur ? ' · ' + fmtDur(m.voice.dur) : '') : ''))) || ''; }
 /* Are this room's messages here yet? (each kind of room loads on its own: the lounge with the first load, a group's
    messages with the group list, a private chat once accepted, a member's help thread when the team opens it) */
 function roomReady(id){
@@ -672,8 +731,12 @@ function roomAvatar(r, showOnline){
 }
 
 /* ---------- Filter control ---------- */
-function placeSegPill(){ var b = document.querySelector('#seg button[aria-pressed="true"]'); if (b && b.offsetWidth) segPill.move(b.offsetLeft, b.offsetLeft + b.offsetWidth, true); }
-document.querySelectorAll('#seg button').forEach(function(c){ c.onclick = function(){ UI.filter = c.dataset.f; document.querySelectorAll('#seg button').forEach(function(x){ x.setAttribute('aria-pressed', x === c ? 'true' : 'false'); }); placeSegPill(); renderRooms(); }; });
+var roomSeg = Seg($('seg'), function(f){ UI.filter = f; renderRooms(); });
+function placeSegPill(){ roomSeg.place(); }
+function setRoomFilter(f){ UI.filter = f; roomSeg.set(f); }
+/** the tabs: All = everything but the match rooms (lounge, partner, private chats, groups, channels); Matches / Live /
+    Upcoming = match rooms only */
+function inRoomTab(r, f){ return f === 'all' ? !r.match : f === 'matches' ? !!r.match : !!(r.match && r.match.status === f); }
 /* ---------- Search mode (like WhatsApp / Telegram) ----------
    Tapping the search box: the tabs, the notification card and the rules link make way (on phones the list's header
    too), and the results come in sections — Chats (rooms whose name matches, the letters highlighted), then People
@@ -738,17 +801,18 @@ function srchRender(){
 
 /* ---------- Room list (keyed; the selection pill glides between rooms) ---------- */
 function renderRooms(){
-  var q = $('roomSearch').value.trim().toLowerCase(), ul = $('rooms');
-  var list = rooms().filter(function(r){
+  var q = $('roomSearch').value.trim().toLowerCase(), ul = $('rooms'), all = rooms();
+  // a room opened elsewhere (the board's "Event chat", a link) that the chosen tab doesn't show: its tab is chosen
+  if (CHAT.active !== UI.tabFor){ UI.tabFor = CHAT.active; var act = all.filter(function(r){ return r.id === CHAT.active; })[0];
+    if (act && !inRoomTab(act, UI.filter)) setRoomFilter(act.match ? 'matches' : 'all'); }
+  var list = all.filter(function(r){
     if (q && r.title.toLowerCase().indexOf(q) < 0) return false;
     if (SR.on && q) return true;   // searching: all rooms (the tabs are hidden)
-    if (UI.filter === 'live') return r.lounge || (r.match && r.match.status === 'live');
-    if (UI.filter === 'upcoming') return r.lounge || (r.match && r.match.status === 'upcoming');
-    return true; });
+    return inRoomTab(r, UI.filter); });
   // the priority chats stay on top — the partner (team) chat, then the community lounge; below them the newest activity
   // first: the chat you just wrote / forwarded in (or that just got a message) goes up. Chats without messages keep their
   // order at the end; reactions don't move a chat.
-  var rank = function(r){ return r.agent ? 0 : r.lounge ? 1 : 2; };
+  var rank = function(r){ return r.agent ? 0 : r.lounge ? 1 : r.match && r.match.status === 'live' ? 2 : 3; };   // (Matches: live ones first)
   list = list.map(function(r, i){ return {r: r, i: i, k: rank(r), t: roomLastTs(r)}; }).sort(function(a, b){ return (a.k - b.k) || (b.t - a.t) || (a.i - b.i); }).map(function(x){ return x.r; });
   // rows that change place glide there (FLIP) instead of jumping
   var before = {}; if (!REDUCE) UI.roomEls.forEach(function(li, id){ if (li.isConnected) before[id] = li.offsetTop; });
@@ -759,7 +823,12 @@ function renderRooms(){
     keep.add(li); fillRoom(li.firstChild, r);
     if (ul.children[i + 1] !== li) ul.insertBefore(li, ul.children[i + 1] || null);
   });
+  // a tab without rooms (no match today…)
+  if (!list.length && !(SR.on && q)){ if (!UI.tabEmpty) UI.tabEmpty = el('li', 'r-empty'); UI.tabEmpty.textContent = S('chat.filter.none'); keep.add(UI.tabEmpty); if (UI.tabEmpty.parentNode !== ul) ul.appendChild(UI.tabEmpty); }
   Array.prototype.slice.call(ul.children).forEach(function(c){ if (!keep.has(c)) c.remove(); });
+  // the Matches tab's badge: unread messages in match rooms (they aren't in All)
+  var nm = 0; all.forEach(function(r){ if (r.match) nm += roomMsgs(r.id).filter(function(m){ return m.ts > (lastSeen[r.id] || 0) && m.by !== CHAT.uid && !m.ev; }).length; });
+  var badge = document.querySelector('#seg .seg-n'); if (badge){ badge.hidden = !nm || UI.filter === 'matches'; badge.textContent = nm > 99 ? '99+' : String(nm); }
   if (!REDUCE) list.forEach(function(r){ var li = UI.roomEls.get(r.id), was = before[r.id]; if (li == null || was == null) return; var dy = was - li.offsetTop; if (Math.abs(dy) < 2) return;
     li.style.transition = 'none'; li.style.transform = 'translateY(' + dy + 'px)'; void li.offsetWidth; li.style.transition = 'transform .38s cubic-bezier(.2,.8,.2,1)'; li.style.transform = '';
     clearTimeout(li._flip); li._flip = setTimeout(function(){ li.style.transition = ''; }, 420); });
@@ -777,12 +846,12 @@ function placeRoomPill(){
 }
 function fillRoom(b, r){
   var msgs = roomMsgs(r.id), last = msgs[msgs.length - 1];
-  var unread = msgs.filter(function(m){ return m.ts > (lastSeen[r.id] || 0) && m.by !== CHAT.uid; }).length;
+  var unread = msgs.filter(function(m){ return m.ts > (lastSeen[r.id] || 0) && m.by !== CHAT.uid && !m.ev; }).length;   // (goals / cards don't count as unread)
   if (!last && r.dm && r.uid && DM.threads[r.uid] && DM.threads[r.uid].lastTs){ var th = DM.threads[r.uid]; last = {id:'t' + th.lastTs, text:String(th.lastText || (th.photo ? S('chat.photo') : th.voice ? S('chat.voice') : '')), ts:Number(th.lastTs), by:th.lastBy}; if (last.ts > (lastSeen[r.id] || 0) && last.by !== CHAT.uid) unread = 1; }
   var typ = typersIn(r.id), current = r.id === CHAT.active && viewing();
   var rev = typ.length ? null : lastReaction(msgs, last);   // a newer reaction than the last message: shown instead (no unread count)
   // our last message: its status, like WhatsApp (also for a team thread whose messages aren't loaded yet: its summary has the time)
-  var myTick = !typ.length && !rev && last && last.by === CHAT.uid && last.ts ? tickState(r.id, last) : '';
+  var myTick = !typ.length && !rev && last && !last.ev && last.by === CHAT.uid && last.ts ? tickState(r.id, last) : '';   // (an event has no author: never "mine", also for a guest)
   var sig = [rev ? [rev.by, rev.k, rev.at, rev.m.id].join(',') : '', myTick, r.title, SR.on ? srchQ() : '', !!r.pendingOut, r.group && [r.group.status, r.group.canRead, r.group.kind, r.group.gradient, r.group.photo, r.group.description].join(','), last && last.id, msgPreview(last), unread, typ.length, r.dm ? isOnline(r.uid) : online(r.id) > 0, r.dm && LIVE.profiles[r.uid] && (LIVE.profiles[r.uid].avatarUrl || LIVE.profiles[r.uid].gradient), r.match && [r.match.status, r.match.hs, r.match.as, r.match.kickoff], current, last && nameOf(last.by)].join('|');
   if (b._sig === sig) return; b._sig = sig;
   b.textContent = ''; if (current) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
@@ -798,7 +867,7 @@ function fillRoom(b, r){
   var prev = typ.length ? (typ.length === 1 ? S('chat.isTyping', {name: nameOf(peerId(typ[0]))}) : S('chat.peopleTyping', {n: typ.length}))
     : rev ? reactionLine(rev, r)
     : (!last && r.group) ? (r.group.description || S(r.group.members === 1 ? 'groups.sub1' : 'groups.sub', {kind: S('groups.kind.' + r.group.kind), n: r.group.members}))
-    : last ? (last.by === CHAT.uid ? S('chat.lastByYou', {text: msgPreview(last)}) : (r.dm ? msgPreview(last) : S('chat.lastBy', {name: nameOf(last.by), text: msgPreview(last)}))) : r.dm ? (r.agent ? S('chat.agentHint') : S('chat.noMessages')) : (r.lounge ? S('chat.loungeHint') : (r.match.status === 'upcoming' ? S('chat.starts', {time: r.match.kickoff || S('chat.soon')}) : (r.match.league || S('chat.eventRoom'))));
+    : last && last.ev ? evLine(last.ev) : last ? (last.by === CHAT.uid ? S('chat.lastByYou', {text: msgPreview(last)}) : (r.dm ? msgPreview(last) : S('chat.lastBy', {name: nameOf(last.by), text: msgPreview(last)}))) : r.dm ? (r.agent ? S('chat.agentHint') : S('chat.noMessages')) : (r.lounge ? S('chat.loungeHint') : (r.match.status === 'upcoming' ? S('chat.starts', {time: r.match.kickoff || S('chat.soon')}) : (r.match.league || S('chat.eventRoom'))));
   var lastEl = el('div', 'r-last' + (typ.length ? ' typing' : '') + (myTick ? ' has-tick' : ''), prev);
   if (myTick) lastEl.insertBefore(tickIcon(myTick, !!r.group), lastEl.firstChild);
   main.appendChild(lastEl); b.appendChild(main);
@@ -1263,7 +1332,7 @@ async function renderConvo(mode){
   markReadActive(msgs);
   if (roomChanged){
     inner.textContent = ''; UI.rows.clear(); UI.days.clear(); UI.renderedRoom = CHAT.active; UI.typingEl = null; wallPush.set(0);
-    var seen = lastSeen[CHAT.active] || 0, firstNew = msgs.filter(function(m){ return m.ts > seen && m.by !== CHAT.uid; })[0];
+    var seen = lastSeen[CHAT.active] || 0, firstNew = msgs.filter(function(m){ return m.ts > seen && m.by !== CHAT.uid && !m.ev; })[0];
     UI.newBefore = seen && firstNew ? firstNew.id : null; UI.newEl = null; CHAT.unseenBelow = 0;
   }
   var initial = roomChanged || !inner.querySelector('.row:not(.typingrow):not(.skel-row)');   // placeholders don't count as messages
@@ -1281,6 +1350,11 @@ async function renderConvo(mode){
   msgs.forEach(function(m, i){
     var day = dayLabel(m.ts); if (day !== lastDay){ desired.push(dayEl(day)); lastDay = day; }
     if (m.id === UI.newBefore){ if (!UI.newEl) UI.newEl = el('div', 'newline', S('chat.newMessages')); desired.push(UI.newEl); }
+    if (m.ev){   // a goal / card: a line across the conversation, not a bubble
+      var er = UI.rows.get(m.id); if (er && !er._ev){ UI.rows.delete(m.id); er = null; }
+      if (!er){ er = el('div', 'row evrow'); er._ev = true; er.dataset.id = m.id; UI.rows.set(m.id, er); if (!initial && mode !== 'older'){ er.classList.add('enter'); added++; } }
+      fillEv(er, m.ev); desired.push(er); return;
+    }
     var prev = msgs[i - 1], next = msgs[i + 1];
     var first = !prev || prev.by !== m.by || m.ts - prev.ts > 300000 || dayLabel(prev.ts) !== day || m.id === UI.newBefore;
     var tail = !next || next.by !== m.by || next.ts - m.ts > 300000 || dayLabel(next.ts) !== day || next.id === UI.newBefore;
@@ -2317,30 +2391,35 @@ function mpSelect(sel, all, opts, value){
   if (sel._sig !== sig){ sel._sig = sig; sel.textContent = ''; [['', all]].concat(opts).forEach(function(o){ var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; sel.appendChild(op); }); }
   sel.value = value; sel.hidden = !opts.length || (opts.length < 2 && !value);   // nothing to choose between: no select
 }
-function mpRender(){
-  var f = MP.f, all = LIVE.matches, sportLabel = function(k){ return (SPORTS[k] || SPORTS.other).label; };
-  // each filter offers only what the ones before it leave (sport → country → competition)
-  var sports = mpUniq(all.map(sportOf)); if (f.sport !== 'all' && sports.indexOf(f.sport) < 0) f.sport = 'all';
+function mpRender(fromLive){
+  var f = MP.f, all = LIVE.matches, sportLabel = function(k){ return (SPORTS[k] || SPORTS.other).label; }, hist = f.status === 'ft';
+  if (hist && fromLive) return;   // finished matches come from the server: a live score elsewhere changes nothing here
+  // each filter offers only what the ones before it leave (sport → country → competition). Finished: the server's choices.
+  var sports = mpUniq(all.map(sportOf)); if (!hist && f.sport !== 'all' && sports.indexOf(f.sport) < 0) f.sport = 'all';
   var a1 = all.filter(function(m){ return f.sport === 'all' || sportOf(m) === f.sport; });
-  var countries = mpUniq(a1.map(function(m){ return m.co; })).sort(function(x, y){ return x.localeCompare(y); }); if (f.country && countries.indexOf(f.country) < 0) f.country = '';
+  var countries = mpUniq(a1.map(function(m){ return m.co; })).sort(function(x, y){ return x.localeCompare(y); }); if (!hist && f.country && countries.indexOf(f.country) < 0) f.country = '';
   var a2 = a1.filter(function(m){ return !f.country || m.co === f.country; });
-  var leagues = mpUniq(a2.map(function(m){ return m.league; })).sort(function(x, y){ return x.localeCompare(y); }); if (f.league && leagues.indexOf(f.league) < 0) f.league = '';
+  var leagues = mpUniq(a2.map(function(m){ return m.league; })).sort(function(x, y){ return x.localeCompare(y); }); if (!hist && f.league && leagues.indexOf(f.league) < 0) f.league = '';
   var a3 = a2.filter(function(m){ return !f.league || m.league === f.league; });
   var words = mpFold(f.q).split(/\s+/).filter(Boolean);
   var a4 = a3.filter(function(m){ var hay = mpFold([m.home, m.away, m.league, m.co, sportLabel(sportOf(m))].join(' ')); return words.every(function(w){ return hay.indexOf(w) >= 0; }); });
-  mpSelect($('mpSport'), S('board.allSports'), sports.map(function(k){ return [k, sportLabel(k)]; }), f.sport === 'all' ? '' : f.sport);
-  mpSelect($('mpCountry'), S('mp.countryAll'), countries.map(function(c){ return [c, c]; }), f.country);
-  mpSelect($('mpLeague'), S('mp.leagueAll'), leagues.map(function(l){ return [l, l]; }), f.league);
-  // status chips with their counts (a status with no match is left out, unless it's the one chosen)
+  var c = hist && HIST.choices ? HIST.choices : {sports: sports, countries: countries, leagues: leagues};
+  mpSelect($('mpSport'), S('board.allSports'), c.sports.map(function(k){ return [k, sportLabel(k)]; }), f.sport === 'all' ? '' : f.sport);
+  mpSelect($('mpCountry'), S('mp.countryAll'), c.countries.map(function(x){ return [x, x]; }), f.country);
+  mpSelect($('mpLeague'), S('mp.leagueAll'), c.leagues.map(function(l){ return [l, l]; }), f.league);
+  // status chips with their counts (a status with no match is left out, unless it's the one chosen; Finished: always, the
+  // server keeps every finished match)
   var cnt = {all: a4.length, live: 0, upcoming: 0, ft: 0}; a4.forEach(function(m){ cnt[m.status] = (cnt[m.status] || 0) + 1; });
+  if (hist && HIST.total != null && HIST.key === histKey(f)) cnt.ft = HIST.total;
   var chips = $('mpStatus'); chips.textContent = '';
   MP_STATUS.forEach(function(k){
-    if (k !== 'all' && !cnt[k] && f.status !== k) return;
+    if (k !== 'all' && k !== 'ft' && !cnt[k] && f.status !== k) return;
     var b = el('button', 'stab' + (k === 'live' ? ' is-live' : '')); b.type = 'button'; b.setAttribute('aria-pressed', f.status === k ? 'true' : 'false');
     if (k === 'live'){ var d = el('span', 'live-dot'); d.setAttribute('aria-hidden', 'true'); b.appendChild(d); }
-    b.appendChild(document.createTextNode(S('mp.status.' + k))); b.appendChild(el('i', null, String(cnt[k] || 0)));
+    b.appendChild(document.createTextNode(S('mp.status.' + k))); b.appendChild(el('i', null, k === 'ft' && hist && HIST.total == null ? '…' : String(cnt[k] || 0)));
     b.onclick = function(){ MP.f.status = k; mpToUrl(); mpRender(); }; chips.appendChild(b);
   });
+  if (hist){ mpRenderHist(); return; }
   var list = a4.filter(function(m){ return f.status === 'all' || m.status === f.status; });
   $('mpCount').textContent = list.length === 1 ? S('mp.countOne') : S('mp.count', {n: list.length});
   // grouped by competition (in board order: the group with the first live match comes first)
@@ -2361,6 +2440,184 @@ function mpRender(){
     box.appendChild(sec);
   });
 }
+/* ---------- Finished: every finished match the site has (/match-api/list), newest first, a page at a time ---------- */
+var HIST = {key: null, items: [], page: 0, pages: 0, total: null, more: false, loading: false, err: false, choices: null, timer: 0};
+function histKey(f){ return [f.q, f.sport, f.country, f.league].join('|'); }
+function histLoad(more){
+  var f = MP.f, key = histKey(f);
+  if (more ? (HIST.loading || !HIST.more) : HIST.key === key) return;
+  if (!more){ HIST.key = key; HIST.items = []; HIST.page = 0; HIST.pages = 0; HIST.total = null; HIST.more = false; }
+  HIST.loading = true; HIST.err = false;
+  // next page; past the stored ones the server first fetches older days (same page number again: it filled up)
+  var next = more && HIST.page >= HIST.pages && HIST.items.length % 24 ? HIST.page : HIST.page + 1;
+  var u = new URLSearchParams({status: 'ft', page: String(Math.max(1, next)), limit: '24'});
+  if (f.q) u.set('q', f.q); if (f.sport !== 'all') u.set('sport', f.sport); if (f.country) u.set('country', f.country); if (f.league) u.set('league', f.league);
+  var redraw = function(){ if (MP.open && MP.f.status === 'ft') mpRender(); };
+  fetch('/match-api/list?' + u.toString(), more ? {cache: 'no-store'} : undefined).then(function(r){ if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then(function(d){
+    if (HIST.key !== key) return;   // the filters changed meanwhile
+    d.items.forEach(function(m){ m.kickoff = kickoffLabel(m.startsAt); });
+    var seen = {}; HIST.items.forEach(function(m){ seen[m.id] = 1; });
+    HIST.items = HIST.items.concat(d.items.filter(function(m){ return !seen[m.id]; })); HIST.page = d.page; HIST.more = !!d.more; HIST.pages = d.pages; HIST.total = d.total; HIST.choices = d.choices; HIST.loading = false; redraw();
+  }, function(){ if (HIST.key !== key) return; HIST.loading = false; HIST.err = true; redraw(); });   // (no automatic retry: the button)
+}
+function mpRenderHist(){
+  var f = MP.f, box = $('mpList');
+  if (histKey(f) !== HIST.key){ clearTimeout(HIST.timer); HIST.timer = setTimeout(function(){ histLoad(false); mpRender(); }, f.q ? 300 : 0); }   // (typing: wait for a pause)
+  $('mpCount').textContent = HIST.total == null ? '' : HIST.total === 1 ? S('mp.countOne') : S('mp.count', {n: HIST.total});
+  box.textContent = '';
+  var stale = histKey(f) !== HIST.key;
+  if (!HIST.items.length || stale){
+    var e = el('div', 'empty mp-empty');
+    if (HIST.err && !stale){ e.appendChild(el('p', null, S('md.error'))); var again = el('button', 'btn btn-secondary', S('mp.retry')); again.type = 'button'; again.onclick = function(){ HIST.key = null; mpRender(); }; e.appendChild(again); }
+    else if (HIST.loading || stale || HIST.total == null){ var d = el('span', 'dots3'); d.innerHTML = '<i></i><i></i><i></i>'; e.appendChild(d); e.setAttribute('aria-busy', 'true'); }
+    else {
+      e.appendChild(el('p', null, S('mp.empty')));
+      if (f.q || f.sport !== 'all' || f.country || f.league){ var r = el('button', 'btn btn-secondary', S('mp.reset')); r.type = 'button'; r.onclick = function(){ MP.f = {q: '', sport: 'all', status: 'ft', country: '', league: ''}; $('mpQ').value = ''; mpToUrl(); mpRender(); }; e.appendChild(r); }
+    }
+    box.appendChild(e); return;
+  }
+  // by day, newest first
+  var groups = [], byDay = {};
+  HIST.items.forEach(function(m){ var k = m.startsAt ? dayjs(m.startsAt).format('YYYY-MM-DD') : '?'; if (!byDay[k]){ byDay[k] = {ts: m.startsAt, list: []}; groups.push(byDay[k]); } byDay[k].list.push(m); });
+  groups.forEach(function(g){
+    var sec = el('section', 'mp-group'), h = el('header', 'mp-ghead mp-day'), t = el('div', 'mp-gtitle');
+    t.appendChild(el('b', null, g.ts ? dayLabel(g.ts) : S('mp.status.ft'))); if (g.ts) t.appendChild(el('span', null, dayjs(g.ts).format('dddd')));
+    h.appendChild(t); h.appendChild(el('i', null, String(g.list.length))); sec.appendChild(h);
+    var grid = el('div', 'matches'); g.list.forEach(function(x){ grid.appendChild(matchCard(x, {})); }); sec.appendChild(grid);
+    box.appendChild(sec);
+  });
+  if (HIST.more){
+    var left = HIST.total - HIST.items.length;
+    var more = el('button', 'btn btn-secondary mp-more', HIST.loading ? S('md.loading') : left > 0 ? S('mp.more', {n: left}) : S('mp.older')); more.type = 'button'; more.disabled = HIST.loading;
+    more.onclick = function(){ histLoad(true); mpRender(); }; box.appendChild(more);
+  }
+}
+
+/* ---------- Match details: statistics, line-ups, timeline, odds before kick-off (/match-api/detail) ----------
+   A panel over the page (All matches, Finished cards → "Match stats"). Esc / the backdrop / ✕ close it. */
+var MD = {ask: 0, back: null, tab: null, side: null};   // (tab, side: the last ones chosen)
+function mdOpen(id){
+  var w = $('mdSheet'); if (!w) return;
+  var ask = ++MD.ask, body = $('mdBody'); MD.back = document.activeElement;
+  body.textContent = ''; var ld = el('div', 'md-loading'); var dots = el('span', 'dots3'); dots.innerHTML = '<i></i><i></i><i></i>'; ld.appendChild(dots); body.appendChild(ld);
+  w.classList.add('open'); w.setAttribute('aria-hidden', 'false'); document.documentElement.classList.add('md-open'); $('mdClose').focus();
+  fetch('/match-api/detail?id=' + encodeURIComponent(id)).then(function(r){ if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then(function(d){ if (ask === MD.ask) mdRender(d); },
+    function(){ if (ask !== MD.ask) return; body.textContent = ''; body.appendChild(el('div', 'md-loading', S('md.error'))); });
+}
+function mdClose(){
+  var w = $('mdSheet'); if (!w || !w.classList.contains('open')) return;
+  MD.ask++; w.classList.remove('open'); w.setAttribute('aria-hidden', 'true'); document.documentElement.classList.remove('md-open');
+  if (MD.back && MD.back.isConnected && MD.back.focus) MD.back.focus();
+}
+function mdSection(title){ var s = el('section', 'md-sec'); s.appendChild(el('h3', null, title)); return s; }
+var MD_EV = {goal: '⚽', own: '⚽', pen: '⚽', miss: '✕', yellow: '', red: '', red2: '', sub: '⇄', var: 'VAR'};
+function mdRender(d){
+  var m = d.m, x = d.details || {}, body = $('mdBody'), sportLabel = (SPORTS[sportOf(m)] || SPORTS.other).label;
+  body.textContent = ''; m.kickoff = kickoffLabel(m.startsAt);
+  // head: competition, round, date · teams and score · stadium, referee
+  var head = el('header', 'md-head'), lg = el('div', 'md-league');
+  if (m.ll){ var li = el('img'); li.alt = ''; li.src = m.ll; li.onerror = function(){ li.remove(); }; lg.appendChild(li); }
+  var lt = el('div'); lt.appendChild(el('b', null, m.league || sportLabel)); lt.appendChild(el('span', null, [x.round, m.startsAt ? dayjs(m.startsAt).format('dddd D MMMM YYYY · HH:mm') : ''].filter(Boolean).join(' · '))); lg.appendChild(lt); head.appendChild(lg);
+  var sc = el('div', 'md-score'), has = m.status !== 'upcoming';
+  var side = function(name, logo){ var t = el('div', 'md-team'); t.appendChild(teamBadge(name, logo)); t.appendChild(el('b', null, name)); return t; };
+  sc.appendChild(side(m.home, m.hl));
+  var mid = el('div', 'md-mid'); mid.appendChild(el('div', 'md-big', has ? (Number(m.hs) || 0) + ' – ' + (Number(m.as) || 0) : S('match.vs')));
+  var stl = statusLabel(m), stEl = el('span', 'm-status ' + stl.cls); if (stl.cls === 'live'){ var dt = el('span', 'live-dot'); dt.setAttribute('aria-hidden', 'true'); stEl.appendChild(dt); } stEl.appendChild(document.createTextNode(stl.text)); mid.appendChild(stEl);
+  var sub = []; if (x.ht) sub.push(S('md.ht') + ' ' + x.ht[0] + '–' + x.ht[1]); if (x.et) sub.push(S('md.et') + ' ' + x.et[0] + '–' + x.et[1]); if (x.pen) sub.push(S('md.pen') + ' ' + x.pen[0] + '–' + x.pen[1]);
+  if (sub.length) mid.appendChild(el('small', null, sub.join(' · ')));
+  sc.appendChild(mid); sc.appendChild(side(m.away, m.al)); head.appendChild(sc);
+  var info = [x.venue ? x.venue + (x.city ? ', ' + x.city : '') : '', x.referee ? S('md.referee', {name: x.referee}) : ''].filter(Boolean);
+  if (info.length) head.appendChild(el('p', 'md-info', info.join(' · ')));
+  $('mdTitle').textContent = m.home + ' – ' + m.away;
+  body.appendChild(head);
+  // odds before kick-off (the outcome that came true is marked)
+  if (Number(m.p1) > 0 || Number(m.p2) > 0){
+    var os = mdSection(S('md.preOdds')), two = !(Number(m.px) > 0), od = el('div', 'odds' + (two ? ' two' : '') + ' pre');
+    var won = m.status === 'ft' ? (Number(m.hs) > Number(m.as) ? 'p1' : Number(m.hs) < Number(m.as) ? 'p2' : 'px') : '';
+    (two ? [['1', 'p1'], ['2', 'p2']] : [['1', 'p1'], ['X', 'px'], ['2', 'p2']]).forEach(function(o){ var cell = el('div', 'odd' + (won === o[1] ? ' won' : '')); cell.appendChild(el('small', null, o[0])); cell.appendChild(el('b', null, fmtOdd(m[o[1]]))); od.appendChild(cell); });
+    os.appendChild(od); body.appendChild(os);
+  }
+  // statistics · timeline · line-ups: one tab each (only the ones with something to show)
+  var panes = [];
+  // timeline
+  var evs = (x.events || []).filter(function(e){ return e.detail !== 'shootout'; });
+  if (evs.length){
+    var ul = el('ol', 'md-tl');
+    evs.forEach(function(e){
+      var li = el('li', 'md-ev ' + e.side + ' t-' + e.t), ic = el('span', 'md-ic ' + (e.t === 'yellow' ? 'yellow' : e.t === 'red' || e.t === 'red2' ? 'red' : e.t), MD_EV[e.t] || '');
+      li.appendChild(el('span', 'md-min', e.min + (e.x ? '+' + e.x : '') + "'")); li.appendChild(ic);
+      var tx = el('span', 'md-evt'), who = el('b', 'notranslate', e.player || S('ev.' + (e.t === 'miss' ? 'goal' : e.t === 'sub' || e.t === 'var' ? 'goal' : e.t)));
+      if (e.t === 'sub'){ tx.appendChild(el('span', 'md-in notranslate', '↑ ' + (e.other || '?'))); tx.appendChild(el('span', 'md-out notranslate', '↓ ' + (e.player || '?'))); }
+      else {
+        tx.appendChild(who);
+        var note = e.t === 'own' ? S('ev.own') : e.t === 'pen' ? S('ev.pen') : e.t === 'miss' ? S('md.missed') : e.t === 'red2' ? S('ev.red2') : e.t === 'var' ? (e.detail || '') : e.other && e.t === 'goal' ? S('ev.assist', {name: e.other}) : '';
+        if (note) tx.appendChild(el('small', null, note));
+      }
+      li.appendChild(tx); ul.appendChild(li);
+    });
+    panes.push({k: 'timeline', t: S('md.timeline'), node: ul});
+  }
+  // statistics: home value · bar · away value
+  if (x.stats && x.stats.length){
+    var list = el('div', 'md-stats');
+    x.stats.forEach(function(r){
+      var hv = parseFloat(r.h) || 0, av = parseFloat(r.a) || 0, tot = hv + av, row = el('div', 'md-stat');
+      var top = el('div', 'md-stat-top'); top.appendChild(el('b', hv > av ? 'lead' : null, r.h == null ? '–' : String(r.h))); top.appendChild(el('span', null, S('st.' + r.k))); top.appendChild(el('b', av > hv ? 'lead' : null, r.a == null ? '–' : String(r.a))); row.appendChild(top);
+      var bar = el('div', 'md-bar'), bh = el('i', 'h'), ba = el('i', 'a'); bh.style.width = (tot ? hv / tot * 100 : 50) + '%'; ba.style.width = (tot ? av / tot * 100 : 50) + '%'; bar.appendChild(bh); bar.appendChild(ba); row.appendChild(bar);
+      list.appendChild(row);
+    });
+    panes.unshift({k: 'stats', t: S('md.stats'), node: list});   // (first)
+  }
+  // line-ups: starting eleven + substitutes, each with number, rating, goals, cards
+  if (x.lineups && x.lineups.length){
+    var lw = el('div', 'md-luwrap'), cols = el('div', 'md-lineups'), sides = el('div', 'seg md-sides');
+    // small phones: one team at a time (the same tabs as everywhere); wider screens: side by side
+    sides.setAttribute('role', 'group'); sides.setAttribute('aria-label', S('md.lineups'));
+    var have = ['home', 'away'].filter(function(sd){ return x.lineups.some(function(z){ return z.side === sd; }); });
+    cols.dataset.side = have.indexOf(MD.side) >= 0 ? MD.side : have[0];
+    have.forEach(function(sd){ var sb = el('button'); sb.dataset.f = sd;
+      sb.appendChild(teamBadge(sd === 'home' ? m.home : m.away, sd === 'home' ? m.hl : m.al)); sb.appendChild(el('span', null, sd === 'home' ? m.home : m.away));
+      sides.appendChild(sb); });
+    Seg(sides, function(sd){ MD.side = cols.dataset.side = sd; }, {value: cols.dataset.side});
+    lw.appendChild(sides); lw.appendChild(cols);
+    ['home', 'away'].forEach(function(sd){
+      var l = x.lineups.filter(function(z){ return z.side === sd; })[0]; if (!l) return;
+      var c = el('div', 'md-lu ' + sd), h = el('header'); h.appendChild(teamBadge(sd === 'home' ? m.home : m.away, sd === 'home' ? m.hl : m.al));
+      var ht = el('div'); ht.appendChild(el('b', null, sd === 'home' ? m.home : m.away)); ht.appendChild(el('span', null, [l.formation, l.coach ? S('md.coach', {name: l.coach}) : ''].filter(Boolean).join(' · '))); h.appendChild(ht); c.appendChild(h);
+      var pl = function(p){ var li = el('li'); li.appendChild(el('span', 'num', p.num != null ? String(p.num) : ''));
+        var nm = el('span', 'pn notranslate', p.n); if (p.c) nm.appendChild(el('i', 'cap', 'C')); li.appendChild(nm);
+        var tags = el('span', 'tags'); for (var i = 0; i < (p.g || 0); i++) tags.appendChild(el('i', 'g', '⚽')); if (p.y) tags.appendChild(el('i', 'yc')); if (p.rc) tags.appendChild(el('i', 'rc')); li.appendChild(tags);
+        if (p.r){ var rt = el('span', 'rt ' + (p.r >= 7.5 ? 'hi' : p.r >= 6.5 ? 'mid' : 'lo'), p.r.toFixed(1)); li.appendChild(rt); }
+        return li; };
+      var xi = el('ol', 'md-xi'); (l.xi || []).forEach(function(p){ xi.appendChild(pl(p)); }); c.appendChild(xi);
+      var played = (l.subs || []).filter(function(p){ return p.min; }), bench = (l.subs || []).filter(function(p){ return !p.min; });
+      if (played.length || bench.length){ c.appendChild(el('h4', null, S('md.subs'))); var sb = el('ol', 'md-xi subs'); played.concat(bench).forEach(function(p){ var li = pl(p); if (!p.min) li.classList.add('bench'); sb.appendChild(li); }); c.appendChild(sb); }
+      cols.appendChild(c);
+    });
+    panes.push({k: 'lineups', t: S('md.lineups'), node: lw});
+  }
+  if (panes.length){
+    var tabs = el('div', 'seg md-tabs'), box = el('div', 'md-panes'), cur = panes.some(function(p){ return p.k === MD.tab; }) ? MD.tab : panes[0].k;
+    tabs.setAttribute('aria-label', S('md.open'));
+    var show = function(k){ MD.tab = k; panes.forEach(function(p){ p.pane.hidden = p.k !== k; }); };
+    panes.forEach(function(p){
+      var b = el('button', null, p.t); b.dataset.f = p.k; b.id = 'mdTab-' + p.k; b.setAttribute('aria-controls', 'mdPane-' + p.k);
+      var pane = el('div', 'md-pane'); pane.id = 'mdPane-' + p.k; pane.setAttribute('role', 'tabpanel'); pane.setAttribute('aria-labelledby', b.id); pane.tabIndex = 0; pane.appendChild(p.node);
+      p.pane = pane; tabs.appendChild(b); box.appendChild(pane);
+    });
+    body.appendChild(tabs); body.appendChild(box);
+    Seg(tabs, show, {tabs: true, value: cur}); show(cur);
+  }
+  if (!evs.length && !(x.stats && x.stats.length) && !(x.lineups && x.lineups.length)) body.appendChild(el('p', 'md-none', S('md.none')));
+  if (m.on){ var go = el('a', 'btn btn-primary md-chat'); go.href = '/' + cfg.locale + '/chat/' + m.id; go.textContent = S('md.chat'); go.onclick = function(){ mdClose(); }; body.appendChild(go); }
+}
+(function(){
+  var w = $('mdSheet'); if (!w) return;
+  $('mdClose').addEventListener('click', mdClose);
+  w.addEventListener('click', function(e){ if (e.target === w) mdClose(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && w.classList.contains('open')){ e.stopPropagation(); mdClose(); } }, true);
+})();
+
 /** Open / close from the address (on load, Back / Forward, after the chat closes over it). */
 function mpApply(){
   var e = $('allMatches'); if (!e) return;

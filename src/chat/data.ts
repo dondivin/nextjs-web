@@ -22,6 +22,17 @@ export type WireMsg = {
   clientId?: string
   fwd?: boolean   // a forwarded copy (shows "Forwarded")
   lr?: { by: string; k: string; at: number }   // its latest reaction (the chat list shows it)
+  ev?: MatchEvent   // a goal / card in a match room (posted by the API-Football sync)
+}
+/** A match event message (src/football/events.ts). k: goal · own (own goal) · pen (penalty) · yellow · red · red2 (second yellow). */
+export type MatchEvent = {
+  k: 'goal' | 'own' | 'pen' | 'yellow' | 'red' | 'red2'
+  min: number; x?: number | null            // minute (+ added time)
+  side: 'home' | 'away'; team: string       // the team API-Football credits the event to
+  player?: string | null; assist?: string | null
+  score?: [number, number] | null           // the score right after a goal (when known for sure)
+  off?: boolean                             // a goal taken back (VAR / correction)
+  key: string
 }
 export type ChatImage = { url: string; w: number; h: number; thumb?: string; size?: number }
 export type ChatVoiceInfo = { url: string; dur: number; peaks: number[]; size?: number }
@@ -73,6 +84,7 @@ export function toWire(doc: any, images?: Map<string, ChatImage | ChatVoiceInfo>
     lr: doc.lastReact && typeof doc.lastReact === 'object' && doc.lastReact.by && doc.lastReact.k ? { by: String(doc.lastReact.by), k: String(doc.lastReact.k), at: Number(doc.lastReact.at) || 0 } : undefined,
     deleted: doc.deleted ? true : undefined,
     clientId: doc.clientId || undefined,
+    ev: doc.event && typeof doc.event === 'object' && (doc.event as MatchEvent).k ? (doc.event as MatchEvent) : undefined,
   }
 }
 
@@ -242,16 +254,20 @@ export function toEngineMatch(m: any): EngineMatch {
     ph: m.source === 'api' && m.period ? m.period : undefined,
     co: m.country || undefined,      // country (All matches page filter)
     ll: m.leagueLogo || undefined,   // competition logo
+    ...(m.source === 'api' && m.apiId ? { dt: 1 as const } : {}),   // API-Football match: "Match stats" (statistics / line-ups, fetched when opened)
+    ...(m.preOddsHome != null || m.preOddsAway != null ? { p1: m.preOddsHome ?? null, px: m.preOddsDraw ?? null, p2: m.preOddsAway ?? null } : {}),   // odds before kick-off
   }
 }
 
 const STATUS_RANK: Record<string, number> = { live: 0, upcoming: 1, ft: 2 }
-/** On the board (and so with an open chat room): switched on by the team and not hidden by the API-Football sync. */
-export const ON_BOARD: Where = { and: [{ active: { equals: true } }, { syncHidden: { not_equals: true } }] }
-export const onBoard = (m: { active?: boolean | null; syncHidden?: boolean | null }) => !!m.active && !m.syncHidden
+/** On the board (and so with an open chat room): switched on by the team, not hidden by the API-Football sync, and not
+ *  finished. A finished match leaves the board and the chat at the final whistle: it's only in the history (Results page,
+ *  back office → Matches → History). */
+export const ON_BOARD: Where = { and: [{ active: { equals: true } }, { syncHidden: { not_equals: true } }, { status: { not_equals: 'ft' } }] }
+export const onBoard = (m: { active?: boolean | null; syncHidden?: boolean | null; status?: string | null }) => !!m.active && !m.syncHidden && m.status !== 'ft'
 /** The board: the team's order first, then live → upcoming (soonest first) → finished. */
 export async function activeMatches(payload: Payload, req?: PayloadRequest): Promise<EngineMatch[]> {
-  const res = await payload.find({ collection: 'matches', where: ON_BOARD, sort: 'order', pagination: false, depth: 0, overrideAccess: true, req })
+  const res = await payload.find({ collection: 'matches', where: ON_BOARD, sort: 'order', pagination: false, depth: 0, overrideAccess: true, req, select: { details: false } })   // (details: Results page only)
   const t = (m: { startsAt?: string | null }) => (m.startsAt ? Date.parse(m.startsAt) : Infinity)
   const docs = [...res.docs].sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || STATUS_RANK[a.status] - STATUS_RANK[b.status] || (a.status === 'ft' ? t(b) - t(a) : t(a) - t(b)))
   return docs.map(toEngineMatch)

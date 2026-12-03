@@ -434,6 +434,31 @@ export interface Match {
    * 2
    */
   oddsAway?: number | null;
+  /**
+   * 1 before kick-off
+   */
+  preOddsHome?: number | null;
+  /**
+   * X before kick-off
+   */
+  preOddsDraw?: number | null;
+  /**
+   * 2 before kick-off
+   */
+  preOddsAway?: number | null;
+  /**
+   * Full match details from API-Football
+   */
+  details?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  detailsAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -630,6 +655,18 @@ export interface ChatMessage {
    * A copy of a message forwarded from another chat
    */
   forwarded?: boolean | null;
+  /**
+   * Match event from API-Football (goal, card)
+   */
+  event?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   reply?: {
     msgId?: string | null;
     /**
@@ -1292,6 +1329,11 @@ export interface MatchesSelect<T extends boolean = true> {
   oddsHome?: T;
   oddsDraw?: T;
   oddsAway?: T;
+  preOddsHome?: T;
+  preOddsDraw?: T;
+  preOddsAway?: T;
+  details?: T;
+  detailsAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1381,6 +1423,7 @@ export interface ChatMessagesSelect<T extends boolean = true> {
   mediaExpired?: T;
   isMod?: T;
   forwarded?: T;
+  event?: T;
   reply?:
     | T
     | {
@@ -1899,7 +1942,7 @@ export interface FootballSetting {
    */
   daysAhead?: number | null;
   /**
-   * How long a finished match stays on the board
+   * No longer used for the board (finished matches leave it at the final whistle); the sync still marks them hidden after this many hours
    */
   keepFinishedHours?: number | null;
   /**
@@ -1907,6 +1950,13 @@ export interface FootballSetting {
    */
   bookmakerId?: number | null;
   bookmakerName?: string | null;
+  historyFrom?: string | null;
+  historyKey?: string | null;
+  historyDone?: boolean | null;
+  /**
+   * Post goals and cards in each match’s chat room as they happen
+   */
+  matchEvents?: boolean | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -2242,6 +2292,10 @@ export interface FootballSettingsSelect<T extends boolean = true> {
   keepFinishedHours?: T;
   bookmakerId?: T;
   bookmakerName?: T;
+  historyFrom?: T;
+  historyKey?: T;
+  historyDone?: T;
+  matchEvents?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

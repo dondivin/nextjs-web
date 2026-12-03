@@ -1782,3 +1782,71 @@ See `docs/HANDOFF.md` §4.
   nginx-oddsclub.conf (drops unknown hosts / bare IP, SSE location for /chat-api/stream, hidden files 404).
 - The GitHub repository is public (no secrets found in history); suggested making it private.
 - Scripts syntax-checked only; first real run on the VPS.
+
+## 2026-12-03 — Goals and cards live in the match chat (API-Football)
+
+- Owner asked: goals and cards posted in each match's chat room in real time. `src/football/events.ts`: each goal
+  (normal / own goal / penalty) and card (yellow / red / second yellow) becomes a chat message with an `event` (json) and
+  no author or text; the browser draws it as a line across the conversation (minute, icon, scorer + team, assist, score
+  chip) and as the chat list preview (⚽ 49' Mateta (Crystal Palace) · 0–1). Translated in the browser (`ev.*`, en + fr).
+- Comes with the live-scores step (every 30 s on paid plans): uses the live list's events when present, else
+  `/fixtures?ids=` (20 matches a call; checked: answers by id carry `events`, answers by date don't). Economy plans only
+  ask when a score changed. Finished matches' last events come with the final fetch.
+- API corrections: same kind + team within 5 min → message corrected in place; an event missing twice in a row → a goal
+  is marked "Goal disallowed", a card is removed; given back → restored. Score chip only when certain (one new goal in
+  the pass and the totals agree). Missed penalties and shoot-out kicks are skipped.
+- Events don't count as unread, don't add to the board's "Event chat · n", aren't in Moderation or the dashboard's
+  message counts. Back office → Matches → API-Football: switch "Goals and cards in the match chat" (on by default).
+- Fixed on the way: in the chat list a guest saw a "sent" tick on authorless messages (null === null).
+- Checked: 12-step replay of a real match (Chelsea 2–1 Crystal Palace, 2 Dec) on a throwaway database; end to end with
+  a fake API-Football playing a live match through the real sync: the goal appeared live (no reload) within one poll,
+  VAR take-back after 2 polls; desktop, phone, WhatsApp theme. Not yet seen with a real live match (none during the
+  session). Throwaway database `oc_events_test_tmp` left locally.
+
+## 2026-12-03 — Match history, pre-match odds and full match statistics (API-Football on demand)
+
+- Owner asked: list the stored matches with filters and a limit (site + back office), keep pre-match odds, show full
+  statistics; then redirected the design: call API-Football **on demand** with the database as the cache (no scheduled backfill).
+- Matches gain `preOddsHome/Draw/Away` (copied at kick-off), `details` + `detailsAt` (`src/football/details.ts`: round,
+  venue, referee, HT/ET/pens, 18 team statistics, line-ups with ratings / goals / cards, timeline); indexes on startsAt, status.
+- `src/football/ondemand.ts`: `matchDetails` (1 call when a match is opened and its details are missing or stale) and
+  `olderResults` (older days when the history runs out; cursor in football-settings). Budget 20 calls/min, nothing when the
+  quota is low, deduplicated. `src/football/history.ts`: filters (status, sport, country, competition, dates, text).
+- Site: All matches → Finished lists every finished match by day, 24 at a time, "Load more" / "Load older matches";
+  "Match stats" on API matches opens a panel (score, HT, venue, referee, odds before kick-off, timeline, statistics bars,
+  line-ups). Strings `md.*`, `st.*`, `mp.more/older/retry` (en + fr).
+- Back office: Matches → History (`/admin/matches/history`: filters, 50 a page, "Fetch 3 older days") and a match page
+  (`/admin/matches/<id>`: everything stored, "Refresh from API-Football"); "Details & statistics" in each match's menu.
+- Fixed while testing: the history walk skipped yesterday; the browser served a cached partial page after "Load older"
+  (partial pages are now `no-store`); team crests in the panel were mis-positioned; unused substitutes showed a 0.0 rating.
+- Checked on the throwaway database with a fake API-Football (6 days of matches, plan refusal further back): paging, end of
+  history, one call per opened match then served from the database, Refresh, settings save keeps the cursor; screenshots
+  desktop + phone, back office. Not yet run against the real API for older dates (the plan decides how far back it goes).
+  A test staff account `tester@example.test` exists only in the throwaway database `oc_events_test_tmp`.
+
+## 2026-12-03 — Finished matches leave the board and the chat at the final whistle
+
+- Owner asked: finished matches filtered out of the chat, only found in the history. `ON_BOARD` / `onBoard`
+  (`src/chat/data.ts`) now also require `status != ft`, so a finished match (API or manual) leaves the board, the chat list
+  and its room (posting refused) as soon as it's finished; it stays on the Results page and back office → Matches → History.
+  The "Keep finished (hours)" input is gone from the API-Football panel (the field stays; the sync still uses it to mark
+  matches hidden). The back office Matches list still shows finished matches until the sync hides them (to fix a score).
+
+## 2026-12-03 — Chat list: Matches tab · Match stats: tabs
+
+- Owner asked: the chat list's All tab without match rooms, and a tab for matches. Tabs are now All (lounge, partner,
+  private chats, groups, channels) · Matches (every match room, live first) · Live · Upcoming (match rooms only; they no
+  longer include the lounge). The Matches tab shows a count of unread messages in match rooms; an empty tab says so
+  (`chat.filter.none`). Opening a match room from elsewhere (board, link) switches the list to Matches (`inRoomTab`,
+  `setRoomFilter` in engine.ts). Strings `chat.filter.matches`, `chat.filter.none` (en + fr).
+- Match stats panel: Statistics · Timeline · Line-ups are tabs (only those with data; arrow keys move between them; the
+  last tab chosen is kept). Line-ups on phones (≤ 640 px): one team at a time with a home / away switch; wider screens
+  keep both side by side.
+- Checked on the throwaway database (desktop + phone): tab contents, finished match absent from the chat, board link →
+  Matches tab, tabs and team switch, choice kept on reopening. No errors in the page.
+- Follow-up (owner: "why not the same component?"): the panel's tabs had been written separately, without the chat's
+  animation. Now one component, `Seg(box, onPick, {tabs, value})` in engine.ts (the chat's `.seg` + `LiquidPill`), drives
+  the chat list filters, the Statistics / Timeline / Line-ups tabs and the phone's home / away line-up switch; the panel only
+  sets the `--c-seg-*` colours to the site's. The pill is placed again when its box shows or resizes (ResizeObserver), so it
+  is right in a tab that was hidden. The duplicate tab code and CSS are gone. Checked: the pill glides on all three.
+

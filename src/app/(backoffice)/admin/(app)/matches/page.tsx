@@ -11,7 +11,7 @@ export default async function MatchesPage() {
   const payload = await payloadClient()
   const [res, fb] = await Promise.all([
     // API matches the sync has taken off the board (finished, cancelled, not followed) aren't listed
-    payload.find({ collection: 'matches', where: { syncHidden: { not_equals: true } }, sort: 'order', pagination: false, depth: 0 }),
+    payload.find({ collection: 'matches', where: { syncHidden: { not_equals: true } }, sort: 'order', pagination: false, depth: 0, select: { details: false } }),
     payload.findGlobal({ slug: 'football-settings', depth: 0, overrideAccess: true }),
   ])
   const rows: MatchRow[] = res.docs.map((m) => ({
@@ -39,6 +39,7 @@ export default async function MatchesPage() {
     keepFinishedHours: fb.keepFinishedHours ?? 3,
     bookmakerId: fb.bookmakerId ?? null,
     bookmakerName: fb.bookmakerName ?? null,
+    matchEvents: fb.matchEvents !== false,
   }
   return <MatchesView rows={rows} football={football} footballStatus={await footballStatus()} />
 }

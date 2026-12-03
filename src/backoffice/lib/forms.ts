@@ -136,6 +136,7 @@ export const footballSchema = z.object({
   keepFinishedHours: z.number().int().min(0).max(48),
   bookmakerId: z.number().int().positive().nullable(),
   bookmakerName: z.string().max(80).nullable(),
+  matchEvents: z.boolean(),
 })
 export type FootballForm = z.infer<typeof footballSchema>
 

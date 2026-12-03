@@ -18,6 +18,8 @@ export type EngineMatch = {
   co?: string // country, ll: competition logo (All matches page)
   ll?: string
   ph?: string // API-Football period code: HT, ET, P… (the board shows "Half time" for HT)
+  dt?: 1 // an API-Football match: "Match stats" (statistics, line-ups; fetched when opened)
+  p1?: number | null; px?: number | null; p2?: number | null // odds before kick-off (kept after it starts)
 }
 export type EngineRule = { icon: string; title: string; body: string }
 export type EngineConfig = {

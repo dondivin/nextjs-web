@@ -78,12 +78,12 @@ export function FootballPanel({ settings, status }: { settings: FootballForm; st
           )}
         </CardContent>
       )}
-      {open && <FootballSheet initial={settings} onClose={() => setOpen(false)} onSaved={() => { setOpen(false); router.refresh() }} />}
+      {open && <FootballSheet economy={status.economy} initial={settings} onClose={() => setOpen(false)} onSaved={() => { setOpen(false); router.refresh() }} />}
     </Card>
   )
 }
 
-function FootballSheet({ initial, onClose, onSaved }: { initial: FootballForm; onClose: () => void; onSaved: () => void }) {
+function FootballSheet({ initial, economy, onClose, onSaved }: { initial: FootballForm; economy: boolean; onClose: () => void; onSaved: () => void }) {
   const [form, setForm] = useState<FootballForm>(initial)
   const [pending, start] = useTransition()
   const [books, setBooks] = useState<{ id: number; name: string }[] | null>(null)
@@ -142,10 +142,8 @@ function FootballSheet({ initial, onClose, onSaved }: { initial: FootballForm; o
               <Input id="fb-days" type="number" min={0} max={7} value={form.daysAhead} onChange={(e) => set('daysAhead', Math.max(0, Math.min(7, Number(e.target.value) || 0)))} />
               <p className="text-xs text-muted-foreground">0 = today only</p>
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="fb-keep">Keep finished (hours)</Label>
-              <Input id="fb-keep" type="number" min={0} max={48} value={form.keepFinishedHours} onChange={(e) => set('keepFinishedHours', Math.max(0, Math.min(48, Number(e.target.value) || 0)))} />
-              <p className="text-xs text-muted-foreground">After the final whistle</p>
+            <div className="grid content-end gap-2">
+              <p className="text-xs text-muted-foreground">Finished matches leave the board and the chat at the final whistle; they stay in Matches → History and the site&apos;s Results.</p>
             </div>
           </div>
 
@@ -160,6 +158,14 @@ function FootballSheet({ initial, onClose, onSaved }: { initial: FootballForm; o
             </Select>
             <p className="text-xs text-muted-foreground">Before kick-off: this bookmaker’s “Match Winner” prices, updated every 3 hours. During the match: API-Football’s live odds, every minute (when your plan includes them).</p>
           </div>
+
+          <label className="flex items-start justify-between gap-3 text-sm font-medium">
+            <span className="grid gap-1">
+              Goals and cards in the match chat
+              <span className="text-xs font-normal text-muted-foreground">Each goal and card appears in the match’s chat room as it happens (with the live scores{economy ? ': on your plan, only when the score changes' : ''}). A goal taken back by VAR is marked as such.</span>
+            </span>
+            <Switch checked={form.matchEvents} onCheckedChange={(v) => set('matchEvents', v)} />
+          </label>
         </div>
         <SheetFooter className="mt-auto border-t">
           <Button disabled={pending} onClick={save}>{pending && <Loader2 className="animate-spin" />}Save</Button>

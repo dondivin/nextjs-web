@@ -368,6 +368,17 @@ export default function Site({ cfg, initial, extras, languageSwitcher, logoUrl, 
         <div className="wrap mp-list" id="mpList"></div>
       </section>
 
+      {/* ================= MATCH DETAILS — statistics, line-ups, timeline (engine.ts "Match details"; /match-api/detail) ================= */}
+      <div className="md-wrap" id="mdSheet" role="dialog" aria-modal="true" aria-labelledby="mdTitle" aria-hidden="true" data-lenis-prevent="">
+        <div className="md">
+          <h2 id="mdTitle" className="sr-only">{t('md.open')}</h2>
+          <button className="md-close" id="mdClose" type="button" aria-label={t('md.close')}>
+            <Icon><path d="M18 6L6 18M6 6l12 12" /></Icon>
+          </button>
+          <div className="md-body" id="mdBody"></div>
+        </div>
+      </div>
+
       {/* ================= BIOGRAPHY (/<locale>/about) — a page over the site like All matches; engine.ts "Biography page" ================= */}
       {bio ? <BioPage bio={bio} open={page === 'about'} locale={cfg.locale} t={t} /> : null}
 
@@ -424,6 +435,9 @@ export default function Site({ cfg, initial, extras, languageSwitcher, logoUrl, 
             <span className="pill" id="segPill" aria-hidden="true"></span>
             <button type="button" data-f="all" aria-pressed="true">
               {t('chat.filter.all')}
+            </button>
+            <button type="button" data-f="matches" aria-pressed="false">
+              {t('chat.filter.matches')}<span className="seg-n" hidden></span>
             </button>
             <button type="button" data-f="live" aria-pressed="false">
               {t('chat.filter.live')}

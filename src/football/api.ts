@@ -77,10 +77,27 @@ export async function footballGetAll<T>(path: string, params: Record<string, str
 
 /* ---------- the parts of the answers we use ---------- */
 export type ApiFixture = {
-  fixture: { id: number; date: string; timestamp: number; status: { short: string; elapsed: number | null; extra?: number | null } }
-  league: { id: number; name: string; country: string; logo: string; season: number }
+  fixture: { id: number; date: string; timestamp: number; status: { short: string; elapsed: number | null; extra?: number | null }; referee?: string | null; venue?: { name: string | null; city: string | null } }
+  league: { id: number; name: string; country: string; logo: string; season: number; round?: string }
   teams: { home: { id: number; name: string; logo: string }; away: { id: number; name: string; logo: string } }
   goals: { home: number | null; away: number | null }
+  events?: ApiEvent[]   // only in answers by id / ids (and, depending on the plan, in the live list)
+  score?: { halftime: ApiPair; fulltime: ApiPair; extratime: ApiPair; penalty: ApiPair }
+  // answers by id / ids only (src/football/details.ts):
+  statistics?: { team: { id: number }; statistics: { type: string; value: number | string | null }[] }[]
+  lineups?: { team: { id: number }; formation: string | null; coach: { name: string | null } | null; startXI: ApiLineupPlayer[]; substitutes: ApiLineupPlayer[] }[]
+  players?: { team: { id: number }; players: { player: { id: number }; statistics: { games?: { minutes?: number | null; rating?: string | null; captain?: boolean }; goals?: { total?: number | null; assists?: number | null }; cards?: { yellow?: number | null; red?: number | null } }[] }[] }[]
+}
+type ApiPair = { home: number | null; away: number | null }
+type ApiLineupPlayer = { player: { id: number | null; name: string; number: number | null; pos: string | null } }
+export type ApiEvent = {
+  time: { elapsed: number | null; extra: number | null }
+  team: { id: number; name: string }
+  player: { id: number | null; name: string | null }
+  assist: { id: number | null; name: string | null }
+  type: string      // Goal · Card · subst · Var
+  detail: string    // Normal Goal · Own Goal · Penalty · Missed Penalty · Yellow Card · Red Card · Second Yellow card…
+  comments: string | null
 }
 export type ApiLeague = { league: { id: number; name: string; type: string; logo: string }; country: { name: string; flag: string | null }; seasons: { year: number; current: boolean }[] }
 export type ApiBetValue = { value: string; odd: string; suspended?: boolean }

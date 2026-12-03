@@ -27,8 +27,14 @@ export const FootballSettings: GlobalConfig = {
       ],
     },
     { name: 'daysAhead', type: 'number', defaultValue: 2, min: 0, max: 7, admin: { description: 'Upcoming matches shown: today + this many days' } },
-    { name: 'keepFinishedHours', type: 'number', defaultValue: 3, min: 0, max: 48, admin: { description: 'How long a finished match stays on the board' } },
+    { name: 'keepFinishedHours', type: 'number', defaultValue: 3, min: 0, max: 48, admin: { description: 'No longer used for the board (finished matches leave it at the final whistle); the sync still marks them hidden after this many hours' } },
     { name: 'bookmakerId', type: 'number', admin: { description: 'Bookmaker whose 1 · X · 2 odds are shown (empty = no odds)' } },
     { name: 'bookmakerName', type: 'text' },
+    // history cursor (src/football/ondemand.ts): the oldest day of results fetched so far, for which competitions, and
+    // whether API-Football has nothing older (plan limit / ~400 days)
+    { name: 'historyFrom', type: 'text', admin: { hidden: true } },
+    { name: 'historyKey', type: 'text', admin: { hidden: true } },
+    { name: 'historyDone', type: 'checkbox', admin: { hidden: true } },
+    { name: 'matchEvents', type: 'checkbox', defaultValue: true, admin: { description: 'Post goals and cards in each match’s chat room as they happen' } },
   ],
 }

@@ -1,11 +1,12 @@
 'use client'
+import Link from 'next/link'
 import { useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
 import { format } from 'date-fns'
-import { Loader2, MoreHorizontal, Pencil, Plus, Trash2, Trophy } from 'lucide-react'
+import { BarChart3, History, Loader2, MoreHorizontal, Pencil, Plus, Trash2, Trophy } from 'lucide-react'
 import { PageHeader } from '@/backoffice/components/page-header'
 import { DataTable, type Col } from '@/backoffice/components/data-table'
 import { EmptyState } from '@/backoffice/components/empty-state'
@@ -101,6 +102,7 @@ export function MatchesView({ rows, football, footballStatus }: { rows: MatchRow
             <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={`Actions for ${m.home} v ${m.away}`}><MoreHorizontal /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onSelect={() => setEditing(m)}><Pencil />Edit</DropdownMenuItem>
+              <DropdownMenuItem asChild><Link href={`/admin/matches/${m.id}`}><BarChart3 />Details &amp; statistics</Link></DropdownMenuItem>
               {m.source !== 'api' && <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onSelect={() => setConfirm(m)}><Trash2 />Delete</DropdownMenuItem>
@@ -116,6 +118,7 @@ export function MatchesView({ rows, football, footballStatus }: { rows: MatchRow
   return (
     <>
       <PageHeader title="Matches" description={`Shown on the board and the 3D phone, each with its own chat room. ${live ? `${live} live now. ` : ''}Changes appear on the site instantly.`}>
+        <Button variant="outline" asChild><Link href="/admin/matches/history"><History />History</Link></Button>
         <Button onClick={() => setEditing('new')}><Plus />Add match</Button>
       </PageHeader>
       <FootballPanel settings={football} status={footballStatus} />

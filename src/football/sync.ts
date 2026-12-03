@@ -1,6 +1,8 @@
 import type { Payload } from 'payload'
 import { boardStatus, economyPlan, footballAccount, FootballBusy, footballGet, footballKey, oneXTwo, QUOTA, type ApiFixture, type ApiLiveOdds, type ApiOdds } from './api'
 import { broadcastMatches } from '../chat/hooks'
+import { syncMatchEvents } from './events'
+import { saveDetails } from './details'
 import { clusterOn, holdLock, onCluster, publish, sharedGet, sharedSet } from '../chat/cluster'
 
 /*
@@ -13,7 +15,12 @@ import { clusterOn, holdLock, onCluster, publish, sharedGet, sharedSet } from '.
  *   live scores: one call, followed leagues     every 30 s       every 5 min   (only while a match is on / about to start)
  *   pre-match odds, chosen bookmaker, per match every 3 h        once a day, next 10 matches   (/odds?fixture=…&bet=1)
  *   live odds ("Fulltime Result")               every 60 s       —
+ *   goals + cards → match chat, with live scores: free when the live list carries them; else /fixtures?ids=… (20 a call)
+ *                                               each live pass   only when a score changed
  *   plan + calls left (/status, free of charge) every 30 min
+ *   match details (stats, line-ups…): free with the answers by id above (live + just finished)
+ * On demand (visitors, back office; src/football/ondemand.ts): one match's details when it is opened and not stored yet;
+ * older days of results when the history runs out. Capped per minute, never when the quota is low.
  * Fixtures and odds go by date / by match, never by season: Free plans refuse current seasons by league ("try 2022 to
  * 2024") but answer by date, and it costs fewer calls on any plan. Each step stands alone (a refused call doesn't stop
  * live scores). Low quota → no odds and slower live scores; below a reserve → pause until the next day. The per-minute
@@ -25,14 +32,14 @@ const PAID = { fixtures: 10 * 60e3, live: 30e3, odds: 3 * 3600e3, liveOdds: 60e3
 const ECO = { fixtures: 6 * 3600e3, live: 5 * 60e3, odds: 24 * 3600e3, liveOdds: Infinity, account: 30 * 60e3 }
 type Step = keyof typeof PAID
 const every = (k: Step) => (economyPlan() ? ECO : PAID)[k]
-const low = () => QUOTA.dayLeft != null && QUOTA.dayLeft < Math.max(10, (QUOTA.dayLimit || 0) * 0.04)        // no odds, live slower
+export const low = () => QUOTA.dayLeft != null && QUOTA.dayLeft < Math.max(10, (QUOTA.dayLimit || 0) * 0.04)        // no odds, live slower
 const exhausted = () => QUOTA.dayLeft != null && QUOTA.dayLeft < Math.max(3, (QUOTA.dayLimit || 0) * 0.02)  // pause
 const ODDS_PER_PASS = () => (economyPlan() ? 3 : 20)      // stays under the per-minute limit; the rest next pass
 const ODDS_MAX_MATCHES = () => (economyPlan() ? 10 : 80)  // soonest first
 const CTX = { footballSync: true }   // tells the matches hook not to broadcast every single write (we broadcast once per pass)
 
-type Settings = { enabled: boolean; leagues: { id?: string | null; leagueId: number; name: string; country?: string | null; logo?: string | null; season: number }[]; daysAhead: number; keepFinishedHours: number; bookmakerId: number | null; bookmakerName: string | null }
-type Track = { status: 'upcoming' | 'live' | 'ft'; start: number; league: number; hidden: boolean }
+type Settings = { enabled: boolean; leagues: { id?: string | null; leagueId: number; name: string; country?: string | null; logo?: string | null; season: number }[]; daysAhead: number; keepFinishedHours: number; bookmakerId: number | null; bookmakerName: string | null; matchEvents: boolean }
+type Track = { status: 'upcoming' | 'live' | 'ft'; start: number; league: number; hidden: boolean; score?: string }
 export type FootballStatus = {
   hasKey: boolean; running: boolean; lastRun: number | null; lastOk: number | null; lastError: string | null; lastErrorAt: number | null
   tracked: number; live: number; quota: typeof QUOTA; economy: boolean
@@ -43,7 +50,7 @@ const S = g.__ocFootball || (g.__ocFootball = { timer: null, running: false, las
 if (!S.oddsAt) S.oddsAt = new Map()   // (state kept across a hot reload in development)
 if (typeof S.pausedUntil !== 'number') S.pausedUntil = 0
 
-async function settings(payload: Payload): Promise<Settings> {
+export async function settings(payload: Payload): Promise<Settings> {
   const s = await payload.findGlobal({ slug: 'football-settings', depth: 0, overrideAccess: true })
   return {
     enabled: !!s.enabled,
@@ -52,6 +59,7 @@ async function settings(payload: Payload): Promise<Settings> {
     keepFinishedHours: Math.max(0, Math.min(48, Number(s.keepFinishedHours ?? 3))),
     bookmakerId: s.bookmakerId ? Number(s.bookmakerId) : null,
     bookmakerName: s.bookmakerName || null,
+    matchEvents: s.matchEvents !== false,
   }
 }
 
@@ -84,23 +92,26 @@ function fixtureData(f: ApiFixture, cfg: Settings) {
 const same = (a: unknown, b: unknown) => (a ?? null) === (b ?? null) || (typeof a === 'string' && typeof b === 'string' && Date.parse(a) === Date.parse(b))
 
 /** Writes what changed; returns how many matches changed. */
-async function upsert(payload: Payload, fixtures: ApiFixture[], cfg: Settings): Promise<number> {
+export async function upsert(payload: Payload, fixtures: ApiFixture[], cfg: Settings, opts: { createHidden?: boolean } = {}): Promise<number> {
   if (!fixtures.length) return 0
   const ids = fixtures.map((f) => f.fixture.id)
-  const found = await payload.find({ collection: 'matches', where: { apiId: { in: ids } }, pagination: false, depth: 0, overrideAccess: true })
+  const found = await payload.find({ collection: 'matches', where: { apiId: { in: ids } }, pagination: false, depth: 0, overrideAccess: true, select: { details: false } })
   const byApi = new Map(found.docs.map((d) => [Number(d.apiId), d]))
   let changed = 0
   for (const f of fixtures) {
     const data = fixtureData(f, cfg)
-    S.track.set(f.fixture.id, { status: data.status, start: f.fixture.timestamp * 1000, league: f.league.id, hidden: data.syncHidden })
+    if (!data.syncHidden || S.track.has(f.fixture.id)) S.track.set(f.fixture.id, { status: data.status, start: f.fixture.timestamp * 1000, league: f.league.id, hidden: data.syncHidden, score: `${f.goals.home ?? '-'}:${f.goals.away ?? '-'}` })   // (old days fetched for the history: not followed live)
     const doc = byApi.get(f.fixture.id) as Record<string, unknown> | undefined
     if (doc) {
       const diff = Object.fromEntries(Object.entries(data).filter(([k, v]) => !same(doc[k], v)))
       if (!Object.keys(diff).length) continue
-      if (data.status !== 'upcoming' && doc.status === 'upcoming') Object.assign(diff, { oddsHome: null, oddsDraw: null, oddsAway: null })   // pre-match odds are stale once it starts
+      if (data.status !== 'upcoming' && doc.status === 'upcoming') Object.assign(diff, {   // pre-match odds are stale once it starts (kept as preOdds…)
+        oddsHome: null, oddsDraw: null, oddsAway: null,
+        preOddsHome: doc.preOddsHome ?? doc.oddsHome ?? null, preOddsDraw: doc.preOddsDraw ?? doc.oddsDraw ?? null, preOddsAway: doc.preOddsAway ?? doc.oddsAway ?? null,
+      })
       await payload.update({ collection: 'matches', id: String(doc.id), data: diff, overrideAccess: true, context: CTX })
       changed++
-    } else if (!data.syncHidden) {
+    } else if (!data.syncHidden || (opts.createHidden && data.status === 'ft')) {   // (history: finished matches are saved straight off the board)
       await payload.create({ collection: 'matches', data: { ...data, sport: 'football', source: 'api', apiId: f.fixture.id, active: true, order: 0 }, overrideAccess: true, context: CTX })
       changed++
     }
@@ -123,13 +134,15 @@ async function hideMissing(payload: Payload, keep: Set<number>): Promise<number>
 
 async function setOdds(payload: Payload, odds: Map<number, ReturnType<typeof oneXTwo>>, onlyStatus: 'upcoming' | 'live'): Promise<number> {
   if (!odds.size) return 0
-  const found = await payload.find({ collection: 'matches', where: { and: [{ apiId: { in: [...odds.keys()] } }, { status: { equals: onlyStatus } }] }, pagination: false, depth: 0, overrideAccess: true })
+  const found = await payload.find({ collection: 'matches', where: { and: [{ apiId: { in: [...odds.keys()] } }, { status: { equals: onlyStatus } }] }, pagination: false, depth: 0, overrideAccess: true, select: { details: false } })
   let n = 0
   for (const d of found.docs) {
     const o = odds.get(Number(d.apiId))
     if (!o || (o.oddsHome == null && o.oddsAway == null)) continue
     if (same(d.oddsHome, o.oddsHome) && same(d.oddsDraw, o.oddsDraw) && same(d.oddsAway, o.oddsAway)) continue
-    await payload.update({ collection: 'matches', id: String(d.id), data: o, overrideAccess: true, context: CTX })
+    // before kick-off they are also the "pre-match odds", kept once it starts
+    const data = onlyStatus === 'upcoming' ? { ...o, preOddsHome: o.oddsHome, preOddsDraw: o.oddsDraw, preOddsAway: o.oddsAway } : o
+    await payload.update({ collection: 'matches', id: String(d.id), data, overrideAccess: true, context: CTX })
     n++
   }
   return n
@@ -172,16 +185,42 @@ function liveWindow() {
 async function refreshLive(payload: Payload, cfg: Settings): Promise<number> {
   const ids = cfg.leagues.map((l) => l.leagueId).join('-')
   const { response } = await footballGet<ApiFixture>('/fixtures', { live: ids, timezone: 'UTC' })
+  const before = new Map(response.map((f) => [f.fixture.id, S.track.get(f.fixture.id)?.score]))
   let n = await upsert(payload, response, cfg)
   // matches we had as live that left the live list (finished, interrupted…): fetch them for their final state
   const seen = new Set(response.map((f) => f.fixture.id))
   const gone = [...S.track.entries()].filter(([id, t]) => t.status === 'live' && !t.hidden && !seen.has(id)).map(([id]) => id)
+  const finals: ApiFixture[] = []
   for (let i = 0; i < gone.length; i += 20) {
     const { response: r } = await footballGet<ApiFixture>('/fixtures', { ids: gone.slice(i, i + 20).join('-'), timezone: 'UTC' })
     n += await upsert(payload, r, cfg)
+    finals.push(...r)   // (answers by id carry the events: the last goals / cards are posted too)
   }
+  try {
+    const ready = cfg.matchEvents ? await withEvents(response, finals, before) : finals
+    n += await saveDetails(payload, ready)   // statistics, line-ups… (answers by id carry them)
+    if (cfg.matchEvents) n += await syncMatchEvents(payload, ready)
+  } catch (e) { throw Object.assign(e instanceof Error ? e : new Error(String(e)), { changed: n }) }
   return n
 }
+
+/** The live matches with their events (goals and cards → chat rooms, src/football/events.ts), plus the finished ones. */
+async function withEvents(live: ApiFixture[], finals: ApiFixture[], before: Map<number, string | undefined>) {
+  const ready = [...live.filter((f) => Array.isArray(f.events)), ...finals]
+  // the live list didn't carry them: ask by id, 20 matches a call (economy: only matches whose score just changed)
+  let need = live.filter((f) => !Array.isArray(f.events))
+  if (economyPlan()) need = need.filter((f) => before.get(f.fixture.id) !== S.track.get(f.fixture.id)?.score)
+  try {
+    for (let i = 0; i < need.length; i += 20) {
+      const { response } = await footballGet<ApiFixture>('/fixtures', { ids: need.slice(i, i + 20).map((f) => f.fixture.id).join('-'), timezone: 'UTC' })
+      ready.push(...response)
+    }
+  } catch (e) {
+    if (!(e instanceof FootballBusy)) throw e   // per-minute limit: post what we have, the rest next pass
+  }
+  return ready
+}
+
 
 /** Pre-match odds, match by match (soonest first), a few per pass; each match again after `every('odds')`. */
 async function refreshOdds(payload: Payload, cfg: Settings): Promise<{ changed: number; done: boolean }> {

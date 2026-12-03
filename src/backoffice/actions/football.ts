@@ -4,6 +4,8 @@ import { actionUser, payloadClient, run } from '@/backoffice/lib/server'
 import { footballSchema, type FootballForm } from '@/backoffice/lib/forms'
 import { footballGet, type ApiLeague } from '@/football/api'
 import { footballStatus, syncFootballNow } from '@/football/sync'
+import { matchDetails, olderResults } from '@/football/ondemand'
+import { clearFacets } from '@/football/history'
 
 /* API-Football settings (back office → Matches). Lists from the API are kept a day in memory: picking leagues
    or a bookmaker costs one call per day, not one per keystroke. */
@@ -79,5 +81,32 @@ export async function getFootballStatus() {
   return run(async () => {
     await actionUser('editor', 'moderator')
     return footballStatus()
+  })
+}
+
+/** Matches → History: the next older days from API-Football (finished matches of the followed competitions). */
+export async function fetchOlderResults() {
+  return run(async () => {
+    await actionUser('editor', 'moderator')
+    const payload = await payloadClient()
+    const r = await olderResults(payload, 3)
+    if (r.added) clearFacets()
+    const s = await payload.findGlobal({ slug: 'football-settings', depth: 0, overrideAccess: true })
+    revalidatePath('/admin/matches/history')
+    return { ...r, from: s.historyFrom || null }
+  })
+}
+
+/** A match's page: fetch its statistics / line-ups / timeline again now. */
+export async function refreshMatchDetails(id: string) {
+  return run(async () => {
+    await actionUser('editor', 'moderator')
+    const payload = await payloadClient()
+    const d = await payload.findByID({ collection: 'matches', id, depth: 0, overrideAccess: true, select: { details: false } })
+    if (d.source !== 'api' || !d.apiId) throw new Error('Only API-Football matches have statistics.')
+    const ok = await matchDetails(payload, d, true)
+    if (!ok) throw new Error('API-Football did not answer (daily quota low, too many calls this minute, or the key is missing). Try again in a minute.')
+    revalidatePath(`/admin/matches/${id}`)
+    return true
   })
 }

@@ -36,6 +36,8 @@ export const ChatMessages: CollectionConfig = {
     { name: 'mediaExpired', type: 'select', options: ['photo', 'voice'], admin: { description: 'Its picture / voice message was removed by the media clean-up (Chat settings)' } },
     { name: 'isMod', type: 'checkbox', defaultValue: false },
     { name: 'forwarded', type: 'checkbox', defaultValue: false, admin: { description: 'A copy of a message forwarded from another chat' } },
+    // a goal / card posted by the API-Football sync in a match room (src/football/events.ts): no author, no text
+    { name: 'event', type: 'json', admin: { readOnly: true, description: 'Match event from API-Football (goal, card)' } },
     {
       name: 'reply', type: 'group',
       fields: [

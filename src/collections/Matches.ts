@@ -29,8 +29,8 @@ export const Matches: CollectionConfig = {
       { name: 'away', type: 'text', required: true, admin: { width: '50%' } },
     ] },
     { type: 'row', fields: [
-      { name: 'status', type: 'select', required: true, defaultValue: 'upcoming', options: [{ label: 'Upcoming', value: 'upcoming' }, { label: 'Live', value: 'live' }, { label: 'Full time', value: 'ft' }], admin: { width: '25%' } },
-      { name: 'startsAt', type: 'date', admin: { width: '35%', date: { pickerAppearance: 'dayAndTime' } } },
+      { name: 'status', type: 'select', required: true, index: true, defaultValue: 'upcoming', options: [{ label: 'Upcoming', value: 'upcoming' }, { label: 'Live', value: 'live' }, { label: 'Full time', value: 'ft' }], admin: { width: '25%' } },
+      { name: 'startsAt', type: 'date', index: true, admin: { width: '35%', date: { pickerAppearance: 'dayAndTime' } } },
       { name: 'minute', type: 'number', admin: { width: '15%', condition: (_, s) => s?.status === 'live' } },
       { name: 'scoreHome', type: 'number', admin: { width: '12%', condition: (_, s) => s?.status !== 'upcoming' } },
       { name: 'scoreAway', type: 'number', admin: { width: '13%', condition: (_, s) => s?.status !== 'upcoming' } },
@@ -57,5 +57,14 @@ export const Matches: CollectionConfig = {
       { name: 'oddsDraw', type: 'number', admin: { width: '33%', step: 0.01, description: 'X — leave empty for sports without a draw' } },
       { name: 'oddsAway', type: 'number', admin: { width: '34%', step: 0.01, description: '2' } },
     ] },
+    // the last odds before kick-off, kept after it starts (oddsHome… then follow the live odds): Results page, history
+    { type: 'row', fields: [
+      { name: 'preOddsHome', type: 'number', admin: { width: '33%', step: 0.01, description: '1 before kick-off' } },
+      { name: 'preOddsDraw', type: 'number', admin: { width: '33%', step: 0.01, description: 'X before kick-off' } },
+      { name: 'preOddsAway', type: 'number', admin: { width: '34%', step: 0.01, description: '2 before kick-off' } },
+    ] },
+    // API-Football: statistics, line-ups, timeline… (src/football/details.ts). Never sent with the board's live updates.
+    { name: 'details', type: 'json', admin: { readOnly: true, description: 'Full match details from API-Football' } },
+    { name: 'detailsAt', type: 'date', index: true, admin: { readOnly: true, position: 'sidebar' } },
   ],
 }
