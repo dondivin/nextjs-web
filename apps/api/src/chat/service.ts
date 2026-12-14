@@ -12,7 +12,11 @@ import { shredRoom } from './crypto'
 import { answersOf, cleanAnswers, cleanQuestions, questionsOf, QuestionError } from './questions'
 import { cleanWords, hitsWord, roomWords } from './words'
 import { teamList } from './teams'
+import { currentSeq } from './sync'
+import { afterPasswordSignIn, deviceSignedOut, passwordSignInAllowed, touchDevice } from './auth'
+import { cipherOf, E2EE_GROUP_MAX, isSealed, sendSealed, type Cipher } from './e2ee'
 import { pushForMessage, pushPublicKey } from './push'
+import { previewForSend } from './preview'
 import { nativeKinds, validToken, type NativeKind } from './push-native'
 import { albumOf, broadcast, lastPostAt, noteAlbumPhoto, notePost, peersList, setPresence, type Viewer } from './hub'
 import {
@@ -26,7 +30,7 @@ export class ChatError extends Error {
   }
 }
 
-export type Ctx = { payload: Payload; viewer: Viewer; member: Member | null; staff: User | null; perms: Perms; t: (k: string, v?: Record<string, string | number>) => string; auth?: Record<string, string> }
+export type Ctx = { payload: Payload; viewer: Viewer; member: Member | null; staff: User | null; perms: Perms; t: (k: string, v?: Record<string, string | number>) => string; auth?: Record<string, string>; sid?: string }
 
 const REACTIONS = new Set(['goal', 'fire', 'laugh', 'clap', 'wow'])
 const ROOM_RE = /^(lounge|support|(sup|pm|g):[a-f0-9]{24}|[a-f0-9]{24})$/i
@@ -52,7 +56,8 @@ export async function context(payload: Payload, headers: Headers, locale: string
   const auth: Record<string, string> = {}
   for (const h of ['cookie', 'authorization']) { const v = headers.get(h); if (v) auth[h] = v }
   if (user?.collection === 'users' && hasRole(user, 'moderator')) return { payload, t, viewer: { kind: 'staff', uid: String(user.id) }, member: null, staff: user, perms: STAFF_PERMS, auth }
-  if (user?.collection === 'members') return { payload, t, viewer: { kind: 'member', uid: String(user.id) }, member: user, staff: null, perms: await permsOf(payload, user.memberRole), auth }
+  // sid: this sign-in's session (src/chat/auth.ts finds the device by it)
+  if (user?.collection === 'members') return { payload, t, viewer: { kind: 'member', uid: String(user.id) }, member: user, staff: null, perms: await permsOf(payload, user.memberRole), auth, sid: (user as { _sid?: string })._sid }
   return { payload, t, viewer: { kind: 'anon', uid: null }, member: null, staff: null, perms: { ...STAFF_PERMS, createGroups: false, createChannels: false, maxRooms: 0, sendPictures: false, privateChats: false } }
 }
 
@@ -74,6 +79,7 @@ async function latest(payload: Payload, room: string, before?: number) {
 
 export async function snapshot(ctx: Ctx, connId: string) {
   const { payload, viewer, member, staff } = ctx
+  const cursor = await currentSeq(payload)   // (taken first: changes during the snapshot come again with sync)
   // the lounge and every match room: each its own latest page (a busy lounge can't push a match room's history out)
   const matchIds = (await payload.find({ collection: 'matches', where: ON_BOARD, pagination: false, depth: 0, overrideAccess: true, select: {} })).docs.map((d) => String(d.id))
   const pages = await Promise.all(['lounge', ...matchIds].map((r) => latest(payload, r)))
@@ -122,7 +128,9 @@ export async function snapshot(ctx: Ctx, connId: string) {
     staff: viewer.kind === 'staff',
     canPost: viewer.kind === 'staff' || (!!member && member.status !== 'banned'),
     canEdit: viewer.kind === 'staff',
-    me: viewer.uid ? { name, email: member?.email || staff?.email || null, ...(member ? { pmPolicy: member.pmPolicy || 'request', ...chatPrefsOf(member), teams: teamList(member.teams) } : {}) } : null,
+    me: viewer.uid ? (member ? meOf(member) : { name, email: staff?.email || null }) : null,
+    // local-first sync: pull `sync` from here (src/chat/sync.ts)
+    cursor,
     rulesAccepted: viewer.kind === 'staff' || !!member?.rulesAcceptedAt,
     messages,
     myDm,
@@ -144,7 +152,7 @@ export async function snapshot(ctx: Ctx, connId: string) {
 
 /* ---------- message rules (same checks as the browser; the server is the one that counts) ---------- */
 
-function checkText(ctx: Ctx, cfg: ChatConfig, text: string): string | null {
+export function checkText(ctx: Ctx, cfg: ChatConfig, text: string): string | null {
   const { t } = ctx
   const staff = ctx.viewer.kind === 'staff'
   if (text.length > cfg.maxLength) return t('chat.err.tooLong', { n: cfg.maxLength })
@@ -163,7 +171,7 @@ function checkText(ctx: Ctx, cfg: ChatConfig, text: string): string | null {
 }
 
 /* ---------- guards ---------- */
-function needPoster(ctx: Ctx) {
+export function needPoster(ctx: Ctx) {
   if (ctx.viewer.kind === 'staff') return
   if (!ctx.member) throw new ChatError(ctx.t('chat.signInToJoin'), 401)
   if (ctx.member.status === 'banned') throw new ChatError(ctx.t('chat.gate.readOnly'), 403)
@@ -195,7 +203,7 @@ type Body = Record<string, unknown>
 const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '')
 
 /** Checks shared by text and picture messages: who may post, where it goes, slow mode, the quoted message. */
-async function prepareSend(ctx: Ctx, b: Body, text: string, opts: { batch?: string; skipSlow?: boolean } = {}) {
+export async function prepareSend(ctx: Ctx, b: Body, text: string, opts: { batch?: string; skipSlow?: boolean; sealed?: boolean } = {}) {
   needPoster(ctx)
   const cfg = await chatConfig(ctx.payload)
   if (text) {
@@ -220,6 +228,8 @@ async function prepareSend(ctx: Ctx, b: Body, text: string, opts: { batch?: stri
     if (!acc.canPost) throw new ChatError(acc.room.kind === 'channel' && acc.status === 'member' ? ctx.t(acc.room.owner ? 'groups.err.channelOwned' : 'groups.err.channel') : ctx.t('groups.err.join'), 403)
     // the room's own blocked words (set by its owner / admins; the team isn't held to them, as with the site's list)
     if (text && ctx.viewer.kind !== 'staff' && hitsWord(text, roomWords(acc.room))) throw new ChatError(ctx.t('rooms.err.blockedWord'))
+    // an encrypted group takes only sealed messages (src/chat/e2ee.ts)
+    if (acc.room.e2ee && !opts.sealed) throw new ChatError(ctx.t('e2ee.err.sealedOnly'), 400)
     room = groupRoom(gid)
   } else if (dmTo) {
     if (ctx.viewer.kind === 'member' && dmTo !== ctx.viewer.uid) throw new ChatError(ctx.t('chat.err.notAllowed'), 403)
@@ -251,22 +261,27 @@ async function prepareSend(ctx: Ctx, b: Body, text: string, opts: { batch?: stri
   }
 
   // reply: always quote the stored message, never what the browser claims
-  let reply: { msgId: string; author?: string; by: string | null; text: string; kind?: 'photo' | 'voice'; thumb?: string; dur?: number } | undefined
+  let reply: { msgId: string; author?: string; by: string | null; text: string; kind?: 'photo' | 'voice' | 'video' | 'doc'; thumb?: string; dur?: number } | undefined
   const r = (typeof b.reply === 'string' ? JSON.parse(b.reply || 'null') : b.reply) as Body | null
   if (r && r.id) {
     const q = await loadMessage(ctx, r.id)
     const w = toWire(q)
-    reply = { msgId: w.id, by: w.by, text: (w.text || '').slice(0, 140), ...(q.author ? { author: String(q.author) } : {}) }
+    reply = { msgId: w.id, by: w.by, text: isSealed(q) ? '' : (w.text || '').slice(0, 140), ...(q.author ? { author: String(q.author) } : {}) }   // (a sealed message: the quote is inside the new one)
     // replying to a picture / voice message: remember what it was, so the quote can show a thumbnail or the length
     const imgId = q.image && typeof q.image === 'object' ? String((q.image as { id: string }).id) : q.image ? String(q.image) : null
     const voiceId = q.voice && typeof q.voice === 'object' ? String((q.voice as { id: string }).id) : q.voice ? String(q.voice) : null
     if (imgId) { const im = await ctx.payload.findByID({ collection: 'chat-images', id: imgId, depth: 0, overrideAccess: true, disableErrors: true }); reply.kind = 'photo'; if (im?.thumb) reply.thumb = im.thumb }
     else if (voiceId) { const v = await ctx.payload.findByID({ collection: 'chat-voice', id: voiceId, depth: 0, overrideAccess: true, disableErrors: true }); reply.kind = 'voice'; if (v?.duration) reply.dur = Number(v.duration) }
+    else if (q.attachment) {
+      const aid = typeof q.attachment === 'object' ? String((q.attachment as { id: string }).id) : String(q.attachment)
+      const a = await ctx.payload.findByID({ collection: 'chat-attachments', id: aid, depth: 0, overrideAccess: true, disableErrors: true })
+      if (a) { reply.kind = a.kind === 'video' ? 'video' : 'doc'; if (a.thumb) reply.thumb = a.thumb; if (a.duration) reply.dur = Number(a.duration); if (a.kind === 'doc' && !reply.text && a.name) reply.text = String(a.name).slice(0, 140) }
+    }
   }
   return { room, reply, uid }
 }
 
-async function createMessage(ctx: Ctx, b: Body, p: Awaited<ReturnType<typeof prepareSend>>, text: string, image?: string, voice?: string, extra: { forwarded?: boolean; sticker?: string } = {}) {
+export async function createMessage(ctx: Ctx, b: Body, p: Awaited<ReturnType<typeof prepareSend>>, text: string, image?: string, voice?: string, extra: { forwarded?: boolean; sticker?: string; cipher?: Cipher; file?: string; story?: Record<string, unknown>; call?: Record<string, unknown>; attachment?: string; kind?: 'video' | 'doc'; preview?: Record<string, unknown> } = {}) {
   await notePost(p.uid)
   const doc = await ctx.payload.create({
     collection: 'chat-messages',
@@ -279,6 +294,12 @@ async function createMessage(ctx: Ctx, b: Body, p: Awaited<ReturnType<typeof pre
       isMod: ctx.viewer.kind === 'staff',
       ...(extra.forwarded ? { forwarded: true } : {}),
       ...(extra.sticker ? { sticker: extra.sticker } : {}),
+      ...(extra.cipher ? { cipher: extra.cipher } : {}),
+      ...(extra.file ? { file: extra.file } : {}),
+      ...(extra.story ? { story: extra.story } : {}),
+      ...(extra.call ? { call: extra.call } : {}),
+      ...(extra.attachment ? { attachment: extra.attachment } : {}),
+      ...(extra.preview ? { preview: extra.preview } : {}),
       clientId: str(b.clientId, 40) || undefined,
       ...(ctx.viewer.kind === 'staff' ? { staffAuthor: p.uid } : { author: p.uid }),
       ...(p.reply ? { reply: p.reply } : {}),
@@ -287,7 +308,7 @@ async function createMessage(ctx: Ctx, b: Body, p: Awaited<ReturnType<typeof pre
   if (ctx.viewer.kind === 'staff') touchStaff(ctx).catch(() => {})
   // notifications for whoever should hear about it and isn't looking (runs in the background)
   pushForMessage(ctx.payload, {
-    id: String(doc.id), room: p.room, text, kind: image ? 'photo' : voice ? 'voice' : extra.sticker ? 'sticker' : 'text', replyTo: p.reply?.by || null,
+    id: String(doc.id), room: p.room, text, kind: extra.cipher ? 'e2ee' : extra.call ? 'call' : image ? 'photo' : voice ? 'voice' : extra.kind ? extra.kind : extra.sticker ? 'sticker' : 'text', replyTo: p.reply?.by || null,
     authorKind: ctx.viewer.kind === 'staff' ? 'staff' : 'member', authorUid: p.uid,
     authorName: (ctx.member?.displayName || ctx.staff?.name || ctx.t('push.team')).slice(0, 40),
   })
@@ -295,10 +316,12 @@ async function createMessage(ctx: Ctx, b: Body, p: Awaited<ReturnType<typeof pre
 }
 
 export async function send(ctx: Ctx, b: Body) {
+  if (b.cipher !== undefined) return sendSealed(ctx, b)   // end-to-end encrypted (src/chat/e2ee.ts)
   const text = str(b.text, 5000).trim()
   if (!text) throw new ChatError(ctx.t('chat.sendFailed'))
   const p = await prepareSend(ctx, b, text)
-  return createMessage(ctx, b, p, text)
+  const preview = b.preview ? await previewForSend(ctx, text, b.preview) : undefined   // (src/chat/preview.ts)
+  return createMessage(ctx, b, p, text, undefined, undefined, preview ? { preview } : {})
 }
 
 /**
@@ -401,8 +424,17 @@ export async function edit(ctx: Ctx, b: Body) {
   const mine = ctx.viewer.kind === 'staff' ? String(doc.staffAuthor || '') === ctx.viewer.uid : String(doc.author || '') === ctx.viewer.uid
   if (!mine || doc.forwarded || doc.event) throw new ChatError(ctx.t('chat.err.notAllowed'), 403)
   if (Date.now() - Date.parse(doc.createdAt) > EDIT_WINDOW_MS) throw new ChatError(ctx.t('chat.err.editTooLate'), 403)
+  if (isSealed(doc)) {
+    // a sealed message is changed by sealing the new text: the server can't check it
+    const cipher = cipherOf(ctx, b.cipher)
+    cipher.d = (doc.cipher as Cipher).d
+    const at = new Date().toISOString()
+    await keepVersion(ctx, doc, { cipher: doc.cipher })
+    await ctx.payload.update({ collection: 'chat-messages', id: doc.id, overrideAccess: true, data: { cipher, editedAt: at } })
+    return { edited: Date.parse(at) }
+  }
   const text = str(b.text, 5000).trim()
-  if (!text && !doc.image) throw new ChatError(ctx.t('chat.sendFailed'))
+  if (!text && !doc.image && !doc.attachment) throw new ChatError(ctx.t('chat.sendFailed'))
   if (text === String(doc.text || '')) return { edited: doc.editedAt ? Date.parse(doc.editedAt) : null }
   const cfg = await chatConfig(ctx.payload)
   if (text) {
@@ -416,8 +448,32 @@ export async function edit(ctx: Ctx, b: Body) {
     }
   }
   const editedAt = new Date().toISOString()
-  await ctx.payload.update({ collection: 'chat-messages', id: doc.id, overrideAccess: true, data: { text, editedAt } })
+  await keepVersion(ctx, doc, { text: String(doc.text || '') })
+  // its link preview goes when the link is no longer in the text
+  const prev = doc.preview as { url?: string } | null | undefined
+  const dropPreview = !!prev?.url && !text.includes(prev.url)
+  await ctx.payload.update({ collection: 'chat-messages', id: doc.id, overrideAccess: true, data: { text, editedAt, ...(dropPreview ? { preview: null } : {}) } })
   return { edited: Date.parse(editedAt) }
+}
+
+const EDITS_KEPT = 20   // versions kept per message (older ones go)
+/** The version before an edit, kept so the people in the chat can see what changed (`message-edits`). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function keepVersion(ctx: Ctx, doc: any, was: { text?: string; cipher?: unknown }) {
+  await ctx.payload.create({
+    collection: 'chat-message-edits', overrideAccess: true,
+    data: { message: String(doc.id), room: String(doc.room), by: ctx.viewer.uid || undefined, at: doc.editedAt || doc.createdAt, ...(was.cipher ? { cipher: was.cipher as never } : { text: was.text || '' }) },
+  })
+  const all = await ctx.payload.find({ collection: 'chat-message-edits', where: { message: { equals: String(doc.id) } }, sort: '-at', limit: 100, depth: 0, overrideAccess: true, select: { at: true } })
+  for (const old of all.docs.slice(EDITS_KEPT)) await ctx.payload.delete({ collection: 'chat-message-edits', id: old.id, overrideAccess: true }).catch(() => {})
+}
+
+/** The earlier versions of a message, newest first: { versions: [{ text | cipher, at }] }, for whoever can read it. */
+export async function messageEdits(ctx: Ctx, b: Body) {
+  const doc = await loadMessage(ctx, b.id)
+  if (!doc.editedAt) return { versions: [] }
+  const res = await ctx.payload.find({ collection: 'chat-message-edits', where: { message: { equals: String(doc.id) } }, sort: '-at', limit: EDITS_KEPT, depth: 0, overrideAccess: true })
+  return { versions: res.docs.map((v) => ({ at: Date.parse(String(v.at)) || 0, ...(v.cipher && typeof v.cipher === 'object' ? { cipher: v.cipher } : { text: String(v.text || '') }) })) }
 }
 
 /** Why a message is reported (the app's choices); anything else counts as "other". */
@@ -432,7 +488,8 @@ export async function report(ctx: Ctx, b: Body) {
   await ctx.payload.create({
     collection: 'chat-reports',
     overrideAccess: true,
-    data: { message: doc.id, messageText: String(doc.text).slice(0, 500), messageAuthor: doc.author || undefined, room: String(doc.room), reporter: ctx.member.id, reason, ...(note ? { note } : {}), status: 'open' },
+    // a sealed message: the server can't read it, so the reporter's phone sends the text as it shows it (marked as such)
+    data: { message: doc.id, messageText: isSealed(doc) ? str(b.plain, 500) : String(doc.text).slice(0, 500), fromReporter: isSealed(doc), messageAuthor: doc.author || undefined, room: String(doc.room), reporter: ctx.member.id, reason, ...(note ? { note } : {}), status: 'open' },
   })
   return {}
 }
@@ -447,6 +504,7 @@ export async function remove(ctx: Ctx, b: Body) {
     overrideAccess: true,
     data: { deleted: true, deletedBy: ctx.staff ? ctx.staff.email : 'author', deletedAt: new Date().toISOString() },
   })
+  await ctx.payload.delete({ collection: 'chat-message-edits', where: { message: { equals: String(doc.id) } }, overrideAccess: true }).catch(() => {})   // (its earlier versions go with it)
   return {}
 }
 
@@ -526,12 +584,12 @@ export async function profiles(ctx: Ctx, b: Body) {
 
 /* ---------- accounts (members) ---------- */
 const COLORS = ['#E5484D', '#F76B15', '#FFB224', '#46A758', '#12A594', '#0090FF', '#3E63DD', '#8E4EC6', '#D6409F', '#AD7F58']
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
 const NAME_RE = /^[\p{L}\p{N}][\p{L}\p{N} _.'-]{0,22}[\p{L}\p{N}]$/u
 
 /** Username rules: 2–24 letters/numbers (spaces, _ . ' - inside), allowed words, not used by another member or by the team. */
-async function checkName(ctx: Ctx, raw: unknown, exceptMember?: string) {
+export async function checkName(ctx: Ctx, raw: unknown, exceptMember?: string) {
   const name = str(raw, 100).trim().replace(/\s+/g, ' ')
   if (!NAME_RE.test(name)) throw new ChatError(ctx.t('auth.err.username'))
   const cfg = await chatConfig(ctx.payload)
@@ -605,6 +663,7 @@ export async function logIn(ctx: Ctx, b: Body) {
   const email = str(b.email, 200).trim().toLowerCase()
   const password = str(b.password, 200)
   if (!email || !password) throw new ChatError(ctx.t('auth.err.invalid'), 401)
+  await passwordSignInAllowed(ctx, email)   // one device: a device signed in (or a two-step password) means sign-in by code
   try {
     const res = await ctx.payload.login({ collection: 'members', data: { email, password } })
     if (!res.token) throw new Error('no token')
@@ -625,12 +684,14 @@ export async function refreshToken(ctx: Ctx) {
   if (!ctx.member) throw new ChatError(ctx.t('chat.signInToJoin'), 401)
   const req = await createLocalReq({ user: { ...ctx.member, collection: 'members' } as never }, ctx.payload)
   const r = await refreshOperation({ collection: ctx.payload.collections.members, req })
+  await touchDevice(ctx)
   return { token: r.refreshedToken, exp: r.exp, name: ctx.member.displayName }
 }
 
 /** Signing out ends this sign-in on the server too (the session), so a token copied from the phone stops working. */
 export async function endSession(ctx: Ctx) {
   if (!ctx.member) return
+  await deviceSignedOut(ctx).catch(() => {})
   const req = await createLocalReq({ user: { ...ctx.member, collection: 'members' } as never }, ctx.payload)
   try { await logoutOperation({ collection: ctx.payload.collections.members, req }) } catch {}
 }
@@ -841,8 +902,15 @@ export async function groupJoin(ctx: Ctx, b: Body) {
   const next = acc.room.join === 'open' || acc.status === 'invited' ? 'member' : acc.room.join === 'request' ? 'requested' : null
   if (!next) throw new ChatError(ctx.t('groups.err.inviteOnly'), 403)
   const answers = await checkedAnswers(ctx, acc.questions, b.answers)
+  if (next === 'member' && acc.room.e2ee) await e2eeRoomFull(ctx, String(acc.room.id))
   await setMembership(ctx.payload, String(acc.room.id), ctx.viewer.uid as string, next, answers)
   return { status: next }
+}
+
+/** an encrypted group holds at most E2EE_GROUP_MAX members (each sender key is sealed for every member) */
+async function e2eeRoomFull(ctx: Ctx, id: string) {
+  const n = await ctx.payload.count({ collection: 'chat-room-members', where: { and: [{ room: { equals: id } }, { status: { equals: 'member' } }] }, overrideAccess: true })
+  if (n.totalDocs >= E2EE_GROUP_MAX) throw new ChatError(ctx.t('e2ee.err.groupFull', { n: E2EE_GROUP_MAX }), 409)
 }
 
 /** A member (or someone waiting to be accepted) answers / changes their answers to the room's questions. */
@@ -907,9 +975,13 @@ export async function roomCreate(ctx: Ctx, b: Body) {
     const owned = await ctx.payload.count({ collection: 'chat-rooms', where: { and: [{ owner: { equals: owner } }, { active: { equals: true } }] }, overrideAccess: true })
     if (owned.totalDocs >= p.maxRooms) throw new ChatError(ctx.t('rooms.err.max', { n: p.maxRooms }), 429)
   }
+  // end-to-end encrypted: chosen when it is made, only for a private group (asked to join or invited, not listed for
+  // everyone); nobody reads before joining, and the team can't moderate its messages
+  const e2ee = b.e2ee === true || b.e2ee === 'true'
+  if (e2ee && (data.kind !== 'group' || data.join === 'open' || data.visibility === 'public')) throw new ChatError(ctx.t('e2ee.err.groupKind'))
   const room = await ctx.payload.create({
     collection: 'chat-rooms', overrideAccess: true,
-    data: { ...data, autoAdd: false, active: true, order: 100, ...(owner ? { owner } : { createdBy: ctx.staff?.id }) },
+    data: { ...data, ...(e2ee ? { e2ee: true, preview: false } : {}), autoAdd: false, active: true, order: 100, ...(owner ? { owner } : { createdBy: ctx.staff?.id }) },
   })
   if (owner) { await setMembership(ctx.payload, String(room.id), owner, 'member'); await setRoomAdmin(ctx.payload, String(room.id), owner, true) }
   return { id: String(room.id) }
@@ -920,6 +992,8 @@ export async function roomUpdate(ctx: Ctx, b: Body) {
   const p = ctx.perms, staff = ctx.viewer.kind === 'staff'
   // changing group ↔ channel needs the right for the new kind
   const data = await roomFields(ctx, b, (k) => staff || k === acc.room.kind || (k === 'channel' ? p.createChannels : p.createGroups))
+  // an encrypted group stays a private group (it can't be opened up: its messages can't be shown to non-members)
+  if (acc.room.e2ee && (data.kind !== 'group' || data.join === 'open' || data.visibility === 'public' || data.preview)) throw new ChatError(ctx.t('e2ee.err.groupKind'))
   await ctx.payload.update({ collection: 'chat-rooms', id: acc.room.id, data, overrideAccess: true })
   return {}
 }
@@ -1011,8 +1085,12 @@ export async function roomMember(ctx: Ctx, b: Body) {
     const target = await ctx.payload.findByID({ collection: 'members', id: uid, depth: 0, overrideAccess: true, disableErrors: true })
     if (!target || target.status === 'banned') throw new ChatError(ctx.t('pm.err.unavailable'), 404)
     const cur = (await roomAccess(ctx.payload, { kind: 'member', uid }, id))?.status
+    if (cur === 'requested' && acc.room.e2ee) await e2eeRoomFull(ctx, id)
     if (cur !== 'member') await setMembership(ctx.payload, id, uid, cur === 'requested' ? 'member' : 'invited')
-  } else if (action === 'accept') await setMembership(ctx.payload, id, uid, 'member')
+  } else if (action === 'accept') {
+    if (acc.room.e2ee) await e2eeRoomFull(ctx, id)
+    await setMembership(ctx.payload, id, uid, 'member')
+  }
   else if (action === 'decline' || action === 'remove') await setMembership(ctx.payload, id, uid, null)
   else if (action === 'admin' || action === 'unadmin') { if (!(await setRoomAdmin(ctx.payload, id, uid, action === 'admin'))) throw new ChatError(ctx.t('rooms.err.notMember')) }
   else throw new ChatError(ctx.t('chat.err.notAllowed'))
@@ -1168,6 +1246,7 @@ export async function roomJoinLink(ctx: Ctx, b: Body) {
   if (!room) throw new ChatError(ctx.t('rooms.err.badLink'), 404)
   if (ctx.viewer.kind === 'member') {
     if (ctx.member?.status === 'banned') throw new ChatError(ctx.t('chat.gate.readOnly'), 403)
+    if (room.e2ee) await e2eeRoomFull(ctx, String(room.id))
     await setMembership(ctx.payload, String(room.id), ctx.viewer.uid as string, 'member')
   }
   return { id: String(room.id), name: room.name }
@@ -1283,6 +1362,7 @@ export async function forward(ctx: Ctx, b: Body) {
   needPoster(ctx)
   const src = await loadMessage(ctx, b.id)   // a message this person can see
   const room = String(src.room), gid = groupIdOf(room), cfg = await chatConfig(ctx.payload)
+  if (isSealed(src)) throw new ChatError(ctx.t('e2ee.err.forward'), 400)   // the phone forwards it by sealing it again
   if (ctx.viewer.kind !== 'staff') {
     const allowed = room.startsWith('pm:') ? cfg.pmForward
       : gid ? (await ctx.payload.findByID({ collection: 'chat-rooms', id: gid, depth: 0, overrideAccess: true, disableErrors: true, select: { allowForward: true } }))?.allowForward !== false
@@ -1396,6 +1476,12 @@ export async function chatPrefs(ctx: Ctx, b: Body) {
   }
   await ctx.payload.update({ collection: 'members', id: ctx.member.id, data: { chatPins: pinned, chatArchive: archived }, overrideAccess: true })
   return { pinned, archived }
+}
+
+/** What `hello.me` and `sync.me` say about my own account: name, email, who may message me, pins, archive, folders,
+ *  teams. */
+export function meOf(member: { displayName?: string | null; email?: string | null; pmPolicy?: string | null; chatPins?: unknown; chatArchive?: unknown; chatFolders?: unknown; teams?: unknown }) {
+  return { name: member.displayName || '', email: member.email || null, pmPolicy: member.pmPolicy || 'request', ...chatPrefsOf(member), teams: teamList(member.teams) }
 }
 
 const PM_POLICIES = ['request', 'everyone', 'nobody'] as const

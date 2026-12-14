@@ -28,6 +28,7 @@ export const ChatReports: CollectionConfig = {
     { name: 'message', type: 'relationship', relationTo: 'chat-messages', required: true, index: true },
     { name: 'messageText', type: 'text', hooks: encryptedField((d) => d.room as string) as never, admin: { description: 'Snapshot of the text when it was reported (encrypted with the conversation’s key)' } },
     { name: 'messageAuthor', type: 'relationship', relationTo: 'members', index: true },
+    { name: 'fromReporter', type: 'checkbox', defaultValue: false, admin: { readOnly: true, description: 'End-to-end encrypted message: the text is what the reporter’s phone showed (the server can’t read it)' } },
     { name: 'room', type: 'text', index: true },
     { name: 'reporter', type: 'relationship', relationTo: 'members' },
     { name: 'reason', type: 'select', defaultValue: 'other', options: REPORT_REASONS },

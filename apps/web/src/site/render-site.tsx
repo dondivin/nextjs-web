@@ -3,13 +3,13 @@ import Site from '@/site/Site'
 import { LanguageSwitcher } from '@/site/LanguageSwitcher'
 import { getSite } from '@/web/api'
 import { siteUrl } from '@oddsclub/shared/brand'
+import { storeLinks } from '@/site/store-badges'
 
 /**
- * The public site for one language. `/[locale]` renders it normally; `/[locale]/chat[/<room>]` renders the same page with the
- * chat already open (it is a page of its own: own address, refresh-safe, browser Back returns to the site);
- * `/[locale]/matches` the same with the All matches page open.
+ * The public site for one language. `/[locale]` renders it normally; `/[locale]/matches` the same with the All matches
+ * page open. The website has no chat (it lives in the mobile app): `/[locale]/chat…` redirects to the home page.
  */
-export async function renderSite(locale: string, chat?: { room: string | null }, page?: 'matches' | 'about') {
+export async function renderSite(locale: string, page?: 'matches' | 'about') {
   const data = await getSite(locale)
   if (!data) notFound()
   const switcher = (
@@ -37,9 +37,7 @@ export async function renderSite(locale: string, chat?: { room: string | null },
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
-      {/* the default chat theme as edited in the back office (only checked values: src/chat/theme.ts) */}
-      {data.themeStyle && <style id="ocTheme" dangerouslySetInnerHTML={{ __html: data.themeStyle.replace(/</g, '') }} />}
-      <Site cfg={cfg} initial={data.initial} extras={data.extras} languageSwitcher={switcher} logoUrl={brand.logoUrl} hero={hero} anyHero={anyHero} chat={chat} page={page} bio={bio} />
+      <Site cfg={cfg} initial={data.initial} extras={data.extras} languageSwitcher={switcher} logoUrl={brand.logoUrl} hero={hero} anyHero={anyHero} page={page} bio={bio} apps={storeLinks()} />
     </>
   )
 }

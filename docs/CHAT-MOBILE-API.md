@@ -503,7 +503,7 @@ service reports as gone is forgotten by the server.
 | `sticker-remove` 🔒 | `{ id }` | `{}` | Own only |
 
 Team stickers (for everyone) come from the configuration (`GET /chat-api/config` → `stickers = [{ name, url }]`).
-Stickers are **placed on a photo in the photo editor** (they are not sent as a standalone message today — see §15).
+Stickers are placed on a photo in the photo editor, or sent on their own with `sticker-send` (`{ url, room | pmTo | dmTo }`).
 
 ### 8.9 Team (staff) only 🛡
 
@@ -517,7 +517,183 @@ Stickers are **placed on a photo in the photo editor** (they are not sent as a s
 Staff may write links, codes, contacts; never slowed. The rest of moderation (reports queue, bans, roles, settings)
 is in the web back office `/admin` — not needed in the mobile app v1.
 
+### 8.10 Offline: catching up (`sync`) and sending once (`opId`)
+
+For the local database (plan: docs/chat-rebuilding.md §31.12, step 3). The live stream stays the fast path; `sync` is
+for coming back online, waking in the background, and filling gaps after a reconnect.
+
+**Cursor.** Every change the server makes (a message sent, edited, deleted or reacted to; a private chat requested or
+accepted; a group or membership changed; my pins, folders, teams or "who may write to me" changed; the match board)
+gets the next number of one global sequence. `hello.cursor` is the number at the moment of the snapshot (missing on
+servers before this change). Keep it with the local data.
+
+| Action | Body | → | Notes |
+|---|---|---|---|
+| `sync` | `{ cursor, limit? }` | `{ cursor, more, reset?, messages?, deleted?, profiles?, me?, pms?, groups?, matches? }` | Anyone; each viewer only gets what they may read |
+
+- Pull with the stored cursor, save what comes back **and the new `cursor` in the same transaction**, and pull again
+  at once while `more` is true (pages of up to 300 changes).
+- `messages`: the current state of each new or changed message, once (an edit and three reactions → one copy).
+  `deleted`: `[{ id, room }]` to remove (`room` is the stored room id: `lounge`, a match id, `g:<id>`, `pm:<a>:<b>`,
+  `dm:<uid>`).
+- `me`, `pms`, `groups`, `matches`: sent **whole** when anything in them changed; replace the local copy.
+- `reset: true`: the cursor is missing, from another server, or older than the log (kept **14 days**). Drop the local
+  copy of the chat, take `hello` again, and keep the `cursor` this answer gives.
+- Changes younger than 2 seconds wait for the next pull (so a slower write with a lower number is never skipped);
+  the live stream already brought them.
+
+**Sending once.** These actions take an optional `opId` (8–64 of `A-Z a-z 0-9 _ -`, one per operation, made on the
+phone and kept with it in the outbox): `send`, `image`, `voice`, `sticker-send`, `react`, `edit`, `remove`, `forward`,
+`report`, `profile`, `chat-prefs`, `chat-folders`, `my-teams`, `pm-policy`, `predict` (multipart: an `opId` form field).
+- The first call runs; a retry with the same opId (for example after a timeout) gets the **first answer** with
+  `replayed: true` and runs nothing (no second message).
+- A retry while the first is still running: **409** (`chat.err.opBusy`): wait and retry.
+- The same opId on a different action, or a malformed one: **400** (`chat.err.opId`).
+- A run that failed is forgotten: the same opId can be retried. A run left unfinished for a minute (the server
+  restarted) is run again. Opids are kept 7 days per account.
+
 ---
+
+### 8.11 Sign-in by code, one device (`auth-*`, `devices`, `security`, `two-step-*`)
+
+Like WhatsApp / Telegram: no password to sign in. **One device per account**: signing in on another device signs this
+one out at once.
+
+1. `auth-start { email, device: { id, name, platform, app } }` → `{ id, token, via, email, expiresAt, resendIn, device? }`.
+   `device.id`: 8–64 of `A-Z a-z 0-9 _ -`, made once when the app is installed and kept (secure storage). `token`: the
+   secret of this sign-in, kept in memory and sent with every next step (a code alone is useless without it).
+   - `via: 'device'`: another device is signed in → the 6-digit code appears **there** (event `authCode`, a notification,
+     and `auth-requests`). Show "Enter the code shown on <device.name>" and a "Send it by email" link
+     (`auth-resend { id, token, via: 'email' }`).
+   - `via: 'email'`: no device signed in (or the same device again) → the code goes by email.
+   Same answer for any email: accounts are not revealed (except which device holds the code). 6 a hour per email.
+2. `auth-verify { id, token, code }` (or `{ id, token, link }`, see below) → `next`:
+   - `done`: signed in (`token`, `exp`, `name` with `x-oc-client: app`; the website gets the cookie);
+   - `password`: the account has a **two-step password** → `auth-password { id, token, password }` (`hint` shown);
+     "Forgot?" → `auth-password-forgot` (removed in 7 days unless the signed-in device stops it);
+   - `name`: a **new account** → `auth-name { id, token, name, gradient? }` → signed in.
+   5 wrong codes end it; a code works 10 minutes; `auth-resend` after a minute (switching to email: at once), 5 sends.
+   `auth-status { id, token }` → stage; refused from the other device (`auth-deny`) → 403.
+3. On success the old device gets `signedOut { reason: 'replaced', device }` and its stream closes; its token stops
+   working (401), its push sign-ups and its encryption identity go; contacts get `keyChanged`. An email warns the owner.
+
+**Sign-in link.** An email with a code also carries a link to the same sign-in: `https://<site>/signin#<id>.<secret>`
+(the secret is after `#`, so it never reaches a server log). With Android App Links / iOS Universal Links set up (the
+website serves `/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association` from `ANDROID_CERT_SHA256`
+and `APPLE_APP_ID`), tapping it opens the app; the app sends the whole link as `auth-verify { id, token, link }` with
+the `id` / `token` it got from `auth-start` (a link opened on another phone or without that sign-in in progress is
+useless: show "Type the code instead"). A wrong link counts as a wrong code; a link works once. App setup: Android
+intent filter `https://<site>/signin` with `autoVerify`; iOS Associated Domains `applinks:<site>`. Without the app,
+the page tells the person to type the code and offers the store badges.
+
+On the device signed in: `authCode` (show the code and "It wasn't me" → `auth-deny { id }`), `auth-requests` (opened
+from the notification), `security` (`twoStep`, `hint`, `resetAt`), `two-step-set { password, hint?, current? }`,
+`two-step-off { current }`, `two-step-reset-cancel`, `devices` (`current` + last 20 with `endReason`). Two-step: 5 wrong
+in a row → locked an hour. `logout` ends this device (the next sign-in code goes by email).
+
+The older `login` / `signup` (email + password, the website) still work for an account with **no device signed in and
+no two-step password**, and make the browser the account's device; otherwise `login` answers 409 `auth.err.useCode`.
+
+### 8.12 End-to-end encryption (private chats, encrypted groups)
+
+Signal protocol on the phone (X3DH + Double Ratchet; Sender Keys in groups). The server never sees private keys or
+plain text; it only stores public keys and sealed bytes.
+
+| Action | Body | → | Notes |
+|---|---|---|---|
+| `keys-upload` | `{ identityKey?, registrationId?, signedPreKey?, preKeys? }` | `{ identity, preKeys, signedPreKeyId, max }` | From the device signed in. ≤ 100 pre-keys a call, 200 kept. A new identity drops the old pre-keys and sends `keyChanged` to contacts |
+| `keys-count` | `{}` | same | Upload more below 10 (event `keysLow`) |
+| `keys-get` | `{ uid }` or `{ uids (≤ 50), room: 'g:<id>' \| 'story:<id>' }` | `{ bundles, missing }` | Contacts, members of the same encrypted group, or the author and audience of an encrypted story; each bundle uses up one pre-key; `missing` = no keys yet (old app) |
+| `send` with `cipher` | `{ pmTo \| room, cipher: { v: 1, t: 'pre'\|'msg'\|'skm', b }, file?, reply?, clientId? }` | `{ id }` | `text` stays ""; the server adds `cipher.d` (sender device). Notifications say "New message" |
+| `file` (multipart) | `file`, `kind` (image · voice · video · doc), `sha256`, `pmTo` or `room` | `{ id, url, size, kind, sha256 }` | Encrypted attachment; limits by kind: image / voice 16 MB, video 64 MB, doc 50 MB (+1 MB for the encryption). `sha256` (hex, of the encrypted bytes) is checked when sent and returned on the message (`file.sha256`): check it after downloading. Served as `application/octet-stream`; key inside the cipher; unsent after a day → removed |
+| `edit` with `cipher` | `{ id, cipher }` | `{ edited }` | A sealed message is edited by sealing the new text |
+| `inbox-send` | `{ to, kind: senderkey\|session\|story\|other, room?, body }` | `{ id }` | Sealed box outside chats (a group's sender key for each member; `story` + `room: 'story:<id>'`: the key of my encrypted story, to someone in its audience); event `e2eeInbox` |
+| `inbox` / `inbox-ack` | `{}` / `{ ids }` | `{ items, more }` / `{ removed }` | Take then acknowledge; unclaimed boxes go after 30 days |
+
+- **Private chats**: sealed or plain are both accepted (an old app sends plain); the app seals when the other side has
+  keys (`missing` otherwise).
+- **Encrypted groups**: `room-create { …, e2ee: true }`, only for a private group (`join` request/invite, `visibility`
+  not public); then nobody reads before joining, at most 200 members, and plain messages are refused
+  (`e2ee.err.sealedOnly`). Groups carry `e2ee: true`.
+- Sealed messages are not forwarded by the server (the phone seals again); a report sends `plain` (what the reporter's
+  phone shows), marked as the reporter's copy for the team.
+
+### 8.13 Stories
+
+`story-post` (multipart: `kind` photo · video · text, `file`, `thumb` (video), `text` ≤ 700, `gradient`, `duration`
+≤ 60 s, `audience` contacts · everyone · selected + `people`, `hours` 6 · 12 · 24 · 48, `replies`) → `{ id, expiresAt }`.
+Photos ≤ 10 MB (re-encoded, metadata stripped), videos ≤ 50 MB (compressed by the phone). At most 30 running.
+`stories` → `{ feed: [{ uid, items, unseen, last }], profiles }` (mine first, then contacts with unseen ones);
+`stories-of { uid }` (from a profile: only what I may see); `story-view { id, reaction? }`; `story-viewers { id }`
+(author); `story-reply { id, text }` (a message in our private chat with `story` set); `story-delete { id }`.
+Events: `stories` (refresh), `storyView` (a reaction). Blocked people never see each other's stories. Ended stories,
+their files and views are removed.
+
+**Privacy.** `audience: except` = my contacts except `people`. `story-hide { uids }` (the whole list) or `{ uid, on }`
+hides all my stories from people, at once (running ones too); `story-mute { uid, on }` mutes someone's stories (their
+feed group comes last, `muted: true`, no "new" ring); `story-settings` → `{ muted, hidden, profiles }`. Chosen people
+who aren't contacts see the story in their `stories` feed too. The server enforces all of it.
+
+**Encrypted stories** (any audience but everyone): `story-post` with `sealed=true`; `file` / `thumb` are the encrypted
+photo / video / thumbnail (`sha256`, `thumbSha256` checked; no re-encoding), the text, caption and colours go in
+`cipher` (`{"v":1,"b":"<base64>"}` ≤ 16 KB). The answer lists `viewers`: send each the story key with
+`inbox-send { to, kind: 'story', room: 'story:<id>', body }` (`keys-get { uid, room: 'story:<id>' }` works for people
+who aren't contacts). The feed gives `sealed: true`, `cipher`, `file { url, size, sha256 }`, `thumbFile`; `url`,
+`thumb`, `text` are empty. Someone added later (a new contact) gets the key from the author's phone when it syncs.
+An answer to it (`story-reply`) carries `story.sealed`, without a picture.
+
+**Notifications.** A new story sends its audience a silent push (`data.kind: 'stories'`, nothing shown) so the app
+syncs; a new reaction notifies the author ("Ana reacted 🔥 to your story", `data.kind: 'storyReaction'`, `story`,
+`uid`). Stories that end are logged for sync, so phones drop them.
+
+### 8.14 Calls (1-to-1 voice and video)
+
+WebRTC between the two phones (encrypted by them); the server rings and relays. Only contacts (accepted private chat).
+
+| Who | Action | → | Other phone gets |
+|---|---|---|---|
+| caller | `call-start { to, kind, sdp (offer) }` | `{ id, status: ringing\|busy, iceServers }` | `call` + a ringing push (`call: true`: data-only high priority; iPhone VoIP push with `APNS_VOIP=on`) |
+| callee | `call-get { id }` (opened from the push) | `{ call, sdp?, candidates?, iceServers }` | — |
+| callee | `call-ring { id }` | `{}` | `callState: ringing` |
+| callee | `call-answer { id, sdp (answer) }` | `{ iceServers }` | `callAnswer` |
+| both | `call-ice { id, candidates }` · `call-update { id, sdp, sdpType, kind? }` | `{}` | `callIce` · `callSdp` |
+| either | `call-end { id, reason? }` | `{ status, duration }` | `callEnd` |
+
+45 s unanswered → `missed`. A call leaves a line in the private chat (message with `call`, `by` = caller). History:
+`calls { before? }` (the callee sees a cancelled call as missed), `calls-delete { ids }` (mine only). `ice` → STUN/TURN
+(TURN with 12-hour credentials when the server has `TURN_URLS` + `TURN_SECRET`).
+
+### 8.15 Encrypted backup
+
+The phone encrypts its history with a key from a backup password only the member knows. `backup-put` (multipart:
+`file` ≤ 100 MB, `keyCheck`, `meta` JSON ≤ 4 KB, `version`, `sha256` of the encrypted file, checked) replaces the
+previous one → `{ at, size, sha256 }`; `backup-info` → `{ backup: { url, size, at, version, meta, keyCheck, sha256 } |
+null }` (check `sha256` after downloading) (only the owner can download `url`, not even the team); `backup-delete`.
+
+### 8.16 Sync additions
+
+`sync` also returns `stories: true`, `inbox: true`, `calls: true` (fetch them with their own call) and
+`keyChanged: [uids]` (start new sessions with them) when those changed while away.
+
+### 8.17 Videos, documents, link previews, edit history
+
+- **`video`** (multipart): `file` mp4 / mov / webm / 3gp ≤ 64 MB (compress it on the phone first), `duration` ≤ 120 s,
+  `width`, `height`, `thumb` (first frame, optional), `text`, `sha256`, plus `room` / `pmTo` / `dmTo`, `reply`,
+  `clientId`, `opId`. → `{ id }`. The message has `video { url, dur, w, h, thumb?, size, sha256 }`.
+- **`doc`** (multipart): `file` PDF, Word, Excel, PowerPoint, OpenDocument, text, CSV, RTF ≤ 50 MB, `name`, `text`,
+  `sha256`, … → `{ id }`. The message has `doc { url, name, mime, size, sha256 }`. A file whose contents don't match
+  its type is refused (`chat.err.docType` / `chat.err.videoType`).
+- Who may send them: as for pictures; a room whose media rule is "none" takes none. In end-to-end encrypted chats send
+  them with `file` (kind video / doc) instead. Media clean-up removes them like pictures (`expired: 'video' | 'doc'`),
+  media locks apply (`locked.kind`), replies quote them (`reply.kind`).
+- **Link previews**: `link-preview { url }` → `{ preview: { url, title?, desc?, site?, image? } | null }`, fetched by
+  the server and kept a day (the people in the chat never contact the site). Local / private addresses, ports other than
+  80 / 443 and non-pages give `null`; 20 a minute per person. Encrypted chats: put the preview inside the sealed
+  message. Plain chats: `send { …, preview: '<url>' }` attaches it as `preview` (the address must be in the text;
+  members can't post links in plain chats, so in practice the team).
+- **Edit history**: every `edit` keeps the version before (encrypted like the message; for a sealed message, its
+  earlier sealed form). `message-edits { id }` → `{ versions: [{ at, text? | cipher? }] }`, newest first, at most 20,
+  for anyone who can read the message. Deleting the message deletes them.
 
 ## 9. Files: pictures, voice messages, avatars, stickers
 
@@ -525,6 +701,8 @@ is in the web back office `/admin` — not needed in the mobile app v1.
 |---|---|---|
 | Chat pictures | `image.url` → `/api/chat-images/file/<name>.webp` (may be relative: prefix the server origin) | **No** — send `Authorization` header. Checked per room (help chat: member + team; private chat: its two members; lounge/groups: the room's media rule). |
 | Voice messages | `voice.url` → `/api/chat-voice/file/<name>` | **No** — same rule |
+| Videos, documents | `video.url`, `doc.url` → `/api/chat-attachments/file/<name>` | **No** — same rule |
+| Encrypted files, encrypted story files | `file.url`, story `file.url` → `/api/chat-files/…`, `/api/story-files/…` | Signed-in accounts (useless without the key); check `sha256` |
 | Avatars, room photos, team stickers, wallpapers | `avatarUrl`, `photo`, `stickers[].url`, `wallpapers[].url` | Yes |
 | Personal stickers | `/api/member-stickers/file/<name>` | Only the owner (send the header) |
 | Group link preview picture | `/brand/room/<id>` (600 px JPEG; public rooms, or `?t=<inviteToken>`) | Public room only |

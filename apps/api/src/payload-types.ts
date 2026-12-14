@@ -85,12 +85,30 @@ export interface Config {
     'member-roles': MemberRole;
     'chat-receipts': ChatReceipt;
     'chat-voice': ChatVoice;
+    'chat-attachments': ChatAttachment;
+    'chat-message-edits': ChatMessageEdit;
+    'link-previews': LinkPreview;
     stickers: Sticker;
     'member-stickers': MemberSticker;
     wallpapers: Wallpaper;
     'chat-keys': ChatKey;
     'push-subscriptions': PushSubscription;
     predictions: Prediction;
+    'sync-counters': SyncCounter;
+    'sync-changes': SyncChange;
+    'sync-ops': SyncOp;
+    'auth-challenges': AuthChallenge;
+    'member-devices': MemberDevice;
+    'e2ee-identities': E2EeIdentity;
+    'e2ee-prekeys': E2EePrekey;
+    'e2ee-inbox': E2EeInbox;
+    'chat-files': ChatFile;
+    stories: Story;
+    'story-views': StoryView;
+    'story-media': StoryMedia;
+    'story-files': StoryFile;
+    calls: Call;
+    backups: Backup;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -115,12 +133,30 @@ export interface Config {
     'member-roles': MemberRolesSelect<false> | MemberRolesSelect<true>;
     'chat-receipts': ChatReceiptsSelect<false> | ChatReceiptsSelect<true>;
     'chat-voice': ChatVoiceSelect<false> | ChatVoiceSelect<true>;
+    'chat-attachments': ChatAttachmentsSelect<false> | ChatAttachmentsSelect<true>;
+    'chat-message-edits': ChatMessageEditsSelect<false> | ChatMessageEditsSelect<true>;
+    'link-previews': LinkPreviewsSelect<false> | LinkPreviewsSelect<true>;
     stickers: StickersSelect<false> | StickersSelect<true>;
     'member-stickers': MemberStickersSelect<false> | MemberStickersSelect<true>;
     wallpapers: WallpapersSelect<false> | WallpapersSelect<true>;
     'chat-keys': ChatKeysSelect<false> | ChatKeysSelect<true>;
     'push-subscriptions': PushSubscriptionsSelect<false> | PushSubscriptionsSelect<true>;
     predictions: PredictionsSelect<false> | PredictionsSelect<true>;
+    'sync-counters': SyncCountersSelect<false> | SyncCountersSelect<true>;
+    'sync-changes': SyncChangesSelect<false> | SyncChangesSelect<true>;
+    'sync-ops': SyncOpsSelect<false> | SyncOpsSelect<true>;
+    'auth-challenges': AuthChallengesSelect<false> | AuthChallengesSelect<true>;
+    'member-devices': MemberDevicesSelect<false> | MemberDevicesSelect<true>;
+    'e2ee-identities': E2EeIdentitiesSelect<false> | E2EeIdentitiesSelect<true>;
+    'e2ee-prekeys': E2EePrekeysSelect<false> | E2EePrekeysSelect<true>;
+    'e2ee-inbox': E2EeInboxSelect<false> | E2EeInboxSelect<true>;
+    'chat-files': ChatFilesSelect<false> | ChatFilesSelect<true>;
+    stories: StoriesSelect<false> | StoriesSelect<true>;
+    'story-views': StoryViewsSelect<false> | StoryViewsSelect<true>;
+    'story-media': StoryMediaSelect<false> | StoryMediaSelect<true>;
+    'story-files': StoryFilesSelect<false> | StoryFilesSelect<true>;
+    calls: CallsSelect<false> | CallsSelect<true>;
+    backups: BackupsSelect<false> | BackupsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -571,6 +607,30 @@ export interface Member {
     | boolean
     | null;
   /**
+   * Member ids whose stories this member muted
+   */
+  storyMuted?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Member ids who never see this member's stories
+   */
+  storyHidden?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
    * Teams this member follows (names, at most 30): their matches come first in the app
    */
   teams?:
@@ -608,6 +668,28 @@ export interface Member {
     | null;
   pushPreview?: boolean | null;
   pushMuted?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * The device signed in now (Chat → Devices)
+   */
+  activeDevice?: string | null;
+  twoStepHash?: string | null;
+  /**
+   * Hint for the two-step password (set by the member)
+   */
+  twoStepHint?: string | null;
+  /**
+   * A forgotten two-step password is removed at this time unless the member stops it from their device
+   */
+  twoStepResetAt?: string | null;
+  twoStepFails?:
     | {
         [k: string]: unknown;
       }
@@ -701,9 +783,62 @@ export interface ChatMessage {
    */
   sticker?: string | null;
   /**
+   * End-to-end encrypted message { v, t, b, d }: not readable here
+   */
+  cipher?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  file?: (string | null) | ChatFile;
+  /**
+   * A video or a document
+   */
+  attachment?: (string | null) | ChatAttachment;
+  /**
+   * Preview of the first link in the text { url, title, desc, site, image }
+   */
+  preview?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * An answer to a story { id, kind, thumb? }
+   */
+  story?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * A call in this private chat { id, kind, status, duration }
+   */
+  call?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
    * Its picture / voice message was removed by the media clean-up (Chat settings)
    */
-  mediaExpired?: ('photo' | 'voice') | null;
+  mediaExpired?: ('photo' | 'voice' | 'video' | 'doc') | null;
   isMod?: boolean | null;
   /**
    * A copy of a message forwarded from another chat
@@ -724,9 +859,9 @@ export interface ChatMessage {
   reply?: {
     msgId?: string | null;
     /**
-     * What was quoted, when it was a picture / voice message
+     * What was quoted, when it was a picture / voice message / video / document
      */
-    kind?: ('photo' | 'voice') | null;
+    kind?: ('photo' | 'voice' | 'video' | 'doc') | null;
     /**
      * Tiny preview of a quoted picture (data URL)
      */
@@ -840,6 +975,78 @@ export interface ChatVoice {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "chat-files".
+ */
+export interface ChatFile {
+  id: string;
+  room: string;
+  owner?: (string | null) | Member;
+  /**
+   * Attached to a message (unattached uploads go after a day)
+   */
+  used?: boolean | null;
+  /**
+   * What the phone says it is (sets the size limit)
+   */
+  kind?: ('image' | 'voice' | 'video' | 'doc') | null;
+  /**
+   * SHA-256 of the encrypted bytes (hex), checked on upload
+   */
+  sha256?: string | null;
+  storageLocation?: string | null;
+  _objectKey?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "chat-attachments".
+ */
+export interface ChatAttachment {
+  id: string;
+  room: string;
+  kind: 'video' | 'doc';
+  /**
+   * The file name the sender gave (documents)
+   */
+  name?: string | null;
+  /**
+   * Seconds (videos)
+   */
+  duration?: number | null;
+  /**
+   * Small preview picture (data URL, videos)
+   */
+  thumb?: string | null;
+  /**
+   * SHA-256 of the file (hex)
+   */
+  sha256?: string | null;
+  storageLocation?: string | null;
+  _objectKey?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "chat-reports".
  */
 export interface ChatReport {
@@ -850,6 +1057,10 @@ export interface ChatReport {
    */
   messageText?: string | null;
   messageAuthor?: (string | null) | Member;
+  /**
+   * End-to-end encrypted message: the text is what the reporter’s phone showed (the server can’t read it)
+   */
+  fromReporter?: boolean | null;
   room?: string | null;
   reporter?: (string | null) | Member;
   reason?: ('selling' | 'spam' | 'abuse' | 'scam' | 'promo' | 'other') | null;
@@ -966,6 +1177,10 @@ export interface ChatRoom {
   join: 'open' | 'request' | 'invite';
   visibility?: ('public' | 'members' | 'hidden') | null;
   /**
+   * End-to-end encrypted (chosen when the group was made; the server and the team cannot read its messages)
+   */
+  e2ee?: boolean | null;
+  /**
    * Non-members who can see the room can read it before joining
    */
   preview?: boolean | null;
@@ -1034,6 +1249,62 @@ export interface ChatReceipt {
   reader: string;
   delivered?: number | null;
   read?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "chat-message-edits".
+ */
+export interface ChatMessageEdit {
+  id: string;
+  message: string;
+  room: string;
+  /**
+   * Chat id of who edited it
+   */
+  by?: string | null;
+  text?: string | null;
+  cipher?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * When that version was written
+   */
+  at: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "link-previews".
+ */
+export interface LinkPreview {
+  id: string;
+  url: string;
+  /**
+   * Unchecked: the page gave nothing to show
+   */
+  ok?: boolean | null;
+  /**
+   * { url, title, desc, site, image (small webp data URL) }
+   */
+  data?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  fetchedAt: string;
   updatedAt: string;
   createdAt: string;
 }
@@ -1145,6 +1416,406 @@ export interface Prediction {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sync-counters".
+ */
+export interface SyncCounter {
+  id: string;
+  key: string;
+  value?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sync-changes".
+ */
+export interface SyncChange {
+  id: string;
+  seq: number;
+  stream: string;
+  kind: string;
+  entity?: string | null;
+  at?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sync-ops".
+ */
+export interface SyncOp {
+  id: string;
+  key: string;
+  action: string;
+  status: string;
+  result?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  at?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "auth-challenges".
+ */
+export interface AuthChallenge {
+  id: string;
+  email: string;
+  /**
+   * Empty: a new account (the person picks a name after the code)
+   */
+  member?: (string | null) | Member;
+  /**
+   * The asking device (an id made by the app when installed)
+   */
+  deviceId: string;
+  deviceName?: string | null;
+  platform?: ('ios' | 'android' | 'web') | null;
+  appVersion?: string | null;
+  /**
+   * Where the code was sent
+   */
+  via: 'email' | 'device';
+  stage: 'code' | 'password' | 'name' | 'done' | 'denied' | 'expired';
+  codeHash?: string | null;
+  /**
+   * The sign-in link of the email (its secret part, hashed)
+   */
+  linkHash?: string | null;
+  /**
+   * The code, encrypted (only for codes shown on the other device)
+   */
+  codeBox?: string | null;
+  tokenHash?: string | null;
+  /**
+   * Wrong codes
+   */
+  tries?: number | null;
+  /**
+   * Wrong two-step passwords
+   */
+  pwTries?: number | null;
+  sends?: number | null;
+  sentAt?: string | null;
+  expiresAt: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "member-devices".
+ */
+export interface MemberDevice {
+  id: string;
+  member: string | Member;
+  deviceId: string;
+  /**
+   * As the device calls itself (e.g. "Pixel 8", "iPhone 15", "Chrome on Windows")
+   */
+  name?: string | null;
+  platform?: ('ios' | 'android' | 'web') | null;
+  appVersion?: string | null;
+  /**
+   * Its sign-in session
+   */
+  sid?: string | null;
+  active?: boolean | null;
+  signedInAt?: string | null;
+  lastSeenAt?: string | null;
+  signedOutAt?: string | null;
+  endReason?: ('signout' | 'replaced' | 'team') | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "e2ee-identities".
+ */
+export interface E2EeIdentity {
+  id: string;
+  member: string | Member;
+  deviceId: string;
+  registrationId: number;
+  /**
+   * Public key, base64
+   */
+  identityKey: string;
+  /**
+   * { keyId, publicKey, signature } (base64)
+   */
+  signedPreKey:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * When the identity key last changed (new device)
+   */
+  changedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "e2ee-prekeys".
+ */
+export interface E2EePrekey {
+  id: string;
+  member: string | Member;
+  deviceId: string;
+  keyId: number;
+  publicKey: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "e2ee-inbox".
+ */
+export interface E2EeInbox {
+  id: string;
+  to: string | Member;
+  from: string | Member;
+  kind: 'senderkey' | 'session' | 'story' | 'other';
+  /**
+   * The group it is about (g:<id>), for sender keys
+   */
+  room?: string | null;
+  body: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stories".
+ */
+export interface Story {
+  id: string;
+  author: string | Member;
+  kind: 'photo' | 'video' | 'text';
+  media?: (string | null) | StoryMedia;
+  /**
+   * End-to-end encrypted: the team can't see it
+   */
+  sealed?: boolean | null;
+  /**
+   * Encrypted text / caption { v, b } (sealed stories)
+   */
+  cipher?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * The encrypted photo / video (sealed stories)
+   */
+  file?: (string | null) | StoryFile;
+  /**
+   * The encrypted small picture of a video (sealed stories)
+   */
+  thumbFile?: (string | null) | StoryFile;
+  /**
+   * Small picture of a video (its first frame)
+   */
+  thumb?: (string | null) | StoryMedia;
+  /**
+   * The caption, or the text of a text story
+   */
+  text?: string | null;
+  /**
+   * Background of a text story
+   */
+  gradient?: string | null;
+  /**
+   * Seconds (videos)
+   */
+  duration?: number | null;
+  audience: 'contacts' | 'except' | 'everyone' | 'selected';
+  /**
+   * Member ids: who sees it ("chosen people") or who doesn't ("my contacts except…")
+   */
+  people?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Viewers can answer in a private chat
+   */
+  replies?: boolean | null;
+  views?: number | null;
+  expiresAt: string;
+  /**
+   * Taken down (by its author or the team)
+   */
+  removed?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "story-media".
+ */
+export interface StoryMedia {
+  id: string;
+  owner?: (string | null) | Member;
+  storageLocation?: string | null;
+  _objectKey?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "story-files".
+ */
+export interface StoryFile {
+  id: string;
+  owner?: (string | null) | Member;
+  /**
+   * SHA-256 of the encrypted bytes (hex)
+   */
+  sha256?: string | null;
+  storageLocation?: string | null;
+  _objectKey?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "story-views".
+ */
+export interface StoryView {
+  id: string;
+  story: string | Story;
+  viewer: string | Member;
+  reaction?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "calls".
+ */
+export interface Call {
+  id: string;
+  caller: string | Member;
+  callee: string | Member;
+  kind: 'voice' | 'video';
+  status: 'ringing' | 'accepted' | 'ended' | 'missed' | 'declined' | 'cancelled' | 'busy' | 'failed';
+  answeredAt?: string | null;
+  endedAt?: string | null;
+  /**
+   * Seconds talked
+   */
+  duration?: number | null;
+  endedBy?: (string | null) | Member;
+  offer?: string | null;
+  early?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Members who removed it from their history
+   */
+  hiddenFor?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "backups".
+ */
+export interface Backup {
+  id: string;
+  member: string | Member;
+  deviceId?: string | null;
+  version?: number | null;
+  /**
+   * What the phone says is inside (counts, app version): not checked
+   */
+  meta?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Lets the phone tell a wrong password before downloading
+   */
+  keyCheck?: string | null;
+  /**
+   * SHA-256 of the encrypted backup (hex), checked on upload
+   */
+  sha256?: string | null;
+  storageLocation?: string | null;
+  _objectKey?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -1236,6 +1907,18 @@ export interface PayloadLockedDocument {
         value: string | ChatVoice;
       } | null)
     | ({
+        relationTo: 'chat-attachments';
+        value: string | ChatAttachment;
+      } | null)
+    | ({
+        relationTo: 'chat-message-edits';
+        value: string | ChatMessageEdit;
+      } | null)
+    | ({
+        relationTo: 'link-previews';
+        value: string | LinkPreview;
+      } | null)
+    | ({
         relationTo: 'stickers';
         value: string | Sticker;
       } | null)
@@ -1258,6 +1941,66 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'predictions';
         value: string | Prediction;
+      } | null)
+    | ({
+        relationTo: 'sync-counters';
+        value: string | SyncCounter;
+      } | null)
+    | ({
+        relationTo: 'sync-changes';
+        value: string | SyncChange;
+      } | null)
+    | ({
+        relationTo: 'sync-ops';
+        value: string | SyncOp;
+      } | null)
+    | ({
+        relationTo: 'auth-challenges';
+        value: string | AuthChallenge;
+      } | null)
+    | ({
+        relationTo: 'member-devices';
+        value: string | MemberDevice;
+      } | null)
+    | ({
+        relationTo: 'e2ee-identities';
+        value: string | E2EeIdentity;
+      } | null)
+    | ({
+        relationTo: 'e2ee-prekeys';
+        value: string | E2EePrekey;
+      } | null)
+    | ({
+        relationTo: 'e2ee-inbox';
+        value: string | E2EeInbox;
+      } | null)
+    | ({
+        relationTo: 'chat-files';
+        value: string | ChatFile;
+      } | null)
+    | ({
+        relationTo: 'stories';
+        value: string | Story;
+      } | null)
+    | ({
+        relationTo: 'story-views';
+        value: string | StoryView;
+      } | null)
+    | ({
+        relationTo: 'story-media';
+        value: string | StoryMedia;
+      } | null)
+    | ({
+        relationTo: 'story-files';
+        value: string | StoryFile;
+      } | null)
+    | ({
+        relationTo: 'calls';
+        value: string | Call;
+      } | null)
+    | ({
+        relationTo: 'backups';
+        value: string | Backup;
       } | null);
   globalSlug?: string | null;
   user:
@@ -1502,11 +2245,18 @@ export interface MembersSelect<T extends boolean = true> {
   lastSeenAt?: T;
   pmPolicy?: T;
   chatPins?: T;
+  storyMuted?: T;
+  storyHidden?: T;
   teams?: T;
   chatFolders?: T;
   chatArchive?: T;
   pushPreview?: T;
   pushMuted?: T;
+  activeDevice?: T;
+  twoStepHash?: T;
+  twoStepHint?: T;
+  twoStepResetAt?: T;
+  twoStepFails?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
@@ -1538,6 +2288,12 @@ export interface ChatMessagesSelect<T extends boolean = true> {
   image?: T;
   voice?: T;
   sticker?: T;
+  cipher?: T;
+  file?: T;
+  attachment?: T;
+  preview?: T;
+  story?: T;
+  call?: T;
   mediaExpired?: T;
   isMod?: T;
   forwarded?: T;
@@ -1570,6 +2326,7 @@ export interface ChatReportsSelect<T extends boolean = true> {
   message?: T;
   messageText?: T;
   messageAuthor?: T;
+  fromReporter?: T;
   room?: T;
   reporter?: T;
   reason?: T;
@@ -1651,6 +2408,7 @@ export interface ChatRoomsSelect<T extends boolean = true> {
   kind?: T;
   join?: T;
   visibility?: T;
+  e2ee?: T;
   preview?: T;
   autoAdd?: T;
   gradient?: T;
@@ -1729,6 +2487,57 @@ export interface ChatVoiceSelect<T extends boolean = true> {
   height?: T;
   focalX?: T;
   focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "chat-attachments_select".
+ */
+export interface ChatAttachmentsSelect<T extends boolean = true> {
+  room?: T;
+  kind?: T;
+  name?: T;
+  duration?: T;
+  thumb?: T;
+  sha256?: T;
+  storageLocation?: T;
+  _objectKey?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "chat-message-edits_select".
+ */
+export interface ChatMessageEditsSelect<T extends boolean = true> {
+  message?: T;
+  room?: T;
+  by?: T;
+  text?: T;
+  cipher?: T;
+  at?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "link-previews_select".
+ */
+export interface LinkPreviewsSelect<T extends boolean = true> {
+  url?: T;
+  ok?: T;
+  data?: T;
+  fetchedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1817,6 +2626,270 @@ export interface PredictionsSelect<T extends boolean = true> {
   points?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sync-counters_select".
+ */
+export interface SyncCountersSelect<T extends boolean = true> {
+  key?: T;
+  value?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sync-changes_select".
+ */
+export interface SyncChangesSelect<T extends boolean = true> {
+  seq?: T;
+  stream?: T;
+  kind?: T;
+  entity?: T;
+  at?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sync-ops_select".
+ */
+export interface SyncOpsSelect<T extends boolean = true> {
+  key?: T;
+  action?: T;
+  status?: T;
+  result?: T;
+  at?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "auth-challenges_select".
+ */
+export interface AuthChallengesSelect<T extends boolean = true> {
+  email?: T;
+  member?: T;
+  deviceId?: T;
+  deviceName?: T;
+  platform?: T;
+  appVersion?: T;
+  via?: T;
+  stage?: T;
+  codeHash?: T;
+  linkHash?: T;
+  codeBox?: T;
+  tokenHash?: T;
+  tries?: T;
+  pwTries?: T;
+  sends?: T;
+  sentAt?: T;
+  expiresAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "member-devices_select".
+ */
+export interface MemberDevicesSelect<T extends boolean = true> {
+  member?: T;
+  deviceId?: T;
+  name?: T;
+  platform?: T;
+  appVersion?: T;
+  sid?: T;
+  active?: T;
+  signedInAt?: T;
+  lastSeenAt?: T;
+  signedOutAt?: T;
+  endReason?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "e2ee-identities_select".
+ */
+export interface E2EeIdentitiesSelect<T extends boolean = true> {
+  member?: T;
+  deviceId?: T;
+  registrationId?: T;
+  identityKey?: T;
+  signedPreKey?: T;
+  changedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "e2ee-prekeys_select".
+ */
+export interface E2EePrekeysSelect<T extends boolean = true> {
+  member?: T;
+  deviceId?: T;
+  keyId?: T;
+  publicKey?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "e2ee-inbox_select".
+ */
+export interface E2EeInboxSelect<T extends boolean = true> {
+  to?: T;
+  from?: T;
+  kind?: T;
+  room?: T;
+  body?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "chat-files_select".
+ */
+export interface ChatFilesSelect<T extends boolean = true> {
+  room?: T;
+  owner?: T;
+  used?: T;
+  kind?: T;
+  sha256?: T;
+  storageLocation?: T;
+  _objectKey?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stories_select".
+ */
+export interface StoriesSelect<T extends boolean = true> {
+  author?: T;
+  kind?: T;
+  media?: T;
+  sealed?: T;
+  cipher?: T;
+  file?: T;
+  thumbFile?: T;
+  thumb?: T;
+  text?: T;
+  gradient?: T;
+  duration?: T;
+  audience?: T;
+  people?: T;
+  replies?: T;
+  views?: T;
+  expiresAt?: T;
+  removed?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "story-views_select".
+ */
+export interface StoryViewsSelect<T extends boolean = true> {
+  story?: T;
+  viewer?: T;
+  reaction?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "story-media_select".
+ */
+export interface StoryMediaSelect<T extends boolean = true> {
+  owner?: T;
+  storageLocation?: T;
+  _objectKey?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "story-files_select".
+ */
+export interface StoryFilesSelect<T extends boolean = true> {
+  owner?: T;
+  sha256?: T;
+  storageLocation?: T;
+  _objectKey?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "calls_select".
+ */
+export interface CallsSelect<T extends boolean = true> {
+  caller?: T;
+  callee?: T;
+  kind?: T;
+  status?: T;
+  answeredAt?: T;
+  endedAt?: T;
+  duration?: T;
+  endedBy?: T;
+  offer?: T;
+  early?: T;
+  hiddenFor?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "backups_select".
+ */
+export interface BackupsSelect<T extends boolean = true> {
+  member?: T;
+  deviceId?: T;
+  version?: T;
+  meta?: T;
+  keyCheck?: T;
+  sha256?: T;
+  storageLocation?: T;
+  _objectKey?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

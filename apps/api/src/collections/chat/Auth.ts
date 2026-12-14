@@ -1,0 +1,64 @@
+import type { CollectionConfig } from 'payload'
+import { hasRole } from '../../access'
+
+/*
+ * Sign-in with a one-time code (src/chat/auth.ts), one device per account.
+ * Written only by the server; the team can read them in the back office (Chat → Sign-ins / Devices) to help a member.
+ */
+const teamReads = ({ req }: { req: { user?: unknown } }) => hasRole(req.user as never, 'moderator')
+
+/**
+ * One sign-in attempt: an email, the device asking, the code (sent by email, or shown on the device already signed in)
+ * and how far it went. Kept a day after it ends (TTL index on `expiresAt` + 1 day, made by src/chat/auth.ts).
+ */
+export const AuthChallenges: CollectionConfig = {
+  slug: 'auth-challenges',
+  labels: { singular: 'Sign-in', plural: 'Sign-ins' },
+  admin: { group: 'Chat', defaultColumns: ['email', 'deviceName', 'via', 'status', 'createdAt'], useAsTitle: 'email' },
+  defaultSort: '-createdAt',
+  access: { read: teamReads, create: () => false, update: () => false, delete: teamReads },
+  fields: [
+    { name: 'email', type: 'text', required: true, index: true },
+    { name: 'member', type: 'relationship', relationTo: 'members', index: true, admin: { description: 'Empty: a new account (the person picks a name after the code)' } },
+    { name: 'deviceId', type: 'text', required: true, admin: { description: 'The asking device (an id made by the app when installed)' } },
+    { name: 'deviceName', type: 'text' },
+    { name: 'platform', type: 'select', options: ['ios', 'android', 'web'].map((v) => ({ label: v, value: v })) },
+    { name: 'appVersion', type: 'text' },
+    { name: 'via', type: 'select', required: true, options: [{ label: 'Email', value: 'email' }, { label: 'Other device', value: 'device' }], admin: { description: 'Where the code was sent' } },
+    { name: 'stage', type: 'select', required: true, defaultValue: 'code', options: ['code', 'password', 'name', 'done', 'denied', 'expired'].map((v) => ({ label: v, value: v })) },
+    { name: 'codeHash', type: 'text', admin: { hidden: true }, access: { read: () => false } },
+    { name: 'linkHash', type: 'text', admin: { hidden: true, description: 'The sign-in link of the email (its secret part, hashed)' }, access: { read: () => false } },
+    { name: 'codeBox', type: 'text', admin: { hidden: true, description: 'The code, encrypted (only for codes shown on the other device)' }, access: { read: () => false } },
+    { name: 'tokenHash', type: 'text', admin: { hidden: true }, access: { read: () => false } },
+    { name: 'tries', type: 'number', defaultValue: 0, admin: { description: 'Wrong codes' } },
+    { name: 'pwTries', type: 'number', defaultValue: 0, admin: { description: 'Wrong two-step passwords' } },
+    { name: 'sends', type: 'number', defaultValue: 1 },
+    { name: 'sentAt', type: 'date' },
+    { name: 'expiresAt', type: 'date', required: true, index: true },
+  ],
+}
+
+/**
+ * The devices an account signed in on. One is `active` at a time: signing in on another device replaces it (the old one
+ * is signed out at once). The rest is the account's sign-in history (Settings → Devices in the app).
+ */
+export const MemberDevices: CollectionConfig = {
+  slug: 'member-devices',
+  labels: { singular: 'Device', plural: 'Devices' },
+  admin: { group: 'Chat', defaultColumns: ['member', 'name', 'platform', 'active', 'signedInAt', 'lastSeenAt'] },
+  defaultSort: '-signedInAt',
+  access: { read: teamReads, create: () => false, update: () => false, delete: teamReads },
+  fields: [
+    { name: 'member', type: 'relationship', relationTo: 'members', required: true, index: true },
+    { name: 'deviceId', type: 'text', required: true, index: true },
+    { name: 'name', type: 'text', admin: { description: 'As the device calls itself (e.g. "Pixel 8", "iPhone 15", "Chrome on Windows")' } },
+    { name: 'platform', type: 'select', options: ['ios', 'android', 'web'].map((v) => ({ label: v, value: v })) },
+    { name: 'appVersion', type: 'text' },
+    { name: 'sid', type: 'text', index: true, admin: { hidden: true, description: 'Its sign-in session' }, access: { read: () => false } },
+    { name: 'active', type: 'checkbox', defaultValue: false, index: true },
+    { name: 'signedInAt', type: 'date' },
+    { name: 'lastSeenAt', type: 'date' },
+    { name: 'signedOutAt', type: 'date' },
+    { name: 'endReason', type: 'select', options: [{ label: 'Signed out', value: 'signout' }, { label: 'Replaced by another device', value: 'replaced' }, { label: 'Signed out by the team', value: 'team' }] },
+  ],
+}

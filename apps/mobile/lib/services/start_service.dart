@@ -47,7 +47,8 @@ class StartService {
       }
     }
     locator<ChatService>().attach();   // the list kept on the phone shows until `hello`
-    if (!locator<BreakService>().on) _live.start();   // (on a break the stream stays closed: I7)
+    // the live stream is for signed-in members only (no guests in the app); on a break it stays closed (I7)
+    if (_session.signedIn && !locator<BreakService>().on) _live.start();
     if (_session.signedIn) return home();
     // a password reset asked on this phone comes first (A7 / A8)
     if (_session.pendingReset != null) {
@@ -69,20 +70,17 @@ class StartService {
   /// this app's version ("1.0.0"); tests replace it
   static Future<String> Function() appVersion = () async => (await PackageInfo.fromPlatform()).version;
 
-  /// after signing in / up / a new password: the stream again with the new token, then home
+  /// after signing in / up / a new password: the stream with the new token, then home
   Future<void> signedIn() async {
-    _live.restart();
+    _live.start();
     await home();
   }
 
-  /// continue without an account: read-only
-  Future<void> asGuest() => home();
-
-  /// signed out: forget this account's chats, back to the start
+  /// signed out: forget this account's chats, close the stream (the app has no guests), back to the start
   Future<void> signedOut() async {
+    _live.stop();
     await locator<ChatService>().signedOut();
     await locator<BreakService>().clear();   // a break belongs to the account
-    _live.start();
     await _nav.clearStackAndShow(Routes.welcomeView);
   }
 

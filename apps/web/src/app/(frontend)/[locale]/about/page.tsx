@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 /** /<locale>/about: the site with the owner's biography open. */
 export default async function AboutPage({ params }: Params) {
   const { locale } = await params
-  const site = await renderSite(locale, undefined, 'about')
+  const site = await renderSite(locale, 'about')
   // structured data for search engines: who the page is about
   const bio = (await getSite(locale))?.bio || null
   const person = bio && {

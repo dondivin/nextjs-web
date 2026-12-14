@@ -22,7 +22,6 @@ class WelcomeView extends StackedView<WelcomeViewModel> {
       actions: [
         OcButton(label: m.t('auth.submitSignUp'), onTap: m.signUp, expand: true),
         OcButton(label: m.t('app.haveAccount'), kind: OcButtonKind.plain, onTap: m.signIn, expand: true),
-        Center(child: OcTextLink(label: m.t('auth.asGuest'), onTap: m.asGuest, muted: true)),
       ],
       children: [
         Padding(

@@ -28,11 +28,11 @@ export function lockWire(w: WireMsg, viewer: Viewer, policy: MediaPolicy, groups
   const rm = roomMedia(policy, w.room)
   if (!rm) return w
   let out = w
-  if (w.image || w.voice) {
+  if (w.image || w.voice || w.video || w.doc) {
     const lock = mediaLock(viewer, w.room, rm, w.room.startsWith('g:') && groups.has(w.room.slice(2)))
-    if (lock) out = { ...w, image: undefined, voice: undefined, locked: { kind: w.image ? 'photo' : 'voice', why: lock } }
+    if (lock) out = { ...w, image: undefined, voice: undefined, video: undefined, doc: undefined, locked: { kind: w.image ? 'photo' : w.voice ? 'voice' : w.video ? 'video' : 'doc', why: lock } }
   }
-  if (!rm.save && viewer.kind !== 'staff' && (out.image || out.voice)) out = { ...out, nosave: true }
+  if (!rm.save && viewer.kind !== 'staff' && (out.image || out.voice || out.video || out.doc)) out = { ...out, nosave: true }
   if (out.reply?.thumb && mediaLock(viewer, w.room, rm, w.room.startsWith('g:') && groups.has(w.room.slice(2)))) out = { ...out, reply: { ...out.reply, thumb: undefined } }
   return out
 }

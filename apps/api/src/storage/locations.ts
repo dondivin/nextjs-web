@@ -33,7 +33,7 @@ export type StoredLocation = {
 }
 type Settings = { active: string | null; locations: StoredLocation[] }
 
-export const UPLOAD_COLLECTIONS = ['media', 'chat-images', 'chat-voice', 'member-stickers'] as const
+export const UPLOAD_COLLECTIONS = ['media', 'chat-images', 'chat-voice', 'member-stickers', 'chat-files', 'story-media', 'story-files', 'chat-attachments', 'backups'] as const
 export type UploadCollection = (typeof UPLOAD_COLLECTIONS)[number]
 
 export const localRoot = () => path.resolve(process.env.STORAGE_DIR || 'uploads')

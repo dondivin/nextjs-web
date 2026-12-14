@@ -19,7 +19,10 @@ import http2 from 'http2'
 
 export type NativeKind = 'expo' | 'fcm' | 'apns' | 'test'
 export const NATIVE_KINDS: NativeKind[] = ['expo', 'fcm', 'apns', 'test']
-export type NativeNote = { title: string; body: string; tag: string; data: Record<string, string> }
+/** call: an incoming call — high priority, short-lived, data only on Android (the app rings), a VoIP push on iPhones when
+ *  APNS_VOIP=on (the app's VoIP certificate topic "<bundle>.voip", for CallKit) */
+/** silent: nothing shown, the app wakes in the background to sync (data only, normal priority; iPhones: a background push) */
+export type NativeNote = { title: string; body: string; tag: string; data: Record<string, string>; call?: boolean; silent?: boolean }
 export type SendResult = 'ok' | 'gone' | 'failed'
 
 const env = (k: string) => (process.env[k] || '').trim()
@@ -81,7 +84,9 @@ async function sendExpo(token: string, n: NativeNote): Promise<SendResult> {
   const r = await fetch('https://exp.host/--/api/v2/push/send', {
     method: 'POST',
     headers,
-    body: JSON.stringify({ to: token, title: n.title, body: n.body, data: n.data, sound: 'default', priority: 'high', channelId: 'messages', threadId: n.tag, ttl: 24 * 3600 }),
+    body: JSON.stringify(n.silent
+      ? { to: token, data: n.data, _contentAvailable: true, priority: 'normal', ttl: 3600 }
+      : { to: token, title: n.title, body: n.body, data: n.data, sound: 'default', priority: 'high', channelId: 'messages', threadId: n.tag, ttl: 24 * 3600 }),
     signal: AbortSignal.timeout(15000),
   })
   const res = (await r.json().catch(() => null)) as { data?: { status?: string; details?: { error?: string }; message?: string } } | null
@@ -133,7 +138,17 @@ async function sendFcm(token: string, n: NativeNote): Promise<SendResult> {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (await googleToken(a)) },
     body: JSON.stringify({
-      message: {
+      message: n.silent ? {
+        token,
+        data: n.data,
+        android: { priority: 'normal', ttl: '3600s', collapse_key: n.tag.slice(0, 64) },
+        apns: { headers: { 'apns-push-type': 'background', 'apns-priority': '5', 'apns-collapse-id': n.tag.slice(0, 64) }, payload: { aps: { 'content-available': 1 } } },
+      } : n.call ? {
+        token,
+        data: { ...n.data, title: n.title, body: n.body },
+        android: { priority: 'high', ttl: '45s' },
+        apns: { headers: { 'apns-priority': '10', 'apns-expiration': String(Math.floor(Date.now() / 1000) + 45) }, payload: { aps: { alert: { title: n.title, body: n.body }, sound: 'default' } } },
+      } : {
         token,
         notification: { title: n.title, body: n.body },
         data: n.data,
@@ -186,17 +201,18 @@ function apnsSession(a: Apns) {
 }
 function sendApns(token: string, n: NativeNote): Promise<SendResult> {
   const a = apnsSetup(); if (!a) return Promise.resolve('failed')
-  const body = JSON.stringify({ aps: { alert: { title: n.title, body: n.body }, sound: 'default', 'thread-id': n.tag, 'mutable-content': 1 }, ...n.data })
+  const voip = !!n.call && /^(1|true|on|yes)$/i.test(env('APNS_VOIP'))
+  const body = JSON.stringify(n.silent ? { aps: { 'content-available': 1 }, ...n.data } : voip ? { aps: {}, ...n.data, title: n.title, body: n.body } : { aps: { alert: { title: n.title, body: n.body }, sound: 'default', 'thread-id': n.tag, 'mutable-content': 1 }, ...n.data })
   return new Promise((resolve) => {
     let status = 0, text = ''
     const req = apnsSession(a).request({
       ':method': 'POST',
       ':path': '/3/device/' + token,
       authorization: 'bearer ' + apnsToken(a),
-      'apns-topic': a.topic,
-      'apns-push-type': 'alert',
-      'apns-priority': '10',
-      'apns-expiration': String(Math.floor(Date.now() / 1000) + 24 * 3600),
+      'apns-topic': voip ? a.topic + '.voip' : a.topic,
+      'apns-push-type': n.silent ? 'background' : voip ? 'voip' : 'alert',
+      'apns-priority': n.silent ? '5' : '10',
+      'apns-expiration': String(Math.floor(Date.now() / 1000) + (n.call ? 45 : n.silent ? 3600 : 24 * 3600)),
       'apns-collapse-id': n.tag.slice(0, 64),
       'content-type': 'application/json',
     })

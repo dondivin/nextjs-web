@@ -79,15 +79,10 @@ void menus() {
     expect(chat.rows(OcRoomFilter.all).firstWhere((r) => r.room.id == row.room.id).unread, 0);
   });
 
-  test('a guest: the account button opens the menu (sign up, sign in, language)', () async {
-    final s = await setUpServices();
-    await locator<ConfigService>().load();
-    locator<ChatService>().attach();
-    s.live.emit(fixture('hello_guest.json'));
-    final menus = locator<MenuService>() as FakeMenus;
-    menus.next = 'signin';
+  test('the account button opens Account (no guest menu: the app has no guests)', () async {
+    final x = await member();
     await ChatListViewModel().account();
-    expect(menus.shown.single.actions.map((a) => a.id), containsAll(['signup', 'signin', 'language']));
-    expect(s.nav.log.last, contains('sign-in'));
+    expect((locator<MenuService>() as FakeMenus).shown, isEmpty);
+    expect(x.nav.log.last, contains('account'));
   });
 }

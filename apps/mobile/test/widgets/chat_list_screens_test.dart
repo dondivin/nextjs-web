@@ -75,12 +75,10 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('guest: the guest card; offline: the banner', (tester) async {
-    await ready(tester, hello: 'hello_guest.json', signedIn: false);
+  testWidgets('offline: the banner over the kept list (members only: no guest card)', (tester) async {
+    await ready(tester);
     await tester.pumpWidget(app(const ChatListView(), ocDefaultPalette, OcStyle.flat));
     await tester.pump();
-    String t(String k, [Map<String, Object> v = const {}]) => locator<ConfigService>().t(k, v);
-    expect(find.text(t('app.guestTitle')), findsOneWidget);
     expect(find.byType(OcBanner), findsNothing);
     locator<ChatService>().fromKept = true;   // as after a start without network
     await tester.pumpWidget(app(const ChatListView(), ocDefaultPalette, OcStyle.flat));

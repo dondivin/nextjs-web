@@ -10,12 +10,15 @@ export type WireMsg = {
   text: string
   ts: number
   room: string
-  reply: { id: string; by: string | null; text: string; kind?: 'photo' | 'voice'; thumb?: string; dur?: number } | null
+  reply: { id: string; by: string | null; text: string; kind?: MediaKind; thumb?: string; dur?: number } | null
   reactions: Record<string, Record<string, boolean>>
   image?: ChatImage
   voice?: ChatVoiceInfo
-  expired?: 'photo' | 'voice'
-  locked?: { kind: 'photo' | 'voice'; why: 'signin' | 'group' | 'team' | 'none' }   // media this viewer may not see
+  video?: ChatVideo   // a video (≤ 2 min)
+  doc?: ChatDoc       // a document (PDF, office file, text)
+  preview?: LinkPreview   // the first link of the text, as the server fetched it
+  expired?: MediaKind
+  locked?: { kind: MediaKind; why: 'signin' | 'group' | 'team' | 'none' }   // media this viewer may not see
   nosave?: boolean   // saving turned off in this room
   mod?: boolean
   deleted?: boolean
@@ -23,6 +26,10 @@ export type WireMsg = {
   fwd?: boolean   // a forwarded copy (shows "Forwarded")
   edited?: number   // when its text was last changed (ms)
   sticker?: string   // a sticker sent on its own (its address)
+  cipher?: { v: 1; t: 'pre' | 'msg' | 'skm'; b: string; d?: string }   // end-to-end encrypted: the sealed message (text is empty)
+  file?: { url: string; size?: number; kind?: string; sha256?: string }   // its encrypted attachment (the key is inside the sealed message; sha256 of the encrypted bytes)
+  story?: { id: string; kind?: string; thumb?: string }   // an answer to a story
+  call?: { id: string; kind: 'voice' | 'video'; status: string; duration?: number }   // a call in this private chat
   lr?: { by: string; k: string; at: number }   // its latest reaction (the chat list shows it)
   ev?: MatchEvent   // a goal / card in a match room (posted by the API-Football sync)
 }
@@ -36,7 +43,11 @@ export type MatchEvent = {
   off?: boolean                             // a goal taken back (VAR / correction)
   key: string
 }
+export type MediaKind = 'photo' | 'voice' | 'video' | 'doc'
 export type ChatImage = { url: string; w: number; h: number; thumb?: string; size?: number }
+export type ChatVideo = { url: string; dur: number; w: number; h: number; thumb?: string; size?: number; sha256?: string }
+export type ChatDoc = { url: string; name: string; mime: string; size?: number; sha256?: string }
+export type LinkPreview = { url: string; title?: string; desc?: string; site?: string; image?: string }
 export type ChatVoiceInfo = { url: string; dur: number; peaks: number[]; size?: number }
 export type Profile = { name: string; color?: string; gradient?: string; avatarUrl?: string; staff?: boolean; badge?: { label: string; color: string }; pm?: 'everyone' | 'nobody' }   // pm: who may start a private chat with them (absent = ask first)
 
@@ -47,10 +58,13 @@ export const isObjectId = (s: unknown): s is string => typeof s === 'string' && 
 
 /** id → picture info for the messages that carry one (one query for the whole list). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-/** The pictures and voice messages of some messages (keys: picture id, and 'v:' + voice id). */
+/** The pictures and voice messages of some messages (keys: picture id, 'v:' + voice id, 'f:' + encrypted file id,
+ *  'a:' + video / document id). */
 export async function imagesFor(payload: Payload, docs: any[], req?: PayloadRequest): Promise<Map<string, ChatImage | ChatVoiceInfo>> {
   const ids = [...new Set(docs.map((d) => relId(d.image)).filter(isObjectId))]
   const vids = [...new Set(docs.map((d) => relId(d.voice)).filter(isObjectId))]
+  const fids = [...new Set(docs.map((d) => relId(d.file)).filter(isObjectId))]
+  const aids = [...new Set(docs.map((d) => relId(d.attachment)).filter(isObjectId))]
   const out = new Map<string, ChatImage | ChatVoiceInfo>()
   if (ids.length) {
     const res = await payload.find({ collection: 'chat-images', where: { id: { in: ids } }, pagination: false, depth: 0, overrideAccess: true, req })
@@ -60,6 +74,20 @@ export async function imagesFor(payload: Payload, docs: any[], req?: PayloadRequ
     const res = await payload.find({ collection: 'chat-voice', where: { id: { in: vids } }, pagination: false, depth: 0, overrideAccess: true, req })
     for (const v of res.docs) if (v.url) out.set('v:' + String(v.id), { url: v.url, dur: Number(v.duration) || 0, peaks: Array.isArray(v.peaks) ? (v.peaks as number[]).slice(0, 64) : [], size: v.filesize || undefined })
   }
+  if (fids.length) {
+    const res = await payload.find({ collection: 'chat-files', where: { id: { in: fids } }, pagination: false, depth: 0, overrideAccess: true, req })
+    for (const f of res.docs) if (f.url) out.set('f:' + String(f.id), { url: f.url, size: f.filesize || undefined, kind: f.kind || undefined, sha256: f.sha256 || undefined } as unknown as ChatImage)
+  }
+  if (aids.length) {
+    const res = await payload.find({ collection: 'chat-attachments', where: { id: { in: aids } }, pagination: false, depth: 0, overrideAccess: true, req })
+    for (const a of res.docs) {
+      if (!a.url) continue
+      const info = a.kind === 'video'
+        ? { url: a.url, dur: Number(a.duration) || 0, w: a.width || 0, h: a.height || 0, thumb: a.thumb || undefined, size: a.filesize || undefined, sha256: a.sha256 || undefined, kind: 'video' }
+        : { url: a.url, name: String(a.name || a.filename || 'file'), mime: String(a.mimeType || 'application/octet-stream'), size: a.filesize || undefined, sha256: a.sha256 || undefined, kind: 'doc' }
+      out.set('a:' + String(a.id), info as unknown as ChatImage)
+    }
+  }
   return out
 }
 
@@ -68,8 +96,9 @@ export function toWire(doc: any, images?: Map<string, ChatImage | ChatVoiceInfo>
   const imgId = relId(doc.image), voiceId = relId(doc.voice)
   const image = imgId && images ? (images.get(imgId) as ChatImage | undefined) : undefined
   const voice = voiceId && images ? (images.get('v:' + voiceId) as ChatVoiceInfo | undefined) : undefined
+  const att = relId(doc.attachment) && images ? (images.get('a:' + relId(doc.attachment)) as unknown as (ChatVideo & ChatDoc & { kind: string }) | undefined) : undefined
   const r = doc.reply, rid = r && (r.msgId || r.id)
-  const reply = rid ? { id: String(rid), by: r.by || relId(r.author), text: String(r.text || ''), ...(r.kind ? { kind: r.kind as 'photo' | 'voice' } : {}), ...(r.thumb ? { thumb: String(r.thumb) } : {}), ...(r.dur ? { dur: Number(r.dur) } : {}) } : null
+  const reply = rid ? { id: String(rid), by: r.by || relId(r.author), text: String(r.text || ''), ...(r.kind ? { kind: r.kind as MediaKind } : {}), ...(r.thumb ? { thumb: String(r.thumb) } : {}), ...(r.dur ? { dur: Number(r.dur) } : {}) } : null
   return {
     id: String(doc.id),
     by: relId(doc.author) || relId(doc.staffAuthor),
@@ -80,11 +109,18 @@ export function toWire(doc: any, images?: Map<string, ChatImage | ChatVoiceInfo>
     reactions: doc.reactions && typeof doc.reactions === 'object' ? doc.reactions : {},
     image,
     voice,
+    video: att?.kind === 'video' ? { url: att.url, dur: att.dur, w: att.w, h: att.h, thumb: att.thumb, size: att.size, sha256: att.sha256 } : undefined,
+    doc: att?.kind === 'doc' ? { url: att.url, name: att.name, mime: att.mime, size: att.size, sha256: att.sha256 } : undefined,
+    preview: doc.preview && typeof doc.preview === 'object' && (doc.preview as LinkPreview).url ? (doc.preview as LinkPreview) : undefined,
     expired: doc.mediaExpired || undefined,
     mod: doc.isMod ? true : undefined,
     fwd: doc.forwarded ? true : undefined,
     edited: doc.editedAt ? Date.parse(doc.editedAt) || undefined : undefined,
     sticker: typeof doc.sticker === 'string' && doc.sticker ? doc.sticker : undefined,
+    cipher: doc.cipher && typeof doc.cipher === 'object' ? doc.cipher : undefined,
+    file: relId(doc.file) && images ? (images.get('f:' + relId(doc.file)) as unknown as { url: string; size?: number } | undefined) : undefined,
+    story: doc.story && typeof doc.story === 'object' ? doc.story : undefined,
+    call: doc.call && typeof doc.call === 'object' ? doc.call : undefined,
     lr: doc.lastReact && typeof doc.lastReact === 'object' && doc.lastReact.by && doc.lastReact.k ? { by: String(doc.lastReact.by), k: String(doc.lastReact.k), at: Number(doc.lastReact.at) || 0 } : undefined,
     deleted: doc.deleted ? true : undefined,
     clientId: doc.clientId || undefined,

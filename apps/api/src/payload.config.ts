@@ -31,12 +31,23 @@ import { ChatRoomMembers } from './collections/chat/ChatRoomMembers'
 import { MemberRoles } from './collections/chat/MemberRoles'
 import { ChatReceipts } from './collections/chat/ChatReceipts'
 import { ChatVoice } from './collections/chat/ChatVoice'
+import { ChatAttachments } from './collections/chat/ChatAttachments'
+import { ChatMessageEdits, LinkPreviews } from './collections/chat/ChatExtras'
 import { Stickers } from './collections/Stickers'
 import { Wallpapers } from './collections/Wallpapers'
 import { ChatKeys } from './collections/chat/ChatKeys'
 import { PushSubscriptions } from './collections/chat/PushSubscriptions'
 import { Predictions } from './collections/chat/Predictions'
+import { SyncChanges, SyncCounters, SyncOps } from './collections/chat/Sync'
+import { syncIndexes } from './chat/sync'
+import { authIndexes } from './chat/auth'
+import { e2eeIndexes } from './chat/e2ee'
 import { MemberStickers } from './collections/chat/MemberStickers'
+import { AuthChallenges, MemberDevices } from './collections/chat/Auth'
+import { ChatFiles, E2eeIdentities, E2eeInbox, E2eePreKeys } from './collections/chat/E2ee'
+import { Stories, StoryFiles, StoryMedia, StoryViews } from './collections/chat/Stories'
+import { Calls } from './collections/chat/Calls'
+import { Backups } from './collections/chat/Backups'
 import { seed } from './seed/seed'
 
 const filename = fileURLToPath(import.meta.url)
@@ -65,7 +76,8 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
   },
-  collections: [Users, Media, Partners, Matches, Languages, Translations, Members, ChatMessages, ChatReports, PasswordResets, ChatImages, ChatRequests, ChatRooms, ChatRoomMembers, MemberRoles, ChatReceipts, ChatVoice, Stickers, MemberStickers, Wallpapers, ChatKeys, PushSubscriptions, Predictions],
+  collections: [Users, Media, Partners, Matches, Languages, Translations, Members, ChatMessages, ChatReports, PasswordResets, ChatImages, ChatRequests, ChatRooms, ChatRoomMembers, MemberRoles, ChatReceipts, ChatVoice, ChatAttachments, ChatMessageEdits, LinkPreviews, Stickers, MemberStickers, Wallpapers, ChatKeys, PushSubscriptions, Predictions, SyncCounters, SyncChanges, SyncOps,
+    AuthChallenges, MemberDevices, E2eeIdentities, E2eePreKeys, E2eeInbox, ChatFiles, Stories, StoryViews, StoryMedia, StoryFiles, Calls, Backups],
   globals: [SiteSettings, ChatSettings, FootballSettings, Biography, StorageSettings],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
@@ -82,6 +94,10 @@ export default buildConfig({
     startCluster()   // several processes (only with REDIS_URL, docs/SCALING.md)
     // football matches from API-Football (only with API_FOOTBALL_KEY set; switched on in the back office)
     startFootballSync(payload)
+    // local-first sync: the change log's and operations' TTL indexes (src/chat/sync.ts)
+    void syncIndexes(payload)
+    void authIndexes(payload)   // sign-in challenges go a day after they end
+    void e2eeIndexes(payload)   // unclaimed encryption boxes go after 30 days; one pre-key id per member
     // files uploaded before storage locations existed: record where they are (once; cheap when nothing is left)
     if (await holdLock('stamp', 60_000)) await stampLocations(payload).catch((e) => payload.logger.error({ err: e, msg: '[storage] recording file locations failed' }))
     if (process.env.OC_AUTO_SEED === 'false') return

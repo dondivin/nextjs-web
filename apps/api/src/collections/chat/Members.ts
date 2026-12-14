@@ -61,10 +61,19 @@ export const Members: CollectionConfig = {
     // who may start a private chat with this member (set by them in the chat): ask first (a request) · anyone (opens at once) · nobody
     { name: 'pmPolicy', type: 'select', defaultValue: 'request', options: [{ label: 'Ask first (request)', value: 'request' }, { label: 'Anyone can message', value: 'everyone' }, { label: 'Nobody', value: 'nobody' }], admin: { description: 'Who can start a private chat with this member (they choose it in the chat)' } },
     { name: 'chatPins', type: 'json', admin: { hidden: true, description: 'Chats pinned to the top of the list (app ids, at most 5)' } },
+    // stories (src/chat/stories.ts): people whose stories I don't want first in my feed / people who never see mine
+    { name: 'storyMuted', type: 'json', admin: { hidden: true, description: 'Member ids whose stories this member muted' } },
+    { name: 'storyHidden', type: 'json', admin: { hidden: true, description: 'Member ids who never see this member\'s stories' } },
     { name: 'teams', type: 'json', admin: { description: 'Teams this member follows (names, at most 30): their matches come first in the app' } },
     { name: 'chatFolders', type: 'json', admin: { hidden: true, description: 'My chat folders: [{ id, name, rooms }] (at most 10)' } },
     { name: 'chatArchive', type: 'json', admin: { hidden: true, description: 'Chats moved to the archive (app ids)' } },
     { name: 'pushPreview', type: 'checkbox', defaultValue: true, admin: { hidden: true } },
     { name: 'pushMuted', type: 'json', admin: { hidden: true } },
+    // security (src/chat/auth.ts): one device at a time; an optional two-step password asked after the sign-in code
+    { name: 'activeDevice', type: 'text', index: true, admin: { readOnly: true, description: 'The device signed in now (Chat → Devices)' } },
+    { name: 'twoStepHash', type: 'text', admin: { hidden: true }, access: { read: () => false, create: () => false, update: () => false } },
+    { name: 'twoStepHint', type: 'text', maxLength: 60, admin: { readOnly: true, description: 'Hint for the two-step password (set by the member)' } },
+    { name: 'twoStepResetAt', type: 'date', admin: { readOnly: true, description: 'A forgotten two-step password is removed at this time unless the member stops it from their device' } },
+    { name: 'twoStepFails', type: 'json', admin: { hidden: true }, access: { read: () => false, create: () => false, update: () => false } },
   ],
 }

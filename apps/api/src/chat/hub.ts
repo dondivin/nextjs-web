@@ -68,7 +68,7 @@ function deliverMsg({ base, m, policy, to, group }: MsgJob) {
   for (const c of hub.clients.values()) {
     if (!ok(c)) continue
     const w = lockWire(m, c.viewer, policy, c.viewer.uid && members.has(c.viewer.uid) ? inGroup : none)
-    const key = JSON.stringify([w.locked, w.nosave, !!w.image, !!w.voice, !!w.reply?.thumb])
+    const key = JSON.stringify([w.locked, w.nosave, !!w.image, !!w.voice, !!w.video, !!w.doc, !!w.reply?.thumb])
     if (!variants.has(key)) variants.set(key, w)
     try { c.send({ ...base, type: 'msg', m: variants.get(key) }) } catch { /* closed */ }
   }

@@ -1,6 +1,13 @@
 import * as chat from './service'
 import { predict, predictions } from './predictions'
 import { myTeams, teams } from './teams'
+import { sync } from './sync'
+import * as auth from './auth'
+import * as e2ee from './e2ee'
+import * as st from './stories'
+import * as calls from './calls'
+import * as backup from './backup'
+import { linkPreview } from './preview'
 
 /** The JSON actions of POST /chat-api/<action> (the route adds sign-in / sign-out and the multipart uploads: SPECIAL_ACTIONS). */
 type Handler = (ctx: chat.Ctx, body: Record<string, unknown>) => Promise<Record<string, unknown>>
@@ -11,6 +18,8 @@ export const ACTIONS: Record<string, Handler> = {
   report: chat.report,
   remove: chat.remove,
   edit: chat.edit,
+  'message-edits': chat.messageEdits,
+  'link-preview': linkPreview,
   mute: chat.mute,
   rules: chat.acceptRules,
   presence: chat.presence,
@@ -48,10 +57,61 @@ export const ACTIONS: Record<string, Handler> = {
   'chat-folders': chat.chatFolders,
   predict,
   predictions,
+  sync,
   teams,
   'my-teams': myTeams,
   'delete-account': chat.deleteAccount,
+  // sign-in by code, one device (src/chat/auth.ts): the steps that sign in are in AUTH_SESSION_ACTIONS
+  'auth-start': auth.authStart,
+  'auth-resend': auth.authResend,
+  'auth-status': auth.authStatus,
+  'auth-password-forgot': auth.authPasswordForgot,
+  'auth-requests': auth.authRequests,
+  'auth-deny': auth.authDeny,
+  devices: auth.devices,
+  security: auth.security,
+  'two-step-set': auth.twoStepSet,
+  'two-step-off': auth.twoStepOff,
+  'two-step-reset-cancel': auth.twoStepResetCancel,
+  // end-to-end encryption (src/chat/e2ee.ts)
+  'keys-upload': e2ee.keysUpload,
+  'keys-count': e2ee.keysCount,
+  'keys-get': e2ee.keysGet,
+  'inbox-send': e2ee.inboxSend,
+  inbox: e2ee.inbox,
+  'inbox-ack': e2ee.inboxAck,
+  // stories (src/chat/stories.ts; posting is a multipart upload)
+  stories: st.stories,
+  'stories-of': st.storiesOf,
+  'story-view': st.storyView,
+  'story-viewers': st.storyViewers,
+  'story-reply': st.storyReply,
+  'story-delete': st.storyDelete,
+  'story-settings': st.storySettings,
+  'story-mute': st.storyMute,
+  'story-hide': st.storyHide,
+  // calls (src/chat/calls.ts)
+  ice: calls.ice,
+  'call-start': calls.callStart,
+  'call-get': calls.callGet,
+  'call-ring': calls.callRing,
+  'call-answer': calls.callAnswer,
+  'call-ice': calls.callIce,
+  'call-update': calls.callUpdate,
+  'call-end': calls.callEnd,
+  calls: calls.calls,
+  'calls-delete': calls.callsDelete,
+  // encrypted backup (src/chat/backup.ts; uploading is multipart)
+  'backup-info': backup.backupInfo,
+  'backup-delete': backup.backupDelete,
+}
+
+/** Sign-in steps that may end signed in: the route sets the cookie (website) or returns the token (app). */
+export const AUTH_SESSION_ACTIONS: Record<string, Handler> = {
+  'auth-verify': auth.authVerify,
+  'auth-password': auth.authPassword,
+  'auth-name': auth.authName,
 }
 
 /** Handled by the route itself, not through ACTIONS. */
-export const SPECIAL_ACTIONS = ['signup', 'login', 'reset', 'refresh', 'logout', 'avatar', 'image', 'voice', 'sticker', 'room-photo']
+export const SPECIAL_ACTIONS = ['signup', 'login', 'reset', 'refresh', 'logout', 'avatar', 'image', 'voice', 'sticker', 'room-photo', 'file', 'video', 'doc', 'story-post', 'backup-put', ...Object.keys(AUTH_SESSION_ACTIONS)]

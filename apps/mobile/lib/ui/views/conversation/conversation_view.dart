@@ -250,7 +250,7 @@ class ConversationView extends StackedView<ConversationViewModel> {
                   showShares: m.poll!.mine != null || !m.poll!.open,
                   footer: m.pollFooter,
                   onPick: m.poll!.open ? m.vote : null,
-                  onMore: m.chat.guest ? null : m.openPredictions,
+                  onMore: m.openPredictions,
                   moreLabel: m.t('app.myPredictions'),
                   onClose: m.closePoll,
                   closeLabel: m.t('md.close'),

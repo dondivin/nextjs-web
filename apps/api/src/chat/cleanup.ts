@@ -3,7 +3,7 @@ import { holdLock } from './cluster'
 
 /*
  * Media clean-up: chat pictures and voice messages older than Chat settings → "Delete pictures and voice messages after N
- * days" are removed from storage (R2). Their messages stay, marked `mediaExpired` ('photo' | 'voice'), so the chat shows
+ * days" (and videos / documents) are removed from storage (R2). Their messages stay, marked `mediaExpired` ('photo' | 'voice' | 'video' | 'doc'), so the chat shows
  * "Photo expired" / "Voice message expired". 0 days = keep forever (the default).
  * Runs in the server process: a minute after start, then every 6 hours (with several processes, only one of them); also on demand from the back office.
  */
@@ -11,17 +11,17 @@ const EVERY_MS = 6 * 3600e3
 const g = globalThis as unknown as { __ocMediaCleanup?: { timer: ReturnType<typeof setInterval> | null; running: boolean } }
 const state = g.__ocMediaCleanup || (g.__ocMediaCleanup = { timer: null, running: false })
 
-export type CleanupResult = { days: number; pictures: number; voices: number; freedBytes: number }
+export type CleanupResult = { days: number; pictures: number; voices: number; files?: number; freedBytes: number }
 
 export async function runMediaCleanup(payload: Payload, opts: { days?: number; rooms?: string[] } = {}): Promise<CleanupResult> {   // rooms: limit to these (tests)
   const cfg = await payload.findGlobal({ slug: 'chat-settings', depth: 0 })
   const days = opts.days ?? (Number(cfg.mediaRetentionDays) || 0)
-  const out: CleanupResult = { days, pictures: 0, voices: 0, freedBytes: 0 }
+  const out: CleanupResult = { days, pictures: 0, voices: 0, files: 0, freedBytes: 0 }
   if (!days || days <= 0 || state.running) return out
   state.running = true
   try {
     const cutoff = new Date(Date.now() - days * 86400e3).toISOString()
-    for (const [collection, field, kind] of [['chat-images', 'image', 'photo'], ['chat-voice', 'voice', 'voice']] as const) {
+    for (const [collection, field, kind0] of [['chat-images', 'image', 'photo'], ['chat-voice', 'voice', 'voice'], ['chat-attachments', 'attachment', 'attachment']] as const) {
       // in batches, oldest first
       for (;;) {
         const where: Where = opts.rooms ? { and: [{ createdAt: { less_than: cutoff } }, { room: { in: opts.rooms } }] } : { createdAt: { less_than: cutoff } }
@@ -29,17 +29,19 @@ export async function runMediaCleanup(payload: Payload, opts: { days?: number; r
         if (!old.docs.length) break
         for (const f of old.docs) {
           const id = String(f.id)
+          const kind = kind0 === 'attachment' ? ((f as { kind?: string }).kind === 'video' ? 'video' : 'doc') : kind0
           const msgs = await payload.find({ collection: 'chat-messages', where: { [field]: { equals: id } }, pagination: false, depth: 0, overrideAccess: true, select: { room: true } })
           for (const m of msgs.docs) await payload.update({ collection: 'chat-messages', id: m.id, data: { [field]: null, mediaExpired: kind } as never, overrideAccess: true })
           await payload.delete({ collection, id, overrideAccess: true })   // the storage plugin deletes the file from R2
           out.freedBytes += Number(f.filesize) || 0
           if (kind === 'photo') out.pictures++
-          else out.voices++
+          else if (kind === 'voice') out.voices++
+          else out.files = (out.files || 0) + 1
         }
         if (old.docs.length < 100) break
       }
     }
-    if (out.pictures || out.voices) payload.logger.info(`[chat] media clean-up (${days} days): ${out.pictures} pictures, ${out.voices} voice messages, ${Math.round(out.freedBytes / 1024)} KB freed`)
+    if (out.pictures || out.voices || out.files) payload.logger.info(`[chat] media clean-up (${days} days): ${out.pictures} pictures, ${out.voices} voice messages, ${out.files} videos / documents, ${Math.round(out.freedBytes / 1024)} KB freed`)
   } finally {
     state.running = false
   }

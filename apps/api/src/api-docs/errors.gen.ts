@@ -313,6 +313,16 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     },
     {
       "status": 400,
+      "key": "e2ee.err.forward",
+      "text": "Encrypted messages are forwarded from the phone."
+    },
+    {
+      "status": 400,
+      "key": "e2ee.err.sealedOnly",
+      "text": "This group is end-to-end encrypted: update the app to write here."
+    },
+    {
+      "status": 400,
       "key": "fwd.err.media",
       "text": "This picture or voice message can’t be forwarded."
     },
@@ -599,6 +609,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 404,
       "key": "chat.err.notAllowed",
       "text": "You can’t do that here."
+    },
+    {
+      "status": 409,
+      "key": "e2ee.err.groupFull",
+      "text": "An encrypted group holds at most {n} members."
     }
   ],
   "group-leave": [
@@ -641,6 +656,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 400,
       "key": "chat.err.tooLong",
       "text": "Messages can be up to {n} characters."
+    },
+    {
+      "status": 400,
+      "key": "e2ee.err.sealedOnly",
+      "text": "This group is end-to-end encrypted: update the app to write here."
     },
     {
       "status": 400,
@@ -783,6 +803,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 404,
       "key": "rooms.err.badLink",
       "text": "This invite link doesn’t work any more."
+    },
+    {
+      "status": 409,
+      "key": "e2ee.err.groupFull",
+      "text": "An encrypted group holds at most {n} members."
     }
   ],
   "login": [
@@ -798,6 +823,13 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     }
   ],
   "logout": [],
+  "message-edits": [
+    {
+      "status": 404,
+      "key": "chat.quoteGone",
+      "text": "That message is no longer in the chat"
+    }
+  ],
   "mute": [
     {
       "status": 400,
@@ -1006,6 +1038,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     },
     {
       "status": 400,
+      "key": "e2ee.err.groupKind",
+      "text": "Only a private group (join by request or invite, not public) can be encrypted."
+    },
+    {
+      "status": 400,
       "key": "rooms.err.name",
       "text": "Give the room a name of 2 to 60 characters."
     },
@@ -1159,6 +1196,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 404,
       "key": "pm.err.unavailable",
       "text": "This person isn’t accepting chat requests."
+    },
+    {
+      "status": 409,
+      "key": "e2ee.err.groupFull",
+      "text": "An encrypted group holds at most {n} members."
     }
   ],
   "room-members": [
@@ -1197,6 +1239,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 400,
       "key": "chat.err.tooLong",
       "text": "Messages can be up to {n} characters."
+    },
+    {
+      "status": 400,
+      "key": "e2ee.err.groupKind",
+      "text": "Only a private group (join by request or invite, not public) can be encrypted."
     },
     {
       "status": 400,
@@ -1306,6 +1353,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 400,
       "key": "chat.sendFailed",
       "text": "Message not sent. Check your connection."
+    },
+    {
+      "status": 400,
+      "key": "e2ee.err.sealedOnly",
+      "text": "This group is end-to-end encrypted: update the app to write here."
     },
     {
       "status": 400,
@@ -1517,6 +1569,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     },
     {
       "status": 400,
+      "key": "e2ee.err.sealedOnly",
+      "text": "This group is end-to-end encrypted: update the app to write here."
+    },
+    {
+      "status": 400,
       "key": "rooms.err.blockedWord",
       "text": "This room doesn’t allow one of the words in your message."
     },
@@ -1675,6 +1732,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 400,
       "key": "chat.err.voiceType",
       "text": "That recording can’t be used. Try again."
+    },
+    {
+      "status": 400,
+      "key": "e2ee.err.sealedOnly",
+      "text": "This group is end-to-end encrypted: update the app to write here."
     },
     {
       "status": 400,

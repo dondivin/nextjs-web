@@ -83,7 +83,7 @@ function chatPath(locale: string, room: string, uid: string) {
   return base + '/' + encodeURIComponent(room.replace(/^(sup|pm|g):/, '$1-'))
 }
 
-type Msg = { room: string; authorKind: 'member' | 'staff'; authorUid: string; authorName: string; text: string; kind: 'text' | 'photo' | 'voice' | 'sticker'; replyTo?: string | null; id: string }
+type Msg = { room: string; authorKind: 'member' | 'staff'; authorUid: string; authorName: string; text: string; kind: 'text' | 'photo' | 'voice' | 'video' | 'doc' | 'sticker' | 'e2ee' | 'call'; replyTo?: string | null; id: string }
 
 /** The phone services this server can deliver to (for the app's GET /chat-api/config). */
 export function nativePush(): NativeKind[] {
@@ -151,8 +151,9 @@ async function run(payload: Payload, m: Msg) {
     const pref = prefs.get(t.kind + ':' + t.uid) || { preview: true, muted: [] }
     if (gid && !t.reply && pref.muted.includes(m.room)) return   // muted group (a reply to them still gets through)
     const locale = s.locale || 'en', d = await dict(locale)
-    const what = m.kind === 'photo' ? (d['push.photo'] || '📷 Photo') : m.kind === 'voice' ? (d['push.voice'] || '🎤 Voice message') : m.kind === 'sticker' ? (d['push.sticker'] || 'Sticker') : m.text
-    const said = m.kind === 'text' ? m.text : what + (m.text ? ' · ' + m.text : '')
+    // a sealed message: the server can't read it, so the note never shows its text
+    const what = m.kind === 'e2ee' ? (d['push.e2ee'] || 'New message') : m.kind === 'call' ? m.text : m.kind === 'photo' ? (d['push.photo'] || '📷 Photo') : m.kind === 'voice' ? (d['push.voice'] || '🎤 Voice message') : m.kind === 'video' ? (d['push.video'] || '🎬 Video') : m.kind === 'doc' ? (d['push.doc'] || '📄 Document') : m.kind === 'sticker' ? (d['push.sticker'] || 'Sticker') : m.text
+    const said = m.kind === 'text' || m.kind === 'e2ee' || m.kind === 'call' ? (m.kind === 'text' ? m.text : what) : what + (m.text ? ' · ' + m.text : '')
     let head = title, body = said
     if (t.reply && !gid && !m.room.startsWith('pm:') && !m.room.startsWith('dm:')) head = fill(d['push.replied'] || '{name} replied to you', { name: m.authorName })
     else if (gid) { head = groupName; body = m.authorName + ': ' + said }
@@ -176,4 +177,50 @@ async function run(payload: Payload, m: Msg) {
       else console.error('[push] send failed (' + (code || 'network') + ')')
     }
   }))
+}
+
+/**
+ * A note to every device of one member (native and browsers), outside the message rules above: sign-in codes, incoming
+ * calls, security alerts. `call`: an incoming call (phones: high priority, data only; iPhones a VoIP push when set up).
+ * Never throws.
+ */
+export async function pushToMember(payload: Payload, uid: string, note0: { title: string; body: string; tag: string; data: Record<string, string>; call?: boolean; i18n?: { key: string; vars: Record<string, string> } }) {
+  try {
+    const subs = await payload.find({ collection: 'push-subscriptions', where: { and: [{ kind: { equals: 'member' } }, { uid: { equals: uid } }] }, pagination: false, depth: 0, overrideAccess: true })
+    await Promise.all(subs.docs.map(async (s) => {
+      // i18n: the body in this device's language (body is the fallback)
+      const note = note0.i18n ? { ...note0, body: fill((await dict(s.locale || 'en'))[note0.i18n.key] || note0.body, note0.i18n.vars) } : note0
+      const channel = s.channel || 'web'
+      if (channel !== 'web') {
+        const r = await sendNative(channel as NativeKind, String(s.token || ''), note)
+        if (r === 'gone') await payload.delete({ collection: 'push-subscriptions', id: s.id, overrideAccess: true }).catch(() => {})
+        return
+      }
+      if (note.call || !setup()) return   // (browsers don't ring)
+      try {
+        await (webpush as WebPush).sendNotification({ endpoint: String(s.endpoint), keys: { p256dh: String(s.p256dh), auth: String(s.auth) } }, JSON.stringify({ title: note.title, body: note.body, tag: note.tag, icon: '/brand/icon/192', ts: Date.now(), ...note.data }), { TTL: 600, urgency: 'high' })
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode
+        if (code === 404 || code === 410) await payload.delete({ collection: 'push-subscriptions', id: s.id, overrideAccess: true }).catch(() => {})
+      }
+    }))
+  } catch (e) {
+    console.error('[push] ' + (e as Error).message)
+  }
+}
+
+/**
+ * A silent "something changed, sync" signal to the phones of some members (nothing is shown; browsers get nothing:
+ * they hear the live stream). Used for stories. At most `max` members, in the background; never throws.
+ */
+export function pushSignal(payload: Payload, uids: string[], data: Record<string, string>, max = 500) {
+  const list = [...new Set(uids)].slice(0, max)
+  if (!list.length || !nativeKinds().length) return
+  ;(async () => {
+    const subs = await payload.find({ collection: 'push-subscriptions', where: { and: [{ kind: { equals: 'member' } }, { uid: { in: list } }, { channel: { in: ['expo', 'fcm', 'apns', 'test'] } }] }, pagination: false, depth: 0, overrideAccess: true })
+    await Promise.all(subs.docs.map(async (s) => {
+      const r = await sendNative(s.channel as NativeKind, String(s.token || ''), { title: '', body: '', tag: 'sync-' + (data.kind || 'x'), data, silent: true })
+      if (r === 'gone') await payload.delete({ collection: 'push-subscriptions', id: s.id, overrideAccess: true }).catch(() => {})
+    }))
+  })().catch((e) => console.error('[push] signal: ' + (e as Error).message))
 }

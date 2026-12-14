@@ -2421,3 +2421,151 @@ the scripts. **Not checked:** `pnpm install` / `pnpm build` in the new layout, t
 - **App**: ChatService `sendSticker` (same queue as text / photos), recent stickers on the phone; `OcStickerTile`
   (shared with the editor's strip), `OcStickerPanel` (in place of the keyboard), `OcStickerMessage`; smiley in the box.
 - **Tests**: 163. Nothing committed.
+
+### 2026-12-14 (later) — step 1: Android build, no guests in the app
+- **Android build**: `permission_handler_android` 14.1.1 (pulled by permission_handler 13.0.2) needs Android Gradle
+  Plugin 9 and compileSdk 37; the project is on AGP 8.11.1 / Gradle 8.14. The owner set `permission_handler: ^11.3.1`
+  (→ android 12.1.0); my temporary override was removed. iOS builds. A first Android build sat at 0 % CPU for 18 min
+  (other Gradle daemons from VS Code / Android Studio were running); rebuilt with verbose output.
+- **No guests in the app** (owner): StartService opens the live stream only when signed in, starts it on sign-in, stops
+  it on sign-out; `asGuest` and Welcome's guest link removed; chat list without guest card / guest menu / guest
+  branches (account button → Account); room without guest-only branches. Kept: ChatService's model-level guest checks
+  (a session ended by the server still returns to Welcome), the "+N guests" count of website visitors.
+- The owner changed `OcEnv.apiBase` to always use the production API (OC_API_BASE is ignored; end-to-end tests that
+  pass a local address would now hit production) — left as written.
+- `docs/chat-rebuilding.md` §31 added (OddsClub additions to the local-first prompt), then updated for no guests.
+- **Tests**: 163 (guest tests replaced: no stream when signed out, stream started on sign-in, account button → Account,
+  offline banner for members). Nothing committed.
+
+### 2026-12-14 (later) — step 2: server sync foundations
+- **Collections** (server only, read-only in the back office): `sync-counters` (the global sequence), `sync-changes`
+  (`seq`, `stream`, `kind`, `entity`, `at`; 14 days), `sync-ops` (run-once records; 7 days). Indexes (unique keys, TTL,
+  `stream_seq`) are made by `syncIndexes` at start and awaited before first use: Mongoose built them in the background
+  and the first requests slipped past the unique key in testing.
+- **Change log**: the existing change hooks (messages, members, matches / board, private-chat requests, rooms, room
+  members) write a row before their "nobody listening" early return; a failed log never fails the write.
+- **`sync` action**: changes after a cursor, as current state, deduplicated, per viewer's rights (lounge, board
+  matches, joined groups, accepted private chats, help chat, own stream; the team: every group and help chat). Reset
+  when the cursor is missing, ahead of the server or older than the log. Pages of 300. `hello.cursor` added (taken
+  before the snapshot); `hello.me` now from `meOf` (shared with `sync`).
+- **Run once**: `opId` on 15 retryable actions (JSON and multipart) via `runOnce`; replay → first answer with
+  `replayed: true`; busy → 409; failure forgets; abandoned after 60 s → runs again. Records are written with the
+  native driver (Mongoose cast the kept answer to `{}`).
+- **Docs**: API docs (`sync`, `opId`, `replayed`, `hello.cursor`), Postman, Dart client and Payload types regenerated;
+  `api:check`: no breaking change. `hello.cursor` is optional in the schema: as required, the regenerated app client
+  failed 102 tests and would have failed against the current production server. CHAT-MOBILE-API §8.10 added.
+- **Checked** on a local scratch MongoDB with a local API: 28 end-to-end checks (reset rules, settle window, dedupe,
+  edits, deletes, own `me` only, paging, signed-out viewer; replay, bad opId, opId on another action, three at once →
+  one message, retry after failure; a private message reaches both members and no one else). API and website
+  type-check; mobile analyzer clean except the owner's two `oc_env.dart` warnings; 163 mobile tests pass. Not deployed;
+  nothing committed.
+
+### 2026-12-14 (later) — backend: sign-in by code, devices, E2EE, stories, calls, backup
+Owner's choices: one-time code sign-in like WhatsApp / Telegram, **one device per account** (a new device needs the
+code shown on the device signed in, or by email), optional two-step password; SMTP email; E2EE for private chats and
+private groups; 1-to-1 voice + video calls.
+- **Sign-in** (src/chat/auth.ts, collections `auth-challenges`, `member-devices`; member fields `activeDevice`,
+  `twoStep*`): `auth-start / resend / status / verify / password / password-forgot / name`, `auth-requests`, `auth-deny`,
+  `devices`, `security`, `two-step-set / off / reset-cancel`. Tokens are issued with Payload's session helpers; a new
+  device ends every other session (old token → 401 at once), closes its stream after `signedOut`, removes its push
+  sign-ups and encryption identity, emails the owner. Codes are HMACed; the copy shown on the other device is sealed
+  (AES-GCM). Old `login` / `signup` kept for the website, refused (409) when a device is signed in or two-step is on.
+- **Email** (src/chat/mail.ts): SMTP via `nodemailer` (owner to add), dev test inbox `MAIL_TEST=on` → /docs/test-mail.
+- **E2EE** (src/chat/e2ee.ts; `e2ee-identities`, `e2ee-prekeys`, `e2ee-inbox`, `chat-files`): key upload / count /
+  bundles (one-time pre-keys taken atomically), sealed `send` / `edit` (`cipher`), encrypted attachments (opaque bytes,
+  served as application/octet-stream), member-to-member boxes (sender keys), encrypted private groups (`e2ee` on rooms,
+  ≤ 200 members on every join path, plain refused), reports carry the reporter's copy (`fromReporter`), no server
+  forwarding, push says "New message", `keyChanged` to contacts.
+- **Stories** (src/chat/stories.ts; `stories`, `story-views`, `story-media`): post photo / video / text, audiences
+  contacts · everyone · selected, 6–48 h, feed, profile, views with reactions, viewers, replies into the private chat,
+  delete, clean-up every 15 min.
+- **Calls** (src/chat/calls.ts; `calls`): start / get / ring / answer / ice / update / end, history, STUN/TURN
+  (coturn REST credentials), 45 s → missed, busy, stale calls settled, call lines in the private chat, ringing push
+  (FCM data-only high priority, APNs VoIP with `APNS_VOIP=on`).
+- **Backup** (src/chat/backup.ts; `backups`): encrypted upload (owner-only download), info, delete.
+- **Shared**: `pushToMember`, sync signals (`stories`, `inbox`, `calls`, `keyChanged`), account deletion clears all of
+  it, en + fr texts, `.env.example` (SMTP, TURN, APNS_VOIP), API docs + Postman + Dart client regenerated (api:check: no
+  breaking change), CHAT-MOBILE-API §8.11–8.16.
+- **Checked** on the local scratch database: 93 new end-to-end checks (all of the above, incl. old token rejected at
+  once, codes only usable with the challenge token, keys only for contacts, encrypted files unreadable to others, only
+  the owner downloads a backup, missed call after 45 s) + the step 2 sync suites. Found and fixed while testing: opaque
+  uploads refused by Payload's type guess, the encrypted-group member cap missing on invite-accept and join links.
+  API production build, website type-check, 163 mobile tests pass. Not deployed; nothing committed.
+
+## 2026-12-14 — Website chat closed, sign-in removed, "Get the app" badges
+
+Owner: the chat and accounts live in the mobile app only; the website keeps the board, matches and promo. The chat
+backend (`apps/api`) is untouched.
+- **Every way into the website chat is closed:** `/<locale>/chat…` (room list, rooms, group and invite links) now
+  redirects to `/<locale>#app`. In the engine (`CHAT_CLOSED` in `engine.ts`), old `#chat…` links, leftover chat links
+  and invite tokens go to the same card; the match cards' "Event chat" and the match details' "Open the match chat" are gone.
+- **Sign-in / sign-up removed:** the `#authSheet` sheet and the chat's account button are out of `Site.tsx`;
+  `chatBackend.ts` never opens a sign-in any more.
+- **"Get the app":** the nav button and the board's lounge card (`#app`) now show App Store and Google Play badges
+  (`src/site/store-badges.tsx`). Links come from the website env `APP_STORE_URL` / `PLAY_STORE_URL` (https only).
+  Play defaults to `com.oddsclub.oddsclub`; with no App Store link that badge shows "Coming soon". The texts (`getapp.*`,
+  en + fr built in) can be overridden by site strings with the same keys.
+- Kept on purpose: the connection to the chat server (it brings the live scores and board matches) and the hidden chat
+  markup and code the engine is wired to. They can be removed in a later clean-up.
+- Checked locally (scratch database): the redirects, old hash links, nav button, no sign-in or chat link left, no page
+  errors, desktop and phone layout. Website type-check passes.
+
+## 2026-12-14 — Website chat code removed
+
+Owner: "remove the hidden chat code from the website too". Only `apps/web` changed; the chat backend is untouched.
+- **Engine** (`src/site/engine/engine.ts`, 3,638 → 1,393 lines): kept the board, partners, hero and hero ring, All
+  matches, finished matches, match details, biography and the 3D phone; removed the messenger, conversation, composer,
+  media, picture editor, themes, wallpapers, fonts, forwarding, rules, people, groups and routing.
+- **Chat client gone:** `chatBackend.ts` (1,617 lines, including sign-in, push and groups) was deleted. Live scores now
+  come from `src/site/engine/live.ts`, which listens to the same feed (`/chat-api/stream`) for `matches` events only and
+  reconnects by itself.
+- **Markup:** `Site.tsx` lost the messenger, menu, rules, theme, room, group, answers, person, forward and confirm sheets
+  (933 → 477 lines). The toast stays.
+- **Styles:** `site.css` 1,858 → 605 lines. Rules for removed elements are gone; the match details' line-up rule
+  (`data-side`) is kept.
+- **3D phone:** the "community" screen now shows the "Get the app" card instead of lounge messages. Hero matches sort as
+  live first, then board order; the "people in the room" ranking is gone.
+- **Service worker** (`public/sw.js`): now cancels the browser's push subscription and removes itself, so browsers that
+  had chat notifications stop getting them.
+- **Other clean-up:** `render-site.tsx` no longer has the chat theme `<style>` or the `chat` argument;
+  `getRoomCard` was removed from `web/api.ts`.
+- **Checked locally** (scratch database, two sample matches):
+  - the board renders and the live feed updates it (a played-in `matches` event);
+  - match details open and have no chat button;
+  - the All matches page opens and Back works;
+  - the 3D phone screens and the old chat redirects work;
+  - no page errors.
+  - Website type-check and production build pass.
+
+## 2026-12-15 — Backend: the missing server items of chat-rebuilding.md
+
+Owner: "finish the missing server items first". Owner's choices: encrypted stories for contacts / chosen people only
+("everyone" stays readable by the team); videos ≤ 2 min / 64 MB, documents ≤ 50 MB. Server (`apps/api`) and a small
+website part (`apps/web`); not deployed, not committed. API guide: docs/CHAT-MOBILE-API.md §8.11–8.17.
+- **Sign-in link** (§9): the code email also carries `https://<site>/signin#<id>.<secret>` (hashed in
+  `auth-challenges.linkHash`); `auth-verify { id, token, link }` accepts it like the code (wrong link = wrong try, works
+  once). Website: `/signin` page (not indexed; "open it on your phone", store badges) and
+  `/.well-known/assetlinks.json`, `/.well-known/apple-app-site-association` from `ANDROID_CERT_SHA256` / `APPLE_APP_ID`.
+- **Story privacy** (§11.3): audience `except`; `story-hide`, `story-mute`, `story-settings` (members' `storyHidden`,
+  `storyMuted`, synced as `me`); chosen people who aren't contacts get the story in their feed and their sync stream.
+- **Story notifications** (§17): silent data push to the audience on a new story (new `pushSignal`, background push on
+  FCM / APNs / Expo); a visible push to the author on a reaction, in each device's language; ended stories logged.
+- **Encrypted stories** (§11.9): `sealed` stories with opaque files (`story-files`, SHA-256 checked), text in `cipher`;
+  the story key goes author → viewers through `inbox-send` kind `story` (`room: story:<id>`), and `keys-get` allows it.
+- **Videos and documents** (§13): actions `video`, `doc` (new `chat-attachments`, file contents checked against the
+  type by their first bytes); encrypted files get a `kind` with per-kind limits and a checked `sha256`. Media
+  clean-up, media locks, replies, push texts and account deletion handle them.
+- **Link previews** (§13): `link-preview` and `send { preview }` (src/chat/preview.ts): server-side fetch protected
+  against reaching the server's network (http(s), ports 80 / 443, every resolved address checked at connection time,
+  redirects re-checked, 5 s, 512 KB, picture re-encoded); cached a day (`link-previews`), failures 10 minutes.
+- **Checksums** (§16): SHA-256 on encrypted chat files, encrypted story files and backups (checked, stored, returned).
+- **Edit history** (§5.4): `chat-message-edits` (encrypted like the message, 20 kept), `message-edits { id }`; deleted
+  with the message; an account's go with it.
+- **Checked** on a scratch database (local API): 71 new end-to-end checks pass; the earlier backend suite (92) and the
+  sync suites (21 + 7) still pass; API and website type-check and build; `api:check` finds no breaking change against
+  `origin/main`; Dart client regenerated, 163 mobile tests pass.
+- **Bugs caught by the tests (fixed):** every public site was refused by the link-preview guard (one block-list held
+  both IPv4 and IPv6 rules, and the IPv4-in-IPv6 rule matched all IPv4); a text file sent as "application/pdf" was
+  accepted (now the first bytes must match); a damaged upload answered "Something went wrong" (now the type error).
+- **Note:** members still can't post links in plain chats (existing anti-scam rule), so server-attached previews are
+  for the team; in encrypted chats the phone seals the preview into the message.

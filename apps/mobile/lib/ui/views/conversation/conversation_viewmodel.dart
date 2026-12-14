@@ -110,7 +110,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
 
   Future<void> loadPoll() async {
     final mt = room?.match;
-    if (mt == null || mt.status == ApiMatchStatus.ft && chat.guest) return;
+    if (mt == null) return;
     try {
       poll = await locator<MatchService>().poll(mt.id);
       rebuildUi();
@@ -156,10 +156,6 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   Future<void> vote(String pick) async {
     final mt = room?.match;
     if (mt == null) return;
-    if (chat.guest) {
-      _toast.show(t('chat.signInToJoin'));
-      return;
-    }
     try {
       poll = await locator<MatchService>().predict(mt.id, ApiPredictionMatchMine.fromJson(pick));
       rebuildUi();

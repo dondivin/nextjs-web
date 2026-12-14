@@ -36,15 +36,13 @@ class ChatListView extends StackedView<ChatListViewModel> {
           OcIconButton(icon: Icons.search_rounded, label: m.t('chat.searchRooms'), onTap: m.search),
           const SizedBox(width: OcSpace.xs),
           OcPressable(
-            label: m.guest ? m.t('app.guestTitle') : m.t('auth.accountAria'),
+            label: m.t('auth.accountAria'),
             onTap: m.account,
             child: SizedBox.square(
               dimension: OcShapes.tap,
               // the button says "Your account", not the avatar's name too
               child: ExcludeSemantics(child: Center(
-                child: m.guest
-                    ? Container(width: 40, height: 40, decoration: BoxDecoration(color: p.soft, shape: BoxShape.circle), child: Icon(Icons.person_outline_rounded, color: p.ink, size: 22))
-                    : OcAvatar(name: m.myName, gradient: m.myGradient, photo: m.myPhoto, size: 40),
+                child: OcAvatar(name: m.myName, gradient: m.myGradient, photo: m.myPhoto, size: 40),
               )),
             ),
           ),
@@ -68,8 +66,7 @@ class ChatListView extends StackedView<ChatListViewModel> {
         ),
       if (m.onBreak) Padding(padding: const EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.m), child: _BreakCard(m)),
       if (m.offline) Padding(padding: const EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.m), child: OcBanner(text: m.offlineText, action: m.t('mp.retry'), onAction: m.retry)),
-      if (m.guest && !m.loading) Padding(padding: const EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.m), child: _GuestCard(m)),
-      if (!m.guest && !m.onBreak && m.online.isNotEmpty && m.selectedTab == OcRoomFilter.all)
+      if (!m.onBreak && m.online.isNotEmpty && m.selectedTab == OcRoomFilter.all)
         Padding(
           padding: const EdgeInsets.only(bottom: OcSpace.s),
           child: OcPeopleStrip(
@@ -82,7 +79,7 @@ class ChatListView extends StackedView<ChatListViewModel> {
             onTap: m.openPerson,
           ),
         ),
-      if (!m.guest && !m.onBreak && m.requests.isNotEmpty && m.selectedTab == OcRoomFilter.all) Padding(padding: const EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.m), child: _RequestsCard(m)),
+      if (!m.onBreak && m.requests.isNotEmpty && m.selectedTab == OcRoomFilter.all) Padding(padding: const EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.m), child: _RequestsCard(m)),
       if (!m.loading)
         Padding(
           padding: const EdgeInsets.only(bottom: OcSpace.s),
@@ -201,35 +198,6 @@ class ChatListView extends StackedView<ChatListViewModel> {
   ChatListViewModel viewModelBuilder(BuildContext context) => ChatListViewModel();
 }
 
-/// B1g: a guest reads open rooms; offer to make an account.
-class _GuestCard extends StatelessWidget {
-  const _GuestCard(this.m);
-  final ChatListViewModel m;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.oc;
-    return OcSurface(
-      kind: OcSurfaceKind.card,
-      radius: 24,
-      padding: const EdgeInsets.all(OcSpace.l),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Icon(Icons.person_outline_rounded, size: 20, color: p.action),
-          const SizedBox(width: OcSpace.s),
-          Expanded(child: Text(m.t('app.guestTitle'), style: OcType.body.copyWith(fontSize: 16, fontWeight: FontWeight.w600, color: p.ink))),
-        ]),
-        const SizedBox(height: 6),
-        Text(m.t('auth.guestIntro'), style: OcType.body.copyWith(fontSize: 14, fontWeight: FontWeight.w400, height: 1.45, color: p.inkSoft)),
-        const SizedBox(height: OcSpace.m),
-        Wrap(spacing: OcSpace.s, runSpacing: OcSpace.s, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          OcButton(label: m.t('auth.submitSignUp'), onTap: m.signUp),
-          OcTextLink(label: m.t('auth.submitSignIn'), onTap: m.signIn),
-        ]),
-      ]),
-    );
-  }
-}
 
 /// B4: "3 chat requests · Lena, Hari and 1 more want to chat"
 class _RequestsCard extends StatelessWidget {

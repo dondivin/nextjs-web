@@ -24,5 +24,5 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 /** /<locale>/matches: the site with the All matches page open (filters: ?sport=&status=&country=&league=&q=). */
 export default async function MatchesPage({ params }: Params) {
   const { locale } = await params
-  return renderSite(locale, undefined, 'matches')
+  return renderSite(locale, 'matches')
 }

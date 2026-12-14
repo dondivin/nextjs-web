@@ -54,6 +54,7 @@ export const ChatRooms: CollectionConfig = {
       options: [{ label: 'Everyone — also visitors who are not signed in', value: 'public' }, { label: 'Signed-in members only', value: 'members' }, { label: 'Hidden — only its members (and people invited)', value: 'hidden' }],
     },
     // people who see it but haven't joined can read the messages (empty on older rooms: on for "open" rooms)
+    { name: 'e2ee', type: 'checkbox', defaultValue: false, admin: { readOnly: true, description: 'End-to-end encrypted (chosen when the group was made; the server and the team cannot read its messages)' } },
     { name: 'preview', type: 'checkbox', admin: { description: 'Non-members who can see the room can read it before joining' } },
     { name: 'autoAdd', type: 'checkbox', defaultValue: false, admin: { description: 'Add every new account automatically' } },
     { name: 'gradient', type: 'text', admin: { description: 'Room picture colours' } },

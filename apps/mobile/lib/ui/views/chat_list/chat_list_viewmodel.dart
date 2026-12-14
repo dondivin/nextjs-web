@@ -5,7 +5,6 @@ import 'package:stacked_services/stacked_services.dart';
 import '../../../app/app.dialogs.dart';
 import '../../../app/app.locator.dart';
 import '../../../app/app.router.dart';
-import '../../../constants/oc_env.dart';
 import '../../../models/chat_room.dart';
 import '../../../models/oc_error.dart';
 import '../../../services/api/generated/api_models.g.dart';
@@ -23,7 +22,8 @@ import '../../widgets/common/oc_toast.dart';
 
 /// How a room's picture is drawn.
 
-/// B1 Chat list (B1m/B1l tabs, B1g guest, B1x offline, B3 online strip, B4 requests, B6 row actions).
+/// B1 Chat list (B1m/B1l tabs, B1x offline, B3 online strip, B4 requests, B6 row actions). Members only: the app
+/// has no guests.
 class ChatListViewModel extends ReactiveViewModel with OcTexts {
   final chat = locator<ChatService>();
   final _live = locator<LiveService>();
@@ -59,10 +59,9 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
 
   // ---- I7 on a break: chats paused, nobody sees me online ----
   final _break = locator<BreakService>();
-  bool get onBreak => _break.on && !guest;
+  bool get onBreak => _break.on;
   String get breakUntil => _break.until == null ? '' : t('app.breakUntil', {'time': OcFormat.until(_break.until!, BreakService.now())});
   Future<void> endBreak() => _break.stop();
-  bool get guest => !_session.signedIn;
   String get siteName => _config.config?.siteName ?? 'OddsClub';
   String get myName => _session.name ?? '';
   String? get myGradient => chat.uid == null ? null : chat.profiles[chat.uid]?.gradient;
@@ -99,8 +98,8 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
         OcRoomFilter.live,
         OcRoomFilter.upcoming,
         if (chat.groups.isNotEmpty) OcRoomFilter.groups,
-        if (!guest) OcRoomFilter.unread,
-        if (!guest) for (final f in chat.folders) f.id,
+        OcRoomFilter.unread,
+        for (final f in chat.folders) f.id,
       ];
 
   // ---- I6 folders: move a chat, new folder, rename / delete from the tab ----
@@ -232,7 +231,7 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
   void search() => _nav.navigateToSearchView();
 
   /// my role may create groups or channels (the team always)
-  bool get canCreate => !guest && (chat.canEdit || (chat.perms?.createGroups ?? false) || (chat.perms?.createChannels ?? false));
+  bool get canCreate => (chat.canEdit || (chat.perms?.createGroups ?? false) || (chat.perms?.createChannels ?? false));
   void newRoom() => _nav.navigateToRoomFormView();
 
   /// the team: help chats waiting for an answer
@@ -254,7 +253,7 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
             ? OcMenuAction(id: 'unpin', label: t('app.unpin'), icon: Icons.push_pin_rounded)
             : OcMenuAction(id: 'pin', label: t('app.pin'), icon: Icons.push_pin_outlined),
       if (row.unread > 0) OcMenuAction(id: 'read', label: t('app.markRead'), icon: Icons.done_rounded),
-      if (g != null && !guest && g.status == ApiGroupStatus.member)
+      if (g != null && g.status == ApiGroupStatus.member)
         row.muted
             ? OcMenuAction(id: 'unmute', label: t('push.unmuteGroup'), icon: Icons.notifications_active_outlined)
             : OcMenuAction(id: 'mute', label: t('push.muteGroup'), icon: Icons.notifications_off_outlined),
@@ -298,7 +297,7 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
   }
 
   // ---- J2 while you were away ----
-  bool get catchUp => !guest && !onBreak && chat.catchUpReady;
+  bool get catchUp => !onBreak && chat.catchUpReady;
 
   /// "1 match · 3 chats since 17:30"
   String get catchUpLine {
@@ -313,7 +312,7 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
   Future<void> dismissCatchUp() => chat.doneCatchUp();
 
   // ---- B6 the archive: a row at the bottom of All, opening its own list ----
-  int get archivedCount => guest ? 0 : chat.archivedRows().length;
+  int get archivedCount => chat.archivedRows().length;
   void openArchive() => _nav.navigateToArchivedView();
 
   Future<bool> _guard(Future<void> Function() work) async {
@@ -326,35 +325,6 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
     }
   }
 
-  // ---- account: members open F1; guests get sign in / create account ----
-  Future<void> account() async {
-    if (!guest) {
-      await _nav.navigateToAccountView();
-      return;
-    }
-    final res = await _menus.show(
-      title: t('app.guestTitle'),
-      align: OcMenuAlign.end,
-      closeLabel: t('md.close'),
-      actions: [
-        OcMenuAction(id: 'signup', label: t('auth.submitSignUp'), icon: Icons.person_add_alt_rounded),
-        OcMenuAction(id: 'signin', label: t('auth.submitSignIn'), icon: Icons.login_rounded),
-        OcMenuAction(id: 'language', label: t('app.language'), icon: Icons.language_rounded),
-        if (OcEnv.devTools) OcMenuAction(id: 'gallery', label: t('app.devGallery'), icon: Icons.palette_outlined),
-      ],
-    );
-    switch (res) {
-      case 'signup':
-        await _nav.navigateToSignUpView();
-      case 'signin':
-        await _nav.navigateToSignInView();
-      case 'language':
-        await _nav.navigateToLanguageView();
-      case 'gallery':
-        await _nav.navigateToFoundationsView();
-    }
-  }
-
-  void signUp() => _nav.navigateToSignUpView();
-  void signIn() => _nav.navigateToSignInView();
+  // ---- account: F1 ----
+  Future<void> account() => _nav.navigateToAccountView();
 }

@@ -108,12 +108,16 @@ Resolution order everywhere: requested locale → default language → seeded En
 - Each partner's `colors` map to CSS custom properties exactly like the prototype's `brandVars()`:
   `--night --navy --navy-2 --panel --blue --sky --green(cta) --green-ink(ink) --yellow(odds) --odd-bg --tint --deep --mute --nav-bg`.
 - Switching partner tweens these variables with GSAP and recolours the 3D phone (`phoneBrand`).
-- Chat themes are CSS (`[data-ct="…"]` blocks in site.css); names/descriptions are translation keys.
+- The website has no chat any more (2026-12-14): the chat, accounts and chat themes live in the mobile app. The website
+  keeps the board, match pages, biography and promo; live scores come from `src/site/engine/live.ts` (the server's live
+  feed, `matches` events only); `/<locale>/chat…` redirects to the home page's "Get the app" card.
 
 ## 6. Prototype map (`design/prototype/oddsclub-prototype.html`)
 
 > Current state: the whole script is ported into ONE file, `src/site/engine/engine.ts`, in the same order as the prototype
 > (sections marked with the same comments). The "Target module" column is the planned split for a later refactor.
+> Since 2026-12-14 the messenger, its sheets and its CSS are gone from the website (chat = mobile app only); the chat rows
+> of this table are history.
 
 | Lines | Section | Target module |
 |---|---|---|

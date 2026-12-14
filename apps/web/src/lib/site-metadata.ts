@@ -4,7 +4,7 @@ import { iconVersion, siteUrl, type Brand } from '@oddsclub/shared/brand'
 
 /**
  * Everything a page needs for link previews (WhatsApp, Telegram, Facebook, X…) and browser icons, so every page —
- * home, chat, a group's link, an invite link — shows the logo and a proper card, never a bare link.
+ * home, All matches, the biography — shows the logo and a proper card, never a bare link.
  */
 export async function siteMetadata(brand: Brand, o: {
   title: string; description: string; path: string; siteName: string; locale: string; altLocales?: string[]

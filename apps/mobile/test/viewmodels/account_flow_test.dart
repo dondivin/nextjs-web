@@ -21,11 +21,11 @@ String t(String key) => locator<ConfigService>().t(key);
 
 void main() {
   group('start (A1)', () {
-    test('signed out, no reset → Welcome; the stream starts', () async {
+    test('signed out, no reset → Welcome; no stream (the app has no guests)', () async {
       final s = await setUpServices();
       await locator<StartService>().start();
       expect(s.nav.last, 'clear ${Routes.welcomeView}');
-      expect(s.live.starts, 1);
+      expect(s.live.starts, 0);
     });
 
     test('a kept sign-in → home', () async {
@@ -94,7 +94,7 @@ void main() {
       expect(s.server.paths, isNot(contains('/api/users/login')));
     });
 
-    test('success: token kept, welcome toast, stream restarted, home', () async {
+    test('success: token kept, welcome toast, stream started, home', () async {
       final s = await setUpServices();
       await locator<ConfigService>().load();
       s.server.on('/chat-api/login', (b) => session('Ana Test'));
@@ -105,7 +105,7 @@ void main() {
       expect(s.server.calls.firstWhere((c) => c.$1 == '/chat-api/login').$2['email'], 'ana@oddsclub.test');
       expect(locator<SessionService>().token, 'tok-Ana Test');
       expect(locator<ToastService>().last, contains('Ana Test'));
-      expect(s.live.restarts, 1);
+      expect(s.live.starts, 1);
       expect(s.nav.last, 'clear ${Routes.chatListView}');
       expect(m.value('password'), isEmpty);
     });

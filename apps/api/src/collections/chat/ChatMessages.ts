@@ -34,7 +34,15 @@ export const ChatMessages: CollectionConfig = {
     { name: 'image', type: 'upload', relationTo: 'chat-images' },
     { name: 'voice', type: 'upload', relationTo: 'chat-voice' },
     { name: 'sticker', type: 'text', admin: { description: 'A sticker sent on its own (its address: a team sticker or one of the author\'s own)' } },
-    { name: 'mediaExpired', type: 'select', options: ['photo', 'voice'], admin: { description: 'Its picture / voice message was removed by the media clean-up (Chat settings)' } },
+    // end-to-end encrypted (private chats, encrypted groups: src/chat/e2ee.ts): the sealed message, which the server
+    // can't read; `text` stays empty. Its attachment, if any, is an encrypted file (key inside the sealed message).
+    { name: 'cipher', type: 'json', admin: { readOnly: true, description: 'End-to-end encrypted message { v, t, b, d }: not readable here' } },
+    { name: 'file', type: 'upload', relationTo: 'chat-files' },
+    { name: 'attachment', type: 'upload', relationTo: 'chat-attachments', admin: { description: 'A video or a document' } },
+    { name: 'preview', type: 'json', admin: { readOnly: true, description: 'Preview of the first link in the text { url, title, desc, site, image }' } },
+    { name: 'story', type: 'json', admin: { readOnly: true, description: 'An answer to a story { id, kind, thumb? }' } },
+    { name: 'call', type: 'json', admin: { readOnly: true, description: 'A call in this private chat { id, kind, status, duration }' } },
+    { name: 'mediaExpired', type: 'select', options: ['photo', 'voice', 'video', 'doc'], admin: { description: 'Its picture / voice message was removed by the media clean-up (Chat settings)' } },
     { name: 'isMod', type: 'checkbox', defaultValue: false },
     { name: 'forwarded', type: 'checkbox', defaultValue: false, admin: { description: 'A copy of a message forwarded from another chat' } },
     // a goal / card posted by the API-Football sync in a match room (src/football/events.ts): no author, no text
@@ -44,7 +52,7 @@ export const ChatMessages: CollectionConfig = {
       fields: [
         // the quoted message's id ('id' is reserved by Payload inside a group and was silently dropped → quotes never showed)
         { name: 'msgId', type: 'text' },
-        { name: 'kind', type: 'select', options: ['photo', 'voice'], admin: { description: 'What was quoted, when it was a picture / voice message' } },
+        { name: 'kind', type: 'select', options: ['photo', 'voice', 'video', 'doc'], admin: { description: 'What was quoted, when it was a picture / voice message / video / document' } },
         { name: 'thumb', type: 'text', admin: { description: 'Tiny preview of a quoted picture (data URL)' } },
         { name: 'dur', type: 'number', admin: { description: 'Length of a quoted voice message (s)' } },
         { name: 'author', type: 'relationship', relationTo: 'members' },

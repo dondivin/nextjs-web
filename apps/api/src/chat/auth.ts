@@ -1,0 +1,489 @@
+/*
+ * Sign-in with a one-time code, one device at a time (like WhatsApp / Telegram).
+ *
+ *   1. auth-start  { email, device }        → a code: shown on the device already signed in (if there is one), else by email
+ *   2. auth-verify { id, token, code }      → next: 'done' (signed in) · 'password' (two-step password set) · 'name' (new account)
+ *      … or { id, token, link }: the email also carries a sign-in link (<SITE_URL>/signin#<id>.<secret>). Tapped on the
+ *      phone, Android App Links / iOS Universal Links open the app, which sends the secret instead of typing the code.
+ *      The link works only together with the challenge's `token` (the device that asked), so opening it anywhere else
+ *      signs nobody in.
+ *   3. auth-password { id, token, password } / auth-name { id, token, name } → signed in
+ * Signing in on a new device signs the old one out at once (its session ends, it gets a `signedOut` event, its push
+ * sign-ups and its encryption keys go). The `token` of a challenge is a secret only the asking device holds: every step
+ * needs it, so a code read over someone's shoulder is useless elsewhere.
+ *
+ * The device already signed in gets the code as an `authCode` event and a notification, and lists open ones with
+ * `auth-requests`; "It wasn't me" is `auth-deny`. A two-step password forgotten is removed 7 days after asking
+ * (`auth-password-forgot`), unless the member stops it from their device (`two-step-reset-cancel`).
+ *
+ * The old email + password sign-in (`login` / `signup`, the website) still works for accounts with no device signed in
+ * and no two-step password; it counts as the device too.
+ */
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomInt, scrypt, timingSafeEqual } from 'crypto'
+import { promisify } from 'util'
+import { createLocalReq, getFieldsToSign, jwtSign, type Payload } from 'payload'
+import { addSessionToUser } from 'payload/shared'
+import type { AuthChallenge, Member, MemberDevice } from '../payload-types'
+import { broadcast, dropUid, toUid } from './hub'
+import { isGradient, randomGradient } from '@oddsclub/shared/gradient'
+import { mailReady, sendMail } from './mail'
+import { pushToMember } from './push'
+import { dropIdentity } from './e2ee'
+import { autoJoin, ChatError, checkName, EMAIL_RE, type Ctx } from './service'
+import { siteUrl } from '@oddsclub/shared/brand'
+
+type Body = Record<string, unknown>
+const CODE_TTL = 10 * 60e3          // a code works 10 minutes
+const CODE_TRIES = 5                // wrong codes before the challenge ends
+const RESEND_MS = 60e3              // wait between two sends
+const MAX_SENDS = 5                 // sends per challenge
+const PER_HOUR = 6                  // challenges per email per hour
+const PW_TRIES = 10                 // wrong two-step passwords per challenge
+const PW_LOCK_AFTER = 5             // wrong two-step passwords in a row → locked
+const PW_LOCK_MS = 60 * 60e3        // … for an hour
+const RESET_WAIT = 7 * 86400e3      // a forgotten two-step password goes after 7 days
+const HISTORY = 20                  // devices listed
+
+const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '')
+const sha = (s: string) => createHash('sha256').update(s).digest('hex')
+const secret = () => process.env.PAYLOAD_SECRET || 'dev'
+const codeHash = (id: string, code: string) => createHmac('sha256', secret()).update(id + ':' + code).digest('hex')
+const same = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y) }
+const relId = (x: unknown) => (x && typeof x === 'object' && 'id' in x ? String((x as { id: unknown }).id) : x ? String(x) : '')
+const now = () => new Date()
+
+/* codes shown on the other device are kept sealed (AES-GCM, a key from the server secret), never in clear */
+const boxKey = () => createHash('sha256').update('oc-otp:' + secret()).digest()
+function seal(code: string, id: string) {
+  const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', boxKey(), iv)
+  c.setAAD(Buffer.from(id))
+  const ct = Buffer.concat([c.update(code, 'utf8'), c.final()])
+  return [iv, c.getAuthTag(), ct].map((b) => b.toString('base64url')).join('.')
+}
+function unseal(box: string, id: string): string | null {
+  try {
+    const [iv, tag, ct] = box.split('.').map((p) => Buffer.from(p, 'base64url'))
+    const d = createDecipheriv('aes-256-gcm', boxKey(), iv)
+    d.setAAD(Buffer.from(id)); d.setAuthTag(tag)
+    return Buffer.concat([d.update(ct), d.final()]).toString('utf8')
+  } catch { return null }
+}
+
+/* two-step passwords: scrypt, "s1$<salt>$<hash>" */
+const scryptAsync = promisify(scrypt) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>
+async function hashPassword(pw: string) {
+  const salt = randomBytes(16)
+  return 's1$' + salt.toString('base64url') + '$' + (await scryptAsync(pw, salt, 32)).toString('base64url')
+}
+async function checkPassword(pw: string, stored: string | null | undefined) {
+  const [v, salt, hash] = String(stored || '').split('$')
+  if (v !== 's1' || !salt || !hash) return false
+  return same((await scryptAsync(pw, Buffer.from(salt, 'base64url'), 32)).toString('base64url'), hash)
+}
+
+const col = (payload: Payload, slug: string) => (payload.db as unknown as { collections: Record<string, { collection: { createIndex: (s: object, o: object) => Promise<unknown> } }> }).collections[slug]
+/** At start: challenges go a day after they end. */
+export async function authIndexes(payload: Payload) {
+  try { await col(payload, 'auth-challenges').collection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 86400, name: 'expires_ttl' }) } catch (e) { payload.logger.warn({ err: e, msg: '[auth] index not made' }) }
+}
+
+/* ---------- sessions ---------- */
+
+/** A sign-in token for this member with a new session; every other session of the account ends (one device). */
+async function issueSession(payload: Payload, memberId: string, keepSid?: string) {
+  const cfg = payload.collections.members.config
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const user = (await payload.db.findOne({ collection: 'members', where: { id: { equals: memberId } } })) as any
+  if (!user) throw new Error('member not found')
+  user.sessions = keepSid ? (user.sessions || []).filter((s: { id: string }) => s.id === keepSid) : []
+  const req = await createLocalReq({}, payload)
+  const { sid } = await addSessionToUser({ collectionConfig: cfg, payload, req, user })
+  const fieldsToSign = getFieldsToSign({ collectionConfig: cfg, email: user.email, sid, user: { ...user, collection: 'members' } })
+  const { token, exp } = await jwtSign({ fieldsToSign, secret: payload.secret, tokenExpiration: cfg.auth.tokenExpiration })
+  return { token, exp, sid: sid as string, name: String(user.displayName || '') }
+}
+
+/** The session ids of an account that haven't run out. */
+async function liveSessions(payload: Payload, memberId: string): Promise<Set<string>> {
+  const raw = (await payload.db.findOne({ collection: 'members', where: { id: { equals: memberId } } })) as { sessions?: { id: string; expiresAt: string | Date }[] } | null
+  return new Set((raw?.sessions || []).filter((s) => new Date(s.expiresAt) > now()).map((s) => s.id))
+}
+
+/** The device signed in now (its session still alive), or null. */
+async function activeDevice(payload: Payload, memberId: string): Promise<MemberDevice | null> {
+  const res = await payload.find({ collection: 'member-devices', where: { and: [{ member: { equals: memberId } }, { active: { equals: true } }] }, sort: '-signedInAt', limit: 5, depth: 0, overrideAccess: true, showHiddenFields: true })
+  if (!res.docs.length) return null
+  const live = await liveSessions(payload, memberId)
+  return res.docs.find((d) => d.sid && live.has(d.sid)) || null
+}
+
+type DeviceInfo = { id: string; name: string; platform: 'ios' | 'android' | 'web' | null; app: string }
+function deviceOf(ctx: Ctx, b: Body): DeviceInfo {
+  const d = (b.device && typeof b.device === 'object' ? b.device : {}) as Body
+  const id = str(d.id, 64).trim()
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) throw new ChatError(ctx.t('auth.err.device'))
+  const p = str(d.platform, 10)
+  return { id, name: str(d.name, 60).trim() || 'Device', platform: p === 'ios' || p === 'android' || p === 'web' ? p : null, app: str(d.app, 20) }
+}
+const deviceView = (d: MemberDevice) => ({
+  id: d.deviceId, name: d.name || 'Device', platform: d.platform || null, app: d.appVersion || null,
+  signedInAt: d.signedInAt ? Date.parse(d.signedInAt) : null, lastSeenAt: d.lastSeenAt ? Date.parse(d.lastSeenAt) : null,
+  signedOutAt: d.signedOutAt ? Date.parse(d.signedOutAt) : null, endReason: d.endReason || null, active: !!d.active,
+})
+
+/* ---------- the challenge ---------- */
+
+const emailHint = (e: string) => { const [u, dom] = e.split('@'); return (u.length <= 2 ? u[0] + '*' : u.slice(0, 2) + '*'.repeat(Math.min(6, u.length - 2))) + '@' + dom }
+const newCode = () => String(randomInt(0, 1_000_000)).padStart(6, '0')
+
+/** The email's sign-in link: a new secret each time a code is sent (stored hashed). None when the site address isn't set. */
+const linkHash = (id: string, secret: string) => codeHash(id, 'L:' + secret)
+function newLink(id: string): { url: string; hash: string } | null {
+  const site = process.env.SITE_URL ? siteUrl() : ''
+  if (!site) return null
+  const secret = randomBytes(24).toString('base64url')
+  return { url: `${site}/signin#${id}.${secret}`, hash: linkHash(id, secret) }
+}
+
+async function deliver(ctx: Ctx, ch: AuthChallenge, code: string, to: { via: 'email' | 'device'; memberId?: string }, link?: string | null) {
+  if (to.via === 'device' && to.memberId) {
+    const ask = { name: ch.deviceName || 'Device', platform: ch.platform || null }
+    broadcast({ type: 'authCode', id: String(ch.id), code, device: ask, at: Date.now(), expiresAt: Date.parse(ch.expiresAt) }, toUid(to.memberId))
+    void pushToMember(ctx.payload, to.memberId, { title: ctx.t('auth.push.title'), body: ctx.t('auth.push.body', { code, device: ask.name }), tag: 'auth', data: { kind: 'authCode', id: String(ch.id) } })
+    return true
+  }
+  const device = ch.deviceName || 'Device'
+  return sendMail({ to: ch.email, subject: ctx.t('auth.mail.subject', { code }), text: link ? ctx.t('auth.mail.bodyLink', { code, device, link }) : ctx.t('auth.mail.body', { code, device }) })
+}
+
+/** 1 · a code for this email, from this device. Same answer for any email (accounts aren't revealed), except that a
+ *  code sent to the other device says which one. */
+export async function authStart(ctx: Ctx, b: Body) {
+  const p = ctx.payload
+  const email = str(b.email, 200).trim().toLowerCase()
+  if (!EMAIL_RE.test(email)) throw new ChatError(ctx.t('auth.err.email'))
+  const dev = deviceOf(ctx, b)
+  const hour = await p.count({ collection: 'auth-challenges', where: { and: [{ email: { equals: email } }, { createdAt: { greater_than: new Date(Date.now() - 3600e3).toISOString() } }] }, overrideAccess: true })
+  if (hour.totalDocs >= PER_HOUR) throw new ChatError(ctx.t('auth.err.tooMany'), 429)
+  const found = await p.find({ collection: 'members', where: { email: { equals: email } }, limit: 1, depth: 0, overrideAccess: true })
+  const member = found.docs[0] || null
+  // the code goes to the device signed in now, unless it is this very device (app reinstalled) or there is none
+  const other = member ? await activeDevice(p, String(member.id)) : null
+  const via: 'email' | 'device' = other && other.deviceId !== dev.id && b.via !== 'email' ? 'device' : 'email'
+  if (via === 'email' && !mailReady()) throw new ChatError(ctx.t('auth.err.mailOff'), 503)
+  const token = randomBytes(32).toString('base64url'), code = newCode()
+  const ch = await p.create({
+    collection: 'auth-challenges', overrideAccess: true,
+    data: {
+      email, member: member?.id, deviceId: dev.id, deviceName: dev.name, platform: dev.platform, appVersion: dev.app || undefined,
+      via, stage: 'code', tokenHash: sha(token), tries: 0, pwTries: 0, sends: 1, sentAt: now().toISOString(), expiresAt: new Date(Date.now() + CODE_TTL).toISOString(),
+    },
+  })
+  const link = via === 'email' ? newLink(String(ch.id)) : null
+  await p.update({ collection: 'auth-challenges', id: ch.id, overrideAccess: true, data: { codeHash: codeHash(String(ch.id), code), ...(via === 'device' ? { codeBox: seal(code, String(ch.id)) } : {}), ...(link ? { linkHash: link.hash } : {}) } })
+  if (!(await deliver(ctx, ch, code, { via, memberId: member ? String(member.id) : undefined }, link?.url))) throw new ChatError(ctx.t('auth.err.mailOff'), 503)
+  return {
+    id: String(ch.id), token, via, email: emailHint(email), expiresAt: Date.parse(ch.expiresAt), resendIn: RESEND_MS / 1000,
+    ...(via === 'device' && other ? { device: { name: other.name || 'Device', platform: other.platform || null } } : {}),
+  }
+}
+
+async function loadChallenge(ctx: Ctx, b: Body) {
+  const id = str(b.id, 40), token = str(b.token, 100)
+  if (!/^[a-f0-9]{24}$/.test(id) || !token) throw new ChatError(ctx.t('auth.err.challenge'), 404)
+  const ch = await ctx.payload.findByID({ collection: 'auth-challenges', id, depth: 0, overrideAccess: true, showHiddenFields: true, disableErrors: true })
+  if (!ch || !ch.tokenHash || !same(sha(token), ch.tokenHash)) throw new ChatError(ctx.t('auth.err.challenge'), 404)
+  if (ch.stage === 'denied') throw new ChatError(ctx.t('auth.err.denied'), 403)
+  if (ch.stage === 'done' || ch.stage === 'expired' || Date.parse(ch.expiresAt) < Date.now()) {
+    if (ch.stage !== 'expired' && ch.stage !== 'done') await ctx.payload.update({ collection: 'auth-challenges', id, data: { stage: 'expired' }, overrideAccess: true })
+    throw new ChatError(ctx.t('auth.err.expired'), 410)
+  }
+  return ch
+}
+
+/** How a challenge is going (the asking device polls it while the code is on the other device: denied shows at once). */
+export async function authStatus(ctx: Ctx, b: Body) {
+  const ch = await loadChallenge(ctx, b)
+  return { stage: ch.stage, via: ch.via, expiresAt: Date.parse(ch.expiresAt) }
+}
+
+/** Send the code again (after a minute), or by email instead of the other device (`via: 'email'`). A new code each time. */
+export async function authResend(ctx: Ctx, b: Body) {
+  const ch = await loadChallenge(ctx, b)
+  if (ch.stage !== 'code') throw new ChatError(ctx.t('auth.err.challenge'), 409)
+  const toEmail = b.via === 'email' || ch.via === 'email'
+  const wait = (ch.sentAt ? Date.parse(ch.sentAt) : 0) + RESEND_MS - Date.now()
+  // switching to email is allowed at once; another send to the same place waits a minute
+  if ((!toEmail || ch.via === 'email') && wait > 0) throw new ChatError(ctx.t('auth.err.wait', { s: Math.ceil(wait / 1000) }), 429)
+  if ((ch.sends || 0) >= MAX_SENDS) throw new ChatError(ctx.t('auth.err.tooMany'), 429)
+  if (toEmail && !mailReady()) throw new ChatError(ctx.t('auth.err.mailOff'), 503)
+  const code = newCode(), id = String(ch.id), via = toEmail ? 'email' : 'device'
+  const link = via === 'email' ? newLink(id) : null
+  const upd = await ctx.payload.update({
+    collection: 'auth-challenges', id, overrideAccess: true,
+    data: { via, codeHash: codeHash(id, code), codeBox: via === 'device' ? seal(code, id) : null, linkHash: link ? link.hash : null, tries: 0, sends: (ch.sends || 0) + 1, sentAt: now().toISOString(), expiresAt: new Date(Date.now() + CODE_TTL).toISOString() },
+  })
+  if (!(await deliver(ctx, upd, code, { via, memberId: relId(ch.member) || undefined }, link?.url))) throw new ChatError(ctx.t('auth.err.mailOff'), 503)
+  return { via, email: emailHint(ch.email), expiresAt: Date.parse(upd.expiresAt), resendIn: RESEND_MS / 1000 }
+}
+
+/** A forgotten two-step password whose 7 days are over is removed now. Returns the member as it is after. */
+async function settleReset(payload: Payload, m: Member): Promise<Member> {
+  if (m.twoStepResetAt && Date.parse(m.twoStepResetAt) <= Date.now()) {
+    return (await payload.update({ collection: 'members', id: m.id, overrideAccess: true, data: { twoStepHash: null, twoStepHint: null, twoStepResetAt: null, twoStepFails: null } })) as Member
+  }
+  return m
+}
+async function memberWithSecrets(payload: Payload, id: string) {
+  return (await payload.findByID({ collection: 'members', id, depth: 0, overrideAccess: true, showHiddenFields: true, disableErrors: true })) as Member | null
+}
+
+/** 2 · the code (or the email's sign-in link: `link` = the part after "#", "<id>.<secret>", or the secret alone). */
+export async function authVerify(ctx: Ctx, b: Body) {
+  const ch = await loadChallenge(ctx, b)
+  if (ch.stage !== 'code') throw new ChatError(ctx.t('auth.err.challenge'), 409)
+  let ok: boolean
+  if (typeof b.link === 'string' && b.link) {
+    const raw = str(b.link, 200).replace(/^.*#/, ''), dot = raw.lastIndexOf('.')
+    const lid = dot > 0 ? raw.slice(0, dot) : String(ch.id), secret = dot > 0 ? raw.slice(dot + 1) : raw
+    ok = lid === String(ch.id) && /^[\w-]{20,64}$/.test(secret) && !!ch.linkHash && same(linkHash(String(ch.id), secret), ch.linkHash)
+  } else {
+    const code = str(b.code, 12).replace(/\D/g, '')
+    ok = !!ch.codeHash && same(codeHash(String(ch.id), code), ch.codeHash)
+  }
+  if (!ok) {
+    const tries = (ch.tries || 0) + 1
+    await ctx.payload.update({ collection: 'auth-challenges', id: ch.id, overrideAccess: true, data: { tries, ...(tries >= CODE_TRIES ? { stage: 'expired' } : {}) } })
+    throw new ChatError(ctx.t(tries >= CODE_TRIES ? 'auth.err.expired' : 'auth.err.code', { left: CODE_TRIES - tries }), tries >= CODE_TRIES ? 410 : 400)
+  }
+  // the member may have been created by another sign-in since (same email)
+  let mid = relId(ch.member)
+  if (!mid) {
+    const f = await ctx.payload.find({ collection: 'members', where: { email: { equals: ch.email } }, limit: 1, depth: 0, overrideAccess: true })
+    mid = f.docs[0] ? String(f.docs[0].id) : ''
+  }
+  // the code is used: from here only the stage moves on (the challenge stays valid 10 more minutes for the next step)
+  const longer = new Date(Date.now() + CODE_TTL).toISOString()
+  if (!mid) {
+    await ctx.payload.update({ collection: 'auth-challenges', id: ch.id, overrideAccess: true, data: { stage: 'name', codeHash: null, codeBox: null, linkHash: null, expiresAt: longer } })
+    return { next: 'name' }
+  }
+  let m = await memberWithSecrets(ctx.payload, mid)
+  if (!m) throw new ChatError(ctx.t('auth.err.challenge'), 404)
+  m = await settleReset(ctx.payload, m)
+  if (m.twoStepHash) {
+    await ctx.payload.update({ collection: 'auth-challenges', id: ch.id, overrideAccess: true, data: { stage: 'password', member: mid, codeHash: null, codeBox: null, linkHash: null, expiresAt: longer } })
+    return { next: 'password', hint: m.twoStepHint || null, resetAt: m.twoStepResetAt ? Date.parse(m.twoStepResetAt) : null }
+  }
+  return finish(ctx, ch, mid)
+}
+
+type Fails = { n?: number; until?: number }
+/** 3a · the two-step password. */
+export async function authPassword(ctx: Ctx, b: Body) {
+  const ch = await loadChallenge(ctx, b)
+  if (ch.stage !== 'password' || !relId(ch.member)) throw new ChatError(ctx.t('auth.err.challenge'), 409)
+  const mid = relId(ch.member)
+  let m = await memberWithSecrets(ctx.payload, mid)
+  if (!m) throw new ChatError(ctx.t('auth.err.challenge'), 404)
+  m = await settleReset(ctx.payload, m)
+  if (!m.twoStepHash) return finish(ctx, ch, mid)   // removed meanwhile (reset done)
+  const fails = (m.twoStepFails || {}) as Fails
+  if (fails.until && fails.until > Date.now()) throw new ChatError(ctx.t('auth.err.pwLocked', { m: Math.ceil((fails.until - Date.now()) / 60e3) }), 429)
+  if (!(await checkPassword(str(b.password, 200), m.twoStepHash))) {
+    const n = (fails.n || 0) + 1, pwTries = (ch.pwTries || 0) + 1
+    await ctx.payload.update({ collection: 'members', id: mid, overrideAccess: true, data: { twoStepFails: n >= PW_LOCK_AFTER ? { n: 0, until: Date.now() + PW_LOCK_MS } : { n } } })
+    await ctx.payload.update({ collection: 'auth-challenges', id: ch.id, overrideAccess: true, data: { pwTries, ...(pwTries >= PW_TRIES ? { stage: 'expired' } : {}) } })
+    throw new ChatError(ctx.t('auth.err.twoStep'), 400)
+  }
+  return finish(ctx, ch, mid)
+}
+
+/** 3a′ · "I forgot it": the password is removed in 7 days, unless the member stops it from the device signed in. */
+export async function authPasswordForgot(ctx: Ctx, b: Body) {
+  const ch = await loadChallenge(ctx, b)
+  if (ch.stage !== 'password' || !relId(ch.member)) throw new ChatError(ctx.t('auth.err.challenge'), 409)
+  const mid = relId(ch.member)
+  const m = await memberWithSecrets(ctx.payload, mid)
+  if (!m?.twoStepHash) return { resetAt: null }
+  let at = m.twoStepResetAt ? Date.parse(m.twoStepResetAt) : 0
+  if (!at) {
+    at = Date.now() + RESET_WAIT
+    await ctx.payload.update({ collection: 'members', id: mid, overrideAccess: true, data: { twoStepResetAt: new Date(at).toISOString() } })
+    broadcast({ type: 'security', what: 'twoStepReset', at }, toUid(mid))
+    void pushToMember(ctx.payload, mid, { title: ctx.t('auth.push.resetTitle'), body: ctx.t('auth.push.resetBody'), tag: 'security', data: { kind: 'security' } })
+    void sendMail({ to: m.email, subject: ctx.t('auth.push.resetTitle'), text: ctx.t('auth.mail.resetBody') })
+  }
+  return { resetAt: at }
+}
+
+/** 3b · a new account: its username (and colours). */
+export async function authName(ctx: Ctx, b: Body) {
+  const ch = await loadChallenge(ctx, b)
+  if (ch.stage !== 'name') throw new ChatError(ctx.t('auth.err.challenge'), 409)
+  const displayName = await checkName(ctx, b.name)
+  const taken = await ctx.payload.count({ collection: 'members', where: { email: { equals: ch.email } }, overrideAccess: true })
+  if (taken.totalDocs) throw new ChatError(ctx.t('auth.err.startAgain'), 409)
+  const created = await ctx.payload.create({
+    collection: 'members',
+    overrideAccess: false,   // as the public sign-up: role / status keep their defaults
+    // no password to know: this account signs in with codes (a random one fills Payload's required field)
+    data: { displayName, email: ch.email, password: randomBytes(32).toString('base64url'), avatarGradient: isGradient(b.gradient) ? b.gradient : randomGradient() },
+  })
+  await autoJoin(ctx.payload, String(created.id))
+  return finish(ctx, ch, String(created.id), true)
+}
+
+/** Signed in: this device becomes the account's one device; the old one is signed out at once. */
+async function finish(ctx: Ctx, ch: AuthChallenge, memberId: string, isNew = false) {
+  const p = ctx.payload, at = now().toISOString()
+  const olds = await p.find({ collection: 'member-devices', where: { and: [{ member: { equals: memberId } }, { active: { equals: true } }] }, pagination: false, depth: 0, overrideAccess: true })
+  for (const d of olds.docs) await p.update({ collection: 'member-devices', id: d.id, overrideAccess: true, data: { active: false, signedOutAt: at, endReason: 'replaced' } })
+  const changed = olds.docs.some((d) => d.deviceId !== ch.deviceId)
+  // the old device: told, then disconnected (its session ends below); its push sign-ups stop
+  broadcast({ type: 'signedOut', reason: 'replaced', device: { name: ch.deviceName || 'Device', platform: ch.platform || null } }, toUid(memberId))
+  dropUid(memberId)
+  await p.delete({ collection: 'push-subscriptions', where: { and: [{ kind: { equals: 'member' } }, { uid: { equals: memberId } }] }, overrideAccess: true })
+  // another device: the old encryption identity goes (the new device makes its own; contacts see "security code changed")
+  if (changed) await dropIdentity(p, memberId)
+  const s = await issueSession(p, memberId)
+  const mine = await p.find({ collection: 'member-devices', where: { and: [{ member: { equals: memberId } }, { deviceId: { equals: ch.deviceId } }] }, limit: 1, depth: 0, overrideAccess: true })
+  const data = { member: memberId, deviceId: ch.deviceId, name: ch.deviceName, platform: ch.platform, appVersion: ch.appVersion, sid: s.sid, active: true, signedInAt: at, lastSeenAt: at, signedOutAt: null, endReason: null }
+  if (mine.docs[0]) await p.update({ collection: 'member-devices', id: mine.docs[0].id, overrideAccess: true, data })
+  else await p.create({ collection: 'member-devices', overrideAccess: true, data })
+  await p.update({ collection: 'members', id: memberId, overrideAccess: true, data: { activeDevice: ch.deviceId, twoStepFails: null, lastSeenAt: at } })
+  await p.update({ collection: 'auth-challenges', id: ch.id, overrideAccess: true, data: { stage: 'done', member: memberId, codeHash: null, codeBox: null } })
+  // a sign-in on a new device: an email to the owner (in case it wasn't them)
+  if (changed && !isNew) {
+    const m = await p.findByID({ collection: 'members', id: memberId, depth: 0, overrideAccess: true, disableErrors: true })
+    if (m?.email) void sendMail({ to: m.email, subject: ctx.t('auth.mail.newDeviceSubject'), text: ctx.t('auth.mail.newDeviceBody', { device: ch.deviceName || 'Device' }) })
+  }
+  return { next: 'done', token: s.token, exp: s.exp, name: s.name, isNew }
+}
+
+/* ---------- on the device signed in ---------- */
+
+function needMember(ctx: Ctx) {
+  if (ctx.viewer.kind !== 'member' || !ctx.member) throw new ChatError(ctx.t('chat.signInToJoin'), 401)
+  return String(ctx.member.id)
+}
+
+/** Codes waiting for my confirmation (someone signing in on another device), to show them. */
+export async function authRequests(ctx: Ctx) {
+  const mid = needMember(ctx)
+  const res = await ctx.payload.find({
+    collection: 'auth-challenges', overrideAccess: true, showHiddenFields: true, depth: 0, pagination: false, sort: '-createdAt',
+    where: { and: [{ member: { equals: mid } }, { via: { equals: 'device' } }, { stage: { equals: 'code' } }, { expiresAt: { greater_than: now().toISOString() } }] },
+  })
+  return {
+    requests: res.docs.map((c) => ({ id: String(c.id), code: c.codeBox ? unseal(c.codeBox, String(c.id)) : null, device: { name: c.deviceName || 'Device', platform: c.platform || null }, at: Date.parse(c.createdAt), expiresAt: Date.parse(c.expiresAt) })).filter((r) => r.code),
+  }
+}
+
+/** "It wasn't me": the sign-in is refused. */
+export async function authDeny(ctx: Ctx, b: Body) {
+  const mid = needMember(ctx)
+  const id = str(b.id, 40)
+  const ch = /^[a-f0-9]{24}$/.test(id) ? await ctx.payload.findByID({ collection: 'auth-challenges', id, depth: 0, overrideAccess: true, disableErrors: true }) : null
+  if (!ch || relId(ch.member) !== mid) throw new ChatError(ctx.t('auth.err.challenge'), 404)
+  if (ch.stage === 'code' || ch.stage === 'password') await ctx.payload.update({ collection: 'auth-challenges', id, overrideAccess: true, data: { stage: 'denied', codeHash: null, codeBox: null } })
+  return {}
+}
+
+/** This device and the earlier ones (Settings → Devices). */
+export async function devices(ctx: Ctx) {
+  const mid = needMember(ctx)
+  const res = await ctx.payload.find({ collection: 'member-devices', where: { member: { equals: mid } }, sort: '-signedInAt', limit: HISTORY, depth: 0, overrideAccess: true, showHiddenFields: true })
+  const cur = res.docs.find((d) => d.active && d.sid && d.sid === ctx.sid) || res.docs.find((d) => d.active) || null
+  return { current: cur ? deviceView(cur) : null, history: res.docs.filter((d) => d !== cur).map(deviceView) }
+}
+
+/** Security settings as they are. */
+export async function security(ctx: Ctx) {
+  const mid = needMember(ctx)
+  const m = await memberWithSecrets(ctx.payload, mid)
+  return { email: m?.email || null, twoStep: !!m?.twoStepHash, hint: m?.twoStepHint || null, resetAt: m?.twoStepResetAt ? Date.parse(m.twoStepResetAt) : null }
+}
+
+async function needCurrent(ctx: Ctx, m: Member, given: unknown) {
+  const fails = (m.twoStepFails || {}) as Fails
+  if (fails.until && fails.until > Date.now()) throw new ChatError(ctx.t('auth.err.pwLocked', { m: Math.ceil((fails.until - Date.now()) / 60e3) }), 429)
+  if (!(await checkPassword(str(given, 200), m.twoStepHash))) {
+    const n = (fails.n || 0) + 1
+    await ctx.payload.update({ collection: 'members', id: m.id, overrideAccess: true, data: { twoStepFails: n >= PW_LOCK_AFTER ? { n: 0, until: Date.now() + PW_LOCK_MS } : { n } } })
+    throw new ChatError(ctx.t('auth.err.twoStep'), 400)
+  }
+}
+
+/** Turn on or change the two-step password (`current` needed to change it). */
+export async function twoStepSet(ctx: Ctx, b: Body) {
+  const mid = needMember(ctx)
+  const m = await memberWithSecrets(ctx.payload, mid)
+  if (!m) throw new ChatError(ctx.t('chat.signInToJoin'), 401)
+  if (m.twoStepHash) await needCurrent(ctx, m, b.current)
+  const pw = str(b.password, 200)
+  if (pw.length < 8) throw new ChatError(ctx.t('auth.err.password'))
+  const hint = str(b.hint, 60).trim()
+  if (hint && hint.toLowerCase().includes(pw.toLowerCase())) throw new ChatError(ctx.t('auth.err.hint'))
+  await ctx.payload.update({ collection: 'members', id: mid, overrideAccess: true, data: { twoStepHash: await hashPassword(pw), twoStepHint: hint || null, twoStepResetAt: null, twoStepFails: null } })
+  return { twoStep: true, hint: hint || null }
+}
+
+/** Turn it off (with the password). */
+export async function twoStepOff(ctx: Ctx, b: Body) {
+  const mid = needMember(ctx)
+  const m = await memberWithSecrets(ctx.payload, mid)
+  if (!m?.twoStepHash) return { twoStep: false }
+  await needCurrent(ctx, m, b.current)
+  await ctx.payload.update({ collection: 'members', id: mid, overrideAccess: true, data: { twoStepHash: null, twoStepHint: null, twoStepResetAt: null, twoStepFails: null } })
+  return { twoStep: false }
+}
+
+/** Stop a pending "forgot my two-step password" (it wasn't me). */
+export async function twoStepResetCancel(ctx: Ctx) {
+  const mid = needMember(ctx)
+  await ctx.payload.update({ collection: 'members', id: mid, overrideAccess: true, data: { twoStepResetAt: null } })
+  return { resetAt: null }
+}
+
+/* ---------- the older email + password sign-in (website) ---------- */
+
+/** Before a password sign-in: refused when a device is signed in (the code must go there) or a two-step password is set. */
+export async function passwordSignInAllowed(ctx: Ctx, email: string) {
+  const f = await ctx.payload.find({ collection: 'members', where: { email: { equals: email } }, limit: 1, depth: 0, overrideAccess: true, showHiddenFields: true })
+  const m = f.docs[0] as Member | undefined
+  if (!m) return
+  if (m.twoStepHash || (await activeDevice(ctx.payload, String(m.id)))) throw new ChatError(ctx.t('auth.err.useCode'), 409)
+}
+
+/** After a password sign-in: that session is the only one, and the browser / app is the account's device. */
+export async function afterPasswordSignIn(ctx: Ctx, token: string, web: boolean) {
+  let claims: { id?: string; sid?: string } = {}
+  try { claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8')) } catch { return }
+  const mid = String(claims.id || ''), sid = String(claims.sid || '')
+  if (!mid || !sid) return
+  // only this session stays
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const user = (await ctx.payload.db.findOne({ collection: 'members', where: { id: { equals: mid } } })) as any
+  if (user) await ctx.payload.db.updateOne({ collection: 'members', id: mid, data: { sessions: (user.sessions || []).filter((s: { id: string }) => s.id === sid) }, returning: false })
+  const at = now().toISOString(), deviceId = (web ? 'web-' : 'pw-') + sid.replace(/-/g, '').slice(0, 20)
+  await ctx.payload.update({ collection: 'member-devices', where: { and: [{ member: { equals: mid } }, { active: { equals: true } }] }, overrideAccess: true, data: { active: false, signedOutAt: at, endReason: 'replaced' } })
+  await ctx.payload.create({ collection: 'member-devices', overrideAccess: true, data: { member: mid, deviceId, name: web ? 'Website' : 'App', platform: web ? 'web' : null, sid, active: true, signedInAt: at, lastSeenAt: at } })
+  await ctx.payload.update({ collection: 'members', id: mid, overrideAccess: true, data: { activeDevice: deviceId } })
+}
+
+/** Signing out: this device is no longer the account's device. */
+export async function deviceSignedOut(ctx: Ctx) {
+  if (!ctx.member) return
+  const mid = String(ctx.member.id), at = now().toISOString()
+  const res = await ctx.payload.find({ collection: 'member-devices', where: { and: [{ member: { equals: mid } }, { active: { equals: true } }] }, pagination: false, depth: 0, overrideAccess: true, showHiddenFields: true })
+  const mine = res.docs.filter((d) => !ctx.sid || d.sid === ctx.sid)
+  for (const d of mine) await ctx.payload.update({ collection: 'member-devices', id: d.id, overrideAccess: true, data: { active: false, signedOutAt: at, endReason: 'signout' } })
+  if (mine.some((d) => d.deviceId === ctx.member?.activeDevice)) await ctx.payload.update({ collection: 'members', id: mid, overrideAccess: true, data: { activeDevice: null } })
+}
+
+/** The token of the current session again (renewal keeps the device). Used by `refresh`. */
+export async function touchDevice(ctx: Ctx) {
+  if (!ctx.member || !ctx.sid) return
+  await ctx.payload.update({ collection: 'member-devices', where: { and: [{ member: { equals: String(ctx.member.id) } }, { sid: { equals: ctx.sid } }] }, overrideAccess: true, data: { lastSeenAt: now().toISOString() } }).catch(() => {})
+}

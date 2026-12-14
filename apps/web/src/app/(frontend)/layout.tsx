@@ -12,12 +12,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const lang = languages.find((l) => l.code === code) || languages[0]
   return (
     // translate="no" + <meta name="google" content="notranslate">: browser translators (Chrome / Google Translate) rewrite the
-    // page before React starts (<font> wrappers, changed text), which breaks hydration and the live chat. The site has its own
+    // page before React starts (<font> wrappers, changed text), which breaks hydration and the live scores. The site has its own
     // languages (switcher in the nav), so automatic translation is turned off.
     <html lang={lang?.code || 'en'} dir={lang?.dir || 'ltr'} translate="no" className="notranslate" suppressHydrationWarning>
       <head>
         {/* no viewport-fit=cover: in Safari it made iOS report the status / home bar areas as "safe areas" to keep free, which
-            left empty bands above the top bar and under the chat's message box */}
+            left empty bands above the top bar */}
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="google" content="notranslate" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />

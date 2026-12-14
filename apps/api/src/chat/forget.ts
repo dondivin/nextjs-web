@@ -5,7 +5,8 @@ import type { CollectionBeforeDeleteHook, Payload, PayloadRequest } from 'payloa
  * to them, keep what belongs to others.
  *  - rooms: they leave every room; a room they own passes to one of its admins, else to its longest member; a room
  *    left with nobody is archived (messages kept, as the team may need them)
- *  - gone: chat requests (both ways), push sign-ups, stickers, read receipts, password resets, their photo
+ *  - gone: chat requests (both ways), push sign-ups, stickers, read receipts, password resets, their photo, stories and
+ *    their files, earlier versions of their edited messages, their name in others' story mute / hide lists
  *  - kept: messages they sent (others' conversations; shown as "Deleted account"), reports about them (moderation)
  * Runs before the delete; never throws (a failed clean-up must not block deleting the account).
  */
@@ -36,6 +37,31 @@ export async function forgetMember(payload: Payload, id: string, req?: PayloadRe
   await payload.delete({ collection: 'chat-receipts', where: where('reader'), overrideAccess: true, req })
   await payload.delete({ collection: 'password-resets', where: where('member'), overrideAccess: true, req })
   await payload.delete({ collection: 'predictions', where: where('member'), overrideAccess: true, req })
+  // sign-in, devices, encryption keys and boxes, stories, backups, calls (src/chat/auth.ts, e2ee.ts, stories.ts, backup.ts, calls.ts)
+  await payload.delete({ collection: 'member-devices', where: where('member'), overrideAccess: true, req })
+  await payload.delete({ collection: 'auth-challenges', where: where('member'), overrideAccess: true, req })
+  await payload.delete({ collection: 'e2ee-identities', where: where('member'), overrideAccess: true, req })
+  await payload.delete({ collection: 'e2ee-prekeys', where: where('member'), overrideAccess: true, req })
+  await payload.delete({ collection: 'e2ee-inbox', where: { or: [where('to'), where('from')] }, overrideAccess: true, req })
+  const mine = await payload.find({ collection: 'stories', where: where('author'), pagination: false, depth: 0, overrideAccess: true, req })
+  for (const s of mine.docs) {
+    for (const f of [s.media, s.thumb]) { const fid = f && typeof f === 'object' ? String(f.id) : f ? String(f) : ''; if (fid) await payload.delete({ collection: 'story-media', id: fid, overrideAccess: true, req }).catch(() => {}) }
+    for (const f of [s.file, s.thumbFile]) { const fid = f && typeof f === 'object' ? String(f.id) : f ? String(f) : ''; if (fid) await payload.delete({ collection: 'story-files', id: fid, overrideAccess: true, req }).catch(() => {}) }
+    await payload.delete({ collection: 'story-views', where: { story: { equals: s.id } }, overrideAccess: true, req })
+  }
+  await payload.delete({ collection: 'stories', where: where('author'), overrideAccess: true, req })
+  await payload.delete({ collection: 'story-views', where: where('viewer'), overrideAccess: true, req })
+  await payload.delete({ collection: 'backups', where: where('member'), overrideAccess: true, req })
+  await payload.delete({ collection: 'calls', where: { or: [where('caller'), where('callee')] }, overrideAccess: true, req })
+  await payload.delete({ collection: 'story-files', where: where('owner'), overrideAccess: true, req })   // (unattached ones)
+  await payload.delete({ collection: 'chat-files', where: { and: [where('owner'), { used: { not_equals: true } }] }, overrideAccess: true, req })
+  // their earlier versions of edited messages (like the messages themselves, what others see now stays)
+  await payload.delete({ collection: 'chat-message-edits', where: where('by'), overrideAccess: true, req })
+  // others' story lists that name them
+  for (const field of ['storyMuted', 'storyHidden'] as const) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await ((payload.db as any).collections.members).updateMany({ [field]: id }, { $pull: { [field]: id } }).catch(() => {})
+  }
 }
 
 /** Members' beforeDelete hook: the clean-up above, then the photo (after, the account itself goes). */

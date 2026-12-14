@@ -473,7 +473,7 @@ if it ever must react to a specific error, add an `code` field on the server fir
    on the same screen (the app tries `teamLogin` when the member sign-in fails).
 2. Chat list (B1–B5, without stories). **Done 2026-12-13** (`ChatService` = all chat data from the stream;
    views `chat_list`, `search`; sheet `requests`). B1 with tabs All · Matches (unread count) · Live (count) ·
-   Upcoming · Groups · Unread, match cards, B1g guest card, B1x offline banner (the last list is kept on the phone),
+   Upcoming · Groups · Unread, match cards, ~~B1g guest card~~ (removed 2026-12-14: the app has no guests), B1x offline banner (the last list is kept on the phone),
    B3 online strip, B4 requests (Accept / Decline / Block), B6 long-press (mark read, mute, leave), B2 search (chats by
    name, people from `people`, recent searches, nothing found). Not done: **B5 notifications card** (needs the push
    service and the Firebase / Apple settings), stories in the top strip (no API: the strip shows who is online), pin /
@@ -569,7 +569,12 @@ if it ever must react to a specific error, add an `code` field on the server fir
    stickers; a caption; Send draws it again at full size (≤ 2048 px). Untouched photos go as they are. Several photos
    from the library go as an album (`batch`). Stickers as messages (owner, 2026-12-14): `sticker-send` (the team's or mine only;
    the same rules as text; forwarded and notified as "Sticker"), shown without a bubble in the app and on the website;
-   the tray under the message bar (Recent · Match day · Mine), the smiley in the box opens it. Still to do: deep links (needs the Apple team id and
+   the tray under the message bar (Recent · Match day · Mine), the smiley in the box opens it.
+   **No guests in the app (owner, 2026-12-14):** the app requires an account. Removed: Welcome's "look around", the
+   guest card and guest account menu on the chat list, guest-only branches; the live stream starts only after sign-in
+   and stops on sign-out. The website keeps guests (the server still supports signed-out readers; the lounge's online
+   strip still counts them as "+N guests"). Android build: `permission_handler` set to ^11.3.1 by the owner
+   (`permission_handler_android` 12.1.0 builds with AGP 8.11). Still to do: deep links (needs the Apple team id and
    the Android signing key's fingerprint), push.
 6. Larger new features only after the owner confirms them: stories, follow/predictions, calls, radio, streaming.
 

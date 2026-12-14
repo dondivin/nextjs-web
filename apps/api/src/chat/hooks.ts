@@ -4,6 +4,7 @@ import { pmMembers, relView } from './pm'
 import { groupIdOf, memberUids, roomVisibility } from './groups'
 import { mediaPolicy } from './media-policy'
 import { activeMatches, clearChatCache, imagesFor, mutedMap, myReports, profilesFor, reportCounts, toWire } from './data'
+import { logChange } from './sync'
 
 /*
  * Payload hooks → live chat. Whatever changes a message, member, report or match (the chat API, the custom back office,
@@ -26,6 +27,8 @@ export const onStaffChange: CollectionAfterChangeHook = async ({ doc, previousDo
 }
 
 export const onMessageChange: CollectionAfterChangeHook = async ({ doc, req, operation }) => {
+  // the change log first: devices that are offline now catch up from it (sync)
+  await logChange(req.payload, String(doc.room || 'lounge'), 'msg', String(doc.id))
   if (nobodyListening()) return doc
   try {
     const m = toWire(doc, await imagesFor(req.payload, [doc], req))
@@ -66,7 +69,12 @@ export const onMessageChange: CollectionAfterChangeHook = async ({ doc, req, ope
   return doc
 }
 
+const ME_FIELDS = ['displayName', 'email', 'pmPolicy', 'chatPins', 'chatArchive', 'chatFolders', 'teams', 'avatarGradient', 'storyMuted', 'storyHidden'] as const
 export const onMemberChange: CollectionAfterChangeHook = async ({ doc, previousDoc, req, operation }) => {
+  // my own settings changed (any of my devices): log it for the others (sync → me)
+  if (operation === 'update' && (ME_FIELDS.some((f) => JSON.stringify(doc[f]) !== JSON.stringify(previousDoc?.[f])) || relKey(doc.avatar) !== relKey(previousDoc?.avatar))) {
+    await logChange(req.payload, 'u:' + String(doc.id), 'me', String(doc.id))
+  }
   if (nobodyListening() || operation !== 'update') return doc
   try {
     const id = String(doc.id)
@@ -100,7 +108,9 @@ export const onReportChange: CollectionAfterChangeHook = async ({ doc, req }) =>
 }
 
 export const onMatchesChange: CollectionAfterChangeHook & CollectionAfterDeleteHook = async ({ doc, req, context }) => {
-  if (nobodyListening() || context?.footballSync) return doc   // the API-Football sync broadcasts once per pass instead
+  if (context?.footballSync) return doc   // the sync logs and broadcasts once per pass (broadcastMatches)
+  await logChange(req.payload, 'board', 'board')
+  if (nobodyListening()) return doc   // the API-Football sync broadcasts once per pass instead
   try {
     broadcast({ type: 'matches', matches: await activeMatches(req.payload, req) })
   } catch (e) {
@@ -111,6 +121,7 @@ export const onMatchesChange: CollectionAfterChangeHook & CollectionAfterDeleteH
 
 /** Send the board's matches to every open page (used by the API-Football sync after a pass that changed something). */
 export async function broadcastMatches(payload: import('payload').Payload) {
+  await logChange(payload, 'board', 'board')
   if (nobodyListening()) return
   try {
     broadcast({ type: 'matches', matches: await activeMatches(payload) })
@@ -121,10 +132,12 @@ export async function broadcastMatches(payload: import('payload').Payload) {
 
 /** A chat request changed → each of the two members gets their own view of it (declined / blocked stay invisible to the other side). */
 export const onRequestChange: CollectionAfterChangeHook = async ({ doc, req }) => {
+  const from = typeof doc.from === 'object' ? String(doc.from.id) : String(doc.from)
+  const to = typeof doc.to === 'object' ? String(doc.to.id) : String(doc.to)
+  await logChange(req.payload, 'u:' + from, 'rel', to)
+  await logChange(req.payload, 'u:' + to, 'rel', from)
   if (nobodyListening()) return doc
   try {
-    const from = typeof doc.from === 'object' ? String(doc.from.id) : String(doc.from)
-    const to = typeof doc.to === 'object' ? String(doc.to.id) : String(doc.to)
     const profiles = await profilesFor(req.payload, [from, to], req)
     for (const [me, other] of [[from, to], [to, from]]) {
       broadcast({ type: 'pm', uid: other, rel: relView(doc, me) || { uid: other, status: 'none' }, profiles }, toUid(me))
@@ -136,10 +149,12 @@ export const onRequestChange: CollectionAfterChangeHook = async ({ doc, req }) =
 }
 
 /** A request was deleted (cancelled / unblocked) → both members: no relation any more. */
-export const onRequestDelete: CollectionAfterDeleteHook = async ({ doc }) => {
-  if (nobodyListening()) return doc
+export const onRequestDelete: CollectionAfterDeleteHook = async ({ doc, req }) => {
   const from = typeof doc.from === 'object' ? String(doc.from.id) : String(doc.from)
   const to = typeof doc.to === 'object' ? String(doc.to.id) : String(doc.to)
+  await logChange(req.payload, 'u:' + from, 'rel', to)
+  await logChange(req.payload, 'u:' + to, 'rel', from)
+  if (nobodyListening()) return doc
   broadcast({ type: 'pm', uid: to, rel: { uid: to, status: 'none' } }, toUid(from))
   broadcast({ type: 'pm', uid: from, rel: { uid: from, status: 'none' } }, toUid(to))
   return doc
@@ -151,12 +166,16 @@ function announceGroups() {
   if (groupsTimer) return
   groupsTimer = setTimeout(() => { groupsTimer = null; broadcast({ type: 'groups' }) }, 200)
 }
-export const onRoomChange: CollectionAfterChangeHook & CollectionAfterDeleteHook = async ({ doc }) => {
+export const onRoomChange: CollectionAfterChangeHook & CollectionAfterDeleteHook = async ({ doc, req }) => {
+  await logChange(req.payload, 'g:' + String(doc.id), 'groups', String(doc.id))
   clearChatCache('media')   // a room's picture / voice rule may have changed
   if (!nobodyListening()) announceGroups()
   return doc
 }
-export const onRoomMemberChange: CollectionAfterChangeHook & CollectionAfterDeleteHook = async ({ doc }) => {
+export const onRoomMemberChange: CollectionAfterChangeHook & CollectionAfterDeleteHook = async ({ doc, req }) => {
+  // joined, left, removed, made admin…: that member's list of groups changed
+  const member = doc.member && typeof doc.member === 'object' ? String(doc.member.id) : doc.member ? String(doc.member) : ''
+  if (member) await logChange(req.payload, 'u:' + member, 'groups', relKey(doc.room))
   if (!nobodyListening()) announceGroups()
   return doc
 }

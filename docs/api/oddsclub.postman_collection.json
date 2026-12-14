@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "OddsClub API",
-    "description": "One API for the website and the mobile app.\n\n**Try it:** call `login` (it sends `x-oc-client: app`), copy `token` from the answer, click **Authorize** and paste it. Every signed-in call then sends `Authorization: Bearer <token>`.\n\n**Test accounts (development and staging only):** `pnpm seed:test` on the API server creates `ana@oddsclub.test`, `ben@oddsclub.test`, `cleo@oddsclub.test` (members) and `team@oddsclub.test` (team), all with the password `oddsclub-test-1`. Ana and Ben already have a private chat. Sample matches come from `pnpm seed`; test notifications: `PUSH_TEST=on`, see **Testing**.\n\nAnswers are `{ ok: true, … }` or `{ error: \"<already translated>\" }`. Language of the errors: header `x-oc-locale`. Each action lists its possible error keys under its error statuses.\n\nFull guide: docs/CHAT-MOBILE-API.md. This description as a file: GET /docs/openapi.json (Postman: docs/api/oddsclub.postman_collection.json).",
+    "description": "One API for the website and the mobile app.\n\n**Try it:** call `login` (it sends `x-oc-client: app`), copy `token` from the answer, click **Authorize** and paste it. Every signed-in call then sends `Authorization: Bearer <token>`.\n\n**Test accounts (development and staging only):** `pnpm seed:test` on the API server creates `ana@oddsclub.test`, `ben@oddsclub.test`, `cleo@oddsclub.test` (members) and `team@oddsclub.test` (team), all with the password `oddsclub-test-1`. Ana and Ben already have a private chat. Sample matches come from `pnpm seed`; test notifications: `PUSH_TEST=on`, see **Testing**.\n\nAnswers are `{ ok: true, … }` or `{ error: \"<already translated>\" }`. Language of the errors: header `x-oc-locale`. Each action lists its possible error keys under its error statuses.\n\n**Offline and retries:** the actions marked with `opId` run once per account and opId (kept 7 days). `hello.cursor` + **sync** give what changed while away.\n\nFull guide: docs/CHAT-MOBILE-API.md. This description as a file: GET /docs/openapi.json (Postman: docs/api/oddsclub.postman_collection.json).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -870,6 +870,12 @@
                   "type": "text",
                   "value": "",
                   "description": "album id, same for photos sent together"
+                },
+                {
+                  "key": "opId",
+                  "type": "text",
+                  "value": "",
+                  "description": "run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running"
                 }
               ]
             },
@@ -884,6 +890,192 @@
               ]
             },
             "description": "Signed in (member or team).\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Send a video (video)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "description": "mp4 / mov / webm / 3gp ≤ 64 MB (compressed by the phone); its contents must really be a video"
+                },
+                {
+                  "key": "duration",
+                  "type": "text",
+                  "value": "",
+                  "description": "seconds, ≤ 120"
+                },
+                {
+                  "key": "width",
+                  "type": "text",
+                  "value": ""
+                },
+                {
+                  "key": "height",
+                  "type": "text",
+                  "value": ""
+                },
+                {
+                  "key": "thumb",
+                  "type": "file",
+                  "src": [],
+                  "description": "its first frame (≤ 1 MB picture): becomes a tiny blurred preview"
+                },
+                {
+                  "key": "text",
+                  "type": "text",
+                  "value": "",
+                  "description": "caption"
+                },
+                {
+                  "key": "sha256",
+                  "type": "text",
+                  "value": "",
+                  "description": "of the file (hex): checked, refused when it differs"
+                },
+                {
+                  "key": "room",
+                  "type": "text",
+                  "value": "",
+                  "description": "or pmTo / dmTo"
+                },
+                {
+                  "key": "pmTo",
+                  "type": "text",
+                  "value": ""
+                },
+                {
+                  "key": "dmTo",
+                  "type": "text",
+                  "value": ""
+                },
+                {
+                  "key": "clientId",
+                  "type": "text",
+                  "value": ""
+                },
+                {
+                  "key": "reply",
+                  "type": "text",
+                  "value": "",
+                  "description": "JSON: {\"id\":\"…\"}"
+                },
+                {
+                  "key": "opId",
+                  "type": "text",
+                  "value": "",
+                  "description": "run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/video",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "video"
+              ]
+            },
+            "description": "Signed in (member or team).\n\nWho may: as for pictures (private chats when Chat settings → Private chats → Pictures is on; shared rooms with the role right). Rooms whose media rule is \"none\" take none. End-to-end encrypted chats: upload it with `file` (kind video) instead.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Send a document (doc)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "description": "PDF, Word, Excel, PowerPoint, OpenDocument, text, CSV, RTF ≤ 50 MB; its contents must match its type"
+                },
+                {
+                  "key": "name",
+                  "type": "text",
+                  "value": "",
+                  "description": "file name to show (cleaned: no folders, ≤ 120 characters)"
+                },
+                {
+                  "key": "text",
+                  "type": "text",
+                  "value": "",
+                  "description": "caption"
+                },
+                {
+                  "key": "sha256",
+                  "type": "text",
+                  "value": "",
+                  "description": "of the file (hex): checked"
+                },
+                {
+                  "key": "room",
+                  "type": "text",
+                  "value": "",
+                  "description": "or pmTo / dmTo"
+                },
+                {
+                  "key": "pmTo",
+                  "type": "text",
+                  "value": ""
+                },
+                {
+                  "key": "dmTo",
+                  "type": "text",
+                  "value": ""
+                },
+                {
+                  "key": "clientId",
+                  "type": "text",
+                  "value": ""
+                },
+                {
+                  "key": "reply",
+                  "type": "text",
+                  "value": "",
+                  "description": "JSON: {\"id\":\"…\"}"
+                },
+                {
+                  "key": "opId",
+                  "type": "text",
+                  "value": "",
+                  "description": "run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/doc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "doc"
+              ]
+            },
+            "description": "Signed in (member or team).\n\nSame rules as `video`. Encrypted chats: `file` with kind doc.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
           }
         },
         {
@@ -941,6 +1133,12 @@
                   "key": "reply",
                   "type": "text",
                   "value": ""
+                },
+                {
+                  "key": "opId",
+                  "type": "text",
+                  "value": "",
+                  "description": "run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running"
                 }
               ]
             },
@@ -1062,7 +1260,79 @@
                 "edit"
               ]
             },
-            "description": "Signed in (member or team).\n\nNot forwarded copies or match events. Everyone gets the message again as a `msg` event with `edited`.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+            "description": "Signed in (member or team).\n\nNot forwarded copies or match events. Everyone gets the message again as a `msg` event with `edited`. The version before is kept (`message-edits`); a link preview goes when its link is no longer in the text.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Earlier versions of an edited message (messageEdits)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/message-edits",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "message-edits"
+              ]
+            },
+            "description": "Signed in (member or team).\n\nFor anyone who can read the message. Encrypted messages: each version is the sealed form it had. Deleting the message deletes them.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Preview of a link (title, description, small picture) (linkPreview)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"<url>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/link-preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "link-preview"
+              ]
+            },
+            "description": "Signed in (member or team).\n\nFetched by the server (never by the people in the chat) and kept a day. Private / local addresses, other ports and non-pages give null. At most 20 a minute. In encrypted chats the phone puts the preview inside the sealed message; elsewhere `send` with `preview: \"<url>\"` attaches it (the address must be in the text; members can't post links in plain chats, so this is mostly the team).\n\nDetails: docs/CHAT-MOBILE-API.md §8."
           }
         },
         {
@@ -1243,6 +1513,1806 @@
               ]
             },
             "description": "Anyone (also signed out).\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sign-in by code and devices",
+      "item": [
+        {
+          "name": "Ask for a sign-in code (authStart)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ana@oddsclub.test\",\n  \"device\": {\n    \"id\": \"a1b2c3d4e5f6\",\n    \"name\": \"Pixel 8\",\n    \"platform\": \"android\",\n    \"app\": \"1.0.0\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/auth-start",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "auth-start"
+              ]
+            },
+            "description": "Anyone (also signed out).\n\nOne device per account: if another device is signed in, the code appears there (event `authCode`, a notification), else it goes by email. The same answer for any email (accounts are not revealed). 6 a hour per email.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Send the code again, or by email instead (authResend)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\",\n  \"token\": \"<token>\",\n  \"via\": \"email\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/auth-resend",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "auth-resend"
+              ]
+            },
+            "description": "Anyone (also signed out).\n\nA new code each time. Same place again: after a minute; switching to email: at once. 5 sends.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "How the sign-in is going (authStatus)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\",\n  \"token\": \"<token>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/auth-status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "auth-status"
+              ]
+            },
+            "description": "Anyone (also signed out).\n\nRefused from the other device → 403 (auth.err.denied).\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Check the code (authVerify)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "x-oc-client",
+                "value": "app"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\",\n  \"token\": \"<token>\",\n  \"code\": \"123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/auth-verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "auth-verify"
+              ]
+            },
+            "description": "Anyone (also signed out).\n\n5 wrong codes (or links) end it. The email has the code and a link to the same challenge: Android App Links / iOS Universal Links open the app with it; the app sends the link here. `done`: signed in; the other device is signed out at once (`signedOut`), its notifications and encryption keys go.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Two-step password (after the code) (authPassword)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "x-oc-client",
+                "value": "app"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\",\n  \"token\": \"<token>\",\n  \"password\": \"<password>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/auth-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "auth-password"
+              ]
+            },
+            "description": "Anyone (also signed out).\n\n5 wrong in a row → locked an hour.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Forgot the two-step password: remove it in 7 days (authPasswordForgot)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\",\n  \"token\": \"<token>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/auth-password-forgot",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "auth-password-forgot"
+              ]
+            },
+            "description": "Anyone (also signed out).\n\nThe device signed in is warned (event `security`, notification, email) and can stop it.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "New account: pick a username (signs in) (authName)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "x-oc-client",
+                "value": "app"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\",\n  \"token\": \"<token>\",\n  \"name\": \"Ana\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/auth-name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "auth-name"
+              ]
+            },
+            "description": "Anyone (also signed out).\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Codes waiting on this device (someone signing in elsewhere) (authRequests)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/auth-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "auth-requests"
+              ]
+            },
+            "description": "Signed-in member.\n\nAlso arrive live (`authCode`). Opened from the notification: call this.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "\"It wasn't me\": refuse that sign-in (authDeny)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/auth-deny",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "auth-deny"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "This device and the earlier ones (devices)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/devices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "devices"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Security settings (security)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/security",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "security"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Turn on / change the two-step password (twoStepSet)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"<password>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/two-step-set",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "two-step-set"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Turn off the two-step password (twoStepOff)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current\": \"<current>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/two-step-off",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "two-step-off"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Stop a pending removal of the two-step password (twoStepResetCancel)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/two-step-reset-cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "two-step-reset-cancel"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        }
+      ]
+    },
+    {
+      "name": "End-to-end encryption",
+      "item": [
+        {
+          "name": "Publish my keys (identity, signed pre-key, one-time pre-keys) (keysUpload)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/keys-upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "keys-upload"
+              ]
+            },
+            "description": "Signed-in member.\n\nOnly from the device signed in. A new identity drops the old pre-keys and tells contacts (`keyChanged`).\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "How many one-time pre-keys are left (keysCount)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/keys-count",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "keys-count"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Key bundles to start sessions (keysGet)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/keys-get",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "keys-get"
+              ]
+            },
+            "description": "Signed-in member.\n\nContacts (accepted private chat) or members of the same encrypted group. Each bundle uses up one pre-key.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Leave a sealed box for a member (group sender key, session reset) (inboxSend)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"to\": \"<to>\",\n  \"kind\": \"senderkey\",\n  \"body\": \"<body>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/inbox-send",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "inbox-send"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "My sealed boxes (oldest first, 200) (inbox)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/inbox",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "inbox"
+              ]
+            },
+            "description": "Signed-in member.\n\nThen inbox-ack them. Unclaimed ones go after 30 days.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Boxes taken (they go) (inboxAck)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/inbox-ack",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "inbox-ack"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Upload an encrypted attachment (file)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "description": "encrypted bytes (application/octet-stream)"
+                },
+                {
+                  "key": "kind",
+                  "type": "text",
+                  "value": "",
+                  "description": "image · voice (≤ 16 MB) · video (≤ 64 MB) · doc (≤ 50 MB, default); +1 MB for the encryption"
+                },
+                {
+                  "key": "sha256",
+                  "type": "text",
+                  "value": "",
+                  "description": "of the encrypted bytes (hex): checked"
+                },
+                {
+                  "key": "pmTo",
+                  "type": "text",
+                  "value": "",
+                  "description": "private chat: the other member"
+                },
+                {
+                  "key": "room",
+                  "type": "text",
+                  "value": "",
+                  "description": "or an encrypted group: g:<id>"
+                },
+                {
+                  "key": "opId",
+                  "type": "text",
+                  "value": "",
+                  "description": "run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/file",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "file"
+              ]
+            },
+            "description": "Signed-in member.\n\nNot sent within a day: removed.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Stories",
+      "item": [
+        {
+          "name": "Stories of my contacts and mine (stories)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/stories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "stories"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "One member's stories I may see (from their profile) (storiesOf)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"uid\": \"<uid>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/stories-of",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "stories-of"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Post a story (storyPost)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "kind",
+                  "type": "text",
+                  "value": "",
+                  "description": "photo · video · text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "description": "photo (jpeg/png/webp/heic ≤ 10 MB) or video (mp4/mov/webm ≤ 50 MB, ≤ 60 s, compressed by the phone)"
+                },
+                {
+                  "key": "thumb",
+                  "type": "file",
+                  "src": [],
+                  "description": "video: its first frame"
+                },
+                {
+                  "key": "text",
+                  "type": "text",
+                  "value": "",
+                  "description": "caption, or the text (≤ 700)"
+                },
+                {
+                  "key": "gradient",
+                  "type": "text",
+                  "value": "",
+                  "description": "text story background"
+                },
+                {
+                  "key": "duration",
+                  "type": "text",
+                  "value": "",
+                  "description": "video seconds"
+                },
+                {
+                  "key": "audience",
+                  "type": "text",
+                  "value": "",
+                  "description": "contacts (default) · except (contacts but `people`) · everyone · selected"
+                },
+                {
+                  "key": "people",
+                  "type": "text",
+                  "value": "",
+                  "description": "JSON array of member ids (selected: who sees it; except: who doesn't)"
+                },
+                {
+                  "key": "sealed",
+                  "type": "text",
+                  "value": "",
+                  "description": "true: end-to-end encrypted (not for everyone): file / thumb are encrypted bytes, text and colours go in cipher"
+                },
+                {
+                  "key": "cipher",
+                  "type": "text",
+                  "value": "",
+                  "description": "sealed: JSON {\"v\":1,\"b\":\"<base64 ≤ 16 KB>\"}"
+                },
+                {
+                  "key": "sha256",
+                  "type": "text",
+                  "value": "",
+                  "description": "sealed: of the encrypted file (hex), checked"
+                },
+                {
+                  "key": "thumbSha256",
+                  "type": "text",
+                  "value": "",
+                  "description": "sealed: of the encrypted thumbnail (≤ 512 KB)"
+                },
+                {
+                  "key": "hours",
+                  "type": "text",
+                  "value": "",
+                  "description": "6 · 12 · 24 (default) · 48"
+                },
+                {
+                  "key": "replies",
+                  "type": "text",
+                  "value": "",
+                  "description": "false: no answers"
+                },
+                {
+                  "key": "opId",
+                  "type": "text",
+                  "value": "",
+                  "description": "run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/story-post",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "story-post"
+              ]
+            },
+            "description": "Signed-in member.\n\nAt most 30 running. Same text rules as messages. The audience hears it live (`stories`), through sync and with a silent push (data kind: stories) that wakes the app to sync.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "I watched it (and maybe reacted) (storyView)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/story-view",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "story-view"
+              ]
+            },
+            "description": "Signed-in member.\n\nA new reaction notifies the author (data kind: storyReaction).\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "My muted authors and the people I hide my stories from (storySettings)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/story-settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "story-settings"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Mute / unmute someone's stories (storyMute)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"uid\": \"<uid>\",\n  \"on\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/story-mute",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "story-mute"
+              ]
+            },
+            "description": "Signed-in member.\n\nMuted authors stay in the feed, last, marked `muted`.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Hide my stories from people (storyHide)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/story-hide",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "story-hide"
+              ]
+            },
+            "description": "Signed-in member.\n\nApplies at once to running stories too.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Who saw my story (storyViewers)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/story-viewers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "story-viewers"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Answer a story (in our private chat) (storyReply)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\",\n  \"text\": \"<text>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/story-reply",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "story-reply"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Delete my story (storyDelete)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/story-delete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "story-delete"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Calls",
+      "item": [
+        {
+          "name": "STUN / TURN servers (ice)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/ice",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "ice"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Call a contact (callStart)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"to\": \"<to>\",\n  \"kind\": \"voice\",\n  \"sdp\": \"<sdp>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/call-start",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "call-start"
+              ]
+            },
+            "description": "Signed-in member.\n\nThe callee gets `call` and a ringing notification. 45 s without an answer → missed.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "A call as it is now (app opened from the ringing notification) (callGet)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/call-get",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "call-get"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Callee: my phone is ringing (callRing)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/call-ring",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "call-ring"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Callee: pick up (callAnswer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\",\n  \"sdp\": \"<sdp>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/call-answer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "call-answer"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Pass connection candidates to the other phone (callIce)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\",\n  \"candidates\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/call-ice",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "call-ice"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "New offer / answer during the call (callUpdate)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\",\n  \"sdp\": \"<sdp>\",\n  \"sdpType\": \"offer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/call-update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "call-update"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Hang up / decline / cancel (callEnd)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/call-end",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "call-end"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "My call history (50 a page) (calls)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/calls",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "calls"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Remove calls from my history (callsDelete)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/calls-delete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "calls-delete"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Encrypted backup",
+      "item": [
+        {
+          "name": "Upload my encrypted backup (replaces the old one) (backupPut)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "description": "encrypted by the phone (application/octet-stream) ≤ 100 MB"
+                },
+                {
+                  "key": "keyCheck",
+                  "type": "text",
+                  "value": "",
+                  "description": "made from the backup password: tells a wrong password before downloading"
+                },
+                {
+                  "key": "meta",
+                  "type": "text",
+                  "value": "",
+                  "description": "JSON ≤ 4 KB (counts, app version)"
+                },
+                {
+                  "key": "version",
+                  "type": "text",
+                  "value": "",
+                  "description": "format version"
+                },
+                {
+                  "key": "sha256",
+                  "type": "text",
+                  "value": "",
+                  "description": "of the encrypted file (hex): checked, refused when it differs"
+                },
+                {
+                  "key": "opId",
+                  "type": "text",
+                  "value": "",
+                  "description": "run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/backup-put",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "backup-put"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Is there a backup (backupInfo)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/backup-info",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "backup-info"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Delete my backup (backupDelete)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/backup-delete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "backup-delete"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sync (offline)",
+      "item": [
+        {
+          "name": "What changed since my cursor (pull) (sync)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cursor\": 1234\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/sync",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "sync"
+              ]
+            },
+            "description": "Anyone (also signed out).\n\nChanges younger than 2 seconds wait for the next pull. Kept 14 days: older cursors get `reset`. Meant for coming back online and for the background; the live stream stays the fast path.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
           }
         }
       ]

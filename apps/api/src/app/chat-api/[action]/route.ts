@@ -2,7 +2,13 @@ import { getPayload } from 'payload'
 import { generateExpiredPayloadCookie, generatePayloadCookie } from 'payload/shared'
 import config from '@payload-config'
 import * as chat from '@/chat/service'
-import { ACTIONS } from '@/chat/actions'
+import { ACTIONS, AUTH_SESSION_ACTIONS } from '@/chat/actions'
+import { afterPasswordSignIn } from '@/chat/auth'
+import { uploadSealedFile } from '@/chat/e2ee'
+import { storyPost } from '@/chat/stories'
+import { backupPut } from '@/chat/backup'
+import { sendDoc, sendVideo } from '@/chat/attachments'
+import { runOnce } from '@/chat/sync'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -14,23 +20,30 @@ export const runtime = 'nodejs'
 export async function POST(req: Request, { params }: { params: Promise<{ action: string }> }) {
   const { action } = await params
   // multipart uploads (profile photo, chat picture). Same-origin only (cross-site requests don't carry the Lax session cookie anyway).
-  if (action === 'avatar' || action === 'image' || action === 'voice' || action === 'sticker' || action === 'room-photo') {
+  if (UPLOADS.has(action)) {
     const origin = req.headers.get('origin')
     if (origin && !sameSite(origin, req)) return json({ error: 'Forbidden' }, 403)
     const payload = await getPayload({ config })
     const ctx = await chat.context(payload, req.headers, String(req.headers.get('x-oc-locale') || 'en'))
     try {
       const form = await req.formData()
-      if (action === 'image') return json({ ok: true, ...(await chat.sendImage(ctx, form)) })
-      if (action === 'voice') return json({ ok: true, ...(await chat.sendVoice(ctx, form)) })
+      // (an upload sent again with the same opId is not stored twice: src/chat/sync.ts runOnce)
+      const opId = form.get('opId')
+      if (action === 'image') return json({ ok: true, ...(await runOnce(ctx, action, opId, () => chat.sendImage(ctx, form))) })
+      if (action === 'voice') return json({ ok: true, ...(await runOnce(ctx, action, opId, () => chat.sendVoice(ctx, form))) })
+      if (action === 'video') return json({ ok: true, ...(await runOnce(ctx, action, opId, () => sendVideo(ctx, form))) })
+      if (action === 'doc') return json({ ok: true, ...(await runOnce(ctx, action, opId, () => sendDoc(ctx, form))) })
       if (action === 'sticker') return json({ ok: true, ...(await chat.addSticker(ctx, form)) })
       if (action === 'room-photo') return json({ ok: true, ...(await chat.roomPhoto(ctx, form)) })
+      if (action === 'file') return json({ ok: true, ...(await runOnce(ctx, action, opId, () => uploadSealedFile(ctx, form))) })
+      if (action === 'story-post') return json({ ok: true, ...(await runOnce(ctx, action, opId, () => storyPost(ctx, form))) })
+      if (action === 'backup-put') return json({ ok: true, ...(await backupPut(ctx, form)) })
       const file = form.get('file')
       return json({ ok: true, ...(await chat.uploadAvatar(ctx, file instanceof File ? file : null)) })
     } catch (e) {
       if (e instanceof chat.ChatError) return json({ error: e.message }, e.status)
       payload.logger.error({ err: e, msg: '[chat] ' + action + ' upload failed' })
-      return json({ error: ctx.t(action === 'voice' ? 'chat.err.voiceType' : 'auth.err.photoType') }, 400)   // (an audio file isn't "a photo")
+      return json({ error: ctx.t(action === 'voice' ? 'chat.err.voiceType' : action === 'avatar' || action === 'image' || action === 'sticker' || action === 'room-photo' ? 'auth.err.photoType' : 'auth.err.generic') }, 400)   // (an audio file isn't "a photo")
     }
   }
   if (!(req.headers.get('content-type') || '').includes('application/json')) return json({ error: 'Unsupported content type' }, 415)
@@ -45,9 +58,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
   try {
     if (action === 'signup' || action === 'login' || action === 'reset') {
       const r = action === 'signup' ? await chat.signUp(ctx, body) : action === 'reset' ? await chat.resetPassword(ctx, body) : await chat.logIn(ctx, body)
+      await afterPasswordSignIn(ctx, r.token as string, !isApp(req))   // this sign-in is the account's one device
       // the mobile app (header x-oc-client: app) gets the token itself: it sends it back as "Authorization: JWT <token>"
       // (a native app can't use the cookie). The website only gets the cookie, so its pages never see the token.
       return json({ ok: true, name: r.name, ...(isApp(req) ? { token: r.token, exp: r.exp } : {}) }, 200, sessionCookie(payload, r.token as string))
+    }
+    // sign-in by code: a step that ends signed in answers like `login` (cookie for the website, token for the app)
+    const step = AUTH_SESSION_ACTIONS[action]
+    if (step) {
+      const r = await step(ctx, body)
+      if (!r.token) return json({ ok: true, ...r })
+      const { token, exp, ...rest } = r
+      return json({ ok: true, ...rest, ...(isApp(req) ? { token, exp } : {}) }, 200, sessionCookie(payload, token as string))
     }
     if (action === 'refresh') return json({ ok: true, ...(await chat.refreshToken(ctx)) })
     if (action === 'logout') {
@@ -56,7 +78,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
     }
     const fn = ACTIONS[action]
     if (!fn) return json({ error: 'Not found' }, 404)
-    return json({ ok: true, ...(await fn(ctx, body)) })
+    // `opId` (any action): run once per account; a retry gets the first answer back
+    return json({ ok: true, ...(await runOnce(ctx, action, body.opId, () => fn(ctx, body))) })
   } catch (e) {
     if (e instanceof chat.ChatError) return json({ error: e.message }, e.status)
     payload.logger.error({ err: e, msg: `[chat] ${action} failed` })
@@ -73,6 +96,9 @@ function sameSite(origin: string, req: Request) {
     return ours.includes(host)
   } catch { return false }
 }
+
+/** multipart uploads */
+const UPLOADS = new Set(['avatar', 'image', 'voice', 'video', 'doc', 'sticker', 'room-photo', 'file', 'story-post', 'backup-put'])
 
 /** the OddsClub mobile app (it says so with this header) */
 const isApp = (req: Request) => (req.headers.get('x-oc-client') || '').toLowerCase() === 'app'
