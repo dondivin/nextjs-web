@@ -1,0 +1,14 @@
+{
+  "stacked_app_file_path": "app/app.dart",
+  "views_path": "ui/views",
+  "services_path": "services",
+  "widgets_path": "ui/widgets/common",
+  "dialogs_path": "ui/dialogs",
+  "bottom_sheets_path": "ui/bottom_sheets",
+  "test_helpers_file_path": "helpers/test_helpers.dart",
+  "test_services_path": "services",
+  "test_views_path": "viewmodels",
+  "locator_name": "locator",
+  "register_mocks_function": "registerServices",
+  "line_length": 80
+}

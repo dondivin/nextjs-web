@@ -1,0 +1,103 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../common/theme/oc_tokens.dart';
+import '../../common/theme/oc_type.dart';
+import '../../widgets/common/widgets.dart';
+
+/// C9 Picture viewer: the picture full screen; pinch to zoom; closes with ✕, Back, or a drag down. The picture grows
+/// from the bubble (same hero tag). Saving comes with the photo packages (owner step).
+class PictureViewerView extends StatefulWidget {
+  const PictureViewerView({super.key, required this.url, this.thumb, this.title, this.subtitle, this.caption, this.heroTag});
+
+  final String url;
+  final String? thumb;
+
+  /// who sent it, when
+  final String? title;
+  final String? subtitle;
+  final String? caption;
+  final String? heroTag;
+
+  @override
+  State<PictureViewerView> createState() => _PictureViewerViewState();
+}
+
+class _PictureViewerViewState extends State<PictureViewerView> {
+  final _zoom = TransformationController();
+  double _drag = 0;
+
+  bool get _zoomed => _zoom.value.getMaxScaleOnAxis() > 1.01;
+
+  @override
+  void dispose() {
+    _zoom.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final blur = OcPhotoView.thumbImage(widget.thumb);
+    Widget img = Image.network(
+      widget.url,
+      fit: BoxFit.contain,
+      loadingBuilder: (context, child, progress) => progress == null
+          ? child
+          : Stack(alignment: Alignment.center, children: [if (blur != null) Image(image: blur, fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox.shrink()), const CircularProgressIndicator(color: Colors.white, strokeWidth: 2)]),
+      errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined, color: Colors.white54, size: 48),
+    );
+    if (widget.heroTag != null) img = Hero(tag: widget.heroTag!, child: img);
+    final fade = (1 - (_drag.abs() / 300)).clamp(.3, 1.0);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: Colors.black.withValues(alpha: fade),
+        body: Stack(children: [
+          Positioned.fill(
+            child: GestureDetector(
+              onVerticalDragUpdate: _zoomed ? null : (d) => setState(() => _drag += d.delta.dy),
+              onVerticalDragEnd: _zoomed
+                  ? null
+                  : (_) {
+                      if (_drag.abs() > 120) {
+                        Navigator.of(context).maybePop();
+                      } else {
+                        setState(() => _drag = 0);
+                      }
+                    },
+              child: Transform.translate(
+                offset: Offset(0, _drag),
+                child: InteractiveViewer(transformationController: _zoom, minScale: 1, maxScale: 5, child: Center(child: img)),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(OcSpace.s, OcSpace.s, OcSpace.l, 0),
+              child: Row(children: [
+                IconButton(tooltip: MaterialLocalizations.of(context).closeButtonTooltip, onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Icons.close_rounded, color: Colors.white)),
+                const SizedBox(width: OcSpace.s),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (widget.title != null) Text(widget.title!, style: OcType.body.copyWith(fontWeight: FontWeight.w600, color: Colors.white)),
+                    if (widget.subtitle != null) Text(widget.subtitle!, style: OcType.meta.copyWith(color: Colors.white70)),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+          if (widget.caption != null && widget.caption!.isNotEmpty)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: SafeArea(
+                top: false,
+                child: Padding(padding: const EdgeInsets.all(OcSpace.xl), child: Text(widget.caption!, style: OcType.message.copyWith(color: Colors.white))),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}

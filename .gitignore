@@ -1,7 +1,7 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/node_modules
+node_modules/
 /.pnp
 .pnp.js
 .yarn/install-state.gz
@@ -10,14 +10,14 @@
 !/.idea/runConfigurations
 
 # testing
-/coverage
+coverage/
 
 # next.js
-/.next/
-/out/
+.next/
+out/
 
 # production
-/build
+build/
 
 # misc
 .DS_Store
@@ -39,19 +39,21 @@ yarn-error.log*
 next-env.d.ts
 
 .env
+*.env
+!.env.example
 
-/media
+/apps/api/media/
 
 # Playwright
 node_modules/
-/test-results/
-/playwright-report/
-/blob-report/
-/playwright/.cache/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
 /.playwright-mcp/
 
 # database snapshots (pnpm data:export): accounts, e-mails, password hashes, private messages — never commit
-/seed-data/
+seed-data/
 
 # uploads stored on this server (back office → Settings → Storage → This server)
-/uploads
+/apps/api/uploads/

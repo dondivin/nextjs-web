@@ -1,0 +1,219 @@
+/*
+ * The API's data shapes as JSON Schema (OpenAPI 3.1 components), defined ONCE and referenced by every action and event.
+ * They describe what the server really sends (src/chat/data.ts WireMsg / Profile, src/chat/groups.ts GroupView,
+ * src/chat/pm.ts PmRel, src/chat/hub.ts Peer, src/chat/service.ts snapshot(), src/app/chat-api/config/route.ts,
+ * src/app/match-api/[action]/route.ts). Changing one of those means changing it here: the Dart client of the mobile app
+ * is generated from these (pnpm api:docs), and `pnpm api:check` reports a change that would break it.
+ *
+ * Small helper language: obj({ name: str(), 'note?': str() }) → `note` optional, every other key required.
+ */
+
+export type Schema = Record<string, unknown>
+
+export const ref = (name: string): Schema => ({ $ref: `#/components/schemas/${name}` })
+export const str = (description?: string, extra: Schema = {}): Schema => ({ type: 'string', ...(description ? { description } : {}), ...extra })
+export const int = (description?: string, extra: Schema = {}): Schema => ({ type: 'integer', ...(description ? { description } : {}), ...extra })
+export const num = (description?: string): Schema => ({ type: 'number', ...(description ? { description } : {}) })
+export const bool = (description?: string): Schema => ({ type: 'boolean', ...(description ? { description } : {}) })
+export const arr = (items: Schema, description?: string, extra: Schema = {}): Schema => ({ type: 'array', items, ...(description ? { description } : {}), ...extra })
+export const map = (values: Schema, description?: string): Schema => ({ type: 'object', additionalProperties: values, ...(description ? { description } : {}) })
+export const oneOfStr = (values: string[], description?: string): Schema => ({ type: 'string', enum: values, ...(description ? { description } : {}) })
+/** a value that may also be null (primitives: type list; refs/objects: anyOf) */
+export const nul = (s: Schema): Schema => (typeof s.type === 'string' ? { ...s, type: [s.type, 'null'] } : { anyOf: [s, { type: 'null' }] })
+/** any JSON value the server does not describe further */
+export const free = (description: string): Schema => ({ type: 'object', additionalProperties: true, description })
+
+export function obj(props: Record<string, Schema>, description?: string): Schema {
+  const properties: Record<string, Schema> = {}
+  const required: string[] = []
+  for (const [k, v] of Object.entries(props)) {
+    const optional = k.endsWith('?')
+    const name = optional ? k.slice(0, -1) : k
+    properties[name] = v
+    if (!optional) required.push(name)
+  }
+  return { type: 'object', properties, ...(required.length ? { required } : {}), ...(description ? { description } : {}) }
+}
+
+const id = (what = 'id') => str(`${what} (MongoDB ObjectId, 24 hex characters)`)
+const ms = (what: string) => int(`${what} (milliseconds since 1970)`)
+const gradient = () => str('CSS gradient "linear-gradient(135deg, #RRGGBB, #RRGGBB)"', { pattern: '^linear-gradient\\(\\d{1,3}deg, #[0-9a-fA-F]{6}, #[0-9a-fA-F]{6}\\)$' })
+const url = (what: string) => str(`${what}: a full URL, or a path starting with "/" (prefix the API base URL)`)
+
+/** what login / signup / reset / refresh answer (besides ok) */
+export const SESSION_FIELDS: Record<string, Schema> = {
+  name: str('my display name'),
+  token: str('JWT: send it as "Authorization: JWT <token>" (only when the call sent x-oc-client: app)'),
+  exp: nul(int('token expiry, seconds since 1970')),
+}
+
+export const REACTION_KEYS = ['goal', 'fire', 'laugh', 'clap', 'wow']
+export const NATIVE_PUSH_KINDS = ['expo', 'fcm', 'apns', 'test']
+
+/** Every shared shape. Order = order in Swagger's "Schemas" list. */
+export const SCHEMAS: Record<string, Schema> = {
+  Error: obj({ error: str('Already translated (header x-oc-locale): show it as is, e.g. in a toast.') }, 'Any refused call (HTTP status ≠ 200).'),
+
+  // ---- messages
+  ChatImage: obj({ url: url('The picture'), w: int('width in pixels'), h: int('height in pixels'), 'thumb?': str('tiny preview, data:image/webp;base64 (~1 KB)'), 'size?': int('bytes') }),
+  VoiceInfo: obj({ url: url('The audio file'), dur: num('length in seconds'), peaks: arr(int(undefined, { minimum: 0, maximum: 100 }), 'waveform bars 0–100 (≤ 64)'), 'size?': int('bytes') }),
+  ReplyRef: obj({ id: id('the quoted message'), by: nul(str('its author id; null = system')), text: str(), 'kind?': oneOfStr(['photo', 'voice']), 'thumb?': str(), 'dur?': num() }, 'The message this one answers.'),
+  MatchEvent: obj({
+    k: oneOfStr(['goal', 'own', 'pen', 'yellow', 'red', 'red2'], 'goal · own goal · penalty · yellow · red · second yellow'),
+    min: int('minute'), 'x?': nul(int('added time')), side: oneOfStr(['home', 'away']), team: str(),
+    'player?': nul(str()), 'assist?': nul(str()),
+    'score?': nul(arr(int(), 'score right after a goal [home, away]', { minItems: 2, maxItems: 2 })),
+    'off?': bool('goal taken back (VAR)'), key: str('unique key of the event'),
+  }, 'A goal or a card in a match room (no author, no text).'),
+  Message: obj({
+    id: id('message id'),
+    by: nul(str('author id (member or team account); null = system (match event)')),
+    text: str('"" for a picture / voice message without caption'),
+    ts: ms('sent at'),
+    room: str('STORED conversation id (lounge, a match id, g:<id>, pm:<a>:<b>, dm:<memberId>): convert to the app id, API §4'),
+    reply: nul(ref('ReplyRef')),
+    reactions: map(map(bool()), 'reaction key (goal · fire · laugh · clap · wow) → { memberId: true }'),
+    'image?': ref('ChatImage'), 'voice?': ref('VoiceInfo'),
+    'expired?': oneOfStr(['photo', 'voice'], 'the file was removed by the media clean-up: show "Photo expired"'),
+    'locked?': obj({ kind: oneOfStr(['photo', 'voice']), why: oneOfStr(['signin', 'group', 'team', 'none']) }, 'this viewer may not see the file'),
+    'nosave?': bool('saving turned off in this room'),
+    'mod?': bool('written by the team: show a team badge'),
+    'deleted?': bool('only in a `msg` event: remove it from the list'),
+    'clientId?': str('echo of the sender\'s optimistic id'),
+    'fwd?': bool('a forwarded copy: show "Forwarded"'),
+    'edited?': ms('its text was changed by the author (when): show "edited"'),
+    'lr?': obj({ by: str(), k: str(), at: ms('when') }, 'latest reaction (chat list preview)'),
+    'ev?': ref('MatchEvent'),
+  }, 'A message as the app receives it (stream `msg` and `hello`, `history`, `groups`, `thread`).'),
+
+  // ---- people
+  RoleBadge: obj({ label: str(), color: str('#RRGGBB') }),
+  Profile: obj({
+    name: str(), 'color?': str('name colour #RRGGBB'), 'gradient?': gradient(), 'avatarUrl?': url('Profile photo'),
+    'staff?': bool('the team'), 'badge?': ref('RoleBadge'),
+    'pm?': oneOfStr(['everyone', 'nobody'], 'who may start a private chat with them (absent = ask first)'),
+  }),
+  Profiles: map(ref('Profile'), 'person id → profile (everyone referenced by the answer)'),
+  Person: obj({ uid: id('member id'), name: str(), 'color?': str(), 'gradient?': gradient(), 'avatarUrl?': url('Profile photo'), 'staff?': bool(), 'badge?': ref('RoleBadge'), 'pm?': oneOfStr(['everyone', 'nobody']) }, 'A search result: the profile plus its id.'),
+  PmRel: obj({
+    uid: id('the other member'),
+    status: oneOfStr(['none', 'pending-out', 'pending-in', 'accepted', 'blocked']),
+    'id?': str('request id'), 'note?': str('the note sent with the request'), 'at?': ms('requested at'), 'lastSeen?': ms('their last seen'),
+  }, 'My relation with another member (private chats).'),
+  Me: obj({ name: str(), email: nul(str()), 'pmPolicy?': oneOfStr(['request', 'everyone', 'nobody'], 'members only'), 'pinned?': arr(str(), 'members: chats pinned to the top (app ids, newest pin first)'), 'archived?': arr(str(), 'members: archived chats (app ids)') }),
+  Perms: obj({
+    roleId: nul(str()), role: str('role name'), color: str('#RRGGBB'),
+    createGroups: bool(), createChannels: bool(), maxRooms: int(), sendPictures: bool(), privateChats: bool(), showBadge: bool(),
+  }, 'My rights (API §5.2).'),
+  Agent: nul(obj({ uid: str(), lastSeen: ms('last seen'), profile: ref('Profile') }, 'The team member members see in their help chat.')),
+  ThreadInfo: obj({ lastTs: ms('last message'), lastText: str(), lastBy: nul(str()), lastSeen: ms('member last seen'), 'photo?': bool(), 'voice?': bool() }, 'Team only: one help chat in the list.'),
+
+  // ---- groups
+  Question: obj({
+    id: str('4–12 letters / digits'), text: str(), kind: oneOfStr(['choice', 'text']), options: arr(str()), required: bool(),
+    badge: oneOfStr(['none', 'admins', 'everyone'], 'who sees the answer as a badge'),
+  }, 'Asked when joining a group.'),
+  QuestionInput: obj({
+    'id?': str('keep the id to keep the answers'), text: str('2 characters or more'), 'kind?': oneOfStr(['choice', 'text']),
+    'options?': arr(str(), 'choice: 2 or more, all different'), 'required?': bool(), 'badge?': oneOfStr(['none', 'admins', 'everyone']),
+  }),
+  RoomMedia: obj({ view: oneOfStr(['everyone', 'members', 'team', 'none'], 'who sees pictures and voice messages'), save: bool('saving allowed') }),
+  Group: obj({
+    id: id('room id'), name: str(), description: str(), rules: str(),
+    kind: oneOfStr(['group', 'channel']), join: oneOfStr(['open', 'request', 'invite']),
+    gradient: nul(gradient()), photo: nul(url('Room picture')),
+    members: int('member count'), 'requests?': int('pending requests (admins only)'),
+    status: oneOfStr(['member', 'requested', 'invited', 'none']),
+    canRead: bool(), canPost: bool(), isAdmin: bool(), isOwner: bool(), owned: bool('made by a member (not the team)'),
+    media: ref('RoomMedia'),
+    vis: oneOfStr(['public', 'members', 'hidden']), preview: bool('non-members can read before joining'),
+    forward: bool('its messages can be forwarded'),
+    questions: arr(ref('Question')), answered: bool('false only for a member who still has to answer the required questions'),
+    'myAnswers?': map(str(), 'question id → my answer'),
+    'badges?': map(arr(str()), 'member id → badges this viewer sees'),
+    'bannedWords?': arr(str(), 'admins only'),
+  }, 'A group or channel as this viewer sees it.'),
+  RoomMemberRow: obj({ uid: str(), status: str('member · requested · invited'), admin: bool(), owner: bool(), 'team?': bool('the team account that made it'), 'answers?': map(str()) }),
+
+  // ---- presence
+  Presence: obj({ room: nul(str('app conversation id on screen')), typing: bool(), uid: nul(str()) }),
+  Peer: obj({ c: str('connection id'), by: nul(str('person id; null = guest')), presence: ref('Presence') }, 'One open connection (online, room, typing).'),
+  Receipt: obj({ room: str('stored conversation id'), reader: str('member id, or "team"'), delivered: ms('delivered up to'), read: ms('read up to') }),
+
+  // ---- matches
+  Match: obj({
+    id: id('match id'), sport: str(), 'league?': str(), home: str(), away: str(),
+    status: oneOfStr(['upcoming', 'live', 'ft']),
+    'minute?': nul(int()), 'hs?': nul(int('home score')), 'as?': nul(int('away score')),
+    'o1?': nul(num('odds home')), 'ox?': nul(num('odds draw')), 'o2?': nul(num('odds away')),
+    'startsAt?': nul(str('ISO date')),
+    'hl?': str('home logo URL'), 'al?': str('away logo URL'), 'ph?': str('period code: HT, ET, P…'),
+    'co?': str('country'), 'll?': str('competition logo URL'), 'dt?': int('1 = statistics available (match-api detail)'),
+    'p1?': nul(num('odds before kick-off, home')), 'px?': nul(num()), 'p2?': nul(num()),
+    'on?': int('1 = on the board right now (match-api only)'),
+  }),
+  MatchChoices: obj({ sports: arr(str()), countries: arr(str()), leagues: arr(str()) }),
+
+  // ---- configuration
+  Language: obj({ code: str(), name: str(), nativeName: str(), dir: oneOfStr(['ltr', 'rtl']), isDefault: bool(), iconUrl: nul(str()) }),
+  HouseRule: obj({ icon: str(), title: str(), body: str() }),
+  ChatSettings: obj({
+    slowSeconds: int('slow mode between two messages'), voiceMax: int('longest voice message, seconds'), maxLength: int('longest text'),
+    bannedWords: arr(str()), rules: arr(ref('HouseRule'), 'house rules, already in this language'),
+    'loungeTeamOnly?': bool(), 'loungeMedia?': ref('RoomMedia'),
+    'pmPictures?': bool(), 'pmVoice?': bool(), 'pmForward?': bool(),
+  }),
+  TeamSticker: obj({ name: str(), url: url('Sticker') }),
+  Wallpaper: obj({ id: str(), name: str(), url: url('Wallpaper'), mode: oneOfStr(['cover', 'tile']), dim: num('darkening 0–1') }),
+  PushInfo: obj({ web: nul(str('VAPID key for browsers')), native: arr(oneOfStr(NATIVE_PUSH_KINDS), 'phone services this server can send through (`test`: development only, PUSH_TEST=on)') }),
+  Session: obj(SESSION_FIELDS),
+  MySticker: obj({ id: str(), url: url('Sticker') }),
+}
+
+/* ---------- the live stream: one object per event type, told apart by `type` ---------- */
+
+const ev = (type: string, props: Record<string, Schema>, description: string) => obj({ type: { type: 'string', const: type }, ...props }, description)
+export const EVENTS: Record<string, Schema> = {
+  HelloEvent: ev('hello', {
+    conn: str('this connection\'s id: send it with every `presence` call'),
+    uid: nul(str('my id; null for guests')),
+    staff: bool('I am the team'), canPost: bool(), canEdit: bool('team moderation tools'),
+    me: nul(ref('Me')), rulesAccepted: bool('false → show the house rules before the first post'),
+    perms: ref('Perms'),
+    messages: arr(ref('Message'), 'latest 40 of the lounge and of each board match room'),
+    myDm: arr(ref('Message'), 'members: latest 40 of my help chat'),
+    pms: arr(ref('PmRel')),
+    pmMsgs: map(arr(ref('Message')), 'other member id → latest 40 of that private chat'),
+    groups: arr(ref('Group')),
+    gMsgs: map(arr(ref('Message')), 'room id → latest 40'),
+    'threads?': map(ref('ThreadInfo'), 'team only: member id → help chat'),
+    agent: ref('Agent'),
+    muted: map(bool(), 'members who can\'t post right now'),
+    'reports?': map(int(), 'team only: open reports per message id'),
+    myReports: arr(str(), 'messages I reported'),
+    receipts: arr(ref('Receipt')),
+    profiles: ref('Profiles'),
+    peers: arr(ref('Peer'), 'everyone connected now'),
+  }, 'First event of every connection: everything to draw the chat. On reconnect, replace all state with it.'),
+  MsgEvent: ev('msg', { m: ref('Message'), 'profiles?': ref('Profiles') }, 'New or changed message: find by id or clientId and replace, else append; m.deleted → remove.'),
+  ThreadEvent: ev('thread', { uid: str(), info: ref('ThreadInfo'), profiles: ref('Profiles') }, 'Team: a help chat got a message.'),
+  ProfilesEvent: ev('profiles', { profiles: ref('Profiles') }, 'Someone changed name / photo / badge: merge.'),
+  AgentEvent: ev('agent', { agent: ref('Agent') }, 'The team member shown in help chats changed or was seen.'),
+  ModEvent: ev('mod', { muted: map(bool()) }, 'Replace the muted map.'),
+  AccessEvent: ev('access', { canPost: bool() }, 'My posting right changed.'),
+  ReportsEvent: ev('reports', { counts: map(int()) }, 'Team: open report counts.'),
+  MyReportsEvent: ev('myReports', { ids: arr(str()) }, 'Messages I reported.'),
+  MatchesEvent: ev('matches', { matches: arr(ref('Match')) }, 'The board changed (scores, minutes, new or finished matches).'),
+  PeersDeltaEvent: ev('peersDelta', { set: arr(ref('Peer')), del: arr(str('connection id gone')) }, 'Only the connections that changed (batched 250 ms – 2 s).'),
+  ReceiptEvent: ev('receipt', { receipt: ref('Receipt') }, 'A delivered / read position moved: update the ticks.'),
+  GroupsEvent: ev('groups', {}, 'A room or membership changed: call `groups` with `have`.'),
+  RolesChangedEvent: ev('rolesChanged', {}, 'Reconnect the stream (fresh rights and badges).'),
+  PmEvent: ev('pm', { uid: str(), rel: ref('PmRel'), 'profiles?': ref('Profiles') }, 'A private-chat relation changed (status none = removed).'),
+  ErrorEvent: ev('error', {}, 'The hello failed: show "unavailable", reconnect later.'),
+}
+const EVENT_TYPE: Record<string, string> = Object.fromEntries(Object.entries(EVENTS).map(([name, s]) => [((s.properties as Record<string, Schema>).type.const as string), name]))
+EVENTS.StreamEvent = {
+  description: 'Any event of GET /chat-api/stream (`data: <json>` lines). Ignore unknown types: new ones may be added.',
+  oneOf: Object.keys(EVENTS).map(ref),
+  discriminator: { propertyName: 'type', mapping: Object.fromEntries(Object.entries(EVENT_TYPE).map(([t, n]) => [t, `#/components/schemas/${n}`])) },
+}

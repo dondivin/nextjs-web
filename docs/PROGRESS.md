@@ -1982,3 +1982,390 @@ preview showed the phone layout (now a real width, scaled), hydration warning on
   private chats." instead of offering a request that would fail.
 - Checked on the throwaway DB with a role without private chats: plain search → nothing, invite search in their own
   room → results, chat request refused; placeholder and empty people section in the browser; a normal member unchanged.
+
+## 2026-12-07 — Chat reference for the mobile app (`docs/CHAT-MOBILE-API.md`)
+
+- New doc: every chat function for building the mobile app's screens — all 49 API actions, the live stream and its 16
+  event types, data shapes, conversation ids (stored vs app names), permissions, rules, limits, files, web-only
+  features to rebuild, a screen-by-screen map, back-office settings that affect the app, and product ideas.
+- Checked twice against the code (actions / events / fields cross-checked by script).
+- Found 3 backend gaps for a native app (documented in §2, nothing changed in code yet):
+  1. login / signup / reset return the session token only as a cookie; in production Payload ignores that cookie from
+     a native app (CSRF check), so the app needs the token in the JSON and an `Authorization: JWT` header;
+  2. no `GET /chat-api/config` (texts, rules, limits, stickers, wallpapers are only rendered into the web page);
+  3. notifications are Web Push only (native apps need APNs / FCM / Expo Push).
+
+## 2026-12-08 — Mobile screens list (`docs/CHAT-MOBILE-SCREENS.md`)
+
+- New doc: all 55 screens the chat mobile app needs, with names (A1…I8), what each does, who sees it, what's on it,
+  where it leads, its states and the API calls behind it; navigation map, at-a-glance table and a suggested build order.
+  Sections: start & account, chat list, conversation, people, groups & channels, me & settings, shared pieces, team,
+  proposed new screens (marked New).
+- Same content published as a shared doc ("OddsClub Chat — mobile app screens") for the app team.
+- No code changed. The 3 backend gaps from 2026-12-07 still block a native build (noted under Build order).
+
+## 2026-12-12 — Server ready for the mobile app (the 3 gaps of CHAT-MOBILE-API.md §2)
+
+- **Token sign-in.** `login` / `signup` / `reset` answer `{ name, token, exp }` when the request has `x-oc-client: app`
+  (the website still gets only the cookie). New action `refresh` (Payload `refreshOperation`: same session, new token,
+  30 days). `logout` now also ends the session on the server (Payload `logoutOperation`), for the app and the website,
+  so a copied token / cookie stops working. Forwarding a picture now passes the app's `Authorization` header as well as
+  the cookie (`ctx.auth` replaces `ctx.cookie`).
+- **`GET /chat-api/config?locale=xx`** (`src/app/chat-api/config/route.ts`): public, cached 60 s — all strings, chat
+  settings + house rules, stickers, wallpapers, matches, languages, the OddsClub theme's values (`loadSite` now also returns
+  `chatTheme`), and `push: { web, native }`.
+- **Native push** (`src/chat/push-native.ts`, Node built-ins only, nothing to install): Expo (`EXPO_ACCESS_TOKEN` or
+  `EXPO_PUSH=on`), FCM HTTP v1 (`FCM_SERVICE_ACCOUNT`), APNs over HTTP/2 (`APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID`,
+  `APNS_BUNDLE_ID`, `APNS_PRODUCTION`). `push-subscriptions` gained `channel` (web / expo / fcm / apns), `token`,
+  `platform`; `p256dh` / `auth` no longer required; a phone's `endpoint` is `<channel>:<token>` (still one row per
+  device, unique). `push.ts` sends each row through its channel; who is notified and the text are unchanged. Phones the
+  service reports gone are forgotten; Apple's `BadDeviceToken` is kept (usually a sandbox / production mix-up).
+  `push-subscribe` / `push-unsubscribe` accept `{ native: { kind, token, platform } }`. New string `push.err.device`
+  (en + fr). `payload-types.ts` edited by hand for the new fields.
+- **Checked** on a local throwaway database (`oc_mobile_test_tmp`, dropped afterwards), dev server with
+  `NEXT_PUBLIC_SERVER_URL` set as in production: app sign-up returns the token; website login doesn't; the token works on
+  actions and the stream; the cookie alone without the site's Origin is refused (the original problem); `refresh`;
+  phone registration (one row per phone, updated in place; bad token and unset service refused); app logout kills the
+  token while the website session stays; website login / logout unchanged and its old cookie is refused after logout.
+  The three senders tested against fake Expo / Google / Apple services (16 checks: JWT signatures verified with the
+  public keys, URLs and headers, "gone" handling, Google token reused). **Not** tested against the real Expo / Firebase /
+  Apple services (needs the app's real keys and a phone).
+- Docs: CHAT-MOBILE-API.md §2, §3 (+ new §3.1 config), §8.1, §8.7, §13, §16; CHAT-MOBILE-SCREENS.md; NOTIFICATIONS.md
+  (Mobile app section); `.env.example`.
+
+## 2026-12-12 — Backend split into its own program (API) + Swagger for the mobile team
+
+**What changed** (branch `split-api`, not committed):
+- The repository is now a **pnpm workspace**: `apps/api` (`@oddsclub/api`: Payload, MongoDB, chat, matches, back
+  office `/admin`, `/cms`, files, share images), `apps/web` (`@oddsclub/web`: the public website, **no database**) and
+  `packages/shared` (types and helpers both use). One API serves the website, the back office and the mobile app.
+- New on the API: `GET /site-api/{site,languages,brand,room-card}`, the read-only data the website shows
+  (`src/lib/site-data.ts`). The website fetches it over HTTP (`apps/web/src/web/api.ts`, `API_URL`).
+- The website forwards `/chat-api`, `/match-api`, `/api`, `/brand`, `/favicon.ico` to the API (`src/web/forward.ts`;
+  streams bodies, the SSE feed, cookies). Browsers keep one address, so the sign-in cookie and the chat code are
+  unchanged. Nginx sends these paths straight to the API (saves a hop).
+- Payload: `serverURL` is `''` (file URLs relative), `csrf` = the origins of `NEXT_PUBLIC_SERVER_URL` (API) and
+  `SITE_URL` (website). Uploads accept the forwarded host. New env var **`SITE_URL`** (API + website); the API's
+  **`NEXT_PUBLIC_SERVER_URL` is now the API's address** (`https://api.<domain>`).
+- Back office links and the chat-theme preview point to `SITE_URL` (`backoffice/lib/site-url.tsx`); the preview's
+  `postMessage` is origin-checked both ways (`cfg.adminOrigin`).
+- **Swagger for the mobile developers:** `https://api.<domain>/docs` (UI) and `/docs/openapi.json`, built from
+  `src/api-docs/openapi.ts` (56 operations: every chat action, uploads, stream, config, matches). Sign in from the page
+  with `x-oc-client: app`, *Authorize* with the token, call anything. `API_DOCS=off` hides it.
+- Deploy: two systemd services (`oddsclub-api` :3001, `oddsclub-web` :3000) replace `oddsclub`; `deploy.sh` switches
+  over and can roll back to a pre-split release; Nginx gets an `api.` server block; Dockerfile has targets `api` and
+  `web`; `docker-compose.yml` runs mongo + api + web.
+- Docs updated: DEPLOYMENT, VPS-SETUP (incl. "Moving a server that ran the old single service"), ARCHITECTURE §1/§8,
+  HANDOFF (layout, commands), CLAUDE.md (type-check), CHAT-MOBILE-API §3 (base URL, Swagger, file URLs).
+
+**Checked:** type-check of api, web, shared; the website imports no Payload code (import-graph script); both programs
+run side by side on a throwaway database: every page 200 through the website, cookie sign-in/out, the live stream
+through the forwarder, picture upload (and refused from another origin), private picture with/without the cookie,
+`/admin`, `/docs` (sign-up + Authorize + calls in the browser), theme preview across origins; `nginx -t`; `bash -n` on
+the scripts. **Not checked:** `pnpm install` / `pnpm build` in the new layout, the Docker images.
+
+**Owner must:**
+1. `pnpm install` at the root (rewrites `pnpm-lock.yaml` for the workspace).
+2. Create `apps/api/.env` from your current root `.env`, then set `NEXT_PUBLIC_SERVER_URL=http://localhost:3001` and
+   add `SITE_URL=http://localhost:3000`. Create `apps/web/.env` from `apps/web/.env.example`. (The root `.env` can then go.)
+3. `pnpm dev` (both), open http://localhost:3000/en and http://localhost:3001/admin and http://localhost:3001/docs.
+4. `pnpm build` once to confirm the production build.
+5. Optional cleanup at the root: `.next/`, `tsconfig.tsbuildinfo`, `next-env.d.ts`, `AGENTS.md`.
+6. Production: DNS `api` record, certificate for `*.domain`, the two env changes, then the steps in VPS-SETUP
+   "Moving a server that ran the old single service".
+
+### 2026-12-13 — mobile app design downloaded (Flutter)
+- Owner decision: the mobile app is **Flutter**, not Expo. Recorded in `docs/HANDOFF.md` §2 and `CLAUDE.md`; Flutter notes
+  added to `docs/CHAT-MOBILE-API.md` §7 and `docs/NOTIFICATIONS.md`.
+- Downloaded the whole design artifact "OddsClub Chat mobile screens" (427 files, every sha256 checked) into
+  `design/mobile/screens/`, **one folder per canvas page / theme**: `1-v1-original` (182), `2-v2-flat` (20 palette
+  boards + colours), `3-glass`, `4-clay`, `5-soft`, `6-bold`, `7-aurora` (7 boards + colours each),
+  `8-v2-single-screens` (182, the build source, codes A1–N2). Links between folders were rewritten.
+- Added `design/mobile/tokens.json` (17 tokens, 13 palettes = 8 app themes + night twins + 5 board palettes, 6 styles,
+  fonts, motion), `styles.css`, `generate-index.py` → `SCREENS-INDEX.md`, `NAVIGATION.md`, `SCREEN-TEXT.md`.
+- Wrote **`docs/MOBILE-APP-DESIGN.md`**, the guide for any agent: how to view the files, file anatomy, design system with
+  Flutter names, screen catalogue, design ↔ API coverage (what the backend lacks: edit, pin, translate, mentions,
+  stories, calls, radio, watch, delete account), Flutter mapping, build-order proposal, rules, open questions.
+- Nothing built yet: **the Flutter app waits for the owner's start instructions.** Nothing committed.
+- Completeness check: all 425 design files are whole HTML pages (start, end, balanced tags and scripts), and every
+  palette row on every board has the same screens. The 5 non-Flat styles show a 21-screen sample by design; noted in
+  `docs/MOBILE-APP-DESIGN.md` §4.3.
+- Owner: use the **foundations-first-architecture** skill. `docs/MOBILE-APP-DESIGN.md` updated: §0 decision; new §7
+  (7.1 inventory of what to reuse: tokens.json, styles.css, group G screens, `packages/shared/gradient.ts`, config,
+  OpenAPI spec, stream; 7.2 foundation layer in order with folders and "done when" checks; 7.3 API foundation still
+  missing: typed schemas, error codes per action, test accounts + fake providers, Postman/Bruno export, CI breaking-change
+  check, Dart client generated from the spec; 7.4 Flutter mapping); §8 build order now starts with step 0 "Shared
+  foundation" and each step names the foundation pieces it uses; §9 anti-duplication rules and the finish checklist;
+  §10 questions on state management (Stacked MVVM named by the skill) and when to do 7.3. `CLAUDE.md` points to it.
+- Owner: the app framework is **Stacked** (MVVM). Guide §0 decision; §7.2 rewritten to the Stacked layout (`app/app.dart`
+  registers routes, services, dialogs, sheets; generated locator/router; foundation = services, models, utils,
+  ui/common, ui/widgets/common, dialogs, bottom_sheets; features = ui/views View + ViewModel) and Stacked rules (which
+  ViewModel base class, services via locator, navigation/dialogs/toasts only through stacked_services, test helpers).
+
+
+### 2026-12-13 — API foundation done, mobile app started (Flutter + Stacked)
+- **API foundation (guide §7.3), all six pieces:** typed schemas for every action and stream event
+  (`apps/api/src/api-docs/schemas.ts`), errors per action read from the service code (`gen/errors.ts` →
+  `errors.gen.ts`, 48 actions), Postman collection, breaking-change check, Dart client generator (`gen/dart.ts`),
+  `pnpm api:docs` / `pnpm api:check`, CI `.github/workflows/ci.yml` (api: typecheck + api:check; mobile: generated files
+  current, analyze, test). Outputs in `docs/api/`.
+- Live checks against a throwaway database found three spec mistakes, fixed: `hello.threads` / `reports` only for team
+  viewers; `history.before` required; team accounts sign in with `/api/users/login` (documented as `teamLogin`).
+- Test data: `pnpm seed:test` (refuses in production) and the `test` push channel (`PUSH_TEST=on`, `/docs/test-push`;
+  `push-subscriptions.channel` gains `test`, `payload-types.ts` edited to match).
+- **apps/mobile** created (`flutter create`, org `com.oddsclub`): Stacked app (`lib/app/app.dart`), services (storage,
+  logger, API over `OcHttpTransport`, session, config with offline copy, theme, live stream with reconnect / presence /
+  background close), utils, constants, `OcError`, theme layer (12 palettes generated from tokens.json, the 6 styles'
+  surfaces incl. inset shadows, blur, aurora background), shared widgets (button, icon button, link, text / search
+  field, chip + filter tabs, avatar with ring and dot, badge, live dot, list row, section title, switch, header, dock,
+  skeleton, empty / error states, bubble), confirm dialog, options sheet, startup view, Foundations gallery.
+- Tests: 31 (utils, SSE, transport, every captured answer round-trips through the generated models, every widget builds
+  in every theme × style, dock / field / switch behaviour). `flutter analyze` clean. Ran on the iOS simulator against
+  the local API: startup → config → stream live → gallery. Fixed from that run: the flat dock is frosted with a line,
+  flat cards have their 1 px line, the dock badge flips colour on the picked item.
+- Generator fix: required keys that are null (`reply`, `agent`, `uid`) are now written back by `toJson`.
+- Not done: push service (needs Firebase / Apple settings), `OcSegmented`, `OcToast` (with their first screens).
+- Owner to do: `pnpm install` (lockfile, so CI's `--frozen-lockfile` passes); put the Sofia Sans / Sofia Sans Extra
+  Condensed .ttf files in `apps/mobile/assets/google_fonts/` (else google_fonts downloads them once); confirm the app id
+  `com.oddsclub.oddsclub` before the stores. Nothing committed.
+
+### 2026-12-13 (later) — start and account screens (A1–A9)
+- **Screens** (Stacked View + ViewModel each): A1 splash, A2 / A2n unavailable / offline, A3 welcome (language picker
+  from the config's languages, drawn match picture), A4 / A4e sign in, A5 / A5e create account (avatar colours with
+  shuffle, 18+ and house rules box), A6 forgot password, A7 / A7d / A7x reset status (polls every 20 s, approved → A8),
+  A8 new password (checklist), A9 house rules (from Chat settings, read or accept). Design differences forced by the
+  API are listed in `docs/MOBILE-APP-DESIGN.md` §8 step 1.
+- **Shared layer first** (used by these screens, reusable everywhere): text field redrawn to the design (label inside,
+  2 px red ring + message on error, help line), back chevron, page frame `OcPage`, screen title, notice banner, status
+  icon (with waiting rings), round checkbox (error under its label), check rows, info card, logo mark, styled server
+  text (`**bold**`, `__em__`), progress bar, toasts (`ToastService`, G2 look, tap to close), flat background now the
+  design's wash → ground gradient. `StartService` (where to go at start / after sign-in), `OcFormModel` (form view
+  models; server errors go under the field whose text they match), pending reset kept in secure storage
+  (`SessionService.askReset / resetStatus / finishReset / dropReset / acceptRules`), `ConfigService.useKept()`.
+- **Server texts**: new `app.*` group (18 keys, en + fr) in `apps/api/src/i18n/strings.ts`; seeded automatically.
+- **Bug fixed** (found by the end-to-end run): restarting the live stream (every sign-in) threw "Connection closed" and
+  an old connection could tear down the new one; connections now carry a number and old ones are ignored. Unit test added.
+- **Tests**: 51 (flow tests for start, sign-in incl. team fallback and locked, sign-up incl. server "name taken",
+  forgot / status / new password; every A screen built in every style, light and night). End-to-end test
+  (`integration_test/`) passed on the iOS simulator against the local API with the test accounts.
+- Owner: the fonts still download at first start; a failed download shows as an error in logs. Bundling the
+  Sofia Sans .ttf files (owner step from the previous entry) removes that. Nothing committed.
+
+### 2026-12-13 (later) — chat list (B1–B4, B6) and search (B2)
+- **Shared data layer**: `ChatService` builds everything the chat shows from the stream (`hello`, then `msg`,
+  `peersDelta`, `pm`, `groups` → `groups` call, `matches`, `receipt`, `profiles`, `thread`, `agent`, `access`), with the
+  website's rules (API §12): stored → app room ids, room order (help chat, lounge, live matches, newest), preview line
+  (typing · latest reaction · group states · waiting · match event · last message · hints), unread from the last seen
+  message per room (kept on the phone; match events don't count), ticks from receipts, online / typing / "here" from
+  peers, names asked from `profiles` when unknown. The last `hello` is kept on the phone (deleted on sign-out) so the
+  list shows offline. Model `lib/models/chat_room.dart`.
+- **Screens**: chat list (header, tabs, rows, match cards, online strip, requests card, guest card, offline banner,
+  pull to refresh, dock), requests sheet, row actions (mark read, mute / unmute a group via `push-prefs`, leave with
+  confirm), search. Home is now the chat list (the design gallery moved to the account sheet, developers only).
+- **Shared widgets**: `OcChatRow` (+ tags, ticks, highlighted search letters), `OcMatchCard` + `OcCrest`,
+  `OcPeopleStrip`, `OcBanner`; dock label sized to the dock's width.
+- **Server texts**: 31 more `app.*` keys (tabs, dock, search, offline, requests), en + fr.
+- **Bugs found and fixed** by the end-to-end runs: a sign-in the server no longer accepts (expired, revoked) left the app
+  showing a guest list as if signed in — now `SessionService.ended(byServer: true)` (guest `hello` while signed in, or a
+  401) returns to the start with "You're signed out"; the requests sheet stayed open empty when the server's answer came
+  after the call; chat titles were cut at half width; the account button read two labels to screen readers.
+- **Tests**: 68 (ChatService against the captured `hello` answers: ids, order, previews, unread, messages replace /
+  delete, typing and online, requests, matches tabs and badge, reactions, guest and team, kept list, ended sign-in;
+  view models; every B screen in every style, light and night). End to end on the iOS simulator against the local API
+  (`integration_test/chat_list_test.dart`): Ana signs in, Cleo's request appears live and is accepted, Ben's message
+  moves his chat up, mark as read, search, nothing found, empty Matches tab — passes; the account test still passes.
+  `test/fixtures/config_en.json` recaptured from the clean dev database (new texts). Nothing committed.
+
+### 2026-12-13 (later) — conversation (C1–C4, C9–C11, C13, C14)
+- Owner confirmed: **build from the V2 designs** (not V1).
+- **ChatService** gains the conversation: send with a pending bubble replaced by the server's copy (clientId), failed
+  messages with Retry / Remove, reactions (shown at once, one per person), delete, report, forward (≤ 5), older
+  messages (`history`, 40 a page), delivered / read receipts (batched), slow mode, the message rules
+  (`lib/utils/message_rules.dart`, same order as the website; promo codes left to the server), the composer gates.
+- **Screens**: conversation (`ConversationView` for every chat kind), message menu, forward sheet, picture viewer,
+  message info. Opening a chat from the list and from search now works.
+- **Shared widgets**: bubble rebuilt (author, forwarded, quote, media, ticks, reactions, failed), message parts (ticks,
+  day chip, system note, new divider, event row, typing row, reply quote, reactions, photo / voice / locked views),
+  composer, reply bar, gate card, match header, message menu.
+- **Server texts**: 13 more `app.*` keys (en + fr).
+- **Fixed on the way**: the message menu had no Material base (debug underlines on its texts); a broken thumbnail
+  image raised errors; the menu's "Forward" read "Forwarded".
+- **Tests**: 84 (message rules; sending, targets, failure and retry, reactions, history, receipts, gates, slow mode;
+  conversation items, menu actions, subtitle, rule check; every message kind drawn in every style, light and night;
+  the menu opens again after a reaction). End to end on the iOS simulator (`integration_test/conversation_test.dart`):
+  send, Ben's live reply, react, reply, forward to the lounge, delete with confirm, the forwarded copy in the lounge —
+  passes; the chat list and account tests still pass. Test-harness notes: the end-to-end tests let the app's own pointer
+  cancels through (`shouldPropagateDevicePointerEvents`) and long-press with a real-time hold.
+- **Owner to add** (pnpm can't do it; `flutter pub add` in apps/mobile): an image picker (photos, C6), an audio
+  recorder and player (voice, C5), and saving to the gallery. Nothing committed.
+
+### 2026-12-14 — people (D1–D3)
+- **ChatService**: `relationOf(person)` decides the person card's state in one place (D1 table); `requestChat` (a
+  person who takes anyone: the chat opens at once; else waiting), `respond` now updates the relation at once
+  (the stream confirms), `sentRequests`, `blockedPeople`.
+- **Screens**: person card (D1), send-request sheet with a checked note (D2), requests screen Received · Sent (D3,
+  replaces the earlier requests sheet), blocked people (D3b). Entry points: search, the online strip, the chat header
+  (one-to-one) and avatars in shared rooms, the requests card, the account menu.
+- **Shared widget**: `OcSegmented` (two / three choices).
+- **Server texts**: 22 more `app.*` keys (en + fr).
+- **seed:test** now also deletes the test accounts' "forgot password" requests (the 3-a-day limit broke repeated
+  test runs).
+- **Tests**: 88 (every relation, asking open / ask-first, card lines and tags, unblock, requests screen answering,
+  every D screen in every style, light and night). End to end (`integration_test/people_test.dart`): find Cleo, send
+  a request with a note, withdraw it, Cleo's request arrives live, accept on D3, block Ben from his chat header
+  (confirm), unblock — passes; the chat list, conversation and account tests pass too.
+- Leftover: `apps/mobile/lib/ui/bottom_sheets/requests/` (the old requests sheet) is no longer used; deleting it was
+  not allowed in this session — the owner can delete it. Nothing committed.
+
+### 2026-12-14 (later) — groups & channels (E1–E9)
+- **RoomService** (new, shared): room info, join with answers, change answers, create, save (every field), colours,
+  members, invite / accept / decline / remove / co-admin, people to invite, invite link (peek / get / reset / off),
+  join by link, archive / delete. Each change refreshes the group list.
+- **Screens**: group info, join questions, one create / settings form, members (three tabs), invite people, invite link,
+  join by link (+ broken link), archive / delete. Entry points: "+ New" on the chat list (roles that may create), a
+  group chat's header, the composer gates (Join / Ask / Answer open the questions).
+- **Shared widgets**: `OcChoiceCard`, `OcSwitchRow`.
+- **Server**: config sends `siteUrl` (from SITE_URL) so the app can build invite links (description + Dart client
+  regenerated); a group's `answered` is now true for its admins and owner (they never have to answer — the server
+  already let them post, the flag said otherwise).
+- **App fixes found by the end-to-end run**: the new group's owner saw "Answer the questions to post" (the gate now
+  follows `canPost` first); member lists showed "You" as my name; group info had two "Manage" buttons going to
+  different screens (the action one is now "Settings").
+- **Server texts**: 44 more `app.*` keys (en + fr).
+- **Tests**: 94 (create checks and payload, settings send every field + colours, required answers, admin without
+  answers can write, delete needs the name, every E screen in every style, light and night). End to end
+  (`integration_test/groups_test.dart`): create with a question, info, invite link on the site address, Ben asks with
+  his answer, accept, co-admin, delete with the name — passes; the other four end-to-end tests pass too. Test helpers
+  now scroll long screens to what they tap and target the screen's own list. Nothing committed.
+
+### 2026-12-14 (later) — account & settings (F1–F9)
+- **Theme layer**: `OcChatLook` (bubble shape, text size, wallpaper, dim at night, font) carried by the app theme;
+  `ThemeService.setLook` keeps it on the phone. Bubbles take their corners and text style from it; conversations draw
+  the wallpaper (`OcWallpaperView`, drawn patterns). The gallery's theme card became the shared `OcThemePreview`.
+- **ChatService**: my private-chat policy (`pm-policy`), lock-screen text (`push-prefs {preview}`), saving my profile
+  (name / colours / remove photo, shown at once).
+- **Screens** (V2 designs): account, edit profile, who can message me, notifications, appearance (one screen, 4 steps),
+  language. Members open Account from the avatar; guests keep a short sheet (sign up / in, language).
+- **Server texts**: 55 more `app.*` keys (en + fr).
+- **Bugs found by the end-to-end run**: Next in the appearance steps did nothing (Stacked refuses to open the same
+  screen twice unless told); the theme cards read the button name plus the preview's texts to screen readers; the
+  theme preview card overflowed at small sizes.
+- **Tests**: 98 (look round-trip and storage, policy / lock text / profile calls, a refused name, every F screen in
+  every style, light and night). End to end (`integration_test/settings_test.dart`): rename, policy, lock text,
+  theme + style + bubbles + wallpaper + font then the new look in a chat, French and back — passes; all five other
+  end-to-end tests pass. Nothing committed.
+
+### 2026-12-14 (later) — team screens (H1, H2)
+- **ChatService**: report counts (`hello.reports`, `reports` events), help chats waiting for an answer, `loadThread`
+  (the `thread` call, once), `muteMember` / `isMuted` (the `mute` call; `mod` events).
+- **Screens**: team inbox (Waiting · All) with a button and waiting count on the team's chat list; a member's help chat
+  loads when opened, shows the member's last seen and "Reply as …"; messages carry "Reported by N" for the team; the
+  message menu adds Mute / Unmute (team) and Remove from room (group admins).
+- **Fix**: an icon button's badge was read to screen readers as part of its name; badges are now drawn only and the
+  inbox button says "Team inbox, 1 waiting".
+- **Server texts**: 9 more `app.*` keys (en + fr).
+- Note: team sign-ins (back-office accounts) last 2 hours (Payload `users` setting), members' 30 days.
+- **Tests**: 101 (waiting help chats, loading a thread once, mute / unmute, report counts, the team's menu, team screens
+  in every style). End to end (`integration_test/team_test.dart`): the team signs in on the member screen, answers Ana's
+  help chat from the inbox, sees the reported lounge message, mutes and unmutes Ana — passes; all six other end-to-end
+  tests pass. Nothing committed.
+
+### 2026-12-14 (later) — match stats (C12)
+- **Shared layer**: `OcMatchDetails` (the match's `details` from `match-api/detail`, read leniently: statistics,
+  line-ups with rows from the formation, events without shoot-out kicks, HT / ET / pens), `MatchService` (the call,
+  kept a minute per match), `ChatService.matchStatus` (the minute / FT / kick-off, before written twice), widgets
+  `OcTabBar`, `OcStatRow`, `OcPitch`, `OcTimelineRow`, `OcOddCell`, `OcFormat.odd`; the match header can be tapped.
+- **Screen** (V2 designs): opened from the match room's header; score, HT, stadium and referee; tabs only for what the
+  match has: Statistics, Line-ups (pitch, coach, substitutes), Timeline (newest first, half-time), Odds before kick-off
+  (the outcome that came true marked); "Open the match chat" when not opened from the room. Not built: "Both teams to
+  score" and the live "Now" row (no such data).
+- **Server texts**: 10 more `app.*` keys (en + fr). The existing `pe.draw` reads "Dessiner" in French (to draw a picture),
+  so the odds use their own `app.oddDraw` (Nul).
+- **Fix**: four tabs did not fit a 390 pt phone (the last one was pushed off screen); the tabs now share the width.
+- **Tests**: 109 (the details, the tabs, timeline, odds, error and retry, the one-minute keep, every tab in every style,
+  light and night). End to end (`integration_test/match_stats_test.dart`, needs a match on the board with details —
+  the dev server has no football key, so they were put on a made-up local test match): room header → stats, line-ups,
+  timeline, odds → back — passes. The chat list test no longer assumes the Matches tab is empty; all eight
+  end-to-end tests pass. Nothing committed.
+
+### 2026-12-14 (later) — take a break (I7) and spoiler shield (J3)
+- **Shared layer**: `BreakService` (the break's end kept on the phone; while it lasts the live stream stays closed:
+  nobody sees me online, messages wait on the server; ends by itself, also across restarts, and on sign-out),
+  ChatService spoiler shield (rooms kept on the phone, what counts as a spoiler, tap to see), `OcSpoilerPill`,
+  `OcNotice` can take its own icon, `OcFormat.until`, storage keys `oc.chat.shield` / `oc.break.until`.
+- **Screens** (V2 designs): I7 Take a break from Account (1 hour, Tonight until 08:00, 24 h, 7 / 30 days); the chat
+  list on a break (card with "End break now", chats "Paused" and closed, no online strip, no offline banner); odds
+  hidden on the match stats. J3 shield button in the header of the lounge, match rooms and groups: goal / card rows and
+  others' messages with a score ("2-1", "3:0", not a time like "20:30") or a goal word (`app.spoilerWords`, en + fr)
+  become "Tap to see score"; the match header hides the score; the chat list preview says it is hidden.
+- **Fix**: rooms whose header opens nothing (lounge, match rooms) showed it faded and read it as a disabled button.
+- **Server texts**: 27 more `app.*` keys (en + fr).
+- Not built: "Still tell me final scores" (needs push), bet slips (none in the app), J13 (no design). J6 permission
+  screens, J11 data and storage and J12 update required wait for packages (see the design doc, step 5).
+- **Tests**: 117 (break lengths, start / end / kept / expired, the list on a break, sign-out ends it, what counts as a
+  spoiler, shield per room, reveal, the screens in every style). End to end (`integration_test/break_shield_test.dart`):
+  shield in the lounge with Ben's score blurred then revealed; an hour's break from Account, the stream closed, a
+  message from Ben waits, "End break now" brings it — passes. All nine end-to-end tests pass. Nothing committed.
+
+### 2026-12-14 (later) — no bottom sheets in the conversation (owner's request)
+- The owner asked for the usual chat-app patterns instead of sheets in the conversation. C10 Forward is now a full page
+  (`views/forward`: what is forwarded, search, chats with a tick, "Send (n)" bar; back to the chat once sent).
+  "Didn't send · Tap to retry" opens the same menu as a long-press, next to the message (Retry / Delete). Delete
+  confirmations stay a centered dialog; "Delete for everyone / for me" (drawn as a sheet) will be that dialog; Attach
+  will be a pop-up above the + button. The conversation no longer uses `BottomSheetService`.
+- The old `bottom_sheets/forward/` files are unused (kept until the owner agrees to delete them, like `requests/`).
+- Still sheets outside the conversation: chat-list row actions, the guest menu, member actions — asked the owner.
+- **Tests**: 119 (the forward page, retry / discard from the menu). End to end: `conversation_test` forwards through
+  the page — passes. Nothing committed.
+
+### 2026-12-14 (later) — pop-up menus everywhere; edit message, pin / archive, delete account
+- **No more option sheets** (owner): `showOcMenu` (the message menu, widened: an optional lifted preview, title,
+  description, a hint per action) and `MenuService` (view models open it; tests use `FakeMenus`). Used by chat rows
+  (the row lifts), the guest account button, room members, the language picker, the dev gallery. `OcOption` merged
+  into `OcMenuAction`. Room avatars now come from `ChatService.roomPicture` (the list and the conversation each had
+  their own copy). Unused, to delete by the owner (auto mode refused): `bottom_sheets/forward`, `requests`, `options`.
+- **Server**: `edit` (own messages, 48 h, the send rules; `editedAt`, wire `edited`), `chat-prefs` (pins ≤ 5 and
+  archive on the member, in `hello.me`), `delete-account` ("DELETE"), members' `beforeDelete` clean-up
+  (`src/chat/forget.ts`: rooms pass on, requests / push / stickers / receipts / resets / photo go, messages stay).
+  Texts in en + fr; Swagger, Postman and the Dart client regenerated; Payload types regenerated.
+- **App**: Edit in the message menu (the composer takes the text, a pencil bar, Send saves, "edited 12:15");
+  Pin / Archive in the row menu, a pin on pinned rows (the unread badge wins), "Archived (n)" row and the Archived
+  page; Account → Delete account (J5 design: what goes, a break instead, type DELETE); authors without a profile
+  show "Deleted account".
+- **Tests**: 129. End to end (`integration_test/edit_pin_delete_test.dart`): edit a lounge message, pin Ben, archive
+  and restore the lounge, a throwaway account deletes itself and can't sign in again — passes. Two hangs on the
+  simulator came from overlapping runs; runs now have a 15-minute limit. Nothing committed.
+- **Last sheet gone**: D2 send a chat request is now a centered dialog (`dialogs/send_request`, Send / Cancel); the app
+  no longer registers or uses `BottomSheetService`. Unused leftovers for the owner to delete: `lib/app/app.bottomsheets.dart`
+  and `lib/ui/bottom_sheets/` (forward, options, requests, send_request). All ten end-to-end tests pass; 129 tests.
+
+### 2026-12-14 (later) — report with a reason (J4), mentions (I8)
+- **Server**: `report` takes `reason` (selling · abuse · spam · scam · promo · other; "selling" added to the reports'
+  choices) and a `note` (≤ 140); Swagger / Postman / Dart client and Payload types regenerated.
+- **App**: Report is a page (no sheet) with the message and four reasons, then "Thanks, we've got it" with Also block
+  (members) and Hide their messages in this room (`ChatService.hideAuthor`, kept on the phone). "@" in shared rooms
+  offers up to 5 people (who wrote here, newest first, then who is here now) above the composer; picking writes
+  "@Name "; bubbles show "@Name" in bold. `ChatService.hereIds`.
+- **Fix found by the end-to-end run**: a switch row only flipped on the switch; the whole row flips it now (every
+  switch in the app).
+- 30 more `app.*` texts (en + fr). **Tests**: 133. End to end (`integration_test/report_mention_test.dart`): Ben's
+  ticket sale reported as spam, Ben hidden in the lounge then shown again, "@Be" → Ben — passes. Nothing committed.
+
+### 2026-12-14 (later) — travel through the match (J13), goal moment, while you were away (J2); deploy check
+- Owner: stop the slow simulator runs, finish the screens and get the separated API online. Simulator runs stopped
+  (they kept freezing after keyboard screens; restarting the simulator did not cure it); checks are the analyzer,
+  unit / widget tests, typecheck and `api:check`.
+- **Production builds pass**: `pnpm build:api` and `pnpm build:web` both build. To go online the split must be
+  committed and pushed (the VPS deploy pulls a branch), and the server set up (`docs/DEPLOYMENT.md`).
+- **Shared**: `OcMatchClock` (utils/match_clock.dart), `OcMinuteBar`, `OcGoalMoment`, `ChatService.goals` (live goal
+  rows), `ChatService.awayAt` / `catchUpMatches` / `catchUpChats` (app lifecycle, `oc.chat.away`).
+- **Screens**: match room history button → minute bar, list from that minute; goal moment over the room; chat list
+  "While you were away" card → CatchUpView (Jump to 58' opens the room read back from the goal).
+- 16 more `app.*` texts (en + fr). **Tests**: 138. Nothing committed.
+
+### 2026-12-14 (later) — deploy guide
+- `docs/DEPLOY-STEP-BY-STEP.md`: the owner's checklist to put the split API + website on the VPS (upgrading the old
+  single service, or a new server via VPS-SETUP), with checks, rollback and a table of failures.
+- Found: `pnpm-lock.yaml` is out of date with the split's `package.json` files (`--frozen-lockfile` fails), so a deploy
+  would stop at "Packages". The owner runs `pnpm install` and commits the lockfile (step 1.1). Both production builds
+  pass (`pnpm build:api`, `pnpm build:web`). Nothing committed.

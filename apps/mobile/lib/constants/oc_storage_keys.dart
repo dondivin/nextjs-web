@@ -1,0 +1,23 @@
+/// Every key the app saves on the device. No feature writes a key of its own.
+abstract final class OcStorageKeys {
+  // secure storage (keychain / keystore)
+  static const token = 'oc.session.token';
+  static const tokenExp = 'oc.session.exp';
+  static const name = 'oc.session.name';
+  static const team = 'oc.session.team';
+  static const reset = 'oc.session.reset';   // a pending password reset (PendingReset)
+
+  // preferences
+  static const palette = 'oc.theme.palette';
+  static const style = 'oc.theme.style';
+  static const look = 'oc.theme.look';   // OcChatLook: bubbles, text size, wallpaper, font
+  static const locale = 'oc.locale';
+  static const config = 'oc.config.';   // + locale: the last configuration, for offline starts
+  static const seen = 'oc.chat.seen.';   // + uid or "guest": last message time seen per room (unread counts)
+  static const hello = 'oc.chat.hello.';   // + "me" or "guest": the last `hello`, to show the list offline (deleted on sign-out)
+  static const searches = 'oc.chat.searches';   // recent searches (B2)
+  static const hiddenBy = 'oc.chat.hiddenBy';   // J4: per room, the people whose messages I hid (JSON)
+  static const shield = 'oc.chat.shield';   // rooms with the spoiler shield on (J3), a JSON list of ids
+  static const breakUntil = 'oc.break.until';
+  static const awayAt = 'oc.chat.away';   // J2: when the app last went to the background (ISO)   // the end of a break (I7), ISO time
+}

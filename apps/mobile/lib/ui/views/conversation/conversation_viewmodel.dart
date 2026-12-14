@@ -1,0 +1,734 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:stacked/stacked.dart';
+import 'package:stacked_services/stacked_services.dart';
+
+import '../../../app/app.dialogs.dart';
+import '../../../app/app.locator.dart';
+import '../../../app/app.router.dart';
+import '../../../models/chat_room.dart';
+import '../../../models/oc_error.dart';
+import '../../../services/api/generated/api_models.g.dart';
+import '../../../services/api_service.dart';
+import '../../../services/chat_service.dart';
+import '../../../services/config_service.dart';
+import '../../../services/live_service.dart';
+import '../../../services/room_service.dart';
+import '../../../services/toast_service.dart';
+import '../../../utils/format.dart';
+import '../../../utils/match_clock.dart';
+import '../../../utils/gradient.dart';
+import '../../widgets/common/oc_message_menu.dart';
+import '../../common/oc_form_model.dart';
+import '../../widgets/common/oc_message_parts.dart';
+import '../../widgets/common/oc_toast.dart';
+import 'conversation_items.dart';
+
+/// C1 Conversation (every kind of chat), with C2 message menu, C3 reply, C4 composer, C11 match header, C13 gates.
+class ConversationViewModel extends ReactiveViewModel with OcTexts {
+  ConversationViewModel({required this.roomId, int? fromMinute}) : travelMin = fromMinute;
+
+  final String roomId;
+  final chat = locator<ChatService>();
+  final _live = locator<LiveService>();
+  final _config = locator<ConfigService>();
+  final _nav = locator<NavigationService>();
+  final _dialogs = locator<DialogService>();
+  final _toast = locator<ToastService>();
+
+  final text = TextEditingController();
+  final focus = FocusNode();
+  Timer? _typing, _tick;
+  bool _typingSent = false;
+
+  @override
+  List<ListenableServiceMixin> get listenableServices => [chat, _config];
+
+  /// the room as the list knows it; null when it's gone (left, closed)
+  OcRoom? get room => chat.rooms.where((r) => r.id == roomId).firstOrNull;
+
+  /// unread when the chat was opened: where "New messages" goes
+  int _seenAtOpen = 0;
+  int _countAtOpen = 0;
+
+  // ---- open / close ----
+  Future<void> open() async {
+    final list = chat.messages(roomId);
+    _countAtOpen = chat.unread(roomId);
+    _seenAtOpen = _countAtOpen > 0 && list.length > _countAtOpen ? list[list.length - _countAtOpen - 1].ts : 0;
+    // the team opens a member's help chat: load it the first time
+    final member = OcRoomIds.supUid(roomId);
+    if (member != null) {
+      try {
+        await chat.loadThread(member);
+      } on OcError catch (e) {
+        _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      }
+    }
+    chat.addListener(_onChange);
+    text.addListener(_onTyping);
+    text.addListener(_onMention);
+    _goalSub = chat.goals.listen(_onGoal);
+    unawaited(_live.setRoom(roomId));
+    await chat.markRead(roomId);
+    // slow mode count-down on the Send button
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (chat.slowLeft(roomId) > 0 || _slowShown > 0) {
+        _slowShown = chat.slowLeft(roomId);
+        rebuildUi();
+      }
+    });
+  }
+
+  int _slowShown = 0;
+  int _lastCount = 0;
+
+  /// new messages while the chat is on screen: read
+  void _onChange() {
+    final n = chat.messages(roomId).length;
+    if (n != _lastCount) {
+      _lastCount = n;
+      unawaited(chat.markRead(roomId));
+    }
+  }
+
+  // ---- the goal moment: a goal while I'm in its match room (not behind the spoiler shield) ----
+  StreamSubscription<({String room, ApiMessage message})>? _goalSub;
+  Timer? _goalTimer;
+  ApiMessage? goalMoment;
+
+  void _onGoal(({String room, ApiMessage message}) g) {
+    if (g.room != roomId || shield || travelMin != null) return;
+    goalMoment = g.message;
+    _goalTimer?.cancel();
+    _goalTimer = Timer(const Duration(seconds: 8), closeGoal);
+    rebuildUi();
+  }
+
+  void closeGoal() {
+    _goalTimer?.cancel();
+    goalMoment = null;
+    rebuildUi();
+  }
+
+  /// "Dahl, 58'"
+  String get goalWho {
+    final ev = goalMoment?.ev;
+    if (ev == null) return '';
+    return [if (ev.player != null) ev.player!, OcFormat.minute(ev.min, ev.x)].join(', ');
+  }
+
+  /// "Harbour City 2–1" (the score after it, when the row carries it)
+  String get goalLine {
+    final ev = goalMoment?.ev;
+    if (ev == null) return '';
+    final sc = ev.score;
+    return sc != null && sc.length == 2 ? '${ev.team} ${sc[0]}–${sc[1]}' : ev.team;
+  }
+
+  /// four quick reactions on the goal row, then back to the room
+  List<({String key, String emoji, bool mine})> get goalReactions => goalMoment == null ? const [] : reactionChoices(goalMoment!).take(4).toList();
+
+  Future<void> reactToGoal(String key) async {
+    final g = goalMoment;
+    closeGoal();
+    if (g != null && canReact) await react(g, key);
+  }
+
+  // ---- J13 travel through the match: read the room from a minute ----
+  /// null = live (the usual list)
+  int? travelMin;
+
+  OcMatchClock? get clock => OcMatchClock.of(room?.match, chat.messages(roomId));
+
+  /// a match room that has started and has times to go by
+  bool get canTravel => room?.isMatch == true && room!.match!.status != ApiMatchStatus.upcoming && clock != null;
+
+  /// the last minute: now (live) or the end (at least 90)
+  int get travelMax {
+    final mt = room?.match, c = clock;
+    if (mt == null || c == null) return 90;
+    if (mt.status == ApiMatchStatus.live) return mt.minute ?? c.minuteAt(DateTime.now().millisecondsSinceEpoch);
+    final last = chat.messages(roomId).where((m) => m.ev != null).fold<int>(0, (n, m) => m.ev!.min > n ? m.ev!.min : n);
+    return last > 90 ? last : 90;
+  }
+
+  /// minutes with a goal (dots on the bar)
+  List<int> get goalMinutes => [
+        for (final m in chat.messages(roomId))
+          if (m.ev != null && const {ApiMatchEventK.goal, ApiMatchEventK.own, ApiMatchEventK.pen}.contains(m.ev!.k)) m.ev!.min,
+      ];
+
+  /// start at the last goal (else ten minutes ago)
+  void startTravel() {
+    final goals = goalMinutes;
+    travelMin = goals.isNotEmpty ? goals.last : (travelMax - 10).clamp(0, travelMax);
+    rebuildUi();
+  }
+
+  void travelTo(int minute) {
+    travelMin = minute.clamp(0, travelMax);
+    rebuildUi();
+  }
+
+  void backToLive() {
+    travelMin = null;
+    rebuildUi();
+  }
+
+  String get travelTitle => t('app.readingFrom', {'min': OcFormat.minute(travelMin ?? 0)});
+
+  // ---- I8 mentions: "@" + letters before the cursor offers people of this room ----
+  String? _mentionQuery;
+  static final _mentionAt = RegExp(r'(?:^|\s)@([\p{L}\p{N}_]{0,20})$', unicode: true);
+
+  /// shared rooms (in a one-to-one chat there is nobody else to name)
+  bool get canMention => room != null && !room!.isPerson;
+
+  void _onMention() {
+    final sel = text.selection;
+    final before = sel.isValid && sel.baseOffset <= text.text.length ? text.text.substring(0, sel.baseOffset) : text.text;
+    final hit = canMention ? _mentionAt.firstMatch(before) : null;
+    final q = hit?.group(1);
+    if (q != _mentionQuery) {
+      _mentionQuery = q;
+      rebuildUi();
+    }
+  }
+
+  /// up to 5 people for the query: who wrote here (newest first), then who is here now; names starting with it
+  List<String> get mentionPeople {
+    final q = _mentionQuery?.toLowerCase();
+    if (q == null) return const [];
+    final ids = <String>[];
+    for (final m in chat.messages(roomId).reversed) {
+      final by = m.by;
+      if (by != null && by != chat.uid && !ids.contains(by)) ids.add(by);
+    }
+    for (final id in chat.hereIds(roomId)) {
+      if (id != chat.uid && !ids.contains(id)) ids.add(id);
+    }
+    bool fits(String id) => q.isEmpty || chat.nameOf(id).toLowerCase().split(RegExp(r'\s+')).any((w) => w.startsWith(q));
+    return ids.where(fits).take(5).toList();
+  }
+
+  /// put "@Name " in place of "@que"
+  void pickMention(String id) {
+    final sel = text.selection;
+    final at = sel.isValid ? sel.baseOffset : text.text.length;
+    final before = text.text.substring(0, at), after = text.text.substring(at);
+    final hit = _mentionAt.firstMatch(before);
+    if (hit == null) return;
+    final start = before.lastIndexOf('@');
+    final insert = '@${chat.nameOf(id)} ';
+    text.value = TextEditingValue(text: before.substring(0, start) + insert + after, selection: TextSelection.collapsed(offset: start + insert.length));
+    _mentionQuery = null;
+    rebuildUi();
+  }
+
+  /// names shown in colour in this room's messages ("@Ana Test")
+  List<String> get mentionNames {
+    final names = <String>{chat.realName(chat.uid ?? '')};
+    for (final m in chat.messages(roomId)) {
+      if (m.by != null) names.add(chat.nameOf(m.by));
+    }
+    return names.where((n) => n.isNotEmpty && n != '…').toList();
+  }
+
+  void _onTyping() {
+    final has = text.text.trim().isNotEmpty;
+    if (has == _typingSent) return;
+    _typing?.cancel();
+    _typing = Timer(const Duration(milliseconds: 300), () {
+      _typingSent = has;
+      unawaited(_live.setRoom(roomId, typing: has));
+    });
+  }
+
+  @override
+  void dispose() {
+    _goalSub?.cancel();
+    _goalTimer?.cancel();
+    chat.removeListener(_onChange);
+    _typing?.cancel();
+    _tick?.cancel();
+    unawaited(_live.setRoom(null));
+    text.dispose();
+    focus.dispose();
+    super.dispose();
+  }
+
+  // ---- header ----
+  String get title => room?.title ?? '';
+
+  OcRoomPicture get picture => room == null ? (name: '', gradient: null, photo: null, online: false) : chat.roomPicture(room!);
+
+  /// typing… / online / last seen / members / who is here
+  ({String text, bool accent}) get subtitle {
+    final r = room;
+    if (r == null) return (text: '', accent: false);
+    final typers = chat.typers(roomId);
+    if (typers.isNotEmpty) {
+      if (r.isPerson) return (text: t('chat.typingShort'), accent: true);
+      return (text: typers.length == 1 ? t('chat.isTyping', {'name': chat.nameOf(typers.first)}) : t('chat.peopleAreTyping', {'n': typers.length}), accent: true);
+    }
+    if (r.pendingOut) return (text: t('pm.waitingShort'), accent: false);
+    if (shield) return (text: t('app.shieldOn'), accent: false);
+    final g = r.group;
+    if (g != null) return (text: t(g.members == 1 ? 'groups.sub1' : 'groups.sub', {'kind': t('groups.kind.${g.kind.wire}'), 'n': OcFormat.count(g.members)}), accent: false);
+    if (r.isPerson) {
+      if (chat.isOnline(r.uid)) return (text: t('chat.online'), accent: true);
+      final seen = r.kind == OcRoomKind.support ? chat.agent?.lastSeen : r.kind == OcRoomKind.sup ? chat.threads[r.uid]?.lastSeen : chat.rels[r.uid]?.lastSeen;
+      if (seen != null && seen > 0) return (text: lastSeen(seen), accent: false);
+      return (text: r.kind == OcRoomKind.support ? t('chat.agentSub') : '', accent: false);
+    }
+    final here = chat.hereCount(roomId);
+    if (r.isMatch) return (text: here > 0 ? '${r.match!.league ?? t('chat.eventRoom')} · ${t('app.here', {'n': OcFormat.count(here)})}' : (r.match!.league ?? t('chat.eventRoom')), accent: false);
+    return (text: here > 0 ? t('chat.onlineCount', {'n': here}) : t('chat.loungeSub'), accent: false);
+  }
+
+  String lastSeen(int ms) {
+    final d = DateTime.fromMillisecondsSinceEpoch(ms), now = DateTime.now();
+    final day = OcFormat.day(d, now, today: t('time.todayLower'), yesterday: t('time.yesterdayLower'));
+    return t('chat.lastSeen', {'day': day, 'time': OcFormat.time(d)});
+  }
+
+  String matchStatus(ApiMatch m) => chat.matchStatus(m);
+
+  // ---- J3 spoiler shield ----
+  /// rooms where people talk about matches (not private chats or help chats)
+  bool get canShield => room != null && !room!.isPerson;
+  bool get shield => canShield && chat.shielded(roomId);
+  Future<void> toggleShield() => chat.setShield(roomId, !shield);
+  bool hidden(ApiMessage m) => chat.hidden(roomId, m);
+  void reveal(ApiMessage m) => chat.reveal(m.id);
+
+  /// C12: the match's statistics, line-ups, timeline and odds
+  void openStats() {
+    final mt = room?.match;
+    if (mt != null) _nav.navigateToMatchStatsView(matchId: mt.id, match: mt, fromRoom: true);
+  }
+
+  // ---- the messages ----
+  bool loadingOlder = false;
+
+  List<OcItem> get items {
+    // (people I hid in this room after reporting them: J4)
+    var list = chat.messages(roomId).where((m) => !chat.hidesAuthor(roomId, m.by)).toList();
+    // J13: reading back from a minute of the match
+    final from = travelMin, clock = from == null ? null : this.clock;
+    if (from != null && clock != null) list = list.where((m) => clock.minuteAt(m.ts) >= from).toList();
+    final out = <OcItem>[];
+    if (list.isNotEmpty && from == null) out.add(OcStartItem(loading: loadingOlder || chat.hasOlder(roomId)));
+    final now = DateTime.now();
+    DateTime? day;
+    var newShown = false;
+    for (var i = 0; i < list.length; i++) {
+      final m = list[i];
+      final d = DateTime.fromMillisecondsSinceEpoch(m.ts);
+      if (day == null || d.year != day.year || d.month != day.month || d.day != day.day) {
+        day = d;
+        out.add(OcDayItem(OcFormat.day(d, now, today: t('time.today'), yesterday: t('time.yesterday'))));
+      }
+      if (!newShown && from == null && _seenAtOpen > 0 && m.ts > _seenAtOpen && m.by != chat.uid && m.ev == null) {
+        newShown = true;
+        out.add(const OcNewItem());
+      }
+      if (m.ev != null) {
+        out.add(OcEventItem(m));
+        continue;
+      }
+      bool same(ApiMessage? o) => o != null && o.ev == null && o.by == m.by && (o.ts - m.ts).abs() < 5 * 60 * 1000 && _sameDay(o.ts, m.ts);
+      out.add(OcMessageItem(m, first: !same(i > 0 ? list[i - 1] : null), last: !same(i + 1 < list.length ? list[i + 1] : null)));
+    }
+    return out;
+  }
+
+  static bool _sameDay(int a, int b) {
+    final x = DateTime.fromMillisecondsSinceEpoch(a), y = DateTime.fromMillisecondsSinceEpoch(b);
+    return x.year == y.year && x.month == y.month && x.day == y.day;
+  }
+
+  bool get empty => chat.messages(roomId).isEmpty;
+
+  /// the empty chat's words
+  ({String title, String body}) get emptyText {
+    final r = room;
+    if (r?.kind == OcRoomKind.support) return (title: t('chat.emptyTitle'), body: t('chat.agentHint'));
+    if (r?.kind == OcRoomKind.lounge) return (title: t('chat.emptyTitle'), body: t('chat.loungeHint'));
+    return (title: t('chat.emptyTitle'), body: t('chat.emptyBody'));
+  }
+
+  String get newMessages => t('chat.newMessages');
+  String get startText => t('chat.historyStart');
+
+  Future<void> loadOlder() async {
+    if (loadingOlder || !chat.hasOlder(roomId)) return;
+    loadingOlder = true;
+    rebuildUi();
+    try {
+      await chat.loadOlder(roomId);
+    } on OcError catch (e) {
+      _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+    } finally {
+      loadingOlder = false;
+      rebuildUi();
+    }
+  }
+
+  // ---- one message ----
+  bool mine(ApiMessage m) => m.by != null && m.by == chat.uid;
+
+  /// names in shared rooms (not in one-to-one chats, not mine)
+  bool showAuthor(ApiMessage m) => !(room?.isPerson ?? false) && !mine(m);
+
+  String author(ApiMessage m) => chat.nameOf(m.by);
+
+  Color? authorColor(ApiMessage m) {
+    final p = chat.profiles[m.by];
+    return OcGradient.firstColor(p?.gradient) ?? _hex(p?.color);
+  }
+
+  static Color? _hex(String? h) => h == null || !RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(h) ? null : Color(int.parse('FF${h.substring(1)}', radix: 16));
+
+  bool staffBadge(ApiMessage m) => chat.profiles[m.by]?.staff == true;
+
+  String time(ApiMessage m) => OcFormat.timeMs(m.ts);
+
+  /// my message's ticks (clock while sending)
+  OcTick? tick(ApiMessage m) {
+    if (!mine(m)) return null;
+    if (chat.stateOf(m) == OcSendState.pending) return OcTick.pending;
+    if (chat.stateOf(m) == OcSendState.failed) return null;
+    return chat.tickOf(roomId, m);
+  }
+
+  bool failed(ApiMessage m) => chat.stateOf(m) == OcSendState.failed;
+
+  List<OcReaction> reactions(ApiMessage m) => [
+        for (final e in ChatService.reactions.entries)
+          if ((m.reactions[e.key]?.length ?? 0) > 0) OcReaction(key: e.key, emoji: e.value, count: m.reactions[e.key]!.length, mine: m.reactions[e.key]![chat.uid] == true),
+      ];
+
+  String reactionLabel(OcReaction r) => r.mine ? t('chat.reactionsAriaMine', {'n': r.count, 'name': r.key}) : t('chat.reactionsAria', {'n': r.count, 'name': r.key});
+
+  String? quoteName(ApiMessage m) => m.reply == null ? null : chat.nameOf(m.reply!.by);
+  String quoteText(ApiMessage m) {
+    final q = m.reply!;
+    if (q.text.isNotEmpty) return q.text;
+    return switch (q.kind) { ApiReplyRefKind.photo => t('chat.photo'), ApiReplyRefKind.voice => '${t('chat.voice')}${q.dur == null ? '' : ' · ${OcFormat.duration(q.dur!)}'}', _ => t('chat.quoteGone') };
+  }
+
+  String eventTitle(ApiMatchEvent ev) => t(ev.off == true ? 'ev.off' : 'ev.${ev.k.wire}').toUpperCase();
+  String eventDetail(ApiMatchEvent ev) {
+    final who = ev.player != null ? '${ev.player}, ${ev.team}' : ev.team;
+    final score = ev.score != null && ev.score!.length == 2 && ev.off != true ? ' · ${ev.score![0]}–${ev.score![1]}' : '';
+    return '$who$score';
+  }
+
+  String eventKind(ApiMatchEvent ev) => switch (ev.k) { ApiMatchEventK.yellow => 'yellow', ApiMatchEventK.red || ApiMatchEventK.red2 => 'red', _ => 'goal' };
+
+  String fileUrl(String url) => locator<ApiService>().fileUrl(url);
+
+  /// a picture / voice message that can't be seen, and why
+  String? lockedText(ApiMessage m) {
+    final what = m.locked?.kind == ApiReplyRefKind.voice ? t('media.whatVoice') : t('media.whatPhoto');
+    if (m.locked != null) {
+      return switch (m.locked!.why) {
+        ApiMessageLockedWhy.signin => t('media.lock.signin', {'what': what}),
+        ApiMessageLockedWhy.group => t('media.lock.group', {'what': what}),
+        ApiMessageLockedWhy.team => t('media.lock.team', {'what': what}),
+        _ => t('media.lock.none'),
+      };
+    }
+    if (m.expired == ApiReplyRefKind.photo) return t('media.photoExpired');
+    if (m.expired == ApiReplyRefKind.voice) return t('media.voiceExpired');
+    return null;
+  }
+
+  void playVoice() => _toast.show(t('app.soon'));   // playing needs the audio package (owner step)
+
+  Future<void> openPicture(ApiMessage m) => _nav.navigateToPictureViewerView(
+        url: fileUrl(m.image!.url),
+        thumb: m.image!.thumb,
+        title: mine(m) ? t('chat.you') : author(m),
+        subtitle: time(m),
+        caption: m.text,
+        heroTag: m.id,
+      );
+
+  // ---- composer ----
+  ApiMessage? replyTo;
+
+  void reply(ApiMessage m) {
+    if (editing != null) cancelReply();
+    replyTo = m;
+    rebuildUi();
+    focus.requestFocus();
+  }
+
+  void cancelReply() {
+    if (editing != null) text.clear();
+    replyTo = null;
+    editing = null;
+    rebuildUi();
+  }
+
+  /// the bar over the composer: replying to someone, or changing my message
+  bool get hasBar => replyTo != null || editing != null;
+  String get replyTitle => editing != null ? t('app.editing') : replyTo == null ? '' : t('chat.replyingTo', {'name': mine(replyTo!) ? t('chat.you') : author(replyTo!)});
+  String get replyLine => editing != null ? chat.messagePreview(editing!) : replyTo == null ? '' : chat.messagePreview(replyTo!);
+
+  // ---- edit my message (the composer takes its text; Send saves) ----
+  ApiMessage? editing;
+
+  void startEdit(ApiMessage m) {
+    editing = m;
+    replyTo = null;
+    text.text = m.text;
+    text.selection = TextSelection.collapsed(offset: m.text.length);
+    rebuildUi();
+    focus.requestFocus();
+  }
+
+  /// "edited 20:09" under a changed message
+  String timeLabel(ApiMessage m) => m.edited == null ? time(m) : '${t('app.edited')} ${time(m)}';
+
+  /// the team answers in the partner's name
+  String get hint => room?.kind == OcRoomKind.sup ? t('app.replyAs', {'name': _config.config?.agentName ?? t('chat.agentDefault')}) : t('chat.placeholder');
+
+  /// open reports on a message (the team)
+  int reportsOf(ApiMessage m) => chat.canEdit ? (chat.reports[m.id] ?? 0) : 0;
+
+  int get maxLength => chat.maxLength;
+  int get slowLeft => chat.slowLeft(roomId);
+
+  /// pictures allowed here (C6 comes with the photo picker)
+  bool get canAttach {
+    if (chat.guest || !chat.canPost) return false;
+    if (chat.canEdit || roomId == OcRoomIds.support) return true;
+    final g = chat.groupOf(roomId);
+    if (g?.media.view == ApiRoomMediaView.none) return false;
+    if (OcRoomIds.pmUid(roomId) != null) return _config.config?.chat.pmPictures == true;
+    return chat.perms?.sendPictures == true;
+  }
+
+  void attach() => _toast.show(t('app.soon'));
+
+  Future<void> send() async {
+    final value = text.text;
+    if (editing != null) return _saveEdit(value.trim());
+    final problem = chat.problem(roomId, value.trim());
+    if (problem != null) {
+      _toast.show(problem, kind: OcToastKind.bad);
+      return;
+    }
+    final quote = replyTo;
+    text.clear();
+    replyTo = null;
+    rebuildUi();
+    try {
+      await chat.send(roomId, value, replyTo: quote);
+    } on OcError catch (e) {
+      _toast.show(e.offline ? t('chat.sendFailed') : (e.message ?? t('chat.sendFailed')), kind: OcToastKind.bad);
+    }
+  }
+
+  /// "Didn't send": the menu next to the message offers these (no sheet)
+  List<OcMenuAction> get failedActions => [
+        OcMenuAction(id: 'retry', label: t('mp.retry'), icon: Icons.refresh_rounded),
+        OcMenuAction(id: 'discard', label: t('app.discard'), icon: Icons.delete_outline_rounded, danger: true),
+      ];
+
+  Future<void> retry(ApiMessage m, String? picked) async {
+    if (picked == 'discard') return chat.discard(m);
+    if (picked != 'retry') return;
+    try {
+      await chat.retry(m);
+    } on OcError catch (e) {
+      _toast.show(e.message ?? t('chat.sendFailed'), kind: OcToastKind.bad);
+    }
+  }
+
+  // ---- C2 message menu ----
+  /// reacting: whoever may write, and also members of channels / a team-only lounge (they can't write but react)
+  bool get canReact => chat.canEdit || const {null, OcGate.channel, OcGate.teamOnly}.contains(chat.gate(roomId));
+
+  List<({String key, String emoji, bool mine})> reactionChoices(ApiMessage m) =>
+      [for (final e in ChatService.reactions.entries) (key: e.key, emoji: e.value, mine: m.reactions[e.key]?[chat.uid] == true)];
+
+  Future<void> _saveEdit(String value) async {
+    final m = editing!;
+    if (value.isEmpty && m.image == null) return;
+    final problem = value.isEmpty ? null : chat.problem(roomId, value);
+    if (problem != null) {
+      _toast.show(problem, kind: OcToastKind.bad);
+      return;
+    }
+    try {
+      await chat.edit(m, value);
+      editing = null;
+      text.clear();
+      rebuildUi();
+    } on OcError catch (e) {
+      _toast.show(e.message ?? t('chat.sendFailed'), kind: OcToastKind.bad);
+    }
+  }
+
+  /// what can be done with [m] here
+  List<OcMenuAction> actions(ApiMessage m) {
+    final g = chat.groupOf(roomId);
+    final pending = chat.stateOf(m) != null || m.id.startsWith('local-');
+    if (pending) return const [];
+    final hasText = m.text.isNotEmpty;
+    final copyOff = g?.media.save == false && m.text.isEmpty;
+    final forwardOk = !chat.guest && (chat.canEdit || (g == null ? (OcRoomIds.pmUid(roomId) == null || _config.config?.chat.pmForward == true) : g.forward)) && m.locked == null && m.expired == null;
+    return [
+      if (chat.gate(roomId) == null) OcMenuAction(id: 'reply', label: t('chat.reply'), icon: Icons.reply_rounded),
+      if (chat.canChange(m) && chat.gate(roomId) == null) OcMenuAction(id: 'edit', label: t('app.edit'), icon: Icons.edit_outlined),
+      if (forwardOk) OcMenuAction(id: 'forward', label: t('app.forward'), icon: Icons.shortcut_rounded),
+      if (hasText && !copyOff) OcMenuAction(id: 'copy', label: t('chat.copy'), icon: Icons.copy_rounded),
+      if (mine(m) && g != null) OcMenuAction(id: 'info', label: t('app.info'), icon: Icons.info_outline_rounded),
+      if (!mine(m) && !chat.guest && m.by != null && !chat.canEdit)
+        chat.myReports.contains(m.id)
+            ? OcMenuAction(id: 'reported', label: t('chat.reported'), icon: Icons.flag_rounded)
+            : OcMenuAction(id: 'report', label: t('chat.report'), icon: Icons.flag_outlined, danger: true),
+      // H2: the team mutes a member everywhere; group admins remove someone from the group
+      if (chat.canEdit && m.by != null && !mine(m) && chat.profiles[m.by]?.staff != true)
+        chat.isMuted(m.by)
+            ? OcMenuAction(id: 'unmute', label: t('chat.unmute', {'name': author(m)}), icon: Icons.volume_up_outlined)
+            : OcMenuAction(id: 'mute', label: t('chat.mute', {'name': author(m)}), icon: Icons.volume_off_outlined, danger: true),
+      if (g != null && (g.isAdmin || chat.canEdit) && m.by != null && !mine(m) && chat.profiles[m.by]?.staff != true)
+        OcMenuAction(id: 'kick', label: t('app.removeFromRoom'), icon: Icons.person_remove_outlined, danger: true),
+      if (mine(m) || chat.canEdit) OcMenuAction(id: 'delete', label: t('chat.delete'), icon: Icons.delete_outline_rounded, danger: true),
+    ];
+  }
+
+  Future<void> act(ApiMessage m, String action) async {
+    switch (action) {
+      case 'reply':
+        reply(m);
+      case 'edit':
+        startEdit(m);
+      case 'copy':
+        await Clipboard.setData(ClipboardData(text: m.text));
+        _toast.show(t('chat.copied'), kind: OcToastKind.ok);
+      case 'forward':
+        await _nav.navigateToForwardView(message: m);
+      case 'info':
+        await _nav.navigateToMessageInfoView(roomId: roomId, messageId: m.id);
+      case 'report':
+        await _nav.navigateToReportView(roomId: roomId, messageId: m.id);
+      case 'reported':
+        _toast.show(t('chat.alreadyReported'));
+      case 'mute':
+        await _guard(() => chat.muteMember(m.by!, true), done: t('chat.mutedUser', {'name': author(m)}));
+      case 'unmute':
+        await _guard(() => chat.muteMember(m.by!, false), done: t('chat.unmutedUser', {'name': author(m)}));
+      case 'kick':
+        final g = chat.groupOf(roomId)!;
+        final sure = await _dialogs.showCustomDialog(variant: DialogType.confirm, title: t('rooms.removeConfirm', {'name': author(m)}), mainButtonTitle: t('rooms.remove'), secondaryButtonTitle: t('search.cancel'), data: true);
+        if (sure?.confirmed == true) await _guard(() => locator<RoomService>().member(g.id, m.by!, ApiRoomMemberInputAction.remove), done: t('app.removedFromRoom', {'name': author(m)}));
+      case 'delete':
+        final ok = await _dialogs.showCustomDialog(variant: DialogType.confirm, title: t('app.deleteConfirm'), mainButtonTitle: t('chat.delete'), secondaryButtonTitle: t('search.cancel'), data: true);
+        if (ok?.confirmed == true) await _guard(() => chat.remove(m), done: t('chat.deleted'));
+      default:
+        if (ChatService.reactions.containsKey(action)) await react(m, action);
+    }
+  }
+
+  Future<void> react(ApiMessage m, String key) async {
+    if (!canReact) return;
+    try {
+      await chat.react(m, key);
+    } on OcError catch (e) {
+      _toast.show(e.message ?? t('chat.reactionFailed'), kind: OcToastKind.bad);
+    }
+  }
+
+  Future<void> _guard(Future<void> Function() work, {String? done}) async {
+    try {
+      await work();
+      if (done != null) _toast.show(done, kind: OcToastKind.ok);
+    } on OcError catch (e) {
+      _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+    }
+  }
+
+  // ---- C13 gates ----
+  OcGate? get gate => chat.gate(roomId);
+
+  /// the gate's words and buttons
+  ({IconData icon, String text, String? action, String? second}) get gateView {
+    final name = room?.title ?? '';
+    return switch (gate!) {
+      OcGate.signIn => (icon: Icons.login_rounded, text: t('chat.gate.signIn'), action: t('chat.signIn'), second: null),
+      OcGate.rules => (icon: Icons.gavel_rounded, text: t('chat.gate.rules'), action: t('chat.readRules'), second: null),
+      OcGate.muted => (icon: Icons.volume_off_outlined, text: t('chat.gate.muted'), action: null, second: null),
+      OcGate.readOnly => (icon: Icons.visibility_outlined, text: t('chat.gate.readOnly'), action: null, second: null),
+      OcGate.teamOnly => (icon: Icons.campaign_outlined, text: t('chat.gate.loungeTeam'), action: null, second: null),
+      OcGate.channel => (icon: Icons.campaign_outlined, text: room?.group?.owned == true ? t('groups.gate.channelOwned') : t('groups.gate.channel'), action: null, second: null),
+      OcGate.join => (icon: Icons.group_add_outlined, text: t('groups.gate.open', {'name': name}), action: t('groups.join'), second: null),
+      OcGate.ask => (icon: Icons.group_add_outlined, text: t('groups.gate.request', {'name': name}), action: t('groups.requestJoin'), second: null),
+      OcGate.requested => (icon: Icons.schedule_rounded, text: t('groups.gate.requested'), action: null, second: t('groups.cancelRequest')),
+      OcGate.invited => (icon: Icons.mail_outline_rounded, text: t('groups.gate.invited', {'name': name}), action: t('groups.join'), second: t('groups.decline')),
+      OcGate.answer => (icon: Icons.list_alt_rounded, text: t('groups.gate.answer', {'name': name}), action: t('groups.answer'), second: null),
+      OcGate.waiting => (icon: Icons.schedule_rounded, text: t('pm.waiting', {'name': name}), action: null, second: t('pm.cancel')),
+      OcGate.blocked => (icon: Icons.block_rounded, text: t('pm.blockedGate'), action: null, second: null),
+      OcGate.closed => (icon: Icons.block_rounded, text: t('pm.closedHint', {'name': name}), action: null, second: null),
+    };
+  }
+
+  Future<void> gateAction({bool second = false}) async {
+    final g = room?.group;
+    switch (gate) {
+      case OcGate.signIn:
+        await _nav.navigateToSignInView();
+      case OcGate.rules:
+        final ok = await _nav.navigateToHouseRulesView(accept: true);
+        if (ok == true) chat.rulesDone();
+      case OcGate.join:
+      case OcGate.ask:
+        if (g!.questions.isNotEmpty) {
+          await _nav.navigateToJoinQuestionsView(groupId: g.id);
+          return;
+        }
+        await runBusyFuture(_guard(() => chat.join(g.id), done: gate == OcGate.join ? t('groups.joined', {'name': title}) : t('groups.requested')));
+      case OcGate.invited:
+        if (second) {
+          await runBusyFuture(_guard(() => chat.leave(g!.id)));
+          _nav.back();
+        } else {
+          await runBusyFuture(_guard(() => chat.join(g!.id), done: t('groups.joined', {'name': title})));
+        }
+      case OcGate.requested:
+        await runBusyFuture(_guard(() => chat.leave(g!.id)));
+      case OcGate.waiting:
+        await runBusyFuture(_guard(() => chat.respond(OcRoomIds.pmUid(roomId)!, ApiChatRespondInputAction.cancel)));
+        _nav.back();
+      case OcGate.answer:
+        await _nav.navigateToJoinQuestionsView(groupId: g!.id, edit: true);
+      default:
+        return;
+    }
+  }
+
+  void back() => _nav.back();
+
+  /// the person behind this one-to-one chat (header tap → D1); null in shared rooms and the help chat
+  String? get personId => room != null && (room!.kind == OcRoomKind.pm || room!.kind == OcRoomKind.sup) ? room!.uid : null;
+
+  Future<void> openPerson(String? uid) async {
+    if (uid != null) await _nav.navigateToPersonView(uid: uid);
+  }
+
+  /// header tap: the person (one-to-one) or the group's info
+  bool get headerOpens => personId != null || room?.group != null;
+  Future<void> openHeader() async {
+    if (personId != null) return openPerson(personId);
+    final g = room?.group;
+    if (g != null) await _nav.navigateToGroupInfoView(groupId: g.id);
+  }
+}

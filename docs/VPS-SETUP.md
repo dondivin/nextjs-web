@@ -3,14 +3,16 @@
 Putting OddsClub online on the Cloud VPS 4 (Ubuntu 24.04), domain on Cloudflare, database on MongoDB Atlas, files on
 Cloudflare R2. Do the steps in order. Commands marked **Mac** run in Terminal on your computer; **server** runs on the VPS.
 
-Files used: `deploy/vps/` (`harden.sh`, `setup-server.sh`, `deploy.sh`, `oddsclub.service`, `nginx-oddsclub.conf`).
+Files used: `deploy/vps/` (`harden.sh`, `setup-server.sh`, `deploy.sh`, `oddsclub-api.service`, `oddsclub-web.service`, `nginx-oddsclub.conf`).
 Why each security setting exists: `docs/VPS-SECURITY.md`.
 
 Write these down as you go (in your password manager, never in a chat): server IP, root password, `deploy` sudo
 password, the `.env` values.
 
 ```
-visitor ─HTTPS─> Cloudflare ─HTTPS─> VPS: Nginx :443 ─> Node 127.0.0.1:3000 (user oddsclub) ─> MongoDB Atlas / R2
+visitor ─HTTPS─> Cloudflare ─HTTPS─> VPS: Nginx :443 ─┬─> website 127.0.0.1:3000 (oddsclub-web) ──┐
+                                                      └─> API     127.0.0.1:3001 (oddsclub-api) <─┘ ─> MongoDB Atlas / R2
+(your-domain.com → website; its /chat-api, /api… and api.your-domain.com → API; user oddsclub for both)
 you ─SSH key─> VPS :22 (user deploy)
 ```
 
@@ -90,11 +92,11 @@ Locked out? Provider panel → VNC console → log in as root with the root pass
 Replace `your-domain.com` with the real domain (without `https://` and without `www`).
 
 ```bash
-scp deploy/vps/setup-server.sh deploy/vps/deploy.sh deploy/vps/oddsclub.service deploy/vps/nginx-oddsclub.conf oddsclub:/tmp/
+scp deploy/vps/setup-server.sh deploy/vps/deploy.sh deploy/vps/oddsclub-api.service deploy/vps/oddsclub-web.service deploy/vps/nginx-oddsclub.conf oddsclub:/tmp/
 ssh -t oddsclub sudo bash /tmp/setup-server.sh your-domain.com
 ```
 
-It installs Node 22, pnpm, git and Nginx, creates the folders, the service and the `oddsclub-deploy` command, and at the
+It installs Node 22, pnpm, git and Nginx, creates the folders, the two services (`oddsclub-api`, `oddsclub-web`) and the `oddsclub-deploy` command, and at the
 end **prints a key** starting with `ssh-ed25519 … oddsclub-server-deploy`.
 
 Give that key read access to the code: GitHub → `nextjs-web` → **Settings → Deploy keys → Add deploy key**, title
@@ -107,6 +109,7 @@ In the Cloudflare dashboard of your domain:
 1. **DNS → Records**:
    - `A`, name `@`, IPv4 = SERVER_IP, **Proxied** (orange cloud).
    - `CNAME`, name `www`, target `your-domain.com`, Proxied.
+   - `CNAME`, name `api`, target `your-domain.com`, Proxied (the API: back office, `/docs`, the mobile app).
    - (If the panel gives an IPv6: `AAAA`, name `@`, Proxied.)
    Delete older `A`/`AAAA`/`CNAME` records for `@` and `www` that point elsewhere.
 2. **SSL/TLS → Overview**: **Full (strict)**.
@@ -147,7 +150,8 @@ Paste and fill (same names as your local `.env`; only what differs is explained)
 ```bash
 DATABASE_URL=mongodb+srv://oddsclub-prod:PASSWORD@cluster0.xxxxx.mongodb.net/oddsclub?retryWrites=true&w=majority
 PAYLOAD_SECRET=<the openssl output above: new for production>
-NEXT_PUBLIC_SERVER_URL=https://your-domain.com
+NEXT_PUBLIC_SERVER_URL=https://api.your-domain.com   # the API's address (back office, /docs, mobile app)
+SITE_URL=https://your-domain.com                  # the website's address (invite links, share images)
 CHAT_MASTER_KEY=<SAME as your local .env if you bring your data (step I); else a new one>
 R2_ACCOUNT_ID=...
 R2_BUCKET=...
@@ -161,7 +165,9 @@ API_FOOTBALL_KEY=...
 STORAGE_DIR=/var/lib/oddsclub/uploads           # used only if you choose "This server" in Settings → Storage
 ```
 
-Save (Ctrl+O, Enter, Ctrl+X). Leave out `REDIS_URL` (one process, `docs/SCALING.md`). New `CHAT_MASTER_KEY` if
+Save (Ctrl+O, Enter, Ctrl+X). This file is the API's (`apps/api/.env` points to it). The website's own small file,
+`/srv/oddsclub/shared/web.env` (`API_URL`, `SITE_URL`), is written by `setup-server.sh`; check that its `SITE_URL` is
+`https://your-domain.com`. Leave out `REDIS_URL` (one process, `docs/SCALING.md`). New `CHAT_MASTER_KEY` if
 needed: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`.
 **Copy the final `.env` into your password manager**: without `CHAT_MASTER_KEY` chat texts can't be read.
 
@@ -173,7 +179,7 @@ needed: `node -e "console.log(require('crypto').randomBytes(32).toString('base64
      `CHAT_MASTER_KEY` and `R2_*`, then `pnpm seed`.
   3. Put your local `DATABASE_URL` back.
   Details: `docs/MOVING-DATA.md`.
-- **Start empty**: nothing to do. On first start the server fills in the defaults; at `/admin` you create the first account.
+- **Start empty**: nothing to do. On first start the server fills in the defaults; at `https://api.your-domain.com/admin` you create the first account.
 
 ## J. First deploy (server)
 
@@ -192,8 +198,10 @@ Downloads the code, installs packages, builds (a few minutes), starts the site a
 - [ ] `/admin`: sign in (or create the first account).
 - [ ] **Settings → Storage**: "Cloudflare R2 (server settings)" is used for new uploads, and shows your files.
 - [ ] Chat in two browsers: a message arrives live; send a picture and a voice message.
-- [ ] Server: `sudo -u oddsclub bash -c 'cd /srv/oddsclub/current && pnpm chat:crypto'` → `Master key: set`.
-- [ ] `systemctl status oddsclub` → `active (running)`; `journalctl -u oddsclub -n 50` has no errors.
+- [ ] Server: `sudo -u oddsclub bash -c 'cd /srv/oddsclub/current/apps/api && pnpm chat:crypto'` → `Master key: set`.
+- [ ] `systemctl status oddsclub-api oddsclub-web` → both `active (running)`; `journalctl -u oddsclub-api -n 50` and
+      `journalctl -u oddsclub-web -n 50` have no errors.
+- [ ] `https://api.your-domain.com/docs` opens the API docs (Swagger).
 
 ## L. Finish
 
@@ -211,9 +219,9 @@ Downloads the code, installs packages, builds (a few minutes), starts the site a
 |---|---|
 | Put a new version online (after `git push`) | `sudo oddsclub-deploy main` |
 | Go back to the previous version | `sudo oddsclub-deploy --rollback` |
-| See the live log | `journalctl -u oddsclub -f` (Ctrl+C to stop) |
-| Restart the site | `sudo systemctl restart oddsclub` |
-| Is it running? | `systemctl status oddsclub` |
+| See the live log | `journalctl -u oddsclub-api -f` (API, chat) · `journalctl -u oddsclub-web -f` (website). Ctrl+C to stop |
+| Restart the site | `sudo systemctl restart oddsclub-api oddsclub-web` |
+| Is it running? | `systemctl status oddsclub-api oddsclub-web` |
 | Change a setting | `sudo -u oddsclub nano /srv/oddsclub/shared/.env` then restart |
 | Disk / memory | `df -h /` · `free -h` |
 | Banned IPs / firewall | `sudo fail2ban-client status sshd` · `sudo ufw status` |
@@ -229,7 +237,15 @@ Downloads the code, installs packages, builds (a few minutes), starts the site a
 | Deploy: "didn't start" | It went back to the previous version. The log printed shows why (often a wrong `.env` value) |
 | Cloudflare error **521** | Nginx not running: `sudo nginx -t`, `sudo systemctl restart nginx` |
 | Cloudflare error **525 / 526** | Certificate: SSL mode must be *Full (strict)* and `origin.pem/.key` from step F |
-| Cloudflare error **502** | The site isn't running: `systemctl status oddsclub`, `journalctl -u oddsclub -n 100` |
+| Cloudflare error **502** | The site isn't running: `systemctl status oddsclub-api oddsclub-web`, `journalctl -u oddsclub-web -n 100` (an "API unreachable" line there → `journalctl -u oddsclub-api -n 100`) |
 | Log: `MongoServerSelectionError` / timeout | Atlas Network Access doesn't list SERVER_IP (step G), or wrong password in `DATABASE_URL` |
 | Chat not live, messages only after reload | Something caches `/chat-api/stream`: no "Cache Everything" rule on Cloudflare |
 | Can't SSH in | VNC console in the provider panel, root + root password; `ufw status`, `/etc/ssh/sshd_config.d/00-oddsclub.conf` |
+
+## Moving a server that ran the old single service
+
+Before the split (2026-12-12) the server ran one service, `oddsclub`. After `git pull` on the Mac, copy the new files
+again (step E's `scp`) and run `setup-server.sh` once more: it installs the two new services and `web.env`, and leaves
+the running site alone. Add the `api` DNS record (step F) and `SITE_URL` + the new `NEXT_PUBLIC_SERVER_URL` (step H).
+Then `sudo oddsclub-deploy main`: it stops the old service, starts the API and the website, and reloads Nginx.
+`--rollback` to a release from before the split starts the old service again.

@@ -1,0 +1,140 @@
+import 'package:stacked/stacked.dart' show TransitionsBuilders;
+import 'package:stacked/stacked_annotations.dart';
+import 'package:stacked_services/stacked_services.dart';
+
+import '../services/api_service.dart';
+import '../services/chat_service.dart';
+import '../services/config_service.dart';
+import '../services/live_service.dart';
+import '../services/room_service.dart';
+import '../services/logger_service.dart';
+import '../services/session_service.dart';
+import '../services/break_service.dart';
+import '../services/match_service.dart';
+import '../services/menu_service.dart';
+import '../services/start_service.dart';
+import '../services/storage_service.dart';
+import '../services/theme_service.dart';
+import '../services/toast_service.dart';
+import '../ui/dialogs/send_request/send_request_dialog.dart';
+import '../ui/dialogs/confirm/confirm_dialog.dart';
+import '../ui/views/account/account_view.dart';
+import '../ui/views/edit_profile/edit_profile_view.dart';
+import '../ui/views/who_can_message/who_can_message_view.dart';
+import '../ui/views/notification_settings/notification_settings_view.dart';
+import '../ui/views/appearance/appearance_view.dart';
+import '../ui/views/language/language_view.dart';
+import '../ui/views/blocked/blocked_view.dart';
+import '../ui/views/chat_list/chat_list_view.dart';
+import '../ui/views/chat_unavailable/chat_unavailable_view.dart';
+import '../ui/views/conversation/conversation_view.dart';
+import '../ui/views/forgot_password/forgot_password_view.dart';
+import '../ui/views/group_info/group_info_view.dart';
+import '../ui/views/join_questions/join_questions_view.dart';
+import '../ui/views/room_form/room_form_view.dart';
+import '../ui/views/room_members/room_members_view.dart';
+import '../ui/views/invite_people/invite_people_view.dart';
+import '../ui/views/invite_link/invite_link_view.dart';
+import '../ui/views/join_link/join_link_view.dart';
+import '../ui/views/remove_room/remove_room_view.dart';
+import '../ui/views/foundations/foundations_view.dart';
+import '../ui/views/house_rules/house_rules_view.dart';
+import '../ui/views/message_info/message_info_view.dart';
+import '../ui/views/new_password/new_password_view.dart';
+import '../ui/views/person/person_view.dart';
+import '../ui/views/picture_viewer/picture_viewer_view.dart';
+import '../ui/views/requests/requests_view.dart';
+import '../ui/views/reset_status/reset_status_view.dart';
+import '../ui/views/search/search_view.dart';
+import '../ui/views/sign_in/sign_in_view.dart';
+import '../ui/views/sign_up/sign_up_view.dart';
+import '../ui/views/startup/startup_view.dart';
+import '../ui/views/archived/archived_view.dart';
+import '../ui/views/catch_up/catch_up_view.dart';
+import '../ui/views/delete_account/delete_account_view.dart';
+import '../ui/views/forward/forward_view.dart';
+import '../ui/views/match_stats/match_stats_view.dart';
+import '../ui/views/report/report_view.dart';
+import '../ui/views/take_break/take_break_view.dart';
+import '../ui/views/team_inbox/team_inbox_view.dart';
+import '../ui/views/welcome/welcome_view.dart';
+
+/// The app's routes, services and dialogs (no bottom sheets: pop-up menus and dialogs, owner's choice). After changing this file run
+/// `dart run build_runner build --delete-conflicting-outputs` (writes app.locator / app.router / app.dialogs
+/// .dart, which are committed: CI checks they are current).
+@StackedApp(
+  routes: [
+    // A. Start & account
+    MaterialRoute(page: StartupView, initial: true),
+    MaterialRoute(page: ChatUnavailableView),
+    MaterialRoute(page: WelcomeView),
+    MaterialRoute(page: SignInView),
+    MaterialRoute(page: SignUpView),
+    MaterialRoute(page: ForgotPasswordView),
+    MaterialRoute(page: ResetStatusView),
+    MaterialRoute(page: NewPasswordView),
+    MaterialRoute(page: HouseRulesView),
+    // B. Chat list
+    MaterialRoute(page: ChatListView),
+    MaterialRoute(page: SearchView),
+    // C. Conversation
+    MaterialRoute(page: ConversationView),
+    MaterialRoute(page: MessageInfoView),
+    MaterialRoute(page: ForwardView),
+    MaterialRoute(page: ReportView),
+    MaterialRoute(page: CatchUpView),
+    CustomRoute(page: PictureViewerView, opaque: false, transitionsBuilder: TransitionsBuilders.fadeIn),
+    // D. People
+    MaterialRoute(page: PersonView),
+    MaterialRoute(page: RequestsView),
+    MaterialRoute(page: BlockedView),
+    // E. Groups & channels
+    MaterialRoute(page: GroupInfoView),
+    MaterialRoute(page: JoinQuestionsView),
+    MaterialRoute(page: RoomFormView),
+    MaterialRoute(page: RoomMembersView),
+    MaterialRoute(page: InvitePeopleView),
+    MaterialRoute(page: InviteLinkView),
+    MaterialRoute(page: JoinLinkView),
+    MaterialRoute(page: RemoveRoomView),
+    // F. Me & settings
+    MaterialRoute(page: AccountView),
+    MaterialRoute(page: EditProfileView),
+    MaterialRoute(page: WhoCanMessageView),
+    MaterialRoute(page: NotificationSettingsView),
+    MaterialRoute(page: AppearanceView),
+    MaterialRoute(page: LanguageView),
+    // H. Team
+    MaterialRoute(page: TeamInboxView),
+    // B6 archive, J5 delete account
+    MaterialRoute(page: ArchivedView),
+    MaterialRoute(page: DeleteAccountView),
+    // I7 Take a break
+    MaterialRoute(page: TakeBreakView),
+    // C12 Match stats
+    MaterialRoute(page: MatchStatsView),
+    // developers
+    MaterialRoute(page: FoundationsView),
+  ],
+  dependencies: [
+    LazySingleton(classType: NavigationService),
+    LazySingleton(classType: DialogService),
+    LazySingleton(classType: SnackbarService),
+    InitializableSingleton(classType: StorageService),
+    LazySingleton(classType: LoggerService),
+    LazySingleton(classType: ApiService),
+    LazySingleton(classType: SessionService),
+    LazySingleton(classType: ConfigService),
+    LazySingleton(classType: ThemeService),
+    LazySingleton(classType: LiveService),
+    LazySingleton(classType: ToastService),
+    LazySingleton(classType: ChatService),
+    LazySingleton(classType: RoomService),
+    LazySingleton(classType: StartService),
+    LazySingleton(classType: MatchService),
+    LazySingleton(classType: BreakService),
+    LazySingleton(classType: MenuService),
+  ],
+  dialogs: [StackedDialog(classType: ConfirmDialog), StackedDialog(classType: SendRequestDialog)],
+)
+class App {}

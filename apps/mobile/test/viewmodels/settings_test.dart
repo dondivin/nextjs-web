@@ -1,0 +1,104 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:oddsclub/app/app.locator.dart';
+import 'package:oddsclub/constants/oc_storage_keys.dart';
+import 'package:oddsclub/services/api/generated/api_models.g.dart';
+import 'package:oddsclub/services/chat_service.dart';
+import 'package:oddsclub/services/config_service.dart';
+import 'package:oddsclub/services/session_service.dart';
+import 'package:oddsclub/services/storage_service.dart';
+import 'package:oddsclub/services/theme_service.dart';
+import 'package:oddsclub/ui/common/theme/oc_chat_look.dart';
+import 'package:oddsclub/ui/common/theme/oc_palettes.g.dart';
+import 'package:oddsclub/ui/common/theme/oc_style.dart';
+import 'package:oddsclub/ui/common/theme/oc_theme.dart';
+import 'package:oddsclub/ui/views/account/account_view.dart';
+import 'package:oddsclub/ui/views/appearance/appearance_view.dart';
+import 'package:oddsclub/ui/views/edit_profile/edit_profile_view.dart';
+import 'package:oddsclub/ui/views/edit_profile/edit_profile_viewmodel.dart';
+import 'package:oddsclub/ui/views/language/language_view.dart';
+import 'package:oddsclub/ui/views/notification_settings/notification_settings_view.dart';
+import 'package:oddsclub/ui/views/who_can_message/who_can_message_view.dart';
+
+import '../helpers/oc_test_services.dart';
+
+const ana = '6b1e9be452f3730f6bbe9be4';
+String t(String k, [Map<String, Object> v = const {}]) => locator<ConfigService>().t(k, v);
+
+Future<FakeServer> member() async {
+  final s = await setUpServices(secrets: {OcStorageKeys.token: 't', OcStorageKeys.name: 'Ana Test'});
+  await locator<ConfigService>().load();
+  await locator<SessionService>().restore();
+  locator<ChatService>().attach();
+  s.live.emit(fixture('hello_member.json'));
+  return s.server;
+}
+
+void main() {
+  test('the chat look: kept on the phone, read back, bad values fall back', () async {
+    await member();
+    final theme = locator<ThemeService>();
+    await theme.setLook(const OcChatLook(bubble: OcBubbleShape.pill, textScale: 1.2, wallpaper: OcWallpaper.dots, dimAtNight: false, font: OcChatFont.readable));
+    expect(OcChatLook.fromJson({'b': 'pill', 's': 1.2, 'w': 'dots', 'd': false, 'f': 'readable'}), theme.look);
+    expect(locator<StorageService>().read(OcStorageKeys.look), contains('pill'));
+    expect(ThemeService().look.bubble, OcBubbleShape.pill, reason: 'a new start reads it back');
+    expect(OcChatLook.fromJson({'b': 'weird', 's': 9}).textScale, OcChatLook.maxScale);
+    expect(theme.theme.extension<OcTheme>()!.look.font, OcChatFont.readable);
+  });
+
+  test('privacy, lock-screen text and profile reach the server and the app at once', () async {
+    final server = await member();
+    server.on('/chat-api/pm-policy', (b) => {'ok': true, 'policy': b['policy']});
+    server.on('/chat-api/push-prefs', (b) => {'ok': true, 'preview': b['preview'] ?? true, 'muted': <String>[]});
+    server.on('/chat-api/profile', (_) => {'ok': true});
+    final chat = locator<ChatService>();
+    await chat.setPmPolicy(ApiMePmPolicy.nobody);
+    expect(chat.pmPolicy, ApiMePmPolicy.nobody);
+    await chat.setLockText(false);
+    expect(chat.lockText, isFalse);
+    expect(server.calls.lastWhere((c) => c.$1 == '/chat-api/push-prefs').$2, {'preview': false});
+    final m = EditProfileViewModel()..field('name').text = '  Ana   Two ';
+    await m.save();
+    expect(server.calls.lastWhere((c) => c.$1 == '/chat-api/profile').$2['name'], 'Ana Two');
+    expect(locator<SessionService>().name, 'Ana Two');
+    expect(chat.profiles[ana]!.name, 'Ana Two');
+  });
+
+  test('a name the server refuses goes under the field', () async {
+    final server = await member();
+    server.fail('/chat-api/profile', 400, t('auth.err.nameTaken'));
+    final m = EditProfileViewModel()..field('name').text = 'Ben Test';
+    await m.save();
+    expect(m.errors['name'], t('auth.err.nameTaken'));
+  });
+
+  testWidgets('every settings screen builds in every style, light and night', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() async {
+      await member();
+    });
+    final screens = <Widget>[
+      const AccountView(),
+      const EditProfileView(),
+      const WhoCanMessageView(),
+      const NotificationSettingsView(),
+      for (var s = 1; s <= 4; s++) AppearanceView(step: s),
+      const LanguageView(),
+    ];
+    for (final palette in [ocDefaultPalette, ocPalettes[ocDefaultPalette]!.nightId!]) {
+      for (final style in OcStyle.values) {
+        for (final s in screens) {
+          await tester.pumpWidget(MediaQuery(
+            data: const MediaQueryData(size: Size(390, 844), disableAnimations: true),
+            child: MaterialApp(theme: OcTheme.build(ocPalettes[palette]!, style, look: const OcChatLook(wallpaper: OcWallpaper.stripes, bubble: OcBubbleShape.square)), home: s),
+          ));
+          await tester.pump();
+          expect(tester.takeException(), isNull, reason: '${s.runtimeType} $palette ${style.id}');
+        }
+      }
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+}

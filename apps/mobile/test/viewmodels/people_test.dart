@@ -1,0 +1,118 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:oddsclub/app/app.locator.dart';
+import 'package:oddsclub/constants/oc_storage_keys.dart';
+import 'package:oddsclub/models/chat_room.dart';
+import 'package:oddsclub/services/api/generated/api_models.g.dart';
+import 'package:oddsclub/services/chat_service.dart';
+import 'package:oddsclub/services/config_service.dart';
+import 'package:oddsclub/services/session_service.dart';
+import 'package:oddsclub/ui/common/theme/oc_palettes.g.dart';
+import 'package:oddsclub/ui/common/theme/oc_style.dart';
+import 'package:oddsclub/ui/common/theme/oc_theme.dart';
+import 'package:oddsclub/ui/views/blocked/blocked_view.dart';
+import 'package:oddsclub/ui/views/person/person_view.dart';
+import 'package:oddsclub/ui/views/person/person_viewmodel.dart';
+import 'package:oddsclub/ui/views/requests/requests_view.dart';
+
+import '../helpers/oc_test_services.dart';
+
+const ana = '6b1e9be452f3730f6bbe9be4', ben = '6b1e9be452f3730f6bbe9bf2';
+const open = '6b1e9be452f3730f6bbe9c10', ask = '6b1e9be452f3730f6bbe9c11', closed = '6b1e9be452f3730f6bbe9c12', team = '6b1e9be452f3730f6bbe9c13';
+const sent = '6b1e9be452f3730f6bbe9c14', got = '6b1e9be452f3730f6bbe9c15', blocked = '6b1e9be452f3730f6bbe9c16';
+
+/// Ana, with someone in every relation
+void people(FakeLive live) {
+  live.emit({'type': 'profiles', 'profiles': {
+    open: {'name': 'Olly Open', 'pm': 'everyone'},
+    ask: {'name': 'Asha Ask'},
+    closed: {'name': 'Cole Closed', 'pm': 'nobody'},
+    team: {'name': 'Tess Team', 'staff': true},
+    sent: {'name': 'Sam Sent'},
+    got: {'name': 'Gina Got'},
+    blocked: {'name': 'Bob Blocked'},
+  }});
+  live.emit({'type': 'pm', 'uid': sent, 'rel': {'uid': sent, 'status': 'pending-out', 'at': 1}});
+  live.emit({'type': 'pm', 'uid': got, 'rel': {'uid': got, 'status': 'pending-in', 'note': 'Same coach?', 'at': 2}});
+  live.emit({'type': 'pm', 'uid': blocked, 'rel': {'uid': blocked, 'status': 'blocked'}});
+}
+
+Future<({FakeLive live, FakeServer server})> member() async {
+  final s = await setUpServices(secrets: {OcStorageKeys.token: 't', OcStorageKeys.name: 'Ana Test'});
+  await locator<ConfigService>().load();
+  await locator<SessionService>().restore();
+  locator<ChatService>().attach();
+  s.live.emit(fixture('hello_member.json'));
+  people(s.live);
+  return (live: s.live, server: s.server);
+}
+
+void main() {
+  test('every relation (D1 table)', () async {
+    await member();
+    final c = locator<ChatService>();
+    expect(c.relationOf(ana), OcRelation.me);
+    expect(c.relationOf(ben), OcRelation.chatting);
+    expect(c.relationOf(open), OcRelation.open);
+    expect(c.relationOf(ask), OcRelation.askFirst);
+    expect(c.relationOf(closed), OcRelation.closed);
+    expect(c.relationOf(team), OcRelation.team);
+    expect(c.relationOf(sent), OcRelation.sent);
+    expect(c.relationOf(got), OcRelation.received);
+    expect(c.relationOf(blocked), OcRelation.blocked);
+    expect(c.blockedPeople.single.uid, blocked);
+    expect(c.sentRequests.single.uid, sent);
+  });
+
+  test('asking: "everyone" opens the chat at once; "ask first" waits', () async {
+    final x = await member();
+    x.server.on('/chat-api/chat-request', (b) => {'ok': true, 'status': b['to'] == open ? 'accepted' : 'pending-out'});
+    final c = locator<ChatService>();
+    expect(await c.requestChat(open), ApiPmRelStatus.accepted);
+    expect(c.relationOf(open), OcRelation.chatting);
+    expect(c.rooms.any((r) => r.id == 'pm:$open'), isTrue);
+    expect(await c.requestChat(ask, note: '  Same team!  '), ApiPmRelStatus.pendingOut);
+    expect(x.server.calls.last.$2, {'to': ask, 'note': 'Same team!'});
+    expect(c.relationOf(ask), OcRelation.sent);
+  });
+
+  test('a guest sees "sign in"; the card line and tag follow the relation', () async {
+    final x = await member();
+    var m = PersonViewModel(uid: got);
+    expect(m.theirNote, 'Same coach?');
+    expect(m.tag!.text, locator<ConfigService>().t('app.wantsToChat'));
+    m = PersonViewModel(uid: blocked);
+    expect(m.tag!.bad, isTrue);
+    x.server.on('/chat-api/chat-respond', (_) => {'ok': true});
+    await m.unblock();
+    expect(m.relation, OcRelation.askFirst);
+  });
+
+  testWidgets('the person card in every relation, and the requests and blocked screens, in every style', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() async {
+      await member();
+    });
+    final screens = <Widget>[
+      for (final u in [ana, ben, open, ask, closed, team, sent, got, blocked]) PersonView(uid: u),
+      const RequestsView(),
+      const RequestsView(sent: true),
+      const BlockedView(),
+    ];
+    for (final palette in [ocDefaultPalette, ocPalettes[ocDefaultPalette]!.nightId!]) {
+      for (final style in OcStyle.values) {
+        for (final s in screens) {
+          await tester.pumpWidget(MediaQuery(
+            data: const MediaQueryData(size: Size(390, 844), disableAnimations: true),
+            child: MaterialApp(theme: OcTheme.build(ocPalettes[palette]!, style), home: s),
+          ));
+          await tester.pump();
+          expect(tester.takeException(), isNull, reason: '${s.runtimeType} $palette ${style.id}');
+        }
+      }
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+}

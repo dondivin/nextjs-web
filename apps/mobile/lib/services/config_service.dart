@@ -1,0 +1,84 @@
+import 'dart:convert';
+import 'dart:ui' show PlatformDispatcher;
+
+import 'package:stacked/stacked.dart';
+
+import '../app/app.locator.dart';
+import '../constants/oc_storage_keys.dart';
+import 'api/generated/api_models.g.dart';
+import 'api_service.dart';
+import 'logger_service.dart';
+import 'storage_service.dart';
+
+/// The server's configuration for one language (GET /chat-api/config, docs/CHAT-MOBILE-API.md §3.1): every UI text,
+/// the chat settings, house rules, stickers, wallpapers, the board's matches, languages, notification services.
+/// The last copy is kept on the phone, so the app can start offline. Every text on screen goes through [t].
+class ConfigService with ListenableServiceMixin {
+  ConfigService() {
+    listenToReactiveValues([_config, _locale]);
+  }
+
+  final _storage = locator<StorageService>();
+  final _log = locator<LoggerService>();
+
+  final _config = ReactiveValue<ApiConfig?>(null);
+  final _locale = ReactiveValue<String>('en');
+
+  ApiConfig? get config => _config.value;
+
+  /// the language the server answers in (header x-oc-locale)
+  String get locale => _locale.value;
+
+  /// the language picked in the app, else the phone's
+  String get wantedLocale => _storage.read(OcStorageKeys.locale) ?? PlatformDispatcher.instance.locale.languageCode;
+
+  /// Load the configuration (on start and when the language changes). Falls back to the copy on the phone when the
+  /// server can't be reached; throws when there is neither.
+  Future<ApiConfig> load({String? locale}) async {
+    final want = locale ?? wantedLocale;
+    _locale.value = want;
+    try {
+      final c = await locator<ApiService>().api.config(locale: want);
+      _locale.value = c.locale;   // an unknown language gives the default one
+      await _storage.write(OcStorageKeys.config + c.locale, jsonEncode(c.toJson()));
+      if (locale != null) await _storage.write(OcStorageKeys.locale, c.locale);
+      return _config.value = c;
+    } catch (e) {
+      final kept = _storage.read(OcStorageKeys.config + want);
+      if (kept == null) rethrow;
+      _log.warn('config: offline, using the copy on the phone', e);
+      return _config.value = ApiConfig.fromJson(jsonDecode(kept) as Map<String, Object?>);
+    }
+  }
+
+  /// Use the copy kept on the phone right away (before the network answers), so the first screen has its texts.
+  /// Returns false when there is none (first start).
+  bool useKept() {
+    final kept = _storage.read(OcStorageKeys.config + wantedLocale);
+    if (kept == null) return false;
+    try {
+      _config.value = ApiConfig.fromJson(jsonDecode(kept) as Map<String, Object?>);
+      _locale.value = _config.value!.locale;
+      return true;
+    } catch (e) {
+      _log.warn('config: kept copy unreadable', e);
+      return false;
+    }
+  }
+
+  /// the server has this text (false before the first configuration)
+  bool has(String key) => config?.strings.containsKey(key) ?? false;
+
+  /// A text in the current language: `t('chat.title')`, `t('chat.err.tooLong', {'n': 400})`. Unknown key → the key
+  /// itself (easy to spot). Markup (**bold**, __em__) is removed: use [rich] for styled text.
+  String t(String key, [Map<String, Object> vars = const {}]) => plain(raw(key, vars));
+
+  /// the text with its markup kept
+  String raw(String key, [Map<String, Object> vars = const {}]) {
+    var s = config?.strings[key] ?? key;
+    vars.forEach((k, v) => s = s.replaceAll('{$k}', '$v'));
+    return s;
+  }
+
+  static String plain(String s) => s.replaceAll('**', '').replaceAll('__', '');
+}

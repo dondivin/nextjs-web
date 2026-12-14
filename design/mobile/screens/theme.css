@@ -1,0 +1,3 @@
+/* Canvas colour theme: OddsClub. Every v2 and style screen reads its colours from this file. */
+[data-t="L"]{--g:#FBF7F9;--w:#F6E7ED;--c:#FFFFFF;--c2:#F4EDF0;--i:#23101A;--i2:#6A5660;--a:#7B1238;--oa:#FFFFFF;--ln:rgba(35,16,26,.08);--off:#C9BBC2;--bad:#B3240F;--ok:#19865C;--mb:#7B1238;--mt:#FFFFFF;--mm:#E8BFCD;--tb:#FFFFFF;--dk:rgba(255,255,255,.88)}
+[data-t="D"]{--g:#170610;--w:#3B0F22;--c:#2C0915;--c2:#3A1424;--i:#FFF3F7;--i2:#D6AFBD;--a:#A9DDF7;--oa:#2C0915;--ln:rgba(255,255,255,.1);--off:#6E4A59;--bad:#FF8A7A;--ok:#4CC79A;--mb:#7B1238;--mt:#FFFFFF;--mm:#E8BFCD;--tb:#3A1424;--dk:rgba(44,9,21,.88)}

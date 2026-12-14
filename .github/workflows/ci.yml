@@ -1,0 +1,52 @@
+# Checks on every pull request and every push to main.
+#  api     type-check of api / web / shared, then `pnpm api:check`: the generated API files (errors, OpenAPI, Postman,
+#          Dart client) are current, every server action is described, and nothing breaks apps already installed
+#          (compared with docs/api/openapi.json on the base branch).
+#  mobile  the Flutter app: analyze + tests (only once apps/mobile exists).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the base branch's docs/api/openapi.json is compared with this one
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - name: API description current and not breaking
+        run: pnpm api:check -- --base origin/${{ github.base_ref || 'main' }}
+
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: has
+        run: echo "app=$([ -f apps/mobile/pubspec.yaml ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: steps.has.outputs.app == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.38.5
+          cache: true
+      - if: steps.has.outputs.app == 'true'
+        working-directory: apps/mobile
+        run: |
+          flutter pub get
+          dart run build_runner build --force-jit --delete-conflicting-outputs
+          dart run tool/gen_tokens.dart --check
+          git diff --exit-code -- lib    # generated Stacked files (locator, router…) must be committed
+          flutter analyze
+          flutter test

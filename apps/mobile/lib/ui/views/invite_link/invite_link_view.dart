@@ -1,0 +1,62 @@
+import 'package:flutter/material.dart';
+import 'package:stacked/stacked.dart';
+
+import '../../common/theme/oc_surfaces.dart';
+import '../../common/theme/oc_theme.dart';
+import '../../common/theme/oc_tokens.dart';
+import '../../common/theme/oc_type.dart';
+import '../../widgets/common/widgets.dart';
+import 'invite_link_viewmodel.dart';
+
+/// E7 Invite link.
+class InviteLinkView extends StackedView<InviteLinkViewModel> {
+  const InviteLinkView({super.key, required this.groupId});
+
+  final String groupId;
+
+  @override
+  Widget builder(BuildContext context, InviteLinkViewModel m, Widget? child) {
+    final p = context.oc;
+    return OcPage(
+      back: () => Navigator.of(context).maybePop(),
+      backLabel: m.t('app.back'),
+      title: m.t('app.inviteLinkTitle'),
+      actions: [
+        if (m.loaded && m.token == null) OcButton(label: m.t('rooms.inviteLinkCreate'), icon: Icons.link_rounded, busy: m.isBusy, onTap: m.create, expand: true),
+        if (m.url != null) OcButton(label: m.t('rooms.copy'), icon: Icons.copy_rounded, onTap: m.copy, expand: true),
+      ],
+      children: [
+        OcInset(Text(m.t('rooms.inviteLinkHint'), style: OcType.body.copyWith(fontWeight: FontWeight.w400, height: 1.45, color: p.inkSoft))),
+        if (!m.loaded)
+          const OcSkeleton(child: OcSkeletonRow())
+        else if (m.token == null)
+          OcInset(Text(m.t('rooms.inviteLinkNone'), style: OcType.body.copyWith(color: p.inkSoft)))
+        else ...[
+          OcInset(OcSurface(
+            kind: OcSurfaceKind.card,
+            radius: 22,
+            padding: const EdgeInsets.all(OcSpace.l),
+            child: m.url == null
+                ? OcNotice(text: m.t('app.noLink'), kind: OcNoticeKind.info)
+                : SelectableText(m.url!, style: OcType.body.copyWith(fontWeight: FontWeight.w600, color: p.action)),
+          )),
+          OcInset(OcSurface(
+            kind: OcSurfaceKind.card,
+            radius: 22,
+            child: Column(children: [
+              OcListRow(leading: Icon(Icons.refresh_rounded, color: p.ink), title: m.t('rooms.inviteLinkReset'), onTap: m.isBusy ? null : m.reset),
+              Divider(height: 1, color: p.line),
+              OcListRow(leading: Icon(Icons.link_off_rounded, color: p.bad), title: m.t('rooms.inviteLinkOff'), danger: true, onTap: m.isBusy ? null : m.off),
+            ]),
+          ), margin: OcSpace.l),
+        ],
+      ],
+    );
+  }
+
+  @override
+  InviteLinkViewModel viewModelBuilder(BuildContext context) => InviteLinkViewModel(groupId: groupId);
+
+  @override
+  void onViewModelReady(InviteLinkViewModel viewModel) => viewModel.load();
+}

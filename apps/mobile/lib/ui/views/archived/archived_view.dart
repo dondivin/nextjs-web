@@ -1,0 +1,45 @@
+import 'package:flutter/material.dart';
+import 'package:stacked/stacked.dart';
+
+import '../../../models/chat_room.dart';
+import '../../common/theme/oc_surfaces.dart';
+import '../../widgets/common/widgets.dart';
+import 'archived_viewmodel.dart';
+
+/// B6 Archived: the chats moved out of the list; a long-press moves one back.
+class ArchivedView extends StackedView<ArchivedViewModel> {
+  const ArchivedView({super.key});
+
+  @override
+  Widget builder(BuildContext context, ArchivedViewModel m, Widget? child) {
+    final rows = m.rows;
+    Widget tile(OcRoomRow row, {bool lifted = false}) {
+      final pic = m.picture(row.room);
+      return OcChatRow(
+        avatar: OcAvatar(name: pic.name, gradient: pic.gradient, photo: pic.photo, online: pic.online, size: 52),
+        title: row.room.title,
+        preview: row.preview,
+        time: m.time(row),
+        unread: row.unread,
+        ticks: row.tick,
+        muted: row.muted,
+        semanticsLabel: row.room.title,
+        onTap: lifted ? null : () => m.open(row.room),
+        onLongPress: lifted ? null : () => m.actions(row, preview: OcSurface(kind: OcSurfaceKind.card, radius: 24, child: tile(row, lifted: true))),
+      );
+    }
+
+    return OcPage(
+      back: () => Navigator.of(context).maybePop(),
+      backLabel: m.t('app.back'),
+      title: m.t('app.archivedTitle'),
+      gap: 0,
+      children: [
+        if (rows.isEmpty) OcEmptyState(icon: Icons.archive_outlined, title: m.t('app.archivedEmpty')) else for (final r in rows) KeyedSubtree(key: ValueKey(r.room.id), child: tile(r)),
+      ],
+    );
+  }
+
+  @override
+  ArchivedViewModel viewModelBuilder(BuildContext context) => ArchivedViewModel();
+}

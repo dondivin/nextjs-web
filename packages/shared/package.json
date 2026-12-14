@@ -1,0 +1,13 @@
+{
+  "name": "@oddsclub/shared",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Types and small pure helpers shared by apps/api and apps/web (no database, no Node-only code).",
+  "type": "module",
+  "exports": {
+    "./*": "./*.ts"
+  },
+  "devDependencies": {
+    "typescript": "5.7.3"
+  }
+}

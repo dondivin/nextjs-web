@@ -1,0 +1,190 @@
+# Navigation map (generated)
+
+Every link in the V2 prototype (`8-v2-single-screens/`): from → to. Screens nothing links to are reached from the system (notification, deep link, gesture, incoming call) or are state variants.
+
+- **A1 Splash and connecting** → (no links)
+- **A2 Chat unavailable** → C12 Match-stats
+- **A2n Chat unavailable, no network** → B1x Chat-list-offline
+- **A3 Welcome** → A5 Create-account; F9 Language; A4 Sign-in
+- **A4 Sign in** → B1 Chat-list; A5 Create-account; A6 Forgot-password; A3 Welcome
+- **A4e Sign in, errors** → B1 Chat-list; A6 Forgot-password; A3 Welcome
+- **A5 Create account** → A9 House-rules; J1 Pick-teams; A3 Welcome
+- **A5e Create account, errors** → A3 Welcome
+- **A6 Forgot password** → A7 Reset-waiting; A4 Sign-in
+- **A7 Reset status, waiting** → C1h Help-chat; A4 Sign-in
+- **A7d Reset status, declined** → C1h Help-chat; A4 Sign-in
+- **A7x Reset status, expired** → A6 Forgot-password; A4 Sign-in
+- **A8 New password** → B1 Chat-list; A4 Sign-in
+- **A9 House rules** → A5 Create-account; J1 Pick-teams
+- **B1 Chat list** → K14 Calls; F2 Edit-profile; C1l Lounge; C1 Main; C7 Photo-editor; C9 Picture-viewer; C1p Private-chat; L1 Radio; B2 Search; M1 Watch
+- **B1m Chat list, Matches tab** → K14 Calls; B1 Chat-list; F2 Edit-profile; C1 Main; L1 Radio; B2 Search; M1 Watch
+- **B1l Chat list, Live tab in dark** → K14 Calls; B1 Chat-list; F2 Edit-profile; C1 Main; L1 Radio; B2 Search; M1 Watch
+- **B1n Chat list, nothing upcoming** → K14 Calls; B1 Chat-list; F2 Edit-profile; C1 Main; J1 Pick-teams; L1 Radio; B2 Search; M1 Watch
+- **B1d Chat list in dark** → K14 Calls; C1c Channel; B1 Chat-list; F2 Edit-profile; C1g Group-chat; C1 Main; C7 Photo-editor; C9 Picture-viewer; C1p Private-chat; L1 Radio; B2 Search; M1 Watch
+- **B1g Chat list as a guest** → A5 Create-account; F2 Edit-profile; C1l Lounge; C1 Main; B2 Search; A4 Sign-in
+- **B1x Chat list, offline with a cached copy** → K14 Calls; C1c Channel; B1 Chat-list; F2 Edit-profile; C1g Group-chat; C1 Main; C1p Private-chat; L1 Radio; B2 Search; M1 Watch
+- **B2 Search results** → B1 Chat-list; C1g Group-chat; C1 Main; D1 Person-ask-first; D1r Person-wants-to-chat; L2 Radio-player
+- **B2h Search, before typing** → B1 Chat-list; C1 Main; D1 Person-ask-first; B2 Search
+- **B2n Search, no results** → B1 Chat-list; B2h Search-start
+- **B3 Online now strip** → C1p Private-chat
+- **B4 Chat requests and notifications card** → K14 Calls; C1c Channel; B1 Chat-list; F2 Edit-profile; C1g Group-chat; C1 Main; F4 Notification-settings; C1p Private-chat; L1 Radio; D3 Requests-received; B2 Search; M1 Watch
+- **B5 Notifications card** → J6 Permission-primer
+- **B6 Row actions, long-press** → G1 Confirm-leave; C1g Group-chat
+- **C1 Conversation, live match room** → B1 Chat-list; I1 Follow-match; C11g Goal-moment; C6 Photo-picker; C5 Voice-recorder
+- **C1x Match room in light** → B1 Chat-list; I1 Follow-match; C6 Photo-picker; C5 Voice-recorder
+- **C1u Match room before kick-off** → B1 Chat-list; I1 Follow-match; C6 Photo-picker; C5 Voice-recorder
+- **C1l Conversation, The Lounge** → B1 Chat-list; E1 Group-info; C6 Photo-picker; C5 Voice-recorder
+- **C1p Conversation, private chat** → B1 Chat-list; C6 Photo-picker; K5 Video-call; K4 Voice-call; C5 Voice-recorder
+- **C1g Conversation, group** → B1 Chat-list; K7s Group-call-grid; E1 Group-info; C6 Photo-picker; C5 Voice-recorder
+- **C1c Conversation, channel** → B1 Chat-list; F4 Notification-settings
+- **C1h Conversation, help chat** → B1 Chat-list; C6 Photo-picker; C5 Voice-recorder
+- **C1e Conversation, empty** → B1 Chat-list; C6 Photo-picker; K5 Video-call; K4 Voice-call; C5 Voice-recorder
+- **C1s Conversation, sending states** → B1 Chat-list; C6 Photo-picker; K5 Video-call; K4 Voice-call; C5 Voice-recorder
+- **C1m Conversation, picture and media states** → B1 Chat-list; C6 Photo-picker; K5 Video-call; K4 Voice-call; C5 Voice-recorder
+- **C2 Message menu** → C10 Forward; C3 Reply-bar; J4 Report-message; I5 Saved-messages; J9 Translated
+- **C2m Message menu, my own message** → (no links)
+- **C3 Reply bar** → B1 Chat-list; C6 Photo-picker; K5 Video-call; K4 Voice-call; C5 Voice-recorder
+- **C4 Composer states** → C1p Private-chat
+- **C5 Voice recorder** → B1 Chat-list; C1p Private-chat; K5 Video-call; K4 Voice-call; C5u Voice-uploading
+- **C5u Voice message uploading** → B1 Chat-list; C6 Photo-picker; K5 Video-call; K4 Voice-call; C5 Voice-recorder
+- **C6 Photo picker** → C6a Album-uploading
+- **C6a Album uploading in the chat** → B1 Chat-list; C6 Photo-picker; K5 Video-call; K4 Voice-call; C5 Voice-recorder
+- **C7 Photo editor, draw and stickers** → C6a Album-uploading; C6 Photo-picker
+- **C7c Photo editor, crop** → C7 Photo-editor
+- **C8 Sticker tray** → B1 Chat-list; K5 Video-call; K4 Voice-call
+- **C9 Picture viewer** → G1d Confirm-delete; C10 Forward; C1p Private-chat; C3 Reply-bar; I5 Saved-messages
+- **C10 Forward to** → B1 Chat-list
+- **C11 Match header and events** → B1 Chat-list; I1 Follow-match
+- **C11g Goal moment** → B1 Chat-list; I1 Follow-match; C1 Main
+- **C12 Match stats** → C1 Main
+- **C12l Match line-ups** → C1 Main
+- **C12t Match timeline** → C1 Main
+- **C12o Match odds, finished** → C1 Main
+- **C13 Join gate in a group** → B1 Chat-list; E2 Join-questions
+- **C13a Every gate that replaces the composer** → G1b Confirm-block; C13 Join-gate; E2 Join-questions; F4 Notification-settings; D2 Send-request; I7 Take-a-break
+- **C13w Private chat waiting for an answer** → B1 Chat-list; D3s Requests-sent
+- **C13m Group you can’t read yet** → B1 Chat-list; E2 Join-questions
+- **C14 Message info** → C1g Group-chat
+- **D1 Person card, ask first** → B1 Chat-list; J4 Report-message; D2 Send-request
+- **D1t Person card, the team** → B1 Chat-list; C1h Help-chat; J4 Report-message
+- **D1c Person card, chatting** → B1 Chat-list; G1b Confirm-block; C1p Private-chat; J4 Report-message; J7 Shared-media; K5 Video-call; K4 Voice-call
+- **D1s Person card, request sent** → B1 Chat-list; J4 Report-message; D3s Requests-sent
+- **D1r Person card, wants to chat** → B1 Chat-list; C1p Private-chat; J4 Report-message; D3 Requests-received
+- **D1b Person card, blocked** → B1 Chat-list; G1b Confirm-block; J4 Report-message
+- **D1a Person card, the other relations** → D1 Person-ask-first
+- **D2 Send a chat request** → C13w Chat-waiting
+- **D3 Requests, received** → B1 Chat-list
+- **D3s Requests, sent** → B1 Chat-list
+- **D3b Blocked people** → F1 Account
+- **E1 Group info** → G1 Confirm-leave; K7s Group-call-grid; C1g Group-chat; E6 Invite-people; J4 Report-message; E5 Room-members; E4 Room-settings; J8 Search-in-chat; J7 Shared-media
+- **E2 Join a group, rules and questions** → C13w Chat-waiting; C13m Members-only
+- **E3 Create a group or channel** → B1 Chat-list; C1g Group-chat
+- **E4 Room settings** → E9 Delete-room; E1 Group-info; E2 Join-questions
+- **E5 Members and requests** → E1 Group-info; E6 Invite-people
+- **E6 Invite people** → E1 Group-info; E7 Invite-link
+- **E7 Invite link** → E6 Invite-people
+- **E8 Join by link** → B1 Chat-list; E2 Join-questions
+- **E8x Invite link that doesn’t work** → B1 Chat-list; B2 Search
+- **E9 Archive or delete a room** → B1 Chat-list; G1d Confirm-delete; E4 Room-settings
+- **F1 Account** → D3b Blocked-people; F6 Bubbles; B1 Chat-list; J11 Data-storage; F2 Edit-profile; C1h Help-chat; F9 Language; F4 Notification-settings; C6 Photo-picker; J10 Security; J7 Shared-media; I7 Take-a-break; F5 Theme; A3 Welcome; K16 Who-can-call; F3 Who-can-message
+- **F2 Edit profile** → F1 Account; J1 Pick-teams
+- **F3 Who can message me** → F1 Account
+- **F4 Notifications** → F1 Account
+- **F5 Appearance, theme** → F1 Account
+- **F6 Appearance, bubbles** → F5 Theme; F7 Wallpaper
+- **F7 Appearance, wallpaper** → F6 Bubbles; F8 Font
+- **F8 Appearance, font** → F1 Account; F7 Wallpaper
+- **F9 Language** → F1 Account
+- **G1 Confirm, leave group** → B1 Chat-list; C1g Group-chat
+- **G1d Confirm, delete message** → C1p Private-chat
+- **G1b Confirm, block** → D1b Person-blocked; D1c Person-chatting
+- **G2 Toasts** → (no links)
+- **G3 Avatars** → (no links)
+- **G4 Skeletons** → K14 Calls; B1 Chat-list; C1 Main; L1 Radio; M1 Watch
+- **G4e Empty states** → (no links)
+- **G5 Foundations** → F5 Theme
+- **H1 Team inbox** → H2t Help-thread-team
+- **H2 Moderation on a message** → (no links)
+- **H2t Help chat, seen by the team** → B1 Chat-list; D1c Person-chatting; C6 Photo-picker
+- **I1 Follow a match** → C1 Main
+- **I2 Prediction poll** → B1 Chat-list; C6 Photo-picker; C5 Voice-recorder
+- **I2s My predictions** → F1 Account
+- **I3 Bet slip card in a chat** → B1 Chat-list; C6 Photo-picker; K5 Video-call; K4 Voice-call; C5 Voice-recorder
+- **I4 Live score on the lock screen** → (no links)
+- **I5 Saved messages** → F1 Account; J8 Search-in-chat
+- **I6 Folders and pinned chats** → K14 Calls; B1 Chat-list; C1g Group-chat; C1 Main; C1p Private-chat; L1 Radio; M1 Watch
+- **I7 Take a break** → F1 Account; I7o Break-on
+- **I7o Chat list during a break** → K14 Calls; B1 Chat-list; C1 Main; L1 Radio; M1 Watch
+- **I8 Mentions** → B1 Chat-list; C1g Group-chat; C1l Lounge; C1 Main
+- **I8c Mention someone while typing** → B1 Chat-list; K5 Video-call; K4 Voice-call
+- **J1 Choose your teams** → B1 Chat-list; A5 Create-account
+- **J2 While you were away** → B1 Chat-list; C1 Main; J13 Minute-jump
+- **J3 Spoiler shield** → B1 Chat-list; C6 Photo-picker; E4 Room-settings; C5 Voice-recorder
+- **J4 Report a message** → J4d Report-sent
+- **J4d Report sent** → B1 Chat-list; C1 Main
+- **J5 Delete account** → J10 Security; I7 Take-a-break; A3 Welcome
+- **J6 Before asking for permission** → B1 Chat-list; F4 Notification-settings
+- **J6d Permission was refused** → B1 Chat-list; C1p Private-chat
+- **J7 Shared photos and voice** → D1c Person-chatting
+- **J8 Search in a chat** → B1 Chat-list
+- **J9 Messages translated in place** → B1 Chat-list; F9 Language; C6 Photo-picker; C5 Voice-recorder
+- **J10 Security** → F1 Account; D3b Blocked-people; J5 Delete-account
+- **J11 Data and storage** → F1 Account
+- **J12 Update needed** → (no links)
+- **J13 Travel through the match** → C1 Main
+- **J14 Share my profile** → F1 Account
+- **K1 Incoming video call** → K14 Calls; C1 Main; C1p Private-chat; K5 Video-call
+- **K2 Incoming call while chatting** → K14 Calls; B1 Chat-list; C6 Photo-picker; K5 Video-call; K4 Voice-call; C5 Voice-recorder
+- **K3 Calling, before they answer** → K13n Call-no-answer
+- **K3v Voice call, ringing** → K13n Call-no-answer; K5 Video-call
+- **K4 Voice call** → K13e Call-ended; K12 Call-picture-in-picture; C1 Main; K5 Video-call
+- **K5 Video call** → K6p Call-add-people; K13e Call-ended; K6 Call-options; K12 Call-picture-in-picture; C1 Main
+- **K6 Call options** → K6p Call-add-people; K12 Call-picture-in-picture; K9 Share-screen-start; K7 Watch-along-call
+- **K6p Add people to the call** → K7s Group-call-grid; K5 Video-call
+- **K7 Watch-along call with the live score** → K13e Call-ended; C1 Main
+- **K7s Group call, six people** → K6p Call-add-people; K13e Call-ended; K6 Call-options; C1g Group-chat; K9 Share-screen-start
+- **K8 Check yourself before joining** → K7s Group-call-grid; C1g Group-chat
+- **K9 Share your screen** → K10 Sharing-my-screen
+- **K10 You’re sharing, inside the call** → K13e Call-ended; K5 Video-call
+- **K10o Sharing while you use the app** → K10 Sharing-my-screen
+- **K11 Watching someone’s screen** → K13e Call-ended; K5 Video-call; K11l Watching-landscape
+- **K11l Watching full screen, phone turned** → K13e Call-ended
+- **K12 Keep chatting during a call** → B1 Chat-list; C6 Photo-picker; K5 Video-call; K4 Voice-call; C5 Voice-recorder
+- **K13 Weak connection** → K13e Call-ended
+- **K13e Call ended** → C1p Private-chat; K5 Video-call
+- **K13n No answer** → K14 Calls; C1p Private-chat; C5 Voice-recorder; K3v Voice-ringing
+- **K14 Calls** → K6p Call-add-people; B1 Chat-list; C1 Main; L1 Radio; K5 Video-call; K7 Watch-along-call; M1 Watch
+- **K15 Calls in a conversation** → B1 Chat-list; C6 Photo-picker; K5 Video-call; K4 Voice-call; C5 Voice-recorder; K3v Voice-ringing; K7 Watch-along-call
+- **K16 Who can call me** → F1 Account
+- **L1 Radio** → K14 Calls; B1 Chat-list; C1 Main; L3 Match-commentary; L2 Radio-player; M1 Watch
+- **L2 Radio player** → L4 Listen-together; L8 Radio-mini-player; L5 Radio-options; L1 Radio
+- **L3 Match commentary** → L2 Radio-player
+- **L4 Listening together** → B1 Chat-list; C6 Photo-picker; K5 Video-call; K4 Voice-call; C5 Voice-recorder
+- **L5 Radio options** → L4 Listen-together; L6 Radio-guide; L9 Station-shared
+- **L6 Programme guide** → L2 Radio-player
+- **L7 Find a station** → L2 Radio-player; L1 Radio
+- **L8 Radio playing while you chat** → K14 Calls; B1 Chat-list; C1 Main; L2 Radio-player; L1 Radio; M1 Watch
+- **L8c Radio playing inside a chat** → B1 Chat-list; C6 Photo-picker; L2 Radio-player; K5 Video-call; K4 Voice-call; C5 Voice-recorder
+- **L9 A station shared in a chat** → B1 Chat-list; C6 Photo-picker; L2 Radio-player; K5 Video-call; K4 Voice-call; C5 Voice-recorder
+- **L10 Radio on the lock screen** → (no links)
+- **L11 Radio states** → (no links)
+- **L12 Shows to hear again** → L2 Radio-player; L1 Radio
+- **M1 Watch** → K14 Calls; B1 Chat-list; M2 Live-stream; C1 Main; L1 Radio
+- **M2 Live stream with chat** → M3 Live-stream-landscape; C6 Photo-picker; M1 Watch
+- **M3 Live stream, full screen** → M2 Live-stream; C1 Main
+- **M4 Stream options** → M12 Stream-cast; K7 Watch-along-call
+- **M5 Before a stream starts** → C1u Match-room-before
+- **M6 Set up a stream** → M7 Going-live-host; M1 Watch
+- **M7 You’re live** → M8 Stream-summary
+- **M8 After your stream** → M11 Stream-replay; M1 Watch
+- **M9 When a stream can’t play** → A9 House-rules; E2 Join-questions; L2 Radio-player; M11 Stream-replay; M13 Stream-weak-connection
+- **M10 Keep watching while you chat** → B1 Chat-list; M2 Live-stream; C6 Photo-picker; K5 Video-call; K4 Voice-call; C5 Voice-recorder
+- **M11 Watch again, with the big moments** → M1 Watch
+- **M12 Play on another screen** → M1 Watch
+- **M13 Stream on a weak connection** → L2 Radio-player
+- **N1 Motion guide** → (no links)
+- **N2 Gestures and haptics** → (no links)
+
+## Not linked from any other screen
+
+A1 Splash and connecting, A2 Chat unavailable, A2n Chat unavailable, no network, A4e Sign in, errors, A5e Create account, errors, A7d Reset status, declined, A7x Reset status, expired, A8 New password, B1m Chat list, Matches tab, B1l Chat list, Live tab in dark, B1n Chat list, nothing upcoming, B1d Chat list in dark, B1g Chat list as a guest, B2n Search, no results, B3 Online now strip, B4 Chat requests and notifications card, B5 Notifications card, B6 Row actions, long-press, C1x Match room in light, C1e Conversation, empty, C1s Conversation, sending states, C1m Conversation, picture and media states, C2 Message menu, C2m Message menu, my own message, C4 Composer states, C7c Photo editor, crop, C8 Sticker tray, C11 Match header and events, C12l Match line-ups, C12t Match timeline, C12o Match odds, finished, C13a Every gate that replaces the composer, C14 Message info, D1t Person card, the team, D1s Person card, request sent, D1a Person card, the other relations, E3 Create a group or channel, E8 Join by link, E8x Invite link that doesn’t work, G2 Toasts, G3 Avatars, G4 Skeletons, G4e Empty states, G5 Foundations, H1 Team inbox, H2 Moderation on a message, I2 Prediction poll, I2s My predictions, I3 Bet slip card in a chat, I4 Live score on the lock screen, I6 Folders and pinned chats, I8 Mentions, I8c Mention someone while typing, J2 While you were away, J3 Spoiler shield, J6d Permission was refused, J12 Update needed, J14 Share my profile, K1 Incoming video call, K2 Incoming call while chatting, K3 Calling, before they answer, K8 Check yourself before joining, K10o Sharing while you use the app, K11 Watching someone’s screen, K13 Weak connection, K15 Calls in a conversation, L7 Find a station, L8c Radio playing inside a chat, L10 Radio on the lock screen, L11 Radio states, L12 Shows to hear again, M4 Stream options, M5 Before a stream starts, M6 Set up a stream, M9 When a stream can’t play, M10 Keep watching while you chat, N1 Motion guide, N2 Gestures and haptics

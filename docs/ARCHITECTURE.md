@@ -1,18 +1,44 @@
 # OddsClub — architecture
 
 ## 1. Big picture
+
+Since 2026-12-12 the code is a **pnpm workspace with two programs**: the API (the only one that talks to the database)
+and the website. One API serves the website, the back office and the mobile app.
+
 ```
-Browser ──► Next.js 16 (App Router)
-             ├─ /[locale]            public site (server component loads data → client component runs the animations)
-             ├─ /admin               custom back office (dashboard, moderation, password resets, partners, translations, chat profile)
-             ├─ /cms                 Payload's own admin (raw data editor)
-             ├─ /[locale]/chat[/room] the chat as a page (same app, opened on the server; rooms: lounge, <matchId>, support, g-<id>, pm-<id>, sup-<id>)
-             ├─ /chat-api/stream     live chat feed (Server-Sent Events), one per open tab
-             ├─ /chat-api/<action>   chat actions (JSON; pictures/avatars as multipart)
+Browser ──► WEBSITE  apps/web  (Next.js 16, port 3000, NO database)
+             ├─ /[locale]            public site: server component fetches /site-api/* from the API → client component runs the animations
+             ├─ /[locale]/chat[/room] the chat as a page (rooms: lounge, <matchId>, support, g-<id>, pm-<id>, sup-<id>)
+             ├─ manifest, sitemap, robots, proxy.ts (language redirect)
+             └─ /chat-api /match-api /api /brand /favicon.ico ──forwarded (web/forward.ts; Nginx sends them straight)──┐
+                                                                                                                   ▼
+Mobile app ──────────────────────────────────────────────────────────────────────────────► API  apps/api  (Next.js 16 + Payload 3, port 3001)
+             ├─ /chat-api/stream     live chat feed (Server-Sent Events), one per open tab / app
+             ├─ /chat-api/<action>   chat actions (JSON; pictures/avatars as multipart); /chat-api/config for the app
+             ├─ /match-api/*         matches list / detail
+             ├─ /site-api/<what>     read-only data for the website: site (texts, settings, partners…), languages, brand, room-card
+             ├─ /brand/*             icons, share images (Open Graph)
+             ├─ /admin               custom back office      /cms  Payload's own admin (raw data editor)
+             ├─ /docs                Swagger UI for the chat API (/docs/openapi.json; API_DOCS=off hides it)
              └─ /api/*               Payload REST (also serves uploaded files: /api/media/file/…, /api/chat-images/file/…)
 Payload 3 ──► MongoDB (all content, translations, chat)
           └─► Cloudflare R2 (uploads via @payloadcms/storage-s3; public bucket domain = CDN)
+
+packages/shared  code both programs use: types of the site data (site-types, engine-types), gradient, hero-motion, brand helpers
 ```
+
+Key rules of the split:
+- **The website never imports Payload** (`apps/web/src/web/api.ts` is its only data source: `API_URL`, React `cache`
+  per request). Anything new the site shows needs a field in `/site-api/site` (`apps/api/src/lib/site-data.ts`).
+- **Browsers only see the website's address**: the sign-in cookie is set on it and sent back with forwarded calls.
+  The API accepts that cookie only from origins in Payload's `csrf` list = the origins of `NEXT_PUBLIC_SERVER_URL`
+  (the API) and `SITE_URL` (the website). Uploads also accept the `X-Forwarded-Host` / `SITE_URL` host.
+- **`serverURL` is `''`**: Payload's file URLs are relative (`/api/chat-images/file/…`), so they work on both
+  addresses; the mobile app prefixes the API address.
+- The back office lives on the API's address; links to the site use `SITE_URL` (`backoffice/lib/site-url.tsx`). The
+  chat-theme preview frames the website and talks to it with `postMessage` (origin-checked both ways; `cfg.adminOrigin`).
+- The mobile app sends `Authorization: JWT <token>` (sign-in with `x-oc-client: app`), never the cookie
+  (`docs/CHAT-MOBILE-API.md`).
 
 ## 2. Porting strategy for the prototype (phase 1)
 - **CSS**: copied verbatim from the prototype into `src/site/styles/site.css` (imported by the frontend layout).
@@ -110,26 +136,29 @@ Resolution order everywhere: requested locale → default language → seeded En
 ## 7. Commands
 See `docs/HANDOFF.md` §5 for every command (dev, build, types, seed, recovery).
 
-## 8. Folder layout (target)
+## 8. Folder layout
 ```
-src/
-  app/(frontend)/[locale]/layout.tsx   html/body, fonts, site.css, lang/dir
-  app/(frontend)/[locale]/page.tsx     loads data → <Site config/>
-  app/(payload)/…                      Payload admin + API (generated)
-  proxy.ts                             locale redirect
+package.json  pnpm-workspace.yaml  Dockerfile  docker-compose.yml  deploy/vps/
+apps/api/                              @oddsclub/api — the backend
+  src/payload.config.ts                Payload (serverURL '', csrf = API + site origins)
+  src/app/(payload)/…                  Payload admin (/cms) + REST (/api) (generated)
+  src/app/(backoffice)/ + backoffice/  custom back office (/admin)
+  src/app/chat-api/                    chat routes (stream, [action], config)
+  src/app/match-api/  site-api/  brand/  docs/   matches, website data, share images, Swagger
+  src/api-docs/                        OpenAPI description of the chat API (openapi.ts)
   collections/  globals/  fields/      Payload schema (fields/localizedText.ts)
-  i18n/                                getDictionary, t, rich text renderer, locale utils
-  site/components/                     JSX markup (ids/classes = prototype)
-  site/engine/                         ported behaviour modules
-  site/styles/site.css                 prototype CSS
-  seed/                                seed script: languages, translations (en + fr), partners, matches, settings
-  chat/                                live chat server: hub (SSE), data, service (rules + actions), hooks, avatars, gradients
-  app/chat-api/                        chat routes (stream + actions)
-  app/(backoffice)/ + backoffice/      custom back office
-  scripts/                             server commands (reset-password)
+  src/chat/                            live chat server: hub (SSE), service (rules + actions), actions map, push (web + native)
+  src/i18n/  src/lib/                  site data builders (loadSite, site-data.ts), brand
+  src/seed/  src/scripts/              seed, reset-password, crypto, export
+apps/web/                              @oddsclub/web — the public website
+  src/app/(frontend)/[locale]/…        pages (home, about, matches, chat) → <Site config/>
+  src/app/(forward)/…                  /api /chat-api /match-api /brand /favicon.ico → the API
+  src/web/api.ts  src/web/forward.ts   API client and forwarder
+  src/proxy.ts                         locale redirect
+  src/site/                            JSX markup, engine/ (ported behaviour modules), styles/site.css
+packages/shared/                       @oddsclub/shared — shared types and helpers
 docs/  design/prototype/
 ```
-
 
 ## Message encryption (at rest)
 

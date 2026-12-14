@@ -38,6 +38,7 @@ The approved design is a working single-file prototype:
 | Database | **MongoDB** (`@payloadcms/db-mongodb`) — chosen by the owner |
 | Images / uploads | **Chosen in the back office → Settings → Storage** (owner, 2026-12-02): this server's disk (`STORAGE_DIR`), the Cloudflare R2 bucket from `R2_*` in `.env` (as before, the default), or S3-compatible services added there (R2, Backblaze B2, Wasabi…). Each file records its place; a move tool copies files across. `src/storage/`, `docs/STORAGE.md` |
 | Hosting | **One VPS; one Node process by default, several with Redis** (owner, 2026-12-02: `REDIS_URL`, docs/SCALING.md). Original decision without Redis (owner, 2026-11-24), still valid when `REDIS_URL` is empty: The live chat keeps its state in memory, so **no Redis** is needed. Run a single instance (no PM2 cluster mode / no multiple replicas). Behind nginx, turn off proxy buffering for `/chat-api/stream` (SSE). Dockerfile + docker-compose provided |
+| Mobile app | **Flutter** (owner, 2026-12-13) — never Expo / React Native. Native notifications through FCM (Android) and APNs (iOS), e.g. `firebase_messaging`. It talks only to `apps/api`. Design + build guide: **`docs/MOBILE-APP-DESIGN.md`** (design files in `design/mobile/`). |
 | Package manager | **pnpm** (never run npm in this repo) |
 | Animation libs | three, gsap (+ScrollTrigger, Draggable), lenis, motion, dayjs, @floating-ui/dom — npm packages, same behaviour as the prototype |
 | i18n | Our own `languages` + `translations` collections (NOT Payload's static `localization`), so languages can be added at runtime |
@@ -46,8 +47,14 @@ The approved design is a working single-file prototype:
 ## 3. Environment notes (important for Claude sessions)
 - Project path on the owner's Mac: `~/Documents/divin/new/prod/oddsclub`.
 - Claude now runs directly on the owner's Mac (earlier sessions used a Linux VM). The owner runs `pnpm dev` in their own
-  terminal; Claude talks to it on http://localhost:3000 and does not start/stop it.
-- Type-check: `node node_modules/typescript/bin/tsc --noEmit -p .`
+  terminal (website http://localhost:3000, API http://localhost:3001); Claude does not start/stop it. Claude's own test
+  servers use ports 3100 (web) and 3101 (API).
+- **Layout since 2026-12-12: a pnpm workspace.** `apps/api` = Payload, database, chat, matches, back office, `/docs`
+  (Swagger); `apps/web` = the public website, no database, reads `/site-api/*` from the API and forwards `/chat-api`,
+  `/match-api`, `/api`, `/brand` to it; `packages/shared` = code both use (types, gradients, hero motion, brand
+  helpers). See ARCHITECTURE §1. Env files: `apps/api/.env`, `apps/web/.env`.
+- Type-check, per app: `cd apps/api && node ../../node_modules/typescript/bin/tsc --noEmit -p .` (same in `apps/web`),
+  or `pnpm typecheck` for all.
 - `pnpm payload run <script>` exits without running the script on this machine → scripts run with
   `node --env-file-if-exists=.env --import tsx <script>` (that is what `pnpm seed` / `pnpm admin:reset-password` do).
 - Versions installed: next 16.4.6, payload 3.94.1, react 19.2.9, three 0.187, gsap 3.15, lenis 1.3, motion 14, typescript 5.7.
@@ -67,16 +74,16 @@ See `docs/PROGRESS.md` for the live checklist and log. Summary:
 6. **Launch prep**: Docker, env docs, SEO, monitoring, backups, compliance (18+ gate, cookie consent, responsible-gambling + affiliate notices, geo restrictions — client's lawyer to confirm).
 
 ## 5. Commands
-Run from the project folder. Use **pnpm** (never npm).
+Run from the project folder (the root runs them in the right app). Use **pnpm** (never npm). App-specific commands not listed at the root run with `pnpm --filter @oddsclub/api <script>`.
 
 | Command | What it does | When |
 |---|---|---|
 | `pnpm install` | Install dependencies | After cloning / when package.json changes |
-| `pnpm dev` | Start the site + back office on http://localhost:3000 (`/en` site, `/admin` back office, `/cms` raw data editor) | Development. **Restart it** after changing `.env` or `next.config.ts` |
-| `pnpm build` then `pnpm start` | Production build, then run it | On the server |
+| `pnpm dev` | Start both: website on http://localhost:3000 (`/en`), API on http://localhost:3001 (`/admin` back office, `/cms` raw data editor, `/docs` API docs). `pnpm dev:api` / `pnpm dev:web` start one | Development. **Restart it** after changing a `.env` or `next.config.ts` |
+| `pnpm build` then `pnpm --filter @oddsclub/api start` and `pnpm --filter @oddsclub/web start` | Production build (API, then website), then run each | On the server (`docs/DEPLOYMENT.md`) |
 | `pnpm generate:types` | Regenerate `src/payload-types.ts` from the collections | After any schema change (collections / globals / fields) |
 | `pnpm generate:importmap` | Regenerate Payload's admin import map | After adding custom Payload admin components |
-| `node node_modules/typescript/bin/tsc --noEmit -p .` | Type-check everything | Before handing over any change |
+| `pnpm typecheck` (or per app: `cd apps/api && node ../../node_modules/typescript/bin/tsc --noEmit -p .`) | Type-check everything | Before handing over any change |
 | `pnpm lint` | ESLint | Optional |
 | `pnpm test` | Integration (vitest) + end-to-end (Playwright) tests | Optional (starter tests only so far) |
 | `pnpm seed` | Fill the database with the prototype content (languages, all texts en + fr, partners + themes, matches, chat rules). Only **adds what is missing**, never overwrites back-office edits | Fresh database, or after adding new text keys to `src/i18n/strings.ts`. The server also does this automatically on start (turn off with `OC_AUTO_SEED=false` in `.env`) |
@@ -88,7 +95,7 @@ Load test: `pnpm load-test` / `pnpm load-test:clean` (`docs/LOAD-TEST.md`, test 
 
 Deploying: `docs/DEPLOYMENT.md` (one long-running server — not serverless; env vars, VPS / Docker / platform, checks, updates, backups).
 
-Environment variables: see `.env.example` (MongoDB, `PAYLOAD_SECRET`, `NEXT_PUBLIC_SERVER_URL`, Cloudflare R2 `R2_*`,
+Environment variables: see `apps/api/.env.example` and `apps/web/.env.example` (MongoDB, `PAYLOAD_SECRET`, `NEXT_PUBLIC_SERVER_URL`, Cloudflare R2 `R2_*`,
 `CHAT_MASTER_KEY`).
 
 **`CHAT_MASTER_KEY` — message encryption (critical; full guide: `docs/ENCRYPTION.md`).** Message texts are encrypted at rest (master key → one key per

@@ -1,0 +1,89 @@
+import 'package:flutter/material.dart';
+import 'package:stacked/stacked.dart';
+
+import '../../common/theme/oc_surfaces.dart';
+import '../../common/theme/oc_theme.dart';
+import '../../common/theme/oc_tokens.dart';
+import '../../common/theme/oc_type.dart';
+import '../../widgets/common/widgets.dart';
+import 'account_viewmodel.dart';
+
+/// F1 Account.
+class AccountView extends StackedView<AccountViewModel> {
+  const AccountView({super.key});
+
+  @override
+  Widget builder(BuildContext context, AccountViewModel m, Widget? child) {
+    final p = context.oc;
+    Widget group(String title, List<Widget> rows) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          OcSectionTitle(title),
+          OcInset(
+            OcSurface(
+              kind: OcSurfaceKind.card,
+              radius: 22,
+              child: Column(children: [
+                for (var i = 0; i < rows.length; i++) ...[if (i > 0) Divider(height: 1, indent: 56, color: p.line), rows[i]],
+              ]),
+            ),
+            margin: OcSpace.l,
+          ),
+        ]);
+    Widget row(IconData icon, String title, VoidCallback onTap, {String? value}) => OcListRow(
+          leading: Icon(icon, color: p.ink, size: 22),
+          title: title,
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (value != null) ConstrainedBox(constraints: const BoxConstraints(maxWidth: 130), child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(color: p.inkSoft))),
+            Icon(Icons.chevron_right_rounded, color: p.inkSoft),
+          ]),
+          onTap: onTap,
+        );
+    return OcPage(
+      back: () => Navigator.of(context).maybePop(),
+      backLabel: m.t('app.back'),
+      gap: 0,
+      children: [
+        OcInset(Semantics(header: true, child: Text(m.t('app.account'), style: OcType.title.copyWith(fontSize: 28, color: p.ink)))),
+        const SizedBox(height: OcSpace.m),
+        OcInset(
+          OcSurface(
+            kind: OcSurfaceKind.card,
+            radius: 22,
+            child: OcListRow(
+              leading: OcAvatar(name: m.name, gradient: m.gradient, photo: m.photo, size: 56, story: false),
+              title: m.name,
+              subtitle: m.team ? m.t('auth.editInBackOffice') : m.email,
+              trailing: m.team ? null : Icon(Icons.chevron_right_rounded, color: p.inkSoft),
+              onTap: m.team ? null : m.editProfile,
+            ),
+          ),
+          margin: OcSpace.l,
+        ),
+        group(m.t('app.lookAndFeel'), [
+          row(Icons.palette_outlined, m.t('app.theme'), m.theme, value: m.themeName),
+          row(Icons.text_fields_rounded, m.t('app.bubblesFont'), m.bubbles),
+          row(Icons.language_rounded, m.t('app.language'), m.languages, value: m.language),
+        ]),
+        if (!m.team)
+          group(m.t('app.privacy'), [
+            row(Icons.lock_outline_rounded, m.t('app.whoCanMessage'), m.whoCanMessage, value: m.policy),
+            row(Icons.inbox_outlined, m.t('people.requests'), m.requestsScreen, value: m.requests > 0 ? '${m.requests}' : null),
+            row(Icons.person_off_outlined, m.t('app.blockedTitle'), m.blockedScreen, value: m.blocked > 0 ? '${m.blocked}' : null),
+          ]),
+        group(m.t('app.more'), [
+          row(Icons.notifications_none_rounded, m.t('app.notifications'), m.notifications),
+          if (!m.team) row(Icons.dark_mode_outlined, m.t('app.takeBreak'), m.takeBreak, value: m.breakValue),
+          row(Icons.gavel_rounded, m.t('chat.pinned.title'), m.rules),
+          if (!m.team) row(Icons.help_outline_rounded, m.t('app.help'), m.help),
+          if (m.devTools) row(Icons.palette_outlined, m.t('app.devGallery'), m.gallery),
+        ]),
+        const SizedBox(height: OcSpace.l),
+        Center(child: OcButton(label: m.t('auth.signOut'), kind: OcButtonKind.plain, busy: m.isBusy, onTap: m.signOut)),
+        if (!m.team) Center(child: OcButton(key: const Key('account-delete'), label: m.t('app.deleteAccount'), kind: OcButtonKind.plain, onTap: m.deleteAccount)),
+        const SizedBox(height: OcSpace.xl),
+      ],
+    );
+  }
+
+  @override
+  AccountViewModel viewModelBuilder(BuildContext context) => AccountViewModel();
+}

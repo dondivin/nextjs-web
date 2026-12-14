@@ -1,0 +1,43 @@
+/*
+ * The shapes the API sends to the website (GET /site-api/*) and the website draws. Shared by both apps: change a shape
+ * here and the type-check shows every place on both sides that must follow.
+ */
+import type { Brand } from './brand'
+import type { EngineConfig } from './engine-types'
+
+export type Language = { code: string; name: string; nativeName: string; dir: 'ltr' | 'rtl'; isDefault: boolean; iconUrl: string | null }
+
+/* the owner's biography page (/<locale>/about), one language, ready to render */
+export type BioLine = { bullet: boolean; text: string }
+export type BioItem = { title: string; meta: string; lines: BioLine[] }
+export type BioSection = { slug: string; layout: string; title: string; paras: string[]; items: BioItem[] }
+export type BioPhoto = { url: string; w: number; h: number; caption: string }
+export type BioContact = { kind: string; label: string; value: string; href: string | null }
+export type BioView = {
+  name: string; fullName: string; photo: BioPhoto | null; headline: string; intro: string[]
+  facts: { label: string; value: string }[]; sections: BioSection[]; photos: BioPhoto[]; contacts: BioContact[]
+}
+
+
+/** The first partner's texts, written into the page before the script starts. */
+export type SiteInitial = { bookmaker: string; promo: string; bonus: string; payments: string; signupUrl: string; termsUrl: string }
+export type SiteExtras = { helpline: string; company: string; year: number }
+
+/** GET /site-api/site?locale=xx: everything one language's page needs. */
+export type SitePayload = {
+  cfg: EngineConfig
+  initial: SiteInitial
+  extras: SiteExtras
+  languages: Language[]
+  language: Language
+  defaultLocale: string
+  /** the OddsClub chat theme's changes as one checked <style> rule ('' when none) */
+  themeStyle: string
+  /** the same as values (mobile app) */
+  chatTheme: Record<string, string | number | boolean>
+  brand: Brand
+  bio: BioView | null
+  seoDescription: string
+}
+
+export type RoomCard = { name: string; description: string; image: { url: string; width: number; height: number } | null }

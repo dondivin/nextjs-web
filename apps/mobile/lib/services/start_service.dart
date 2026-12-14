@@ -1,0 +1,94 @@
+import 'package:stacked_services/stacked_services.dart';
+
+import '../app/app.locator.dart';
+import '../app/app.router.dart';
+import '../models/oc_error.dart';
+import '../ui/widgets/common/oc_toast.dart';
+import '../services/api/generated/api_models.g.dart';
+import 'break_service.dart';
+import 'chat_service.dart';
+import 'config_service.dart';
+import 'live_service.dart';
+import 'logger_service.dart';
+import 'session_service.dart';
+import 'toast_service.dart';
+
+/// Where the app goes: at start (A1) and after every way of signing in (A4, A5, A8). One place, so the screens never
+/// decide it themselves (docs/CHAT-MOBILE-SCREENS.md §A).
+class StartService {
+  final _session = locator<SessionService>();
+  final _config = locator<ConfigService>();
+  final _live = locator<LiveService>();
+  final _nav = locator<NavigationService>();
+  final _log = locator<LoggerService>();
+
+  /// A1: sign-in from the phone, configuration, stream, then the first screen.
+  /// Without the server and without a kept configuration: A2n (offline) or A2 (server problem).
+  Future<void> start() async {
+    _session.onEndedByServer = _endedByServer;
+    _config.useKept();
+    await _session.restore();
+    try {
+      await _config.load();
+    } catch (e, s) {
+      _log.error('start: no configuration', e, s);
+      await _nav.clearStackAndShow(Routes.chatUnavailableView, arguments: ChatUnavailableViewArguments(offline: e is OcError && e.offline));
+      return;
+    }
+    locator<ChatService>().attach();   // the list kept on the phone shows until `hello`
+    if (!locator<BreakService>().on) _live.start();   // (on a break the stream stays closed: I7)
+    if (_session.signedIn) return home();
+    // a password reset asked on this phone comes first (A7 / A8)
+    if (_session.pendingReset != null) {
+      final st = await _resetStatus();
+      if (st == ApiResetStatusResultStatus.approved) {
+        await _nav.clearStackAndShow(Routes.welcomeView);
+        await _nav.navigateToNewPasswordView();
+        return;
+      }
+      if (st != null && st != ApiResetStatusResultStatus.done) {
+        await _nav.clearStackAndShow(Routes.welcomeView);
+        await _nav.navigateToResetStatusView();
+        return;
+      }
+    }
+    await _nav.clearStackAndShow(Routes.welcomeView);
+  }
+
+  /// after signing in / up / a new password: the stream again with the new token, then home
+  Future<void> signedIn() async {
+    _live.restart();
+    await home();
+  }
+
+  /// continue without an account: read-only
+  Future<void> asGuest() => home();
+
+  /// signed out: forget this account's chats, back to the start
+  Future<void> signedOut() async {
+    await locator<ChatService>().signedOut();
+    await locator<BreakService>().clear();   // a break belongs to the account
+    _live.start();
+    await _nav.clearStackAndShow(Routes.welcomeView);
+  }
+
+  /// the server ended the sign-in (expired / revoked token): say so, back to the start screens
+  Future<void> _endedByServer() async {
+    locator<ToastService>().show(_config.t('auth.signedOut'), kind: OcToastKind.info);
+    await signedOut();
+  }
+
+  /// home: the chat list (B1)
+  Future<void> home() async => _nav.clearStackAndShow(Routes.chatListView);
+
+  Future<ApiResetStatusResultStatus?> _resetStatus() async {
+    try {
+      final st = await _session.resetStatus();
+      if (st == ApiResetStatusResultStatus.done) await _session.dropReset();
+      return st;
+    } catch (e) {
+      _log.warn('start: reset status unknown', e);
+      return null;
+    }
+  }
+}

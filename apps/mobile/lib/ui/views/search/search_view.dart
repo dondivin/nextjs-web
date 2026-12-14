@@ -1,0 +1,171 @@
+import 'package:flutter/material.dart';
+import 'package:stacked/stacked.dart';
+
+import '../../../models/chat_room.dart';
+import '../../common/theme/oc_surfaces.dart';
+import '../../common/theme/oc_theme.dart';
+import '../../common/theme/oc_tokens.dart';
+import '../../common/theme/oc_type.dart';
+import '../../widgets/common/widgets.dart';
+import 'search_viewmodel.dart';
+
+/// B2 Search · B2h before typing · B2n no results.
+class SearchView extends StackedView<SearchViewModel> {
+  const SearchView({super.key});
+
+  @override
+  Widget builder(BuildContext context, SearchViewModel m, Widget? child) {
+    final p = context.oc;
+    String label(OcSearchFilter f) => switch (f) {
+          OcSearchFilter.everything => m.t('app.search.everything'),
+          OcSearchFilter.people => m.t('people.title'),
+          OcSearchFilter.groups => m.t('app.tab.groups'),
+          OcSearchFilter.matches => m.t('chat.filter.matches'),
+        };
+    Widget section(String text, {Widget? action}) => OcSectionTitle(text, action: action);
+
+    final children = <Widget>[];
+    if (!m.typing) {
+      final recent = m.recent;
+      if (recent.isNotEmpty) {
+        children
+          ..add(section(m.t('app.search.recent'), action: OcTextLink(label: m.t('app.search.clearRecent'), onTap: m.clearRecent, muted: true)))
+          ..add(OcInset(Wrap(spacing: OcSpace.s, runSpacing: OcSpace.s, children: [for (final s in recent) OcChip(label: s, icon: Icons.history_rounded, onTap: () => m.useRecent(s))])));
+      }
+      if (m.suggested.isNotEmpty) {
+        children.add(const SizedBox(height: OcSpace.l));
+        children.add(OcPeopleStrip(
+          title: m.t('people.online'),
+          people: [
+            for (final id in m.suggested)
+              OcStripPerson(
+                id: id,
+                name: m.chat.nameOf(id),
+                avatar: OcAvatar(name: m.chat.nameOf(id), gradient: m.chat.profiles[id]?.gradient, photo: m.photoOf(m.chat.profiles[id]?.avatarUrl), online: true),
+              ),
+          ],
+          onTap: m.openPerson,
+        ));
+      }
+      if (recent.isEmpty && m.suggested.isEmpty) {
+        children.add(Padding(
+          padding: const EdgeInsets.only(top: 60),
+          child: OcEmptyState(icon: Icons.search_rounded, title: m.t(m.canFindPeople ? 'chat.searchPlaceholder2' : 'chat.searchPlaceholder')),
+        ));
+      }
+    } else if (m.nothing) {
+      children.add(Padding(
+        padding: const EdgeInsets.only(top: 60),
+        child: Column(children: [
+          const OcStatusIcon(icon: Icons.search_rounded),
+          const SizedBox(height: OcSpace.l),
+          OcScreenTitle(center: true, title: m.t('app.search.none', {'q': m.q}), intro: m.t('app.search.noneBody')),
+          const SizedBox(height: OcSpace.xl),
+          OcButton(label: m.t('app.search.clear'), onTap: m.clear),
+        ]),
+      ));
+    } else {
+      final chats = m.chats;
+      if (chats.isNotEmpty) {
+        children.add(section(m.t('app.search.chats')));
+        children.add(OcInset(
+          OcSurface(
+            kind: OcSurfaceKind.card,
+            radius: 22,
+            child: Column(children: [
+              for (var i = 0; i < chats.length; i++) ...[
+                if (i > 0) Divider(height: 1, indent: 76, color: p.line),
+                _RoomResult(room: chats[i], m: m),
+              ],
+            ]),
+          ),
+          margin: OcSpace.m,
+        ));
+      }
+      if (m.showPeople) {
+        children.add(section(m.t('people.title')));
+        if (m.tooShort) {
+          children.add(OcInset(Text(m.t('app.search.twoLetters'), style: OcType.meta.copyWith(color: p.inkSoft))));
+        } else if (m.searchingPeople) {
+          children.add(const OcSkeleton(child: Column(children: [OcSkeletonRow(), OcSkeletonRow()])));
+        } else if (m.people.isEmpty) {
+          children.add(OcInset(Text(m.t('people.noResults'), style: OcType.meta.copyWith(color: p.inkSoft))));
+        } else {
+          for (final x in m.people) {
+            final rel = m.relation(x.uid);
+            children.add(OcChatRow(
+              avatar: OcAvatar(name: x.name, gradient: x.gradient ?? x.color, photo: m.photoOf(x.avatarUrl), online: m.chat.isOnline(x.uid), size: 44),
+              title: x.name,
+              highlight: m.q,
+              tags: [if (x.staff == true) OcTag(m.t('chat.partnerTag'))],
+              preview: rel ?? '',
+              accentPreview: rel != null,
+              onTap: () => m.openPerson(x.uid),
+            ));
+          }
+        }
+      }
+    }
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: OcBackground(
+        child: SafeArea(
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(OcSpace.s, OcSpace.s, OcSpace.l, OcSpace.s),
+              child: Row(children: [
+                OcBackButton(label: m.t('app.back')),
+                const SizedBox(width: OcSpace.xs),
+                Expanded(child: OcSearchField(controller: m.query, hint: m.t('app.search.hint'), onChanged: m.changed, autofocus: true, clearLabel: m.t('app.search.clear'))),
+              ]),
+            ),
+            if (m.typing)
+              Padding(
+                padding: const EdgeInsets.only(bottom: OcSpace.s),
+                child: OcFilterTabs<OcSearchFilter>(
+                  items: [OcSearchFilter.everything, if (m.canFindPeople) OcSearchFilter.people, OcSearchFilter.groups, OcSearchFilter.matches],
+                  selected: m.filter,
+                  onSelect: m.setFilter,
+                  labelOf: label,
+                ),
+              ),
+            Expanded(
+              child: ListView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.only(bottom: OcSpace.xxxl),
+                children: children,
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  @override
+  SearchViewModel viewModelBuilder(BuildContext context) => SearchViewModel();
+}
+
+class _RoomResult extends StatelessWidget {
+  const _RoomResult({required this.room, required this.m});
+  final OcRoom room;
+  final SearchViewModel m;
+
+  @override
+  Widget build(BuildContext context) {
+    final row = m.chat.row(room);
+    final g = room.group;
+    final pic = room.isPerson ? m.chat.profiles[room.uid] : null;
+    return OcChatRow(
+      avatar: room.isMatch
+          ? SizedBox(width: 44, height: 44, child: Center(child: OcCrest(team: room.match!.home, logo: room.match!.hl, size: 30)))
+          : OcAvatar(name: room.title, gradient: g?.gradient ?? pic?.gradient, photo: m.photoOf(g?.photo ?? pic?.avatarUrl), online: row.online, size: 44),
+      title: room.title,
+      highlight: m.q,
+      preview: row.preview,
+      unread: row.unread,
+      onTap: () => m.openRoom(room),
+    );
+  }
+}

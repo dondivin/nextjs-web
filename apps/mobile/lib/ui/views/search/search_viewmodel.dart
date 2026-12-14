@@ -1,0 +1,174 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/widgets.dart';
+import 'package:stacked/stacked.dart';
+import 'package:stacked_services/stacked_services.dart';
+
+import '../../../app/app.locator.dart';
+import '../../../app/app.router.dart';
+import '../../../constants/oc_storage_keys.dart';
+import '../../../models/chat_room.dart';
+import '../../../models/oc_error.dart';
+import '../../../services/api/generated/api_models.g.dart';
+import '../../../services/api_service.dart';
+import '../../../services/chat_service.dart';
+import '../../../services/session_service.dart';
+import '../../../services/storage_service.dart';
+import '../../../services/toast_service.dart';
+import '../../common/oc_form_model.dart';
+
+enum OcSearchFilter { everything, people, groups, matches }
+
+/// B2 Search (B2h before typing, B2n nothing found): chats whose name matches, then people (`people`, ≥ 2 letters;
+/// people I already chat with are under Chats). Recent searches are kept on the phone.
+class SearchViewModel extends ReactiveViewModel with OcTexts {
+  final chat = locator<ChatService>();
+  final _session = locator<SessionService>();
+  final _storage = locator<StorageService>();
+  final query = TextEditingController();
+  Timer? _debounce;
+  int _seq = 0;
+
+  @override
+  List<ListenableServiceMixin> get listenableServices => [chat];
+
+  static const minPeople = 2;
+  static const keepRecent = 8;
+
+  OcSearchFilter filter = OcSearchFilter.everything;
+  void setFilter(OcSearchFilter f) {
+    filter = f;
+    rebuildUi();
+  }
+
+  String get q => query.text.trim();
+  bool get typing => q.isNotEmpty;
+
+  /// people search is for members whose role has private chats
+  bool get canFindPeople => _session.signedIn && (chat.perms?.privateChats ?? false);
+
+  // ---- chats ----
+  List<OcRoom> get chats {
+    if (!typing || filter == OcSearchFilter.people && !_hasPeopleRooms) return const [];
+    final needle = q.toLowerCase();
+    return chat.rooms.where((r) {
+      if (!r.title.toLowerCase().contains(needle)) return false;
+      return switch (filter) {
+        OcSearchFilter.everything => true,
+        OcSearchFilter.people => r.isPerson,
+        OcSearchFilter.groups => r.kind == OcRoomKind.group || r.kind == OcRoomKind.lounge,
+        OcSearchFilter.matches => r.isMatch,
+      };
+    }).toList();
+  }
+
+  bool get _hasPeopleRooms => chat.rooms.any((r) => r.isPerson);
+
+  // ---- people ----
+  List<ApiPerson> _people = const [];
+  bool searchingPeople = false;
+
+  bool get showPeople => typing && canFindPeople && (filter == OcSearchFilter.everything || filter == OcSearchFilter.people);
+
+  /// people found, without those already in my chats
+  List<ApiPerson> get people {
+    final inChats = {for (final r in chat.rooms) if (r.isPerson) r.uid};
+    return _people.where((x) => x.uid != chat.uid && !inChats.contains(x.uid)).toList();
+  }
+
+  bool get tooShort => showPeople && q.length < minPeople;
+  bool get nothing => typing && !searchingPeople && chats.isEmpty && (!showPeople || q.length < minPeople || people.isEmpty);
+
+  void changed(String _) {
+    _debounce?.cancel();
+    if (!showPeople || q.length < minPeople) {
+      _people = const [];
+      searchingPeople = false;
+      rebuildUi();
+      return;
+    }
+    searchingPeople = true;
+    rebuildUi();
+    _debounce = Timer(const Duration(milliseconds: 300), _findPeople);
+  }
+
+  Future<void> _findPeople() async {
+    final mine = ++_seq, needle = q;
+    try {
+      final r = await locator<ApiService>().api.people(ApiPeopleInput(q: needle));
+      if (mine != _seq) return;   // a newer search is on its way
+      if (r.profiles != null) chat.profiles.addAll(r.profiles!);
+      _people = r.people;
+    } on OcError catch (e) {
+      if (mine != _seq) return;
+      _people = const [];
+      locator<ToastService>().show(e.message ?? t('auth.err.generic'));
+    }
+    searchingPeople = false;
+    rebuildUi();
+  }
+
+  /// "Request sent", "Wants to chat with you", "Blocked"
+  String? relation(String uid) => switch (chat.rels[uid]?.status) {
+        ApiPmRelStatus.pendingOut => t('groups.requestedShort'),
+        ApiPmRelStatus.pendingIn => t('people.wantsToChat'),
+        ApiPmRelStatus.blocked => t('pm.blockedGate'),
+        _ => null,
+      };
+
+  // ---- before typing ----
+  List<String> get recent {
+    try {
+      final raw = _storage.read(OcStorageKeys.searches);
+      return raw == null ? const [] : (jsonDecode(raw) as List<Object?>).whereType<String>().toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> _remember() async {
+    if (q.length < 2) return;
+    final list = [q, ...recent.where((x) => x.toLowerCase() != q.toLowerCase())].take(keepRecent).toList();
+    await _storage.write(OcStorageKeys.searches, jsonEncode(list));
+  }
+
+  Future<void> clearRecent() async {
+    await _storage.write(OcStorageKeys.searches, null);
+    rebuildUi();
+  }
+
+  void useRecent(String s) {
+    query.text = s;
+    query.selection = TextSelection.collapsed(offset: s.length);
+    changed(s);
+  }
+
+  /// online people, to start a chat with (B2h)
+  List<String> get suggested => chat.onlineIds.take(12).toList();
+
+  String? photoOf(String? url) => url == null || url.isEmpty ? null : locator<ApiService>().fileUrl(url);
+
+  void clear() {
+    query.clear();
+    changed('');
+  }
+
+  // ---- results ----
+  Future<void> openRoom(OcRoom r) async {
+    await _remember();
+    await locator<NavigationService>().replaceWithConversationView(roomId: r.id);
+  }
+
+  Future<void> openPerson(String uid) async {
+    await _remember();
+    await locator<NavigationService>().navigateToPersonView(uid: uid);
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    query.dispose();
+    super.dispose();
+  }
+}
