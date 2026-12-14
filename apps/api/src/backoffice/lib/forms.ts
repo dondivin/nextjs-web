@@ -198,3 +198,17 @@ export const storageLocationSchema = z.object({
   pathStyle: z.boolean(),
 })
 export type StorageLocationForm = z.infer<typeof storageLocationSchema>
+
+/* Settings → Email (src/chat/mail.ts) */
+export const emailSettingsSchema = z.object({
+  enabled: z.boolean(),
+  host: z.string().trim().max(200).regex(/^[a-zA-Z0-9.\-]*$/, 'A server name like smtp.example.com'),
+  port: z.number({ error: 'A port number' }).int().min(1, 'A port number').max(65535),
+  security: z.enum(['starttls', 'ssl', 'none']),
+  user: z.string().trim().max(200),
+  password: z.string().max(500),   // empty when editing = keep the saved one
+  fromName: z.string().trim().max(80),
+  fromAddress: z.union([z.literal(''), z.string().trim().email('An email address').max(200)]),
+  replyTo: z.union([z.literal(''), z.string().trim().email('An email address').max(200)]),
+})
+export type EmailSettingsForm = z.infer<typeof emailSettingsSchema>

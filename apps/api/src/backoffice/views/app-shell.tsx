@@ -10,8 +10,7 @@ import {
   ExternalLink, LogOut, Search, Moon, Sun, ChevronsUpDown, Monitor,
   KeyRound, CircleUserRound, Users2, BadgeCheck,
   UserSearch,
-  Sticker, Wallpaper, IdCard, HardDrive, Paintbrush
-} from 'lucide-react'
+  Sticker, Wallpaper, IdCard, HardDrive, Paintbrush, Mail } from 'lucide-react'
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInset,
   SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger,
@@ -68,6 +67,7 @@ export function AppShell({ user, openReports, pendingResets = 0, partners, brand
         { title: 'Team accounts', href: '/admin/team', icon: UserCog },
         // raw Payload editor: owners only, as a last resort
         ...(user.roles.includes('owner') ? [{ title: 'Storage', href: '/admin/settings/storage', icon: HardDrive }] : []),
+        ...(user.roles.includes('owner') ? [{ title: 'Email', href: '/admin/settings/email', icon: Mail }] : []),
         ...(user.roles.includes('owner') ? [{ title: 'Raw data editor', href: '/cms', icon: Database, external: true }] : []),
       ],
     },

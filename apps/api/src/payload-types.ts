@@ -172,6 +172,7 @@ export interface Config {
     'football-settings': FootballSetting;
     biography: Biography;
     'storage-settings': StorageSetting;
+    'email-settings': EmailSetting;
   };
   globalsSelect: {
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
@@ -179,6 +180,7 @@ export interface Config {
     'football-settings': FootballSettingsSelect<false> | FootballSettingsSelect<true>;
     biography: BiographySelect<false> | BiographySelect<true>;
     'storage-settings': StorageSettingsSelect<false> | StorageSettingsSelect<true>;
+    'email-settings': EmailSettingsSelect<false> | EmailSettingsSelect<true>;
   };
   locale: null;
   widgets: {
@@ -3394,6 +3396,42 @@ export interface StorageSetting {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "email-settings".
+ */
+export interface EmailSetting {
+  id: string;
+  /**
+   * Off: no email is sent (sign-in codes can then only go to a device already signed in)
+   */
+  enabled?: boolean | null;
+  /**
+   * SMTP server, e.g. smtp.gmail.com
+   */
+  host?: string | null;
+  port?: number | null;
+  security?: ('starttls' | 'ssl' | 'none') | null;
+  user?: string | null;
+  password?: string | null;
+  /**
+   * Shown as the sender, e.g. OddsClub
+   */
+  fromName?: string | null;
+  /**
+   * The sender address, e.g. no-reply@yourdomain.com
+   */
+  fromAddress?: string | null;
+  replyTo?: string | null;
+  /**
+   * Last email that left
+   */
+  lastOkAt?: string | null;
+  lastError?: string | null;
+  lastErrorAt?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings_select".
  */
 export interface SiteSettingsSelect<T extends boolean = true> {
@@ -3682,6 +3720,27 @@ export interface StorageSettingsSelect<T extends boolean = true> {
         pathStyle?: T;
         id?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "email-settings_select".
+ */
+export interface EmailSettingsSelect<T extends boolean = true> {
+  enabled?: T;
+  host?: T;
+  port?: T;
+  security?: T;
+  user?: T;
+  password?: T;
+  fromName?: T;
+  fromAddress?: T;
+  replyTo?: T;
+  lastOkAt?: T;
+  lastError?: T;
+  lastErrorAt?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

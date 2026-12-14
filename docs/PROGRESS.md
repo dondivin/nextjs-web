@@ -2569,3 +2569,18 @@ website part (`apps/web`); not deployed, not committed. API guide: docs/CHAT-MOB
   accepted (now the first bytes must match); a damaged upload answered "Something went wrong" (now the type error).
 - **Note:** members still can't post links in plain chats (existing anti-scam rule), so server-attached previews are
   for the team; in encrypted chats the phone seals the preview into the message.
+
+## 2026-12-15 — Email settings in the back office
+
+Owner: SMTP should be configured in the back office, not only in `.env`. New page **Settings → Email** (owners only):
+server, port, security (STARTTLS / SSL / none), user, password, sender name and address, reply-to, an on/off switch,
+"Send test" (to any address, with the unsaved form), "Check and save" (refused when the server rejects the sign-in),
+and a status line (package installed, master key, last email sent, last failure).
+- Stored in the new global `email-settings`; the password is locked with CHAT_MASTER_KEY (like storage keys), never
+  returned (not even to owners through the raw API). Changes apply at once (30 s cache cleared on save).
+- `src/chat/mail.ts` uses these settings first and the `SMTP_*` lines of `.env` only as a fallback; `sendMail` and
+  `mailReady` now take the Payload instance. Each send records its outcome for the status line.
+- Checked locally (scratch database, a local SMTP receiver): no settings → sign-up refused with "can't send emails";
+  wrong password → test and save refused with "the user name or password was refused"; right password → test email
+  delivered, saved; then a new member's sign-in code arrived through these settings; the stored password is encrypted.
+  API type-check and production build pass.

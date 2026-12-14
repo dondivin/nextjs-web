@@ -18,6 +18,7 @@ import { ChatSettings } from './globals/ChatSettings'
 import { FootballSettings } from './globals/FootballSettings'
 import { Biography } from './globals/Biography'
 import { StorageSettings } from './globals/StorageSettings'
+import { EmailSettings } from './globals/EmailSettings'
 import { holdLock, startCluster } from './chat/cluster'
 import { startFootballSync } from './football/sync'
 import { Members } from './collections/chat/Members'
@@ -78,7 +79,7 @@ export default buildConfig({
   },
   collections: [Users, Media, Partners, Matches, Languages, Translations, Members, ChatMessages, ChatReports, PasswordResets, ChatImages, ChatRequests, ChatRooms, ChatRoomMembers, MemberRoles, ChatReceipts, ChatVoice, ChatAttachments, ChatMessageEdits, LinkPreviews, Stickers, MemberStickers, Wallpapers, ChatKeys, PushSubscriptions, Predictions, SyncCounters, SyncChanges, SyncOps,
     AuthChallenges, MemberDevices, E2eeIdentities, E2eePreKeys, E2eeInbox, ChatFiles, Stories, StoryViews, StoryMedia, StoryFiles, Calls, Backups],
-  globals: [SiteSettings, ChatSettings, FootballSettings, Biography, StorageSettings],
+  globals: [SiteSettings, ChatSettings, FootballSettings, Biography, StorageSettings, EmailSettings],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {

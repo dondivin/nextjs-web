@@ -153,7 +153,7 @@ async function deliver(ctx: Ctx, ch: AuthChallenge, code: string, to: { via: 'em
     return true
   }
   const device = ch.deviceName || 'Device'
-  return sendMail({ to: ch.email, subject: ctx.t('auth.mail.subject', { code }), text: link ? ctx.t('auth.mail.bodyLink', { code, device, link }) : ctx.t('auth.mail.body', { code, device }) })
+  return sendMail(ctx.payload, { to: ch.email, subject: ctx.t('auth.mail.subject', { code }), text: link ? ctx.t('auth.mail.bodyLink', { code, device, link }) : ctx.t('auth.mail.body', { code, device }) })
 }
 
 /** 1 · a code for this email, from this device. Same answer for any email (accounts aren't revealed), except that a
@@ -170,7 +170,7 @@ export async function authStart(ctx: Ctx, b: Body) {
   // the code goes to the device signed in now, unless it is this very device (app reinstalled) or there is none
   const other = member ? await activeDevice(p, String(member.id)) : null
   const via: 'email' | 'device' = other && other.deviceId !== dev.id && b.via !== 'email' ? 'device' : 'email'
-  if (via === 'email' && !mailReady()) throw new ChatError(ctx.t('auth.err.mailOff'), 503)
+  if (via === 'email' && !(await mailReady(ctx.payload))) throw new ChatError(ctx.t('auth.err.mailOff'), 503)
   const token = randomBytes(32).toString('base64url'), code = newCode()
   const ch = await p.create({
     collection: 'auth-challenges', overrideAccess: true,
@@ -216,7 +216,7 @@ export async function authResend(ctx: Ctx, b: Body) {
   // switching to email is allowed at once; another send to the same place waits a minute
   if ((!toEmail || ch.via === 'email') && wait > 0) throw new ChatError(ctx.t('auth.err.wait', { s: Math.ceil(wait / 1000) }), 429)
   if ((ch.sends || 0) >= MAX_SENDS) throw new ChatError(ctx.t('auth.err.tooMany'), 429)
-  if (toEmail && !mailReady()) throw new ChatError(ctx.t('auth.err.mailOff'), 503)
+  if (toEmail && !(await mailReady(ctx.payload))) throw new ChatError(ctx.t('auth.err.mailOff'), 503)
   const code = newCode(), id = String(ch.id), via = toEmail ? 'email' : 'device'
   const link = via === 'email' ? newLink(id) : null
   const upd = await ctx.payload.update({
@@ -312,7 +312,7 @@ export async function authPasswordForgot(ctx: Ctx, b: Body) {
     await ctx.payload.update({ collection: 'members', id: mid, overrideAccess: true, data: { twoStepResetAt: new Date(at).toISOString() } })
     broadcast({ type: 'security', what: 'twoStepReset', at }, toUid(mid))
     void pushToMember(ctx.payload, mid, { title: ctx.t('auth.push.resetTitle'), body: ctx.t('auth.push.resetBody'), tag: 'security', data: { kind: 'security' } })
-    void sendMail({ to: m.email, subject: ctx.t('auth.push.resetTitle'), text: ctx.t('auth.mail.resetBody') })
+    void sendMail(ctx.payload, { to: m.email, subject: ctx.t('auth.push.resetTitle'), text: ctx.t('auth.mail.resetBody') })
   }
   return { resetAt: at }
 }
@@ -356,7 +356,7 @@ async function finish(ctx: Ctx, ch: AuthChallenge, memberId: string, isNew = fal
   // a sign-in on a new device: an email to the owner (in case it wasn't them)
   if (changed && !isNew) {
     const m = await p.findByID({ collection: 'members', id: memberId, depth: 0, overrideAccess: true, disableErrors: true })
-    if (m?.email) void sendMail({ to: m.email, subject: ctx.t('auth.mail.newDeviceSubject'), text: ctx.t('auth.mail.newDeviceBody', { device: ch.deviceName || 'Device' }) })
+    if (m?.email) void sendMail(ctx.payload, { to: m.email, subject: ctx.t('auth.mail.newDeviceSubject'), text: ctx.t('auth.mail.newDeviceBody', { device: ch.deviceName || 'Device' }) })
   }
   return { next: 'done', token: s.token, exp: s.exp, name: s.name, isNew }
 }
