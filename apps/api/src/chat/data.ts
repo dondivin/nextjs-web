@@ -22,6 +22,7 @@ export type WireMsg = {
   clientId?: string
   fwd?: boolean   // a forwarded copy (shows "Forwarded")
   edited?: number   // when its text was last changed (ms)
+  sticker?: string   // a sticker sent on its own (its address)
   lr?: { by: string; k: string; at: number }   // its latest reaction (the chat list shows it)
   ev?: MatchEvent   // a goal / card in a match room (posted by the API-Football sync)
 }
@@ -83,6 +84,7 @@ export function toWire(doc: any, images?: Map<string, ChatImage | ChatVoiceInfo>
     mod: doc.isMod ? true : undefined,
     fwd: doc.forwarded ? true : undefined,
     edited: doc.editedAt ? Date.parse(doc.editedAt) || undefined : undefined,
+    sticker: typeof doc.sticker === 'string' && doc.sticker ? doc.sticker : undefined,
     lr: doc.lastReact && typeof doc.lastReact === 'object' && doc.lastReact.by && doc.lastReact.k ? { by: String(doc.lastReact.by), k: String(doc.lastReact.k), at: Number(doc.lastReact.at) || 0 } : undefined,
     deleted: doc.deleted ? true : undefined,
     clientId: doc.clientId || undefined,

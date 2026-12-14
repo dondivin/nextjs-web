@@ -33,6 +33,7 @@ export const ChatMessages: CollectionConfig = {
     { name: 'text', type: 'textarea', maxLength: 12000, hooks: encryptedField((d) => d.room as string) as never, admin: { description: 'Can be empty when the message is a picture' } },
     { name: 'image', type: 'upload', relationTo: 'chat-images' },
     { name: 'voice', type: 'upload', relationTo: 'chat-voice' },
+    { name: 'sticker', type: 'text', admin: { description: 'A sticker sent on its own (its address: a team sticker or one of the author\'s own)' } },
     { name: 'mediaExpired', type: 'select', options: ['photo', 'voice'], admin: { description: 'Its picture / voice message was removed by the media clean-up (Chat settings)' } },
     { name: 'isMod', type: 'checkbox', defaultValue: false },
     { name: 'forwarded', type: 'checkbox', defaultValue: false, admin: { description: 'A copy of a message forwarded from another chat' } },

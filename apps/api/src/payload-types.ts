@@ -90,6 +90,7 @@ export interface Config {
     wallpapers: Wallpaper;
     'chat-keys': ChatKey;
     'push-subscriptions': PushSubscription;
+    predictions: Prediction;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -119,6 +120,7 @@ export interface Config {
     wallpapers: WallpapersSelect<false> | WallpapersSelect<true>;
     'chat-keys': ChatKeysSelect<false> | ChatKeysSelect<true>;
     'push-subscriptions': PushSubscriptionsSelect<false> | PushSubscriptionsSelect<true>;
+    predictions: PredictionsSelect<false> | PredictionsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -569,6 +571,30 @@ export interface Member {
     | boolean
     | null;
   /**
+   * Teams this member follows (names, at most 30): their matches come first in the app
+   */
+  teams?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * My chat folders: [{ id, name, rooms }] (at most 10)
+   */
+  chatFolders?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
    * Chats moved to the archive (app ids)
    */
   chatArchive?:
@@ -670,6 +696,10 @@ export interface ChatMessage {
   text?: string | null;
   image?: (string | null) | ChatImage;
   voice?: (string | null) | ChatVoice;
+  /**
+   * A sticker sent on its own (its address: a team sticker or one of the author's own)
+   */
+  sticker?: string | null;
   /**
    * Its picture / voice message was removed by the media clean-up (Chat settings)
    */
@@ -1100,6 +1130,21 @@ export interface PushSubscription {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "predictions".
+ */
+export interface Prediction {
+  id: string;
+  key: string;
+  match: string | Match;
+  member: string | Member;
+  pick: 'home' | 'draw' | 'away';
+  result?: ('waiting' | 'right' | 'wrong' | 'void') | null;
+  points?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -1209,6 +1254,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'push-subscriptions';
         value: string | PushSubscription;
+      } | null)
+    | ({
+        relationTo: 'predictions';
+        value: string | Prediction;
       } | null);
   globalSlug?: string | null;
   user:
@@ -1453,6 +1502,8 @@ export interface MembersSelect<T extends boolean = true> {
   lastSeenAt?: T;
   pmPolicy?: T;
   chatPins?: T;
+  teams?: T;
+  chatFolders?: T;
   chatArchive?: T;
   pushPreview?: T;
   pushMuted?: T;
@@ -1486,6 +1537,7 @@ export interface ChatMessagesSelect<T extends boolean = true> {
   text?: T;
   image?: T;
   voice?: T;
+  sticker?: T;
   mediaExpired?: T;
   isMod?: T;
   forwarded?: T;
@@ -1754,6 +1806,20 @@ export interface PushSubscriptionsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "predictions_select".
+ */
+export interface PredictionsSelect<T extends boolean = true> {
+  key?: T;
+  match?: T;
+  member?: T;
+  pick?: T;
+  result?: T;
+  points?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv_select".
  */
 export interface PayloadKvSelect<T extends boolean = true> {
@@ -1983,6 +2049,23 @@ export interface ChatSetting {
      * Allow saving them (screenshots can never be prevented)
      */
     mediaSave?: boolean | null;
+  };
+  /**
+   * Older app versions than this are asked to update before they can chat (J12).
+   */
+  mobileApp?: {
+    /**
+     * e.g. 1.2.0 (empty = every version works)
+     */
+    minVersion?: string | null;
+    /**
+     * App Store page
+     */
+    iosUrl?: string | null;
+    /**
+     * Google Play page
+     */
+    androidUrl?: string | null;
   };
   /**
    * Messages containing these (also with l33t spelling like 1d10t) are blocked.
@@ -2344,6 +2427,13 @@ export interface ChatSettingsSelect<T extends boolean = true> {
         postBy?: T;
         mediaView?: T;
         mediaSave?: T;
+      };
+  mobileApp?:
+    | T
+    | {
+        minVersion?: T;
+        iosUrl?: T;
+        androidUrl?: T;
       };
   bannedWords?:
     | T

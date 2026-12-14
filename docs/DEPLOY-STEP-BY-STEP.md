@@ -3,7 +3,7 @@
 This takes the new version (API and website as two programs) from your Mac to the VPS. Do the parts in order and tick
 each box. Part 1 runs on your Mac; parts 2 to 6 on the server, Cloudflare and the browser.
 
-Everywhere below, replace `your-domain.com` with your real domain, without `https://` and without `www`.
+Domain: **`avitburundi.com`** (server `77.216.176.98`). The commands below are ready to copy.
 
 **Which parts you need:**
 
@@ -22,22 +22,22 @@ online until the new one answers.
 Before, the server ran **one** program (`oddsclub`) that did everything. Now it runs **two**:
 
 ```
-visitor ─HTTPS─> Cloudflare ─> VPS: Nginx ─┬─> your-domain.com      → website  (oddsclub-web, port 3000)
-                                           └─> api.your-domain.com  → API      (oddsclub-api, port 3001) ─> MongoDB Atlas / R2
+visitor ─HTTPS─> Cloudflare ─> VPS: Nginx ─┬─> avitburundi.com      → website  (oddsclub-web, port 3000)
+                                           └─> api.avitburundi.com  → API      (oddsclub-api, port 3001) ─> MongoDB Atlas / R2
 ```
 
 | Address | What it is |
 |---|---|
-| `https://your-domain.com` | The public website (pages, chat in the browser) |
-| `https://api.your-domain.com` | The API: chat, matches, files, the mobile app |
-| `https://api.your-domain.com/admin` | The back office (moved here; `your-domain.com/admin` redirects to it) |
-| `https://api.your-domain.com/docs` | The API documentation (Swagger) |
+| `https://avitburundi.com` | The public website (pages, chat in the browser) |
+| `https://api.avitburundi.com` | The API: chat, matches, files, the mobile app |
+| `https://api.avitburundi.com/admin` | The back office (moved here; `avitburundi.com/admin` redirects to it) |
+| `https://api.avitburundi.com/docs` | The API documentation (Swagger) |
 
 Things to know before you start:
 
 - **The database stays the same.** No data is moved or converted. The new fields (edited messages, pinned and archived
   chats) are added as they are used.
-- **The team signs in to the back office again**, once: it now lives on `api.your-domain.com`, a new address for the
+- **The team signs in to the back office again**, once: it now lives on `api.avitburundi.com`, a new address for the
   browser.
 - **Members stay signed in** on the website. In the chat nothing changes for them.
 - **If anything fails, the previous version comes back by itself** (part 6 shows how to do it by hand).
@@ -47,6 +47,9 @@ Things to know before you start:
 ## Part 1 — Prepare the code (Mac)
 
 The server downloads the code from GitHub. Everything you deploy must be committed and pushed.
+
+> **Done 2026-12-14:** part 2 (`setup-server.sh avitburundi.com`) ran. Both services are installed, and the new Nginx
+> configuration goes live with the next deploy.
 
 ### 1.1 Update the lockfile ⚠️ required
 
@@ -120,7 +123,7 @@ more. It is safe to run again, and **it does not touch the running site**.
 ```bash
 cd ~/Documents/divin/new/prod/oddsclub
 scp deploy/vps/setup-server.sh deploy/vps/deploy.sh deploy/vps/oddsclub-api.service deploy/vps/oddsclub-web.service deploy/vps/nginx-oddsclub.conf oddsclub:/tmp/
-ssh -t oddsclub sudo bash /tmp/setup-server.sh your-domain.com
+ssh -t oddsclub sudo bash /tmp/setup-server.sh avitburundi.com
 ```
 
 It asks for the **`deploy` user's sudo password**. It runs six steps and ends with `6/6 Done. Next:`.
@@ -144,7 +147,7 @@ Cloudflare dashboard → your domain → **DNS → Records → Add record**:
 
 | Type | Name | Target | Proxy |
 |---|---|---|---|
-| `CNAME` | `api` | `your-domain.com` | **Proxied** (orange cloud) |
+| `CNAME` | `api` | `avitburundi.com` | **Proxied** (orange cloud) |
 
 - [ ] The record `api` is listed, with the orange cloud.
 
@@ -157,10 +160,10 @@ ssh oddsclub
 sudo openssl x509 -in /etc/ssl/oddsclub/origin.pem -noout -ext subjectAltName
 ```
 
-- **It shows `*.your-domain.com`:** fine, go to part 4.
-- **It shows only `your-domain.com` (and `www`):** make a new certificate.
-  1. Cloudflare → **SSL/TLS → Origin Server → Create Certificate**: RSA, hostnames `your-domain.com` and
-     `*.your-domain.com`, 15 years → **Create**. Keep the page open.
+- **It shows `*.avitburundi.com`:** fine, go to part 4.
+- **It shows only `avitburundi.com` (and `www`):** make a new certificate.
+  1. Cloudflare → **SSL/TLS → Origin Server → Create Certificate**: RSA, hostnames `avitburundi.com` and
+     `*.avitburundi.com`, 15 years → **Create**. Keep the page open.
   2. On the server, replace both files:
      ```bash
      sudo nano /etc/ssl/oddsclub/origin.pem    # delete everything, paste "Origin Certificate", Ctrl+O Enter Ctrl+X
@@ -168,7 +171,7 @@ sudo openssl x509 -in /etc/ssl/oddsclub/origin.pem -noout -ext subjectAltName
      sudo chmod 600 /etc/ssl/oddsclub/origin.key
      sudo nginx -t && sudo systemctl reload nginx
      ```
-- [ ] The certificate lists `*.your-domain.com`, and `nginx -t` says `test is successful`.
+- [ ] The certificate lists `*.avitburundi.com`, and `nginx -t` says `test is successful`.
 
 ---
 
@@ -184,11 +187,11 @@ sudo -u oddsclub nano /srv/oddsclub/shared/.env
 **Change** (or add) these two lines:
 
 ```bash
-NEXT_PUBLIC_SERVER_URL=https://api.your-domain.com
-SITE_URL=https://your-domain.com
+NEXT_PUBLIC_SERVER_URL=https://api.avitburundi.com
+SITE_URL=https://avitburundi.com
 ```
 
-- `NEXT_PUBLIC_SERVER_URL` was `https://your-domain.com` before. It must now be the **api** address.
+- `NEXT_PUBLIC_SERVER_URL` was `https://avitburundi.com` before. It must now be the **api** address.
 - No `/` at the end of either.
 
 **Leave everything else as it is**, in particular:
@@ -203,8 +206,8 @@ SITE_URL=https://your-domain.com
 
 Save: Ctrl+O, Enter, Ctrl+X.
 
-- [ ] `NEXT_PUBLIC_SERVER_URL=https://api.your-domain.com`
-- [ ] `SITE_URL=https://your-domain.com`
+- [ ] `NEXT_PUBLIC_SERVER_URL=https://api.avitburundi.com`
+- [ ] `SITE_URL=https://avitburundi.com`
 - [ ] `CHAT_MASTER_KEY` is unchanged (compare with your password manager).
 
 ### 4.2 The website's settings: `/srv/oddsclub/shared/web.env`
@@ -219,7 +222,7 @@ It must show exactly:
 
 ```
 API_URL=http://127.0.0.1:3001
-SITE_URL=https://your-domain.com
+SITE_URL=https://avitburundi.com
 ```
 
 If `SITE_URL` is wrong: `sudo -u oddsclub nano /srv/oddsclub/shared/web.env`, fix it, then save.
@@ -270,10 +273,10 @@ curl -s -o /dev/null -w "web %{http_code}\n" http://127.0.0.1:3000/robots.txt
 
 ### 6.2 In the browser
 
-- [ ] `https://your-domain.com` opens the site.
-- [ ] `https://api.your-domain.com/docs` opens the API documentation.
-- [ ] `https://api.your-domain.com/chat-api/config` shows text starting with `{"ok":true`.
-- [ ] `https://your-domain.com/admin` sends you to `https://api.your-domain.com/admin`. Sign in there (team accounts
+- [ ] `https://avitburundi.com` opens the site.
+- [ ] `https://api.avitburundi.com/docs` opens the API documentation.
+- [ ] `https://api.avitburundi.com/chat-api/config` shows text starting with `{"ok":true`.
+- [ ] `https://avitburundi.com/admin` sends you to `https://api.avitburundi.com/admin`. Sign in there (team accounts
       sign in once again).
 - [ ] Back office → Partners, Translations, Groups: your data is there.
 - [ ] Chat: two browsers, signed in as two members. A message arrives **live**, without reloading.
@@ -312,9 +315,9 @@ Your settings and the database are untouched.
 | `Build failed; the site was not touched.` | A build error, shown above the message | Run `pnpm build` on the Mac. Fix the error, push, deploy again |
 | `JavaScript heap out of memory` during build | Not enough memory | `free -h`. The server has 4 GB of swap; check it: `swapon --show` |
 | `The new version didn't start; the previous one is back online.` | Usually a wrong `.env` value | Read the log it prints. Check part 4, then deploy again |
-| Cloudflare **502** on `api.your-domain.com` | The API isn't running | `sudo journalctl -u oddsclub-api -n 100 --no-pager` |
+| Cloudflare **502** on `api.avitburundi.com` | The API isn't running | `sudo journalctl -u oddsclub-api -n 100 --no-pager` |
 | Cloudflare **525 / 526** on `api.` | The certificate doesn't cover `api.` | Part 3.2 |
-| `api.your-domain.com` doesn't open at all | No DNS record | Part 3.1 (can take a few minutes) |
+| `api.avitburundi.com` doesn't open at all | No DNS record | Part 3.1 (can take a few minutes) |
 | Log: `MongoServerSelectionError` | Atlas doesn't let the server in | Atlas → Network Access must list the server's IP |
 | Chat messages only show after a reload | Something caches the live stream | Cloudflare: no "Cache Everything" rule on `/chat-api/stream` |
 | Old chat messages show as gibberish or are missing | `CHAT_MASTER_KEY` changed | Put back the old key (password manager), then `sudo systemctl restart oddsclub-api` |
@@ -348,7 +351,7 @@ From now on, each new version is two steps.
 
 Parts 2 to 4 aren't needed again, unless the files in `deploy/vps/` change.
 
-**The mobile app** points at the API: build it with `--dart-define=OC_API_BASE=https://api.your-domain.com`
+**The mobile app** points at the API: build it with `--dart-define=OC_API_BASE=https://api.avitburundi.com`
 (`apps/mobile/README.md`).
 
 ---
@@ -362,10 +365,10 @@ to part 5. Each has the exact commands there.
 |---|---|---|
 | B, C | First login; log in with your SSH key | Mac |
 | D | `harden.sh`: firewall, no passwords over SSH, the `deploy` user, swap | Mac → server |
-| E | `setup-server.sh your-domain.com`, then add the printed key to GitHub → Settings → Deploy keys (read-only) | Mac → server, GitHub |
-| F | Cloudflare: records `@`, `www`, **`api`**; SSL Full (strict); origin certificate for `your-domain.com` **and** `*.your-domain.com` | Cloudflare, server |
+| E | `setup-server.sh avitburundi.com`, then add the printed key to GitHub → Settings → Deploy keys (read-only) | Mac → server, GitHub |
+| F | Cloudflare: records `@`, `www`, **`api`**; SSL Full (strict); origin certificate for `avitburundi.com` **and** `*.avitburundi.com` | Cloudflare, server |
 | G | MongoDB Atlas: the server's IP in Network Access; a database user; the connection string | Atlas |
-| H | `/srv/oddsclub/shared/.env`: every setting (`DATABASE_URL`, a new `PAYLOAD_SECRET`, `NEXT_PUBLIC_SERVER_URL=https://api.your-domain.com`, `SITE_URL`, `CHAT_MASTER_KEY`, `R2_*`, `VAPID_*`, `API_FOOTBALL_KEY`) | server |
+| H | `/srv/oddsclub/shared/.env`: every setting (`DATABASE_URL`, a new `PAYLOAD_SECRET`, `NEXT_PUBLIC_SERVER_URL=https://api.avitburundi.com`, `SITE_URL`, `CHAT_MASTER_KEY`, `R2_*`, `VAPID_*`, `API_FOOTBALL_KEY`) | server |
 | I | Your data: bring it (`pnpm data:export`, then `pnpm seed` against the new database), or start empty | Mac |
 
 Then part 5 (deploy) and part 6 (check), and VPS-SETUP step L (snapshot, backups, uptime monitor).

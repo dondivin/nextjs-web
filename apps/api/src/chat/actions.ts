@@ -1,9 +1,12 @@
 import * as chat from './service'
+import { predict, predictions } from './predictions'
+import { myTeams, teams } from './teams'
 
 /** The JSON actions of POST /chat-api/<action> (the route adds sign-in / sign-out and the multipart uploads: SPECIAL_ACTIONS). */
 type Handler = (ctx: chat.Ctx, body: Record<string, unknown>) => Promise<Record<string, unknown>>
 export const ACTIONS: Record<string, Handler> = {
   send: chat.send,
+  'sticker-send': chat.sendSticker,
   react: chat.react,
   report: chat.report,
   remove: chat.remove,
@@ -42,6 +45,11 @@ export const ACTIONS: Record<string, Handler> = {
   forward: chat.forward,
   'pm-policy': chat.pmPolicy,
   'chat-prefs': chat.chatPrefs,
+  'chat-folders': chat.chatFolders,
+  predict,
+  predictions,
+  teams,
+  'my-teams': myTeams,
   'delete-account': chat.deleteAccount,
 }
 

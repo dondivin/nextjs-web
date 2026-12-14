@@ -2369,3 +2369,55 @@ the scripts. **Not checked:** `pnpm install` / `pnpm build` in the new layout, t
 - Found: `pnpm-lock.yaml` is out of date with the split's `package.json` files (`--frozen-lockfile` fails), so a deploy
   would stop at "Packages". The owner runs `pnpm install` and commits the lockfile (step 1.1). Both production builds
   pass (`pnpm build:api`, `pnpm build:web`). Nothing committed.
+
+### 2026-12-14 (later) — production API in the app; search in a chat (J8), saved messages (I5), folders (I6)
+- The app calls `https://api.avitburundi.com` unless `OC_API_BASE` says otherwise (`local` = this computer).
+- **Server**: `chat-folders` (member `chatFolders`, ≤ 10 folders, ≤ 24-character names, in `hello.me.folders`);
+  docs, Dart client and Payload types regenerated. `packages/shared/brand.ts` declares `process` itself (the owner's
+  `pnpm install` stopped hoisting Node's types to it; typecheck failed there).
+- **App**: search in a chat; Save / Remove from saved (`ChatService.saved`, `oc.chat.saved`) and the Saved page;
+  folders (`ChatService.folders`, folder tabs, Move to folder, `NameDialog` for new / rename). Test helpers:
+  `FakeDialogs`; every `app.*` text is now in the test configuration (244 were missing).
+- **Tests**: 145. The owner committed and pushed `split-api` (8f126bc); these changes come after it. Nothing committed.
+
+### 2026-12-14 (later) — predictions (I2) and my teams (J1)
+- **Server**: collection `predictions` (match, member, pick, result, points; key match|member), `src/chat/predictions.ts`
+  (`predict` until kick-off, `predictions` for a match and/or me; settled lazily once a match is FT); `src/chat/teams.ts`
+  (`teams` from the last 2000 matches with logos, cached 10 min; `my-teams` on `members.teams`, in `hello.me.teams`);
+  members' delete hook removes their predictions. Docs, Dart client and Payload types regenerated; API production
+  build passes. New collection: no migration (MongoDB).
+- **App**: `OcPredictionCard`; poll in match rooms; My predictions; Who do you follow; my teams' matches first.
+- Packages for photos / voice / permissions / storage / update: one `flutter pub add` command given to the owner.
+- **Tests**: 148. Nothing committed (push before the next deploy).
+
+### 2026-12-14 (later) — photos, voice, save, permissions, update required, data and storage
+- The owner added image_picker, record, just_audio, permission_handler, path_provider, connectivity_plus,
+  package_info_plus, url_launcher, gal, app_links.
+- **Platform**: Android release manifest had no INTERNET permission (a store build couldn't reach the API): added with
+  ACCESS_NETWORK_STATE, RECORD_AUDIO, WRITE_EXTERNAL_STORAGE (≤ 28), POST_NOTIFICATIONS. iOS: camera, microphone,
+  photos and photos-add usage texts; permission_handler switches in the Podfile (CocoaPods runs again on the next build).
+- **Shared**: MediaService (pick, record with levels → 64 peaks, one player, save to gallery), PermissionService +
+  PermissionFlow, DataService, `compareVersions`; ChatService sends photos and voice through the same pending / failed /
+  retry queue as text. Composer: mic + OcRecordingBar. OcVoiceView play / pause, OcPhotoView local preview and tap to load.
+- **Server**: Chat settings → Mobile app (minimum version, store pages) in `config.app`.
+- **Screens**: attach menu, recording, playback, Save to phone, J6 permission pages, J12 update required, J11 data and
+  storage. Fixed on the way: the data page overflowed on narrow screens.
+- **Tests**: 157 (fakes for media, permissions, data and dialogs). Nothing committed.
+
+### 2026-12-14 (later) — photo editor, crop, stickers, albums (C7, C7c, C8)
+- **Shared**: `models/photo_edit.dart` (strokes, texts, stickers placed in 0–1 units; the crop and quarter turns),
+  `OcPhotoCanvas` (the picture cropped and turned + the layers; the same widget on screen and when saved), `OcColorDots`;
+  MediaService `pickPhotos` (≤ 10), `photoOf`, my stickers (`stickers`, `sticker`, `sticker-remove`); ChatService
+  `sendAlbum` (one `batch`, the caption on the first; one failing doesn't stop the others).
+- **Screens**: PhotoEditorView (crop · text · stickers · draw, caption, Send: RepaintBoundary at the photo's size),
+  PhotoCropView (frame with corners, aspect choices, turns). Attach: one photo → editor; several → album.
+- **Tests**: 161 (fake navigation now gives screens' results back). Nothing committed.
+
+### 2026-12-14 (later) — stickers as messages (C8)
+- **Server**: message field `sticker` (wire `sticker`), action `sticker-send` (only an active team sticker or one of
+  the sender's own; `prepareSend` rules), forwarding copies it, push says "Sticker"; docs / client / types regenerated.
+- **Website**: a sticker message draws as the picture without a bubble (`.row.sticker`, `.b-sticker`); the chat list
+  preview says "Sticker". Both production builds pass.
+- **App**: ChatService `sendSticker` (same queue as text / photos), recent stickers on the phone; `OcStickerTile`
+  (shared with the editor's strip), `OcStickerPanel` (in place of the keyboard), `OcStickerMessage`; smiley in the box.
+- **Tests**: 163. Nothing committed.

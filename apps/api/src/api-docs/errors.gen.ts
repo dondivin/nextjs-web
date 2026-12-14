@@ -21,6 +21,23 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "text": "Sign in to join in"
     }
   ],
+  "chat-folders": [
+    {
+      "status": 400,
+      "key": "chat.err.maxFolders",
+      "text": "You can have up to {n} folders."
+    },
+    {
+      "status": 400,
+      "key": "chat.err.notAllowed",
+      "text": "You can’t do that here."
+    },
+    {
+      "status": 403,
+      "key": "chat.err.notAllowed",
+      "text": "You can’t do that here."
+    }
+  ],
   "chat-prefs": [
     {
       "status": 400,
@@ -1480,6 +1497,138 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 403,
       "key": "chat.err.notAllowed",
       "text": "You can’t do that here."
+    }
+  ],
+  "sticker-send": [
+    {
+      "status": 400,
+      "key": "chat.err.notAllowed",
+      "text": "You can’t do that here."
+    },
+    {
+      "status": 400,
+      "key": "chat.err.sticker",
+      "text": "That sticker isn’t available."
+    },
+    {
+      "status": 400,
+      "key": "chat.err.tooLong",
+      "text": "Messages can be up to {n} characters."
+    },
+    {
+      "status": 400,
+      "key": "rooms.err.blockedWord",
+      "text": "This room doesn’t allow one of the words in your message."
+    },
+    {
+      "status": 400,
+      "key": "rule.caps",
+      "text": "Please don’t write in ALL CAPS."
+    },
+    {
+      "status": 400,
+      "key": "rule.codes",
+      "text": "Only the official promo code can be shared here."
+    },
+    {
+      "status": 400,
+      "key": "rule.emails",
+      "text": "Email addresses aren’t allowed in the chat."
+    },
+    {
+      "status": 400,
+      "key": "rule.language",
+      "text": "Keep it respectful. That language isn’t allowed."
+    },
+    {
+      "status": 400,
+      "key": "rule.links",
+      "text": "Links aren’t allowed in the chat."
+    },
+    {
+      "status": 400,
+      "key": "rule.phones",
+      "text": "Phone numbers aren’t allowed in the chat."
+    },
+    {
+      "status": 400,
+      "key": "rule.scams",
+      "text": "Paid tips, fixed matches and money requests aren’t allowed."
+    },
+    {
+      "status": 400,
+      "key": "rule.spam",
+      "text": "That looks like spam."
+    },
+    {
+      "status": 401,
+      "key": "chat.signInToJoin",
+      "text": "Sign in to join in"
+    },
+    {
+      "status": 403,
+      "key": "chat.err.loungeTeam",
+      "text": "Only the team posts in the lounge."
+    },
+    {
+      "status": 403,
+      "key": "chat.err.notAllowed",
+      "text": "You can’t do that here."
+    },
+    {
+      "status": 403,
+      "key": "chat.gate.readOnly",
+      "text": "You can read along. Posting isn’t enabled for your account."
+    },
+    {
+      "status": 403,
+      "key": "chat.gate.rules",
+      "text": "Read and accept the house rules to start chatting."
+    },
+    {
+      "status": 403,
+      "key": "chat.mutedToast",
+      "text": "A moderator has muted you in this chat"
+    },
+    {
+      "status": 403,
+      "key": "groups.err.channel",
+      "text": "Only the team posts in this channel."
+    },
+    {
+      "status": 403,
+      "key": "groups.err.channelOwned",
+      "text": "Only the admins of this channel post here."
+    },
+    {
+      "status": 403,
+      "key": "groups.err.join",
+      "text": "Join this room to post."
+    },
+    {
+      "status": 403,
+      "key": "pm.err.notAccepted",
+      "text": "You can only message this person after they accept your chat request."
+    },
+    {
+      "status": 404,
+      "key": "chat.err.notAllowed",
+      "text": "You can’t do that here."
+    },
+    {
+      "status": 404,
+      "key": "chat.err.sticker",
+      "text": "That sticker isn’t available."
+    },
+    {
+      "status": 404,
+      "key": "chat.quoteGone",
+      "text": "That message is no longer in the chat"
+    },
+    {
+      "status": 429,
+      "key": "rule.slow",
+      "text": "Slow mode: wait {s} s before your next message."
     }
   ],
   "stickers": [

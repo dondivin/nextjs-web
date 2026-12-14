@@ -61,6 +61,19 @@ export const ChatSettings: GlobalConfig = {
       ],
     },
     {
+      name: 'mobileApp',
+      label: 'Mobile app',
+      type: 'group',
+      admin: { description: 'Older app versions than this are asked to update before they can chat (J12).' },
+      fields: [
+        { type: 'row', fields: [
+          { name: 'minVersion', type: 'text', admin: { width: '34%', description: 'e.g. 1.2.0 (empty = every version works)' } },
+          { name: 'iosUrl', type: 'text', admin: { width: '33%', description: 'App Store page' } },
+          { name: 'androidUrl', type: 'text', admin: { width: '33%', description: 'Google Play page' } },
+        ] },
+      ],
+    },
+    {
       name: 'bannedWords',
       label: 'Banned words',
       type: 'array',

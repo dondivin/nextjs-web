@@ -35,6 +35,7 @@ export async function forgetMember(payload: Payload, id: string, req?: PayloadRe
   await payload.delete({ collection: 'member-stickers', where: where('owner'), overrideAccess: true, req })
   await payload.delete({ collection: 'chat-receipts', where: where('reader'), overrideAccess: true, req })
   await payload.delete({ collection: 'password-resets', where: where('member'), overrideAccess: true, req })
+  await payload.delete({ collection: 'predictions', where: where('member'), overrideAccess: true, req })
 }
 
 /** Members' beforeDelete hook: the clean-up above, then the photo (after, the account itself goes). */

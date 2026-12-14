@@ -776,7 +776,7 @@ function fillEv(row, ev){
   if (ev.score && !ev.off) box.appendChild(el('span', 'ev-score', ev.score[0] + '–' + ev.score[1]));
   row.appendChild(box);
 }
-function msgPreview(m){ if (m && m.ev) return evLine(m.ev); return (m && (m.text || (m.image || m.expired === 'photo' || (m.locked && m.locked.kind === 'photo') ? S('chat.photo') : m.voice || m.expired === 'voice' || (m.locked && m.locked.kind === 'voice') ? S('chat.voice') + (m.voice && m.voice.dur ? ' · ' + fmtDur(m.voice.dur) : '') : ''))) || ''; }
+function msgPreview(m){ if (m && m.ev) return evLine(m.ev); if (m && m.sticker && !m.text) return S('chat.sticker'); return (m && (m.text || (m.image || m.expired === 'photo' || (m.locked && m.locked.kind === 'photo') ? S('chat.photo') : m.voice || m.expired === 'voice' || (m.locked && m.locked.kind === 'voice') ? S('chat.voice') + (m.voice && m.voice.dur ? ' · ' + fmtDur(m.voice.dur) : '') : ''))) || ''; }
 /* Are this room's messages here yet? (each kind of room loads on its own: the lounge with the first load, a group's
    messages with the group list, a private chat once accepted, a member's help thread when the team opens it) */
 function roomReady(id){
@@ -1297,7 +1297,9 @@ function buildRow(m){
   vb.addEventListener('click', function(e){ e.stopPropagation(); voiceToggle(row); });
   vw.addEventListener('click', function(e){ e.stopPropagation(); var r = vw.getBoundingClientRect(); voiceToggle(row, Math.max(0, Math.min(1, (e.clientX - r.left) / r.width))); });
   row._gone = el('div', 'b-gone'); row._gone.hidden = true;   // "Photo expired" / "Voice message expired"
-  [row._name, row._fwd, row._quote, row._pic, row._voice, row._gone, row._text].forEach(function(x){ b.appendChild(x); });
+  // a sticker on its own: the picture, no bubble
+  row._stk = document.createElement('img'); row._stk.className = 'b-sticker'; row._stk.alt = S('chat.sticker'); row._stk.loading = 'lazy'; row._stk.hidden = true;
+  [row._name, row._fwd, row._quote, row._pic, row._voice, row._stk, row._gone, row._text].forEach(function(x){ b.appendChild(x); });
   row._reacts = el('div', 'reacts');
   var acts = el('div', 'acts glass'); acts.setAttribute('role', 'toolbar'); acts.setAttribute('aria-label', S('chat.actionsAria'));
   REACTS.forEach(function(rx){ var bt = el('button', 'emo', rx[1]); bt.type = 'button'; bt.setAttribute('aria-label', S('chat.reactAria', {name: S('react.' + rx[0])})); bt.onclick = function(e){ e.stopPropagation(); toggleReact(row._m, rx[0]); }; acts.appendChild(bt); });
@@ -1352,7 +1354,7 @@ function fillRow(row, m, f){
   var rx = m.reactions || {}, rsig = REACTS.map(function(r){ var o = rx[r[0]] || {}; return Object.keys(o).filter(function(k){ return o[k]; }).sort().join(','); }).join('|');
   var grp = !dm && grpOf(CHAT.active), rstate = mine ? tickState(CHAT.active, m) : '';
   row._fwd.hidden = !m.fwd;
-  var sig = [grp && grp.badges && grp.badges[m.by] ? grp.badges[m.by].join('|') : '', !!m.fwd, m.reply && [m.reply.kind, !!m.reply.thumb, m.reply.text].join('|'), rstate, CHAT.theme, dm, m.text, m.image && m.image.url, m.voice && m.voice.url, m.expired, m.locked && m.locked.why, !!m.nosave, mine, f.first, f.tail, !!on, nameOf(m.by), !!CHAT.pending[m.id], m.reply && m.reply.id, rsig, UI.reports[m.id] || 0, m.mod, LIVE.profiles[m.by] && (LIVE.profiles[m.by].avatarUrl || LIVE.profiles[m.by].gradient), LIVE.profiles[m.by] && LIVE.profiles[m.by].badge && LIVE.profiles[m.by].badge.label].join('§');
+  var sig = [grp && grp.badges && grp.badges[m.by] ? grp.badges[m.by].join('|') : '', !!m.fwd, m.reply && [m.reply.kind, !!m.reply.thumb, m.reply.text].join('|'), rstate, CHAT.theme, dm, m.text, m.image && m.image.url, m.voice && m.voice.url, m.sticker, m.expired, m.locked && m.locked.why, !!m.nosave, mine, f.first, f.tail, !!on, nameOf(m.by), !!CHAT.pending[m.id], m.reply && m.reply.id, rsig, UI.reports[m.id] || 0, m.mod, LIVE.profiles[m.by] && (LIVE.profiles[m.by].avatarUrl || LIVE.profiles[m.by].gradient), LIVE.profiles[m.by] && LIVE.profiles[m.by].badge && LIVE.profiles[m.by].badge.label].join('§');
   if (row._sig === sig) return; row._sig = sig;
   row._av.className = 'av' + ((flat ? f.first : f.tail) ? '' : ' hide'); row._av.hidden = (!!mine || dm) && !flat;
   var p = LIVE.profiles[m.by], ini = row._av.querySelector('.ini');
@@ -1371,6 +1373,7 @@ function fillRow(row, m, f){
       qi.src = full || m.reply.thumb || 'data:image/gif;base64,R0lGODlhAQABAAAAACw='; row._quote.appendChild(qi); } }
   row._pic.hidden = !m.image; if (m.image){ mediaAdopt(m, m.image.url); paintPic(row, m, mine); }
   row._voice.hidden = !m.voice; if (m.voice){ mediaAdopt(m, m.voice.url); paintVoice(row, m); }
+  row._stk.hidden = !m.sticker; row.classList.toggle('sticker', !!m.sticker); if (m.sticker && row._stk.getAttribute('src') !== m.sticker) row._stk.src = m.sticker;
   paintUpload(row, m);
   row._pic.classList.toggle('nosave', !!m.nosave); row._picImg.draggable = !m.nosave;
   if (m.locked){ row._gone.hidden = false; row._gone.textContent = ''; row._gone.classList.add('locked');
@@ -1381,7 +1384,8 @@ function fillRow(row, m, f){
   if (!m.locked) row._gone.hidden = !m.expired; if (m.expired && !m.locked){ row._gone.textContent = ''; row._gone.appendChild(svg(m.expired === 'voice' ? '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M4 4l16 16"/>' : '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 15l5-5 5 5M4 4l16 16"/>')); row._gone.appendChild(el('span', null, S(m.expired === 'voice' ? 'media.voiceExpired' : 'media.photoExpired'))); }
   row._text.textContent = m.text || ''; row._text.classList.toggle('only-meta', !m.text);
   // a voice message without text: time + ticks sit under the waveform (like WhatsApp), no extra line
-  var voiceOnly = !!(m.voice && !m.text); row._text.hidden = voiceOnly; (voiceOnly ? row._voice._foot : row._text).appendChild(row._meta);
+  var voiceOnly = !!(m.voice && !m.text); row._text.hidden = voiceOnly;
+  row._text.classList.toggle('under-sticker', !!m.sticker); (voiceOnly ? row._voice._foot : row._text).appendChild(row._meta);
   row._meta.textContent = ''; row._meta.appendChild(document.createTextNode(hhmm(m.ts)));
   if (CHAT.canEdit && UI.reports[m.id]){ var fl = svg('<path d="M5 21V4h11l-2 4 2 4H5"/>'); fl.classList.add('flag'); fl.setAttribute('role','img'); fl.removeAttribute('aria-hidden'); fl.setAttribute('aria-label', S('chat.reportsAria', {n: UI.reports[m.id]})); row._meta.appendChild(fl); }
   // ticks on our own messages: clock = sending · ✓ = sent · ✓✓ = reached their device · ✓✓ coloured = seen (one-to-one chats)

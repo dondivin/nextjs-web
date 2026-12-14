@@ -61,6 +61,8 @@ export const Members: CollectionConfig = {
     // who may start a private chat with this member (set by them in the chat): ask first (a request) · anyone (opens at once) · nobody
     { name: 'pmPolicy', type: 'select', defaultValue: 'request', options: [{ label: 'Ask first (request)', value: 'request' }, { label: 'Anyone can message', value: 'everyone' }, { label: 'Nobody', value: 'nobody' }], admin: { description: 'Who can start a private chat with this member (they choose it in the chat)' } },
     { name: 'chatPins', type: 'json', admin: { hidden: true, description: 'Chats pinned to the top of the list (app ids, at most 5)' } },
+    { name: 'teams', type: 'json', admin: { description: 'Teams this member follows (names, at most 30): their matches come first in the app' } },
+    { name: 'chatFolders', type: 'json', admin: { hidden: true, description: 'My chat folders: [{ id, name, rooms }] (at most 10)' } },
     { name: 'chatArchive', type: 'json', admin: { hidden: true, description: 'Chats moved to the archive (app ids)' } },
     { name: 'pushPreview', type: 'checkbox', defaultValue: true, admin: { hidden: true } },
     { name: 'pushMuted', type: 'json', admin: { hidden: true } },

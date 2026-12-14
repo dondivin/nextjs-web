@@ -1838,3 +1838,7 @@ html.md-open{overflow:hidden}
 .gs-answers .rs-ans{margin-bottom:10px}
 /* room settings: a hint under a field (blocked words) */
 .rs-form .rs-hint{display:block;margin-top:6px;font-size:12.5px;line-height:1.4;font-weight:500;opacity:.65}
+/* a sticker sent on its own (C8): the picture, no bubble; the time under it */
+.row.sticker .bubble{background:transparent!important;box-shadow:none!important;padding:0}
+.b-sticker{display:block;width:140px;height:140px;object-fit:contain}
+.row.sticker .b-text.under-sticker{padding:2px 4px 0;opacity:.75}

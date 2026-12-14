@@ -83,7 +83,7 @@ function chatPath(locale: string, room: string, uid: string) {
   return base + '/' + encodeURIComponent(room.replace(/^(sup|pm|g):/, '$1-'))
 }
 
-type Msg = { room: string; authorKind: 'member' | 'staff'; authorUid: string; authorName: string; text: string; kind: 'text' | 'photo' | 'voice'; replyTo?: string | null; id: string }
+type Msg = { room: string; authorKind: 'member' | 'staff'; authorUid: string; authorName: string; text: string; kind: 'text' | 'photo' | 'voice' | 'sticker'; replyTo?: string | null; id: string }
 
 /** The phone services this server can deliver to (for the app's GET /chat-api/config). */
 export function nativePush(): NativeKind[] {
@@ -151,7 +151,7 @@ async function run(payload: Payload, m: Msg) {
     const pref = prefs.get(t.kind + ':' + t.uid) || { preview: true, muted: [] }
     if (gid && !t.reply && pref.muted.includes(m.room)) return   // muted group (a reply to them still gets through)
     const locale = s.locale || 'en', d = await dict(locale)
-    const what = m.kind === 'photo' ? (d['push.photo'] || '📷 Photo') : m.kind === 'voice' ? (d['push.voice'] || '🎤 Voice message') : m.text
+    const what = m.kind === 'photo' ? (d['push.photo'] || '📷 Photo') : m.kind === 'voice' ? (d['push.voice'] || '🎤 Voice message') : m.kind === 'sticker' ? (d['push.sticker'] || 'Sticker') : m.text
     const said = m.kind === 'text' ? m.text : what + (m.text ? ' · ' + m.text : '')
     let head = title, body = said
     if (t.reply && !gid && !m.room.startsWith('pm:') && !m.room.startsWith('dm:')) head = fill(d['push.replied'] || '{name} replied to you', { name: m.authorName })

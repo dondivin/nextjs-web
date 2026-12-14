@@ -11,6 +11,7 @@ import { AvatarError, dropMedia, prepareChatImage, prepareSticker, storeAvatar }
 import { shredRoom } from './crypto'
 import { answersOf, cleanAnswers, cleanQuestions, questionsOf, QuestionError } from './questions'
 import { cleanWords, hitsWord, roomWords } from './words'
+import { teamList } from './teams'
 import { pushForMessage, pushPublicKey } from './push'
 import { nativeKinds, validToken, type NativeKind } from './push-native'
 import { albumOf, broadcast, lastPostAt, noteAlbumPhoto, notePost, peersList, setPresence, type Viewer } from './hub'
@@ -121,7 +122,7 @@ export async function snapshot(ctx: Ctx, connId: string) {
     staff: viewer.kind === 'staff',
     canPost: viewer.kind === 'staff' || (!!member && member.status !== 'banned'),
     canEdit: viewer.kind === 'staff',
-    me: viewer.uid ? { name, email: member?.email || staff?.email || null, ...(member ? { pmPolicy: member.pmPolicy || 'request', ...chatPrefsOf(member) } : {}) } : null,
+    me: viewer.uid ? { name, email: member?.email || staff?.email || null, ...(member ? { pmPolicy: member.pmPolicy || 'request', ...chatPrefsOf(member), teams: teamList(member.teams) } : {}) } : null,
     rulesAccepted: viewer.kind === 'staff' || !!member?.rulesAcceptedAt,
     messages,
     myDm,
@@ -265,7 +266,7 @@ async function prepareSend(ctx: Ctx, b: Body, text: string, opts: { batch?: stri
   return { room, reply, uid }
 }
 
-async function createMessage(ctx: Ctx, b: Body, p: Awaited<ReturnType<typeof prepareSend>>, text: string, image?: string, voice?: string, extra: { forwarded?: boolean } = {}) {
+async function createMessage(ctx: Ctx, b: Body, p: Awaited<ReturnType<typeof prepareSend>>, text: string, image?: string, voice?: string, extra: { forwarded?: boolean; sticker?: string } = {}) {
   await notePost(p.uid)
   const doc = await ctx.payload.create({
     collection: 'chat-messages',
@@ -277,6 +278,7 @@ async function createMessage(ctx: Ctx, b: Body, p: Awaited<ReturnType<typeof pre
       voice,
       isMod: ctx.viewer.kind === 'staff',
       ...(extra.forwarded ? { forwarded: true } : {}),
+      ...(extra.sticker ? { sticker: extra.sticker } : {}),
       clientId: str(b.clientId, 40) || undefined,
       ...(ctx.viewer.kind === 'staff' ? { staffAuthor: p.uid } : { author: p.uid }),
       ...(p.reply ? { reply: p.reply } : {}),
@@ -285,7 +287,7 @@ async function createMessage(ctx: Ctx, b: Body, p: Awaited<ReturnType<typeof pre
   if (ctx.viewer.kind === 'staff') touchStaff(ctx).catch(() => {})
   // notifications for whoever should hear about it and isn't looking (runs in the background)
   pushForMessage(ctx.payload, {
-    id: String(doc.id), room: p.room, text, kind: image ? 'photo' : voice ? 'voice' : 'text', replyTo: p.reply?.by || null,
+    id: String(doc.id), room: p.room, text, kind: image ? 'photo' : voice ? 'voice' : extra.sticker ? 'sticker' : 'text', replyTo: p.reply?.by || null,
     authorKind: ctx.viewer.kind === 'staff' ? 'staff' : 'member', authorUid: p.uid,
     authorName: (ctx.member?.displayName || ctx.staff?.name || ctx.t('push.team')).slice(0, 40),
   })
@@ -1096,6 +1098,22 @@ export async function receipt(ctx: Ctx, b: Body) {
 /* ---------- personal stickers (only their owner sees them; stickers for everyone: back office → Stickers) ---------- */
 const MAX_OWN_STICKERS = 60
 const needUid = (ctx: Ctx) => { if (!ctx.viewer.uid) throw new ChatError(ctx.t('chat.signInToJoin'), 401); return ctx.viewer.uid }
+/** C8 A sticker on its own: one of the team's (back office → Stickers) or one of mine. Same rules as a text
+ *  message (who may post where, slow mode, replies); `url` as `config.stickers` / `stickers` give it. */
+export async function sendSticker(ctx: Ctx, b: Body) {
+  const url = str(b.url, 500).trim()
+  if (!url) throw new ChatError(ctx.t('chat.err.sticker'))
+  const p = await prepareSend(ctx, b, '')
+  const team = await ctx.payload.find({ collection: 'stickers', where: { active: { equals: true } }, pagination: false, depth: 1, overrideAccess: true })
+  let ok = team.docs.some((d) => d.image && typeof d.image === 'object' && (d.image as { url?: string }).url === url)
+  if (!ok && ctx.viewer.uid) {
+    const mine = await ctx.payload.find({ collection: 'member-stickers', where: { owner: { equals: ctx.viewer.uid } }, limit: MAX_OWN_STICKERS, depth: 0, overrideAccess: true })
+    ok = mine.docs.some((d) => d.url === url)
+  }
+  if (!ok) throw new ChatError(ctx.t('chat.err.sticker'), 404)
+  return createMessage(ctx, b, p, '', undefined, undefined, { sticker: url })
+}
+
 export async function myStickers(ctx: Ctx) {
   const uid = needUid(ctx)
   const res = await ctx.payload.find({ collection: 'member-stickers', where: { owner: { equals: uid } }, sort: '-createdAt', limit: MAX_OWN_STICKERS, depth: 0, overrideAccess: true })
@@ -1277,7 +1295,8 @@ export async function forward(ctx: Ctx, b: Body) {
   if (w.locked || w.expired) throw new ChatError(ctx.t('fwd.err.media'), 403)
   if ((w.image || w.voice) && w.nosave && ctx.viewer.kind !== 'staff') throw new ChatError(ctx.t('fwd.err.noSave'), 403)
   const text = String(src.text || ''), kind: 'photo' | 'voice' | null = w.image ? 'photo' : w.voice ? 'voice' : null
-  if (!text && !kind) throw new ChatError(ctx.t('chat.quoteGone'), 404)
+  const sticker = typeof src.sticker === 'string' && src.sticker ? src.sticker : undefined
+  if (!text && !kind && !sticker) throw new ChatError(ctx.t('chat.quoteGone'), 404)
   const targets = (Array.isArray(b.to) ? b.to : []).filter((x): x is string => typeof x === 'string' && ROOM_RE.test(x))
   const list = [...new Set(targets)].slice(0, FORWARD_MAX)
   if (!list.length) throw new ChatError(ctx.t('fwd.err.none'))
@@ -1309,7 +1328,7 @@ export async function forward(ctx: Ctx, b: Body) {
       if (file && roomMedia(await mediaPolicy(ctx.payload), p.room)?.view === 'none') throw new ChatError(ctx.t('chat.err.mediaOff'), 403)
       if (file && kind === 'photo') imageId = String((await ctx.payload.create({ collection: 'chat-images', overrideAccess: true, data: { room: p.room, thumb: file.thumb }, file: { data: file.data, mimetype: file.mimetype, name: file.name, size: file.data.length } })).id)
       if (file && kind === 'voice') voiceId = String((await ctx.payload.create({ collection: 'chat-voice', overrideAccess: true, data: { room: p.room, duration: file.duration, peaks: file.peaks }, file: { data: file.data, mimetype: file.mimetype, name: file.name, size: file.data.length } })).id)
-      await createMessage(ctx, tb, p, text, imageId, voiceId, { forwarded: true })
+      await createMessage(ctx, tb, p, text, imageId, voiceId, { forwarded: true, sticker })
       sent++
     } catch (e) {
       failed.push({ to, error: e instanceof ChatError ? e.message : ctx.t('chat.sendFailed') })
@@ -1323,8 +1342,35 @@ export async function forward(ctx: Ctx, b: Body) {
 export const MAX_PINS = 5
 const CHAT_ID = /^(lounge|support|[0-9a-f]{24}|g:[0-9a-f]{24}|pm:[0-9a-f]{24})$/
 const idList = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && CHAT_ID.test(x)) : [])
-function chatPrefsOf(m: { chatPins?: unknown; chatArchive?: unknown }) {
-  return { pinned: idList(m.chatPins), archived: idList(m.chatArchive) }
+function chatPrefsOf(m: { chatPins?: unknown; chatArchive?: unknown; chatFolders?: unknown }) {
+  return { pinned: idList(m.chatPins), archived: idList(m.chatArchive), folders: foldersOf(m.chatFolders) }
+}
+
+/* I6 chat folders: tabs of my own on the chat list */
+export const MAX_FOLDERS = 10
+type Folder = { id: string; name: string; rooms: string[] }
+function foldersOf(v: unknown): Folder[] {
+  if (!Array.isArray(v)) return []
+  const out: Folder[] = []
+  for (const f of v) {
+    if (!f || typeof f !== 'object') continue
+    const { id, name, rooms } = f as Record<string, unknown>
+    const n = typeof name === 'string' ? name.trim().replace(/\s+/g, ' ').slice(0, 24) : ''
+    if (typeof id !== 'string' || !/^[a-z0-9]{1,12}$/.test(id) || !n || out.some((x) => x.id === id)) continue
+    out.push({ id, name: n, rooms: [...new Set(idList(rooms))].slice(0, 200) })
+    if (out.length >= MAX_FOLDERS) break
+  }
+  return out
+}
+
+/** Replace my folders (the app sends the whole list: create, rename, delete, move a chat in or out). */
+export async function chatFolders(ctx: Ctx, b: Body) {
+  if (ctx.viewer.kind !== 'member' || !ctx.member) throw new ChatError(ctx.t('chat.err.notAllowed'), 403)
+  if (!Array.isArray(b.folders)) throw new ChatError(ctx.t('chat.err.notAllowed'))
+  if (b.folders.length > MAX_FOLDERS) throw new ChatError(ctx.t('chat.err.maxFolders', { n: MAX_FOLDERS }))
+  const folders = foldersOf(b.folders)
+  await ctx.payload.update({ collection: 'members', id: ctx.member.id, data: { chatFolders: folders }, overrideAccess: true })
+  return { folders }
 }
 
 /** Pin a chat to the top (at most 5) or move it to the archive; `room` is the app conversation id. */

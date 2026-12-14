@@ -398,6 +398,114 @@
           }
         },
         {
+          "name": "Teams known from the matches (to pick the ones I follow) (teams)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"q\": \"harb\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/teams",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "teams"
+              ]
+            },
+            "description": "Anyone (also signed out).\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Replace the teams I follow (≤ 30) (myTeams)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"teams\": [\n    \"Harbour City\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/my-teams",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "my-teams"
+              ]
+            },
+            "description": "Signed-in member.\n\n`hello.me.teams` carries them.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Replace my chat folders (≤ 10) (chatFolders)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"folders\": [\n    {\n      \"id\": \"away\",\n      \"name\": \"Away days\",\n      \"rooms\": [\n        \"g:<roomId>\",\n        \"pm:<memberId>\"\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/chat-folders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "chat-folders"
+              ]
+            },
+            "description": "Signed-in member.\n\nThe whole list each time (create · rename · delete · move a chat). `hello.me.folders` carries it.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
           "name": "Pin a chat to the top (≤ 5) or archive it (chatPrefs)",
           "request": {
             "method": "POST",
@@ -598,6 +706,78 @@
       "name": "Messages",
       "item": [
         {
+          "name": "Predict who wins a match (until kick-off; change it any time before) (predict)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"match\": \"<matchId>\",\n  \"pick\": \"home\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/predict",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "predict"
+              ]
+            },
+            "description": "Signed-in member.\n\n+10 points when right, settled once the match is over.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "A match's poll, and/or my record (predictions)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"match\": \"<matchId>\",\n  \"me\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/predictions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "predictions"
+              ]
+            },
+            "description": "Anyone (also signed out).\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
           "name": "Send a text message (send)",
           "request": {
             "method": "POST",
@@ -775,6 +955,42 @@
               ]
             },
             "description": "Signed in (member or team).\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Send a sticker on its own (stickerSend)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"/api/media/file/goal.webp\",\n  \"room\": \"lounge\",\n  \"clientId\": \"c-124\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/sticker-send",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "sticker-send"
+              ]
+            },
+            "description": "Signed in (member or team).\n\nSame rules as `send`. Other addresses are refused.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
           }
         },
         {

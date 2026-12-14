@@ -1,3 +1,5 @@
+import config from '@payload-config'
+import { getPayload } from 'payload'
 import { getLanguages, loadSite } from '@/i18n/data'
 import { nativePush } from '@/chat/push'
 
@@ -38,7 +40,18 @@ export async function GET(req: Request) {
       theme: chatTheme,
       // notifications: web = the VAPID key for browsers; native = the phone services this server can send through
       push: { web: pushKey || null, native: nativePush() },
+      // J12: the oldest app version that may chat, and where to update it
+      app: await mobileApp(),
     },
     { headers: { 'cache-control': 'public, max-age=60, stale-while-revalidate=300', vary: 'x-oc-locale' } },
   )
+}
+
+/** J12 Chat settings → Mobile app (empty = no minimum). */
+async function mobileApp() {
+  const payload = await getPayload({ config })
+  const s = (await payload.findGlobal({ slug: 'chat-settings', depth: 0 }).catch(() => null)) as { mobileApp?: { minVersion?: string | null; iosUrl?: string | null; androidUrl?: string | null } } | null
+  const a = s?.mobileApp
+  const clean = (v?: string | null) => (v && v.trim() ? v.trim() : null)
+  return { minVersion: clean(a?.minVersion), ios: clean(a?.iosUrl), android: clean(a?.androidUrl) }
 }

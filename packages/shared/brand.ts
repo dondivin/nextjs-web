@@ -9,5 +9,8 @@ export type Brand = { siteName: string; logoUrl: string | null; logoId: string |
 /** Changes whenever the tab icon would change: added to the icon links so browsers and search engines fetch the new one. */
 export const iconVersion = (b: Pick<Brand, 'iconId' | 'logoId' | 'night'>) => (b.iconId || b.logoId || 'default') + '-' + b.night.replace('#', '')
 
+// (this package has no Node types of its own; both apps run on Node, where `process.env` exists)
+declare const process: { env: Record<string, string | undefined> }
+
 /** Absolute base URL of the public website (share images, sitemap, invite links…): SITE_URL, else NEXT_PUBLIC_SERVER_URL (one server for both). */
 export const siteUrl = () => (process.env.SITE_URL || process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000').replace(/\/+$/, '')

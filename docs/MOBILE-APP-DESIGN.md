@@ -545,6 +545,32 @@ if it ever must react to a specific error, add an `code` field on the server fir
    four reactions; not behind the spoiler shield; still for reduced motion); while you were away (away 20 min or more:
    a card on the list → matches with goals since, Jump to the first one or Read all, and the chats with news). The
    design's written summary of a match needs the server: the card says how many goals and messages instead.
+   **J8, I5, I6 done 2026-12-14**: search in a chat (search button in the header; the messages on the phone plus 3
+   older pages, as texts are encrypted on the server; "2 of 3", up / down, the word marked, the list from the result);
+   saved messages (Save in the message menu; kept on this phone; Account → Saved messages with All · Messages ·
+   Photos · Voice · Links); chat folders (`chat-folders`, on the account, ≤ 10; folder tabs after the filters; Move to
+   folder in the row menu with New folder; hold a folder tab to rename / delete). The app's API is
+   `https://api.avitburundi.com` by default (`OC_API_BASE=local` for a local server).
+   **I2 and J1 done 2026-12-14** (owner's go-ahead): predictions (who wins: home · draw · away, open until kick-off,
+   +10 when right, settled when read after full time; a poll card above the composer in match rooms; My predictions
+   with the run, % right, points, best run and the last 20); my teams (Account → My teams: tiles with crests and a
+   search; their matches sort first). Waiting: I1 follow a match (push), I3 bet slips (a partner feed), stories, calls,
+   radio, streams (packages, media servers).
+   **With the owner's packages (2026-12-14)**: C6 photos (+ → Photo library / Camera, the text as caption, shown at once
+   from the phone's copy, then uploaded), C5 voice messages (mic in place of Send; recording bar with time, live
+   waveform, delete, send; one player, play / pause in the bubble), C9 Save to phone (picture viewer; not where the room
+   turned saving off), J6 permission primer / denied (`PermissionFlow.ensure`: primer once, then the phone; blocked →
+   Open Settings), J12 update required (Chat settings → Mobile app: minimum version and store pages; checked at start),
+   J11 data and storage (space used + Clear; photos always / Wi-Fi only / never, else "Tap to load"). Platform:
+   iOS usage texts + permission_handler switches in the Podfile; Android INTERNET (release builds had none), microphone,
+   notifications. **C7 / C7c / C8 done 2026-12-14**: one photo (library or camera) opens the editor:
+   crop (Free · Square · 4:5 · 16:9, turn left / right), text in a pill, stickers (the team's from config, mine from
+   `stickers`; + makes one from a photo; hold to remove), drawing in 6 colours with undo; move, pinch and turn texts and
+   stickers; a caption; Send draws it again at full size (≤ 2048 px). Untouched photos go as they are. Several photos
+   from the library go as an album (`batch`). Stickers as messages (owner, 2026-12-14): `sticker-send` (the team's or mine only;
+   the same rules as text; forwarded and notified as "Sticker"), shown without a bubble in the app and on the website;
+   the tray under the message bar (Recent · Match day · Mine), the smiley in the box opens it. Still to do: deep links (needs the Apple team id and
+   the Android signing key's fingerprint), push.
 6. Larger new features only after the owner confirms them: stories, follow/predictions, calls, radio, streaming.
 
 ---
