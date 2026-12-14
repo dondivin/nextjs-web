@@ -79,6 +79,8 @@ class ConversationView extends StackedView<ConversationViewModel> {
               ),
             ),
           ),
+          if (!m.searching && r != null && m.gate != OcGate.signIn)
+            OcIconButton(key: const Key('search-start'), icon: Icons.search_rounded, label: m.t('app.searchChat'), onTap: m.startSearch),
           if (m.canTravel)
             OcIconButton(key: const Key('travel-start'), icon: Icons.history_rounded, label: m.t('app.travel'), onTap: m.startTravel),
           if (m.canShield)
@@ -110,7 +112,21 @@ class ConversationView extends StackedView<ConversationViewModel> {
       body = _Messages(m: m, items: items);
     }
 
-    final Widget bottom = m.gate == null
+    final Widget bottom = m.searching
+        ? SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(OcSpace.m, OcSpace.s, OcSpace.s, OcSpace.s),
+              child: Row(children: [
+                Expanded(child: OcSearchField(key: const Key('search-field'), controller: m.searchText, hint: m.t('app.searchChat'), onChanged: m.search, clearLabel: m.t('app.search.clear'), autofocus: true)),
+                if (m.searchCount.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: OcSpace.s), child: Text(m.searchCount, style: OcType.meta.copyWith(color: context.oc.inkSoft))),
+                OcIconButton(key: const Key('search-older'), icon: Icons.keyboard_arrow_up_rounded, label: m.t('app.searchOlder'), onTap: m.resultAt > 0 ? m.searchOlder : null),
+                OcIconButton(key: const Key('search-newer'), icon: Icons.keyboard_arrow_down_rounded, label: m.t('app.searchNewer'), onTap: m.resultAt < m.results.length - 1 ? m.searchNewer : null),
+                TextButton(key: const Key('search-done'), onPressed: m.stopSearch, child: Text(m.t('app.done'), style: OcType.body.copyWith(fontWeight: FontWeight.w600, color: context.oc.action))),
+              ]),
+            ),
+          )
+        : m.gate == null
         ? OcComposer(
             controller: m.text,
             focusNode: m.focus,
@@ -121,6 +137,14 @@ class ConversationView extends StackedView<ConversationViewModel> {
             attachLabel: m.t('chat.attachAria'),
             maxLength: m.maxLength,
             slowLeft: m.slowLeft,
+            onStickers: m.canSticker ? m.toggleStickers : null,
+            stickersLabel: m.t('app.stickers'),
+            stickersOpen: m.stickersOpen,
+            onMic: m.canVoice && m.editing == null ? m.startRecording : null,
+            micLabel: m.t('app.recordVoice'),
+            recording: !m.recording
+                ? null
+                : OcRecordingBar(time: m.recordTime, levels: m.recordLevels, onCancel: m.cancelRecording, onSend: m.sendRecording, cancelLabel: m.t('app.deleteRecording'), sendLabel: m.t('chat.sendAria')),
             top: !m.hasBar ? null : OcReplyBar(title: m.replyTitle, text: m.replyLine, onCancel: m.cancelReply, cancelLabel: m.t('chat.cancelReply'), icon: m.editing != null ? Icons.edit_outlined : null),
           )
         : OcGateCard(
@@ -135,6 +159,25 @@ class ConversationView extends StackedView<ConversationViewModel> {
 
     final goal = m.goalMoment;
     final goalTeam = goal?.ev == null ? null : goal!.ev!.team;
+    final Widget belowComposer = m.stickersOpen && m.canSticker
+        ? ColoredBox(
+            color: context.oc.card,
+            child: SafeArea(
+              top: false,
+              child: OcStickerPanel(
+                tab: m.stickerTab,
+                onTab: m.pickStickerTab,
+                recent: m.chat.recentStickers,
+                team: m.teamStickers,
+                mine: m.myStickers,
+                onPick: m.sendSticker,
+                fileUrl: m.fileUrl,
+                labels: {OcStickerTab.recent: m.t('app.stickers.recent'), OcStickerTab.team: m.t('app.stickers.team'), OcStickerTab.mine: m.t('app.stickers.mine')},
+                emptyLabel: m.t(m.stickerTab == OcStickerTab.mine ? 'app.stickers.noneMine' : 'app.stickers.none'),
+              ),
+            ),
+          )
+        : const SizedBox.shrink();
     return Scaffold(
       backgroundColor: Colors.transparent,
       resizeToAvoidBottomInset: true,
@@ -196,12 +239,30 @@ class ConversationView extends StackedView<ConversationViewModel> {
                   ]),
                 ),
               ),
+            if (m.showPoll && !m.searching && m.travelMin == null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(OcSpace.m, OcSpace.xs, OcSpace.m, OcSpace.xs),
+                child: OcPredictionCard(
+                  key: const Key('poll'),
+                  caption: m.pollCaption,
+                  question: m.t('app.whoWins'),
+                  options: m.pollOptions,
+                  showShares: m.poll!.mine != null || !m.poll!.open,
+                  footer: m.pollFooter,
+                  onPick: m.poll!.open ? m.vote : null,
+                  onMore: m.chat.guest ? null : m.openPredictions,
+                  moreLabel: m.t('app.myPredictions'),
+                  onClose: m.closePoll,
+                  closeLabel: m.t('md.close'),
+                ),
+              ),
             if (m.shield)
               Padding(
                 padding: const EdgeInsets.fromLTRB(OcSpace.m, OcSpace.xs, OcSpace.m, OcSpace.s),
                 child: OcNotice(text: m.t('app.shieldNotice'), kind: OcNoticeKind.info, icon: Icons.shield_outlined),
               ),
             bottom,
+            belowComposer,
           ],
         ),
       ),
@@ -257,7 +318,7 @@ class _MessagesState extends State<_Messages> {
           _countAway = widget.items.length;
         });
       }
-      if (widget.m.travelMin == null && _scroll.position.extentAfter < 300) widget.m.loadOlder();
+      if (!widget.m.readingDown && _scroll.position.extentAfter < 300) widget.m.loadOlder();
     });
   }
 
@@ -273,7 +334,7 @@ class _MessagesState extends State<_Messages> {
   Widget build(BuildContext context) {
     final m = widget.m, items = widget.items;
     final typers = m.chat.typers(m.roomId);
-    final travel = m.travelMin != null;   // (J13: read from that minute down)
+    final travel = m.readingDown;   // (J13 a minute of the match, J8 a search result: read from there down)
     final showTyping = !travel && typers.isNotEmpty && !(m.room?.isPerson ?? true);
     final newCount = _away ? (items.length - _countAway).clamp(0, 999) : 0;
     return Stack(
@@ -367,14 +428,16 @@ class _MessageRowState extends State<_MessageRow> {
         child: OcMediaCard(text: locked, icon: msg.expired != null ? Icons.visibility_off_outlined : Icons.lock_outline_rounded),
       );
     } else if (msg.image != null) {
+      final loads = m.photoLoads(msg);
       media = OcPhotoView(
-        url: m.fileUrl(msg.image!.url),
+        url: loads ? m.fileUrl(msg.image!.url) : '',
+        tapToLoad: loads ? null : m.t('app.data.tapToLoad'),
         thumb: msg.image!.thumb,
         width: msg.image!.w,
         height: msg.image!.h,
         label: m.t('chat.viewImage'),
         heroTag: inMenu ? null : msg.id,
-        onTap: inMenu ? null : () => m.openPicture(msg),
+        onTap: inMenu ? null : () => loads ? m.openPicture(msg) : m.loadPhoto(msg),
       );
     } else if (msg.voice != null) {
       media = Padding(
@@ -383,7 +446,8 @@ class _MessageRowState extends State<_MessageRow> {
           peaks: msg.voice!.peaks,
           length: OcFormat.duration(msg.voice!.dur),
           mine: mine,
-          onPlay: m.playVoice,
+          onPlay: () => m.playVoice(msg),
+          playing: m.isPlaying(msg),
           label: '${m.t('chat.voice')} ${OcFormat.duration(msg.voice!.dur)}',
         ),
       );
@@ -393,6 +457,8 @@ class _MessageRowState extends State<_MessageRow> {
       mine: mine,
       text: msg.text,
       mentions: m.mentionNames,
+      highlight: m.searching ? m.searchQuery : null,
+      focused: !inMenu && m.searchHit?.id == msg.id,
       time: m.timeLabel(msg),
       author: widget.item.first && m.showAuthor(msg) ? m.author(msg) : null,
       authorColor: m.authorColor(msg),
@@ -483,7 +549,21 @@ class _MessageRowState extends State<_MessageRow> {
               : const SizedBox(width: 30),
           const SizedBox(width: 8),
         ],
-        Flexible(child: m.hidden(msg) ? OcSpoilerPill(label: m.t('app.shieldTap'), onTap: () => m.reveal(msg)) : _bubble(context)),
+        Flexible(
+          child: m.hidden(msg)
+              ? OcSpoilerPill(label: m.t('app.shieldTap'), onTap: () => m.reveal(msg))
+              : msg.sticker != null
+                  ? OcStickerMessage(
+                      url: msg.sticker!.isEmpty ? '' : m.fileUrl(msg.sticker!),
+                      mine: mine,
+                      time: m.timeLabel(msg),
+                      meta: m.tick(msg) == null ? null : OcTickIcon(m.tick(msg)!),
+                      reactions: m.reactions(msg).isEmpty ? null : OcReactions(items: m.reactions(msg), onTap: m.canReact ? (k) => m.react(msg, k) : null, labelOf: m.reactionLabel),
+                      onLongPress: () => _menu(context),
+                      semanticsLabel: '${mine ? m.t('chat.you') : m.author(msg)}, ${m.t('chat.sticker')}, ${m.time(msg)}',
+                    )
+                  : _bubble(context),
+        ),
       ],
     );
     if (canReply) {

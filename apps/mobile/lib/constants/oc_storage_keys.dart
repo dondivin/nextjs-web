@@ -19,5 +19,8 @@ abstract final class OcStorageKeys {
   static const hiddenBy = 'oc.chat.hiddenBy';   // J4: per room, the people whose messages I hid (JSON)
   static const shield = 'oc.chat.shield';   // rooms with the spoiler shield on (J3), a JSON list of ids
   static const breakUntil = 'oc.break.until';
-  static const awayAt = 'oc.chat.away';   // J2: when the app last went to the background (ISO)   // the end of a break (I7), ISO time
+  static const awayAt = 'oc.chat.away';
+  static const saved = 'oc.chat.saved';
+  static const recentStickers = 'oc.chat.recentStickers';   // C8: the last 16 stickers I sent
+  static const autoPhotos = 'oc.data.photos';   // J11: always / wifi / never   // I5: saved messages, on this phone only (texts are encrypted on the server)   // J2: when the app last went to the background (ISO)   // the end of a break (I7), ISO time
 }

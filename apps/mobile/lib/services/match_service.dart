@@ -20,4 +20,24 @@ class MatchService {
     _cache[matchId] = out;
     return (match: out.match, details: out.details);
   }
+
+  // ---- I2 predictions: who wins, until kick-off ----
+  /// a match's poll as I see it (shares, my pick, how it went)
+  Future<ApiPredictionMatch?> poll(String matchId) async => (await _api.api.predictions(ApiPredictionsInput(match: matchId))).match;
+
+  Future<ApiPredictionMatch> predict(String matchId, ApiPredictionMatchMine pick) async => (await _api.api.predict(ApiPredictInput(match: matchId, pick: pick))).match;
+
+  /// my points, streak and the last 20
+  Future<ApiPredictionRecord?> myRecord() async => (await _api.api.predictions(const ApiPredictionsInput(me: true))).me;
+
+  // ---- J1 teams to follow (kept 10 minutes) ----
+  List<ApiTeam>? _teams;
+  DateTime? _teamsAt;
+
+  Future<List<ApiTeam>> teams() async {
+    if (_teams != null && DateTime.now().difference(_teamsAt!) < const Duration(minutes: 10)) return _teams!;
+    _teams = (await _api.api.teams(const ApiTeamsInput())).teams;
+    _teamsAt = DateTime.now();
+    return _teams!;
+  }
 }

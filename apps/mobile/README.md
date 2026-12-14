@@ -6,18 +6,21 @@ The chat app for iOS and Android. Read first: `docs/MOBILE-APP-DESIGN.md` (desig
 ## Run
 
 ```sh
-# 1. the API with test data (from the repo root)
-pnpm dev:api                          # http://localhost:3001 ; add PUSH_TEST=on for the test push channel
-pnpm seed:test                        # ana / ben / cleo @oddsclub.test, password oddsclub-test-1
-
-# 2. the app
 cd apps/mobile
 flutter pub get
-flutter run --dart-define=OC_API_BASE=http://localhost:3001   # iOS simulator
-flutter run                                                   # Android emulator: 10.0.2.2:3001 by default
+flutter run                                   # the production API: https://api.avitburundi.com (the default)
 ```
 
-On a real phone use the Mac's LAN address: `--dart-define=OC_API_BASE=http://192.168.x.x:3001`.
+Against the API on this computer (test data):
+
+```sh
+pnpm dev:api                          # from the repo root: http://localhost:3001 ; PUSH_TEST=on for the test push channel
+pnpm seed:test                        # ana / ben / cleo @oddsclub.test, password oddsclub-test-1
+flutter run --dart-define=OC_API_BASE=local                    # iOS simulator → localhost:3001, Android emulator → 10.0.2.2:3001
+```
+
+On a real phone against your Mac: `--dart-define=OC_API_BASE=http://192.168.x.x:3001`. Release builds need nothing:
+`flutter build ipa` / `flutter build appbundle` use the production API.
 
 ## Layout (foundations first: features only import these)
 

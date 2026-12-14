@@ -11,11 +11,15 @@ import '../services/logger_service.dart';
 import '../services/session_service.dart';
 import '../services/break_service.dart';
 import '../services/match_service.dart';
+import '../services/data_service.dart';
+import '../services/media_service.dart';
 import '../services/menu_service.dart';
+import '../services/permission_service.dart';
 import '../services/start_service.dart';
 import '../services/storage_service.dart';
 import '../services/theme_service.dart';
 import '../services/toast_service.dart';
+import '../ui/dialogs/name/name_dialog.dart';
 import '../ui/dialogs/send_request/send_request_dialog.dart';
 import '../ui/dialogs/confirm/confirm_dialog.dart';
 import '../ui/views/account/account_view.dart';
@@ -54,7 +58,15 @@ import '../ui/views/catch_up/catch_up_view.dart';
 import '../ui/views/delete_account/delete_account_view.dart';
 import '../ui/views/forward/forward_view.dart';
 import '../ui/views/match_stats/match_stats_view.dart';
+import '../ui/views/permission/permission_view.dart';
+import '../ui/views/update_required/update_required_view.dart';
+import '../ui/views/data_storage/data_storage_view.dart';
+import '../ui/views/photo_crop/photo_crop_view.dart';
+import '../ui/views/photo_editor/photo_editor_view.dart';
+import '../ui/views/pick_teams/pick_teams_view.dart';
+import '../ui/views/predictions/predictions_view.dart';
 import '../ui/views/report/report_view.dart';
+import '../ui/views/saved/saved_view.dart';
 import '../ui/views/take_break/take_break_view.dart';
 import '../ui/views/team_inbox/team_inbox_view.dart';
 import '../ui/views/welcome/welcome_view.dart';
@@ -83,6 +95,15 @@ import '../ui/views/welcome/welcome_view.dart';
     MaterialRoute(page: ForwardView),
     MaterialRoute(page: ReportView),
     MaterialRoute(page: CatchUpView),
+    MaterialRoute(page: SavedView),
+    MaterialRoute(page: PredictionsView),
+    MaterialRoute(page: PickTeamsView),
+    MaterialRoute(page: PermissionView),
+    MaterialRoute(page: UpdateRequiredView),
+    MaterialRoute(page: DataStorageView),
+    // C7 photo editor, C7c crop
+    CustomRoute(page: PhotoEditorView, transitionsBuilder: TransitionsBuilders.slideBottom),
+    MaterialRoute(page: PhotoCropView),
     CustomRoute(page: PictureViewerView, opaque: false, transitionsBuilder: TransitionsBuilders.fadeIn),
     // D. People
     MaterialRoute(page: PersonView),
@@ -134,7 +155,11 @@ import '../ui/views/welcome/welcome_view.dart';
     LazySingleton(classType: MatchService),
     LazySingleton(classType: BreakService),
     LazySingleton(classType: MenuService),
+    LazySingleton(classType: PermissionService),
+    LazySingleton(classType: PermissionFlow),
+    LazySingleton(classType: MediaService),
+    LazySingleton(classType: DataService),
   ],
-  dialogs: [StackedDialog(classType: ConfirmDialog), StackedDialog(classType: SendRequestDialog)],
+  dialogs: [StackedDialog(classType: ConfirmDialog), StackedDialog(classType: SendRequestDialog), StackedDialog(classType: NameDialog)],
 )
 class App {}

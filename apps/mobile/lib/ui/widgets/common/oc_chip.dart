@@ -8,11 +8,14 @@ import 'oc_pressable.dart';
 
 /// A chip (38 tall, radius 19, 14.5 / 500; design filter row). [selected] uses the action colour.
 class OcChip extends StatelessWidget {
-  const OcChip({super.key, required this.label, this.selected = false, this.onTap, this.icon});
+  const OcChip({super.key, required this.label, this.selected = false, this.onTap, this.onLongPress, this.icon});
 
   final String label;
   final bool selected;
   final VoidCallback? onTap;
+
+  /// (a folder tab: rename / delete)
+  final VoidCallback? onLongPress;
   final IconData? icon;
 
   @override
@@ -31,6 +34,7 @@ class OcChip extends StatelessWidget {
     );
     return OcPressable(
       onTap: onTap,
+      onLongPress: onLongPress,
       selected: selected,
       child: AnimatedSwitcher(
         duration: OcMotion.colour,
@@ -42,7 +46,10 @@ class OcChip extends StatelessWidget {
 
 /// A row of chips where one is picked (the filter tabs: All · Groups · Matches · Live 2). Scrolls sideways.
 class OcFilterTabs<T> extends StatelessWidget {
-  const OcFilterTabs({super.key, required this.items, required this.selected, required this.onSelect, required this.labelOf});
+  const OcFilterTabs({super.key, required this.items, required this.selected, required this.onSelect, required this.labelOf, this.onLongPress});
+
+  /// a tab held down (the chat list: a folder's rename / delete)
+  final ValueChanged<T>? onLongPress;
 
   final List<T> items;
   final T selected;
@@ -57,7 +64,7 @@ class OcFilterTabs<T> extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: OcSpace.screen),
           itemCount: items.length,
           separatorBuilder: (_, _) => const SizedBox(width: OcSpace.s),
-          itemBuilder: (_, i) => Center(child: OcChip(label: labelOf(items[i]), selected: items[i] == selected, onTap: () => onSelect(items[i]))),
+          itemBuilder: (_, i) => Center(child: OcChip(label: labelOf(items[i]), selected: items[i] == selected, onTap: () => onSelect(items[i]), onLongPress: onLongPress == null ? null : () => onLongPress!(items[i]))),
         ),
       );
 }

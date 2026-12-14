@@ -41,6 +41,14 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>To take a photo and send it in a chat.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>To record voice messages.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>To send photos from your library in a chat.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>To save photos from chats to your library.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>

@@ -19,6 +19,16 @@ dependencies:
   shared_preferences: ^2.5.5
   # Sofia Sans + Sofia Sans Extra Condensed (OFL). Put the .ttf files in assets/google_fonts/ to ship them in the app.
   google_fonts: ^8.0.2
+  image_picker: ^1.2.3
+  record: ^6.2.1
+  just_audio: ^0.10.6
+  permission_handler: ^13.0.2
+  path_provider: ^2.1.6
+  connectivity_plus: ^7.3.2
+  package_info_plus: ^9.0.1
+  url_launcher: ^6.3.2
+  gal: ^2.3.3
+  app_links: ^7.0.0
 
 dev_dependencies:
   flutter_test:

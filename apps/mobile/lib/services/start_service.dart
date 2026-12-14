@@ -1,3 +1,4 @@
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:stacked_services/stacked_services.dart';
 
 import '../app/app.locator.dart';
@@ -5,6 +6,7 @@ import '../app/app.router.dart';
 import '../models/oc_error.dart';
 import '../ui/widgets/common/oc_toast.dart';
 import '../services/api/generated/api_models.g.dart';
+import '../utils/version.dart';
 import 'break_service.dart';
 import 'chat_service.dart';
 import 'config_service.dart';
@@ -35,6 +37,15 @@ class StartService {
       await _nav.clearStackAndShow(Routes.chatUnavailableView, arguments: ChatUnavailableViewArguments(offline: e is OcError && e.offline));
       return;
     }
+    // J12: older than the server allows → update first
+    final min = _config.config?.app?.minVersion;
+    if (min != null && min.isNotEmpty) {
+      final mine = await appVersion();
+      if (compareVersions(mine, min) < 0) {
+        await _nav.clearStackAndShow(Routes.updateRequiredView, arguments: UpdateRequiredViewArguments(current: mine));
+        return;
+      }
+    }
     locator<ChatService>().attach();   // the list kept on the phone shows until `hello`
     if (!locator<BreakService>().on) _live.start();   // (on a break the stream stays closed: I7)
     if (_session.signedIn) return home();
@@ -54,6 +65,9 @@ class StartService {
     }
     await _nav.clearStackAndShow(Routes.welcomeView);
   }
+
+  /// this app's version ("1.0.0"); tests replace it
+  static Future<String> Function() appVersion = () async => (await PackageInfo.fromPlatform()).version;
 
   /// after signing in / up / a new password: the stream again with the new token, then home
   Future<void> signedIn() async {

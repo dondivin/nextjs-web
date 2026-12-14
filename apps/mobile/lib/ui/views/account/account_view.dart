@@ -70,7 +70,11 @@ class AccountView extends StackedView<AccountViewModel> {
             row(Icons.person_off_outlined, m.t('app.blockedTitle'), m.blockedScreen, value: m.blocked > 0 ? '${m.blocked}' : null),
           ]),
         group(m.t('app.more'), [
+          if (!m.team) row(Icons.shield_outlined, m.t('app.myTeams'), m.teamsScreen, value: m.teamsValue),
+          if (!m.team) row(Icons.bar_chart_rounded, m.t('app.myPredictions'), m.predictionsScreen),
+          if (!m.team) row(Icons.bookmark_border_rounded, m.t('app.savedTitle'), m.savedScreen, value: m.savedCount > 0 ? '${m.savedCount}' : null),
           row(Icons.notifications_none_rounded, m.t('app.notifications'), m.notifications),
+          row(Icons.data_usage_rounded, m.t('app.data.title'), m.dataScreen),
           if (!m.team) row(Icons.dark_mode_outlined, m.t('app.takeBreak'), m.takeBreak, value: m.breakValue),
           row(Icons.gavel_rounded, m.t('chat.pinned.title'), m.rules),
           if (!m.team) row(Icons.help_outline_rounded, m.t('app.help'), m.help),

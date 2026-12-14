@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/widgets.dart' show RouteTransitionsBuilder, Widget;
+import 'package:flutter/widgets.dart' show Animation, BuildContext, Color, GlobalKey, NavigatorState, RouteSettings, RouteTransitionsBuilder, Widget;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oddsclub/app/app.locator.dart';
@@ -15,7 +15,10 @@ import 'package:oddsclub/services/config_service.dart';
 import 'package:oddsclub/services/live_service.dart';
 import 'package:oddsclub/services/break_service.dart';
 import 'package:oddsclub/services/match_service.dart';
+import 'package:oddsclub/services/data_service.dart';
+import 'package:oddsclub/services/media_service.dart';
 import 'package:oddsclub/services/menu_service.dart';
+import 'package:oddsclub/services/permission_service.dart';
 import 'package:oddsclub/ui/widgets/common/oc_message_menu.dart';
 import 'package:oddsclub/services/room_service.dart';
 import 'package:oddsclub/services/logger_service.dart';
@@ -72,10 +75,153 @@ class FakeMenus extends MenuService {
   }
 }
 
+/// Dialogs without a screen: each answer in [answers] in turn (a String: a name typed and saved; true / false:
+/// confirmed or not); none left = cancelled. [shown] records the titles.
+class FakeDialogs extends DialogService {
+  final answers = <Object>[];
+  final shown = <String?>[];
+
+  static FakeDialogs of() => locator<DialogService>() as FakeDialogs;
+
+  @override
+  Future<DialogResponse<T>?> showCustomDialog<T, R>({
+    dynamic variant,
+    String? title,
+    String? description,
+    bool hasImage = false,
+    String? imageUrl,
+    bool showIconInMainButton = false,
+    String? mainButtonTitle,
+    bool showIconInSecondaryButton = false,
+    String? secondaryButtonTitle,
+    bool showIconInAdditionalButton = false,
+    String? additionalButtonTitle,
+    bool takesInput = false,
+    Color barrierColor = const Color(0x80000000),
+    bool barrierDismissible = false,
+    String barrierLabel = '',
+    bool useSafeArea = true,
+    dynamic customData,
+    R? data,
+    GlobalKey<NavigatorState>? navigatorKey,
+    RouteSettings? routeSettings,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)? transitionBuilder,
+  }) async {
+    shown.add(title);
+    if (answers.isEmpty) return DialogResponse<T>(confirmed: false);
+    final a = answers.removeAt(0);
+    return a is bool ? DialogResponse<T>(confirmed: a) : DialogResponse<T>(confirmed: true, data: a as T);
+  }
+}
+
+/// Permissions without a phone: [states] per kind (default granted); [asked] records the requests.
+class FakePermissions extends PermissionService {
+  final states = <OcPermission, OcPermissionState>{};
+  final asked = <OcPermission>[];
+  var settingsOpened = 0;
+
+  @override
+  Future<OcPermissionState> status(OcPermission p) async => states[p] ?? OcPermissionState.granted;
+
+  @override
+  Future<OcPermissionState> request(OcPermission p) async {
+    asked.add(p);
+    return states[p] ?? OcPermissionState.granted;
+  }
+
+  @override
+  Future<bool> openSettings() async {
+    settingsOpened++;
+    return true;
+  }
+}
+
+/// The camera, recorder, player and gallery without a phone.
+class FakeMedia extends MediaService {
+  OcPickedPhoto? nextPhoto;
+  List<OcPickedPhoto> nextPhotos = const [];
+  OcRecording? nextRecording;
+  bool _rec = false;
+  final played = <String>[];
+  final saved = <String>[];
+  String? _now;
+
+  @override
+  Future<OcPickedPhoto?> pickPhoto({required bool camera}) async => nextPhoto;
+
+  @override
+  Future<List<OcPickedPhoto>> pickPhotos({int limit = 10}) async => nextPhotos;
+
+  @override
+  bool get recording => _rec;
+
+  @override
+  Future<void> startRecording() async {
+    _rec = true;
+    notifyListeners();
+  }
+
+  @override
+  Future<OcRecording?> stopRecording() async {
+    _rec = false;
+    notifyListeners();
+    return nextRecording;
+  }
+
+  @override
+  Future<void> cancelRecording() async {
+    _rec = false;
+    notifyListeners();
+  }
+
+  @override
+  double get recordedSeconds => 0;
+
+  @override
+  List<double> get levels => const [.2, .6, .4];
+
+  @override
+  String? get playing => _now;
+
+  @override
+  Future<void> toggle(String url) async {
+    played.add(url);
+    _now = _now == url ? null : url;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> savePhoto(String url) async => saved.add(url);
+}
+
+/// Data settings without a phone: no network watch; [bytes] is the cache size.
+class FakeData extends DataService {
+  int bytes = 5 * 1024 * 1024;
+  var cleared = 0;
+
+  @override
+  void watch() {}
+
+  @override
+  Future<int> cacheSize() async => bytes;
+
+  @override
+  Future<void> clearCache() async {
+    cleared++;
+    bytes = 0;
+  }
+}
+
 /// Navigation that only records where the app went.
 class FakeNavigation extends NavigationService {
   final log = <String>[];
   final args = <Object?>[];
+
+  /// what a screen gives back when it closes, by route (e.g. the photo editor's result)
+  final results = <String, Object?>{};
+
+  /// what the J6 permission page gives back (Allow → true)
+  bool? permissionAnswer = true;
 
   void _go(String how, String route, Object? arguments) {
     log.add('$how $route');
@@ -87,7 +233,8 @@ class FakeNavigation extends NavigationService {
   @override
   Future<T?>? navigateTo<T>(String routeName, {dynamic arguments, int? id, bool preventDuplicates = true, Map<String, String>? parameters, RouteTransitionsBuilder? transition}) {
     _go('push', routeName, arguments);
-    return Future.value();
+    final r = results.remove(routeName);
+    return Future.value(r as T?);
   }
 
   @override
@@ -105,6 +252,7 @@ class FakeNavigation extends NavigationService {
   @override
   bool back<T>({dynamic result, int? id}) {
     log.add('back $result');
+    args.add(result);
     return true;
   }
 }
@@ -147,7 +295,7 @@ Future<({FakeServer server, FakeNavigation nav, FakeLive live})> setUpServices({
     ..registerSingleton<StorageService>(storage)
     ..registerSingleton<LoggerService>(LoggerService())
     ..registerSingleton<NavigationService>(nav)
-    ..registerLazySingleton(() => DialogService())
+    ..registerLazySingleton<DialogService>(() => FakeDialogs())
     ..registerSingleton<ApiService>(ApiService(transport: server))
     ..registerLazySingleton(() => SessionService())
     ..registerLazySingleton(() => ConfigService())
@@ -158,7 +306,11 @@ Future<({FakeServer server, FakeNavigation nav, FakeLive live})> setUpServices({
     ..registerLazySingleton(() => RoomService())
     ..registerLazySingleton(() => MatchService())
     ..registerLazySingleton(() => BreakService())
-    ..registerLazySingleton<MenuService>(() => FakeMenus());
+    ..registerLazySingleton<MenuService>(() => FakeMenus())
+    ..registerLazySingleton<PermissionService>(() => FakePermissions())
+    ..registerLazySingleton<MediaService>(() => FakeMedia())
+    ..registerLazySingleton<DataService>(() => FakeData())
+    ..registerLazySingleton(() => PermissionFlow(showPage: (kind, denied) async => (locator<NavigationService>() as FakeNavigation).permissionAnswer));
   final live = FakeLive();
   locator.registerSingleton<LiveService>(live);
   return (server: server, nav: nav, live: live);

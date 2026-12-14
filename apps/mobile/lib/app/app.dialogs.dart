@@ -9,9 +9,10 @@ import 'package:stacked_services/stacked_services.dart';
 
 import 'app.locator.dart';
 import '../ui/dialogs/confirm/confirm_dialog.dart';
+import '../ui/dialogs/name/name_dialog.dart';
 import '../ui/dialogs/send_request/send_request_dialog.dart';
 
-enum DialogType { confirm, sendRequest }
+enum DialogType { confirm, sendRequest, name }
 
 void setupDialogUi() {
   final dialogService = locator<DialogService>();
@@ -21,6 +22,8 @@ void setupDialogUi() {
         ConfirmDialog(request: request, completer: completer),
     DialogType.sendRequest: (context, request, completer) =>
         SendRequestDialog(request: request, completer: completer),
+    DialogType.name: (context, request, completer) =>
+        NameDialog(request: request, completer: completer),
   };
 
   dialogService.registerCustomDialogBuilders(builders);

@@ -296,7 +296,10 @@ class OcReactions extends StatelessWidget {
 /// A photo in a bubble: the tiny blurred preview first, then the picture; a padlock / "expired" card instead when
 /// it can't be seen.
 class OcPhotoView extends StatelessWidget {
-  const OcPhotoView({super.key, required this.url, this.thumb, required this.width, required this.height, this.onTap, this.label, this.heroTag});
+  const OcPhotoView({super.key, required this.url, this.thumb, required this.width, required this.height, this.onTap, this.label, this.heroTag, this.tapToLoad});
+
+  /// J11: not loaded yet ("Tap to load" over the blurred preview)
+  final String? tapToLoad;
 
   final String url;
 
@@ -325,7 +328,13 @@ class OcPhotoView extends StatelessWidget {
     final ratio = width > 0 && height > 0 ? width / height : 4 / 3;
     final w = maxW, h = (w / ratio).clamp(120.0, 360.0);
     final blur = thumbImage(thumb);
-    Widget img = Image.network(
+    // (a photo still on its way has no address yet: its thumb is the phone's own copy, shown sharp)
+    final sending = tapToLoad == null && (url.isEmpty || !url.startsWith('http'));
+    Widget img = tapToLoad != null
+        ? const SizedBox.shrink()
+        : sending
+        ? (blur != null ? Image(image: blur, width: w, height: h, fit: BoxFit.cover) : const SizedBox.shrink())
+        : Image.network(
       url,
       width: w,
       height: h,
@@ -333,7 +342,7 @@ class OcPhotoView extends StatelessWidget {
       frameBuilder: (context, child, frame, sync) => sync || frame != null ? child : const SizedBox.shrink(),
       errorBuilder: (_, _, _) => Center(child: Icon(Icons.broken_image_outlined, color: p.inkSoft)),
     );
-    if (heroTag != null) img = Hero(tag: heroTag!, child: img);
+    if (heroTag != null && !sending) img = Hero(tag: heroTag!, child: img);
     return Semantics(
       image: true,
       button: onTap != null,
@@ -346,6 +355,18 @@ class OcPhotoView extends StatelessWidget {
           child: Stack(fit: StackFit.expand, children: [
             if (blur != null) Image(image: blur, fit: BoxFit.cover, errorBuilder: (_, _, _) => ColoredBox(color: p.soft)) else ColoredBox(color: p.soft),
             img,
+            if (tapToLoad != null)
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(color: Colors.black54, borderRadius: OcShapes.r(18)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.download_rounded, size: 18, color: Colors.white),
+                    const SizedBox(width: 6),
+                    Text(tapToLoad!, style: OcType.label.copyWith(color: Colors.white)),
+                  ]),
+                ),
+              ),
           ]),
         ),
       ),
@@ -355,7 +376,10 @@ class OcPhotoView extends StatelessWidget {
 
 /// A voice message: play, the waveform of its peaks, the length. [onPlay] null: playing isn't available.
 class OcVoiceView extends StatelessWidget {
-  const OcVoiceView({super.key, required this.peaks, required this.length, this.mine = false, this.onPlay, this.label});
+  const OcVoiceView({super.key, required this.peaks, required this.length, this.mine = false, this.onPlay, this.label, this.playing = false});
+
+  /// this one is playing: a pause button
+  final bool playing;
 
   final List<int> peaks;
   final String length;
@@ -375,7 +399,8 @@ class OcVoiceView extends StatelessWidget {
         child: Row(children: [
           OcPressable(
             onTap: onPlay,
-            child: Container(width: 38, height: 38, decoration: BoxDecoration(color: mine ? p.myText.withValues(alpha: .18) : p.action, shape: BoxShape.circle), child: Icon(Icons.play_arrow_rounded, color: mine ? fg : p.onAction)),
+            selected: playing,
+            child: Container(width: 38, height: 38, decoration: BoxDecoration(color: mine ? p.myText.withValues(alpha: .18) : p.action, shape: BoxShape.circle), child: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: mine ? fg : p.onAction)),
           ),
           const SizedBox(width: 10),
           Expanded(

@@ -69,7 +69,7 @@ class ChatListView extends StackedView<ChatListViewModel> {
       if (m.onBreak) Padding(padding: const EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.m), child: _BreakCard(m)),
       if (m.offline) Padding(padding: const EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.m), child: OcBanner(text: m.offlineText, action: m.t('mp.retry'), onAction: m.retry)),
       if (m.guest && !m.loading) Padding(padding: const EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.m), child: _GuestCard(m)),
-      if (!m.guest && !m.onBreak && m.online.isNotEmpty && m.filter == OcRoomFilter.all)
+      if (!m.guest && !m.onBreak && m.online.isNotEmpty && m.selectedTab == OcRoomFilter.all)
         Padding(
           padding: const EdgeInsets.only(bottom: OcSpace.s),
           child: OcPeopleStrip(
@@ -82,11 +82,11 @@ class ChatListView extends StackedView<ChatListViewModel> {
             onTap: m.openPerson,
           ),
         ),
-      if (!m.guest && !m.onBreak && m.requests.isNotEmpty && m.filter == OcRoomFilter.all) Padding(padding: const EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.m), child: _RequestsCard(m)),
+      if (!m.guest && !m.onBreak && m.requests.isNotEmpty && m.selectedTab == OcRoomFilter.all) Padding(padding: const EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.m), child: _RequestsCard(m)),
       if (!m.loading)
         Padding(
           padding: const EdgeInsets.only(bottom: OcSpace.s),
-          child: OcFilterTabs<OcRoomFilter>(items: m.tabs, selected: m.filter, onSelect: m.setFilter, labelOf: m.tabLabel),
+          child: OcFilterTabs<Object>(items: m.tabs, selected: m.selectedTab, onSelect: m.setFilter, labelOf: m.tabLabel, onLongPress: m.folderActions),
         ),
     ];
 
@@ -99,7 +99,7 @@ class ChatListView extends StackedView<ChatListViewModel> {
           padding: const EdgeInsets.only(top: OcSpace.xxl),
           child: OcEmptyState(
             icon: m.matchTab ? Icons.calendar_month_outlined : m.filter == OcRoomFilter.unread ? Icons.done_all_rounded : Icons.forum_outlined,
-            title: m.matchTab ? m.t('chat.filter.none') : m.filter == OcRoomFilter.unread ? m.t('app.emptyUnread') : m.t('app.emptyGroups'),
+            title: m.selectedTab is String ? m.t('app.emptyFolder') : m.matchTab ? m.t('chat.filter.none') : m.filter == OcRoomFilter.unread ? m.t('app.emptyUnread') : m.t('app.emptyGroups'),
           ),
         ),
       );
@@ -168,7 +168,7 @@ class ChatListView extends StackedView<ChatListViewModel> {
             child: CustomScrollView(slivers: [
               SliverList.list(children: top),
               body,
-              if (m.filter == OcRoomFilter.all && m.archivedCount > 0 && !m.onBreak)
+              if (m.selectedTab == OcRoomFilter.all && m.archivedCount > 0 && !m.onBreak)
                 SliverToBoxAdapter(
                   child: OcListRow(
                     key: const Key('archived-row'),

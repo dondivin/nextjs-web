@@ -74,6 +74,16 @@ class AccountViewModel extends ReactiveViewModel with OcTexts {
   void gallery() => _nav.navigateToFoundationsView();
 
   void deleteAccount() => _nav.navigateToDeleteAccountView();
+  void dataScreen() => _nav.navigateToDataStorageView();
+
+  // J1 my teams, I2 my predictions
+  String? get teamsValue => chat.myTeams.isEmpty ? null : chat.myTeams.length == 1 ? chat.myTeams.first : '${chat.myTeams.length}';
+  void teamsScreen() => _nav.navigateToPickTeamsView();
+  void predictionsScreen() => _nav.navigateToPredictionsView();
+
+  // I5 saved messages
+  int get savedCount => chat.saved.length;
+  void savedScreen() => _nav.navigateToSavedView();
 
   Future<void> signOut() async {
     await runBusyFuture(_session.signOut());

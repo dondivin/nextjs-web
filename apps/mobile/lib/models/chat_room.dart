@@ -218,3 +218,28 @@ enum OcRelation {
 
 /// What a chat's avatar shows: a name (initials), a gradient, a photo, the online dot.
 typedef OcRoomPicture = ({String name, String? gradient, String? photo, bool online});
+
+/// I5 A saved message: a copy kept on this phone, with where it came from.
+class OcSaved {
+  const OcSaved({required this.room, required this.roomTitle, required this.author, required this.message, required this.savedAt});
+
+  /// the app conversation id, to open it again
+  final String room;
+  final String roomTitle, author;
+  final ApiMessage message;
+  final int savedAt;
+
+  bool get isPhoto => message.image != null;
+  bool get isVoice => message.voice != null;
+  bool get hasLink => RegExp(r'(https?://|www\.)', caseSensitive: false).hasMatch(message.text);
+
+  factory OcSaved.fromJson(Map<String, Object?> j) => OcSaved(
+        room: j['room'] as String? ?? '',
+        roomTitle: j['roomTitle'] as String? ?? '',
+        author: j['author'] as String? ?? '',
+        message: ApiMessage.fromJson((j['message'] as Map).cast<String, Object?>()),
+        savedAt: (j['savedAt'] as num?)?.toInt() ?? 0,
+      );
+
+  Map<String, Object?> toJson() => {'room': room, 'roomTitle': roomTitle, 'author': author, 'message': message.toJson(), 'savedAt': savedAt};
+}

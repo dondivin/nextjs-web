@@ -33,7 +33,15 @@ class OcBubble extends StatelessWidget {
     this.onDoubleTap,
     this.semanticsLabel,
     this.mentions = const [],
+    this.highlight,
+    this.focused = false,
   });
+
+  /// J8: words to mark (search), any case
+  final String? highlight;
+
+  /// J8: the search result on screen (an outline)
+  final bool focused;
 
   /// names to show in colour when written as "@Name" (I8)
   final List<String> mentions;
@@ -141,6 +149,7 @@ class OcBubble extends StatelessWidget {
       child: ClipRRect(borderRadius: shape, child: inner),
     );
     if (failed != null) bubble = DecoratedBox(position: DecorationPosition.foreground, decoration: BoxDecoration(borderRadius: shape, border: Border.all(color: p.bad, width: 1.5)), child: bubble);
+    if (focused) bubble = DecoratedBox(position: DecorationPosition.foreground, decoration: BoxDecoration(borderRadius: shape, border: Border.all(color: p.action, width: 2)), child: bubble);
     return Semantics(
       label: semanticsLabel,
       child: Align(
@@ -177,17 +186,32 @@ class OcBubble extends StatelessWidget {
     );
   }
 
-  /// the text, with "@Name" of [mentions] in bold (in the action colour in others' bubbles)
+  /// the text, with "@Name" of [mentions] in bold (in the action colour in others' bubbles) and [highlight] marked
   Widget _text(String text, TextStyle style, Color accent) {
     final names = mentions.where((n) => n.isNotEmpty && text.contains('@$n')).toList()..sort((a, b) => b.length.compareTo(a.length));
-    if (names.isEmpty) return Text(text, style: style);
-    final pattern = RegExp(names.map((n) => RegExp.escape('@$n')).join('|'));
+    final mark = highlight?.trim() ?? '';
+    final ranges = <(int, int, bool)>[];   // start, end, is a mention
+    if (names.isNotEmpty) {
+      for (final m in RegExp(names.map((n) => RegExp.escape('@$n')).join('|')).allMatches(text)) {
+        ranges.add((m.start, m.end, true));
+      }
+    }
+    if (mark.length >= 2) {
+      for (final m in RegExp(RegExp.escape(mark), caseSensitive: false).allMatches(text)) {
+        if (!ranges.any((r) => m.start < r.$2 && m.end > r.$1)) ranges.add((m.start, m.end, false));
+      }
+    }
+    if (ranges.isEmpty) return Text(text, style: style);
+    ranges.sort((a, b) => a.$1.compareTo(b.$1));
     final spans = <TextSpan>[];
     var at = 0;
-    for (final m in pattern.allMatches(text)) {
-      if (m.start > at) spans.add(TextSpan(text: text.substring(at, m.start)));
-      spans.add(TextSpan(text: m.group(0), style: TextStyle(fontWeight: FontWeight.w700, color: accent)));
-      at = m.end;
+    for (final r in ranges) {
+      if (r.$1 > at) spans.add(TextSpan(text: text.substring(at, r.$1)));
+      spans.add(TextSpan(
+        text: text.substring(r.$1, r.$2),
+        style: r.$3 ? TextStyle(fontWeight: FontWeight.w700, color: accent) : const TextStyle(backgroundColor: Color(0xFFFFD54A), color: Color(0xFF1B1B1B)),
+      ));
+      at = r.$2;
     }
     if (at < text.length) spans.add(TextSpan(text: text.substring(at)));
     return Text.rich(TextSpan(style: style, children: spans));

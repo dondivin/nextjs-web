@@ -40,3 +40,6 @@ export 'oc_match_stats.dart';
 export 'oc_spoiler.dart';
 export 'oc_minute_bar.dart';
 export 'oc_goal_moment.dart';
+export 'oc_prediction_card.dart';
+export 'oc_photo_canvas.dart';
+export 'oc_sticker.dart';

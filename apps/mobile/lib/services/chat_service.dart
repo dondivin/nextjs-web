@@ -12,6 +12,7 @@ import '../utils/format.dart';
 import 'api/generated/api_models.g.dart';
 import 'api_service.dart';
 import 'config_service.dart';
+import 'media_service.dart';
 import 'live_service.dart';
 import 'logger_service.dart';
 import 'session_service.dart';
@@ -218,6 +219,8 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     }
     _hello = h;
     _pinned = null;   // (the account's lists come with every hello)
+    _folders = null;
+    _teams = null;
     _archived = null;
     fromKept = kept;
     dataAt = at ?? DateTime.now();
@@ -493,7 +496,9 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     int rank(OcRoom r) {
       final pin = pins.indexOf(r.id);
       if (pin >= 0) return pin - 10;
-      return r.kind == OcRoomKind.support ? 0 : r.kind == OcRoomKind.lounge ? 1 : r.live ? 2 : 3;
+      // (match rooms: my teams' live matches, then other live ones, then my teams', then the rest)
+      final mine = r.isMatch && follows(r.match!);
+      return r.kind == OcRoomKind.support ? 0 : r.kind == OcRoomKind.lounge ? 1 : r.live ? (mine ? 2 : 3) : mine ? 4 : 5;
     }
     list.sort((a, b) {
       final k = rank(a.$1.room) - rank(b.$1.room);
@@ -540,6 +545,60 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     _archived = r.archived.toSet();
     _changed();
   }
+
+  // ---- J1 the teams I follow (on the account: `hello.me.teams`, `my-teams`): their matches come first ----
+  List<String>? _teams;
+  List<String> get myTeams => _teams ?? me?.teams ?? const [];
+  bool follows(ApiMatch m) => myTeams.contains(m.home) || myTeams.contains(m.away);
+
+  Future<void> setMyTeams(List<String> teams) async {
+    final r = await locator<ApiService>().api.myTeams(ApiMyTeamsInput(teams: teams));
+    _teams = r.teams;
+    _changed();
+  }
+
+  // ---- I6 chat folders (kept on the account: `hello.me.folders`, `chat-folders`) ----
+  List<ApiFolder>? _folders;
+  static const maxFolders = 10;
+  List<ApiFolder> get folders => _folders ?? me?.folders ?? const [];
+
+  /// the folder a chat is in (one at most here)
+  ApiFolder? folderOf(String room) => folders.where((f) => f.rooms.contains(room)).firstOrNull;
+
+  /// the rows of a folder: its pins first, then newest activity (archived chats stay out)
+  List<OcRoomRow> folderRows(String folderId) {
+    final f = folders.where((x) => x.id == folderId).firstOrNull;
+    if (f == null) return const [];
+    final ids = f.rooms.toSet();
+    final all = [...rows(OcRoomFilter.all), ...rows(OcRoomFilter.matches)];
+    return [for (final r in all) if (ids.contains(r.room.id)) r];
+  }
+
+  Future<void> _saveFolders(List<ApiFolder> list) async {
+    final r = await locator<ApiService>().api.chatFolders(ApiChatFoldersInput(folders: [for (final f in list) ApiChatFoldersInputFoldersItem(id: f.id, name: f.name, rooms: f.rooms)]));
+    _folders = r.folders;
+    _changed();
+  }
+
+  /// a new folder (with this chat in it, if given); its id
+  Future<String> createFolder(String name, {String? room}) async {
+    final id = DateTime.now().millisecondsSinceEpoch.toRadixString(36);
+    await _saveFolders([
+      for (final f in folders) room == null ? f : ApiFolder(id: f.id, name: f.name, rooms: [for (final x in f.rooms) if (x != room) x]),
+      ApiFolder(id: id, name: name.trim(), rooms: [?room]),
+    ]);
+    return id;
+  }
+
+  /// put a chat in a folder (out of any other); null = out of its folder
+  Future<void> moveToFolder(String room, String? folderId) => _saveFolders([
+        for (final f in folders) ApiFolder(id: f.id, name: f.name, rooms: [for (final x in f.rooms) if (x != room) x, if (f.id == folderId) room]),
+      ]);
+
+  Future<void> renameFolder(String folderId, String name) => _saveFolders([for (final f in folders) f.id == folderId ? ApiFolder(id: f.id, name: name.trim(), rooms: f.rooms) : f]);
+
+  /// the folder goes; its chats stay in All
+  Future<void> deleteFolder(String folderId) => _saveFolders([for (final f in folders) if (f.id != folderId) f]);
 
   /// the archive, newest activity first
   List<OcRoomRow> archivedRows() {
@@ -641,6 +700,27 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   final _goals = StreamController<({String room, ApiMessage message})>.broadcast(sync: true);
   Stream<({String room, ApiMessage message})> get goals => _goals.stream;
 
+  // ---- I5 saved messages (this phone: the server keeps texts encrypted, so it can't hold a copy) ----
+  List<OcSaved>? _saved;
+  List<OcSaved> get saved => _saved ??= [
+        for (final x in (jsonDecode(_storage.read(OcStorageKeys.saved) ?? '[]') as List).cast<Map<String, Object?>>()) OcSaved.fromJson(x),
+      ];
+
+  bool isSaved(String messageId) => saved.any((x) => x.message.id == messageId);
+
+  /// a message that can be kept: sent, not a match event, not locked or expired
+  bool canSave(ApiMessage m) => !m.id.startsWith('local-') && m.ev == null && m.locked == null && m.expired == null;
+
+  Future<void> setSaved(String room, ApiMessage m, bool on) async {
+    final list = saved.where((x) => x.message.id != m.id).toList();
+    if (on) {
+      list.insert(0, OcSaved(room: room, roomTitle: rooms.where((r) => r.id == room).firstOrNull?.title ?? '', author: nameOf(m.by), message: m, savedAt: DateTime.now().millisecondsSinceEpoch));
+    }
+    _saved = list;
+    _changed();
+    await _storage.write(OcStorageKeys.saved, jsonEncode([for (final x in list) x.toJson()]));
+  }
+
   // ---- J4 hide someone's messages in one room (this phone only, after a report) ----
   Map<String, Set<String>>? _hiddenBy;
   Map<String, Set<String>> get _hidden => _hiddenBy ??= {
@@ -697,6 +777,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   String messagePreview(ApiMessage m) {
     if (m.ev != null) return eventLine(m.ev!);
     if (m.text.isNotEmpty) return m.text.replaceAll('\n', ' ');
+    if (m.sticker != null) return _config.t('chat.sticker');
     final kind = m.image != null || m.expired == ApiReplyRefKind.photo ? 'photo' : m.voice != null || m.expired == ApiReplyRefKind.voice ? 'voice' : m.locked?.kind.wire;
     if (kind == 'photo') return _config.t('chat.photo');
     if (kind == 'voice') {
@@ -879,7 +960,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   // =====================================================================================================
 
   final _states = <String, OcSendState>{};
-  final _drafts = <String, ({String room, String text, String? replyTo})>{};
+  final _drafts = <String, ({String room, String text, String? replyTo, OcPickedPhoto? photo, OcRecording? voice, String? batch, String? sticker})>{};
   final _slowUntil = <String, DateTime>{};
   final _last = <String, (String, DateTime)>{};
 
@@ -946,8 +1027,69 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     final local = ApiMessage(id: 'local-$clientId', by: uid, text: clean, ts: now, room: room, reply: reply, reactions: const {}, clientId: clientId);
     (_msgs[room] ??= []).add(local);
     _states[clientId] = OcSendState.pending;
-    _drafts[clientId] = (room: room, text: clean, replyTo: replyTo?.id);
+    _drafts[clientId] = (room: room, text: clean, replyTo: replyTo?.id, photo: null, voice: null, batch: null, sticker: null);
     _last[room] = (clean, DateTime.now());
+    await markSeen(room);
+    _changed();
+    await _deliver(clientId);
+  }
+
+  /// C6 a photo (with an optional caption): shown at once from the phone's copy, then uploaded
+  Future<void> sendPhoto(String room, OcPickedPhoto photo, {String caption = '', ApiMessage? replyTo, String? batch}) => _sendMedia(room, caption.trim(), replyTo, photo: photo, batch: batch);
+
+  /// several photos sent together (an album: the server lets them through slow mode as one post); the caption goes
+  /// with the first
+  Future<void> sendAlbum(String room, List<OcPickedPhoto> photos, {String caption = ''}) async {
+    final batch = 'b${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+    Object? first;
+    for (var i = 0; i < photos.length; i++) {
+      try {
+        await sendPhoto(room, photos[i], caption: i == 0 ? caption : '', batch: photos.length > 1 ? batch : null);
+      } catch (e) {
+        first ??= e;   // (the others still go; each failed one keeps its Retry)
+      }
+    }
+    if (first != null) throw first;
+  }
+
+  /// C8 a sticker on its own (its address as `config.stickers` / `stickers` give it); kept in my recent ones
+  Future<void> sendSticker(String room, String url, {ApiMessage? replyTo}) async {
+    await _rememberSticker(url);
+    await _sendMedia(room, '', replyTo, sticker: url);
+  }
+
+  // ---- C8 recent stickers (this phone) ----
+  List<String>? _recent;
+  List<String> get recentStickers => _recent ??= [for (final x in (jsonDecode(_storage.read(OcStorageKeys.recentStickers) ?? '[]') as List)) x as String];
+
+  Future<void> _rememberSticker(String url) async {
+    _recent = [url, ...recentStickers.where((x) => x != url)].take(16).toList();
+    await _storage.write(OcStorageKeys.recentStickers, jsonEncode(_recent));
+  }
+
+  /// C5 a voice message
+  Future<void> sendVoice(String room, OcRecording voice, {ApiMessage? replyTo}) => _sendMedia(room, '', replyTo, voice: voice);
+
+  Future<void> _sendMedia(String room, String text, ApiMessage? replyTo, {OcPickedPhoto? photo, OcRecording? voice, String? batch, String? sticker}) async {
+    final clientId = 'a${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${(_seq++).toRadixString(36)}';
+    final reply = replyTo == null ? null : ApiReplyRef(id: replyTo.id, by: replyTo.by, text: messagePreview(replyTo));
+    final local = ApiMessage(
+      id: 'local-$clientId',
+      by: uid,
+      text: text,
+      ts: DateTime.now().millisecondsSinceEpoch,
+      room: room,
+      reply: reply,
+      reactions: const {},
+      clientId: clientId,
+      // (the phone's copy as the preview: no address yet)
+      image: photo == null ? null : ApiChatImage(url: '', w: photo.width, h: photo.height, thumb: 'data:${photo.upload.contentType ?? 'image/jpeg'};base64,${base64Encode(photo.upload.bytes)}'),
+      voice: voice == null ? null : ApiVoiceInfo(url: '', dur: voice.seconds, peaks: voice.peaks),
+      sticker: sticker,
+    );
+    (_msgs[room] ??= []).add(local);
+    _states[clientId] = OcSendState.pending;
+    _drafts[clientId] = (room: room, text: text, replyTo: replyTo?.id, photo: photo, voice: voice, batch: batch, sticker: sticker);
     await markSeen(room);
     _changed();
     await _deliver(clientId);
@@ -978,7 +1120,20 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     final d = _drafts[clientId];
     if (d == null) return;
     try {
-      final r = await locator<ApiService>().api.send(_target(d.room, d.text, clientId, d.replyTo));
+      final t = _target(d.room, d.text, clientId, d.replyTo);
+      final reply = d.replyTo == null ? null : jsonEncode({'id': d.replyTo});
+      final api = locator<ApiService>().api;
+      final String id;
+      if (d.photo != null) {
+        id = (await api.image(file: d.photo!.upload, text: d.text.isEmpty ? null : d.text, room: t.room, pmTo: t.pmTo, dmTo: t.dmTo, clientId: clientId, reply: reply, batch: d.batch)).id;
+      } else if (d.sticker != null) {
+        id = (await api.stickerSend(ApiStickerSendInput(url: d.sticker!, room: t.room, pmTo: t.pmTo, dmTo: t.dmTo, clientId: clientId, reply: d.replyTo == null ? null : ApiStickerSendInputReply(id: d.replyTo!)))).id;
+      } else if (d.voice != null) {
+        id = (await api.voice(file: d.voice!.upload, duration: d.voice!.seconds.toStringAsFixed(1), peaks: jsonEncode(d.voice!.peaks), room: t.room, pmTo: t.pmTo, dmTo: t.dmTo, clientId: clientId, reply: reply)).id;
+      } else {
+        id = (await api.send(t)).id;
+      }
+      final r = (id: id);
       _states.remove(clientId);
       _drafts.remove(clientId);
       // the stream's copy may have come first; else give the local one its real id until it does

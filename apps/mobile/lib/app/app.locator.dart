@@ -16,10 +16,13 @@ import '../services/api_service.dart';
 import '../services/break_service.dart';
 import '../services/chat_service.dart';
 import '../services/config_service.dart';
+import '../services/data_service.dart';
 import '../services/live_service.dart';
 import '../services/logger_service.dart';
 import '../services/match_service.dart';
+import '../services/media_service.dart';
 import '../services/menu_service.dart';
+import '../services/permission_service.dart';
 import '../services/room_service.dart';
 import '../services/session_service.dart';
 import '../services/start_service.dart';
@@ -60,4 +63,8 @@ Future<void> setupLocator({
   locator.registerLazySingleton(() => MatchService());
   locator.registerLazySingleton(() => BreakService());
   locator.registerLazySingleton(() => MenuService());
+  locator.registerLazySingleton(() => PermissionService());
+  locator.registerLazySingleton(() => PermissionFlow());
+  locator.registerLazySingleton(() => MediaService());
+  locator.registerLazySingleton(() => DataService());
 }

@@ -1,14 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../app/app.locator.dart';
+import '../../../services/media_service.dart';
+import '../../../services/toast_service.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
 import '../../widgets/common/widgets.dart';
 
 /// C9 Picture viewer: the picture full screen; pinch to zoom; closes with ✕, Back, or a drag down. The picture grows
-/// from the bubble (same hero tag). Saving comes with the photo packages (owner step).
+/// from the bubble (same hero tag). [saveLabel]: a Save to phone button (not where the room turned saving off).
 class PictureViewerView extends StatefulWidget {
-  const PictureViewerView({super.key, required this.url, this.thumb, this.title, this.subtitle, this.caption, this.heroTag});
+  const PictureViewerView({super.key, required this.url, this.thumb, this.title, this.subtitle, this.caption, this.heroTag, this.saveLabel, this.savedLabel, this.saveFailedLabel});
+
+  /// Save to phone: its label (null = no button), and the toasts
+  final String? saveLabel, savedLabel, saveFailedLabel;
 
   final String url;
   final String? thumb;
@@ -28,6 +34,22 @@ class _PictureViewerViewState extends State<PictureViewerView> {
   double _drag = 0;
 
   bool get _zoomed => _zoom.value.getMaxScaleOnAxis() > 1.01;
+
+  bool _saving = false;
+
+  /// C9 Save to phone (the gallery asks for its own permission the first time)
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    final toast = locator<ToastService>();
+    try {
+      await locator<MediaService>().savePhoto(widget.url);
+      if (widget.savedLabel != null) toast.show(widget.savedLabel!, kind: OcToastKind.ok);
+    } catch (_) {
+      if (widget.saveFailedLabel != null) toast.show(widget.saveFailedLabel!, kind: OcToastKind.bad);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -83,6 +105,13 @@ class _PictureViewerViewState extends State<PictureViewerView> {
                     if (widget.subtitle != null) Text(widget.subtitle!, style: OcType.meta.copyWith(color: Colors.white70)),
                   ]),
                 ),
+                if (widget.saveLabel != null)
+                  IconButton(
+                    key: const Key('picture-save'),
+                    tooltip: widget.saveLabel,
+                    onPressed: _saving ? null : _save,
+                    icon: _saving ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.download_rounded, color: Colors.white),
+                  ),
               ]),
             ),
           ),

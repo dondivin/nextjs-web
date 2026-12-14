@@ -98,6 +98,31 @@ enum ApiMePmPolicy {
   static ApiMePmPolicy fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
 }
 
+enum ApiPredictionMatchMine {
+  home('home'),
+  draw('draw'),
+  away('away'),
+  /// A value this app doesn't know yet (sent by a newer server).
+  unknown('');
+
+  const ApiPredictionMatchMine(this.wire);
+  final String wire;
+  static ApiPredictionMatchMine fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
+}
+
+enum ApiPredictionMatchResult {
+  waiting('waiting'),
+  right('right'),
+  wrong('wrong'),
+  voidValue('void'),
+  /// A value this app doesn't know yet (sent by a newer server).
+  unknown('');
+
+  const ApiPredictionMatchResult(this.wire);
+  final String wire;
+  static ApiPredictionMatchResult fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
+}
+
 enum ApiQuestionKind {
   choice('choice'),
   text('text'),
@@ -591,7 +616,7 @@ class ApiMessageLr {
 
 /// A message as the app receives it (stream `msg` and `hello`, `history`, `groups`, `thread`).
 class ApiMessage {
-  const ApiMessage({required this.id, this.by, required this.text, required this.ts, required this.room, this.reply, required this.reactions, this.image, this.voice, this.expired, this.locked, this.nosave, this.mod, this.deleted, this.clientId, this.fwd, this.edited, this.lr, this.ev});
+  const ApiMessage({required this.id, this.by, required this.text, required this.ts, required this.room, this.reply, required this.reactions, this.image, this.voice, this.expired, this.locked, this.nosave, this.mod, this.deleted, this.clientId, this.fwd, this.sticker, this.edited, this.lr, this.ev});
 
   factory ApiMessage.fromJson(Map<String, Object?> json) => ApiMessage(
       id: _req(json, 'id', 'ApiMessage') as String,
@@ -610,6 +635,7 @@ class ApiMessage {
       deleted: json['deleted'] == null ? null : json['deleted'] as bool,
       clientId: json['clientId'] == null ? null : json['clientId'] as String,
       fwd: json['fwd'] == null ? null : json['fwd'] as bool,
+      sticker: json['sticker'] == null ? null : json['sticker'] as String,
       edited: json['edited'] == null ? null : (json['edited'] as num).toInt(),
       lr: json['lr'] == null ? null : ApiMessageLr.fromJson(json['lr'] as Map<String, Object?>),
       ev: json['ev'] == null ? null : ApiMatchEvent.fromJson(json['ev'] as Map<String, Object?>),
@@ -644,6 +670,8 @@ class ApiMessage {
   final String? clientId;
   /// a forwarded copy: show "Forwarded"
   final bool? fwd;
+  /// a sticker sent on its own: draw this picture (about 140 px), no bubble
+  final String? sticker;
   /// its text was changed by the author (when): show "edited" (milliseconds since 1970)
   final int? edited;
   /// latest reaction (chat list preview)
@@ -667,6 +695,7 @@ class ApiMessage {
         if (deleted != null) 'deleted': deleted,
         if (clientId != null) 'clientId': clientId,
         if (fwd != null) 'fwd': fwd,
+        if (sticker != null) 'sticker': sticker,
         if (edited != null) 'edited': edited,
         if (lr != null) 'lr': lr!.toJson(),
         if (ev != null) 'ev': ev!.toJson(),
@@ -802,8 +831,29 @@ class ApiPmRel {
       };
 }
 
+/// A chat folder (I6).
+class ApiFolder {
+  const ApiFolder({required this.id, required this.name, required this.rooms});
+
+  factory ApiFolder.fromJson(Map<String, Object?> json) => ApiFolder(
+      id: _req(json, 'id', 'ApiFolder') as String,
+      name: _req(json, 'name', 'ApiFolder') as String,
+      rooms: (_req(json, 'rooms', 'ApiFolder') as List<Object?>).map((e) => e as String).toList(),
+      );
+
+  final String id;
+  final String name;
+  final List<String> rooms;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'name': name,
+        'rooms': rooms,
+      };
+}
+
 class ApiMe {
-  const ApiMe({required this.name, this.email, this.pmPolicy, this.pinned, this.archived});
+  const ApiMe({required this.name, this.email, this.pmPolicy, this.pinned, this.archived, this.folders, this.teams});
 
   factory ApiMe.fromJson(Map<String, Object?> json) => ApiMe(
       name: _req(json, 'name', 'ApiMe') as String,
@@ -811,6 +861,8 @@ class ApiMe {
       pmPolicy: json['pmPolicy'] == null ? null : ApiMePmPolicy.fromJson(json['pmPolicy'] as String),
       pinned: json['pinned'] == null ? null : (json['pinned'] as List<Object?>).map((e) => e as String).toList(),
       archived: json['archived'] == null ? null : (json['archived'] as List<Object?>).map((e) => e as String).toList(),
+      folders: json['folders'] == null ? null : (json['folders'] as List<Object?>).map((e) => ApiFolder.fromJson(e as Map<String, Object?>)).toList(),
+      teams: json['teams'] == null ? null : (json['teams'] as List<Object?>).map((e) => e as String).toList(),
       );
 
   final String name;
@@ -821,6 +873,10 @@ class ApiMe {
   final List<String>? pinned;
   /// members: archived chats (app ids)
   final List<String>? archived;
+  /// members: my chat folders
+  final List<ApiFolder>? folders;
+  /// members: the teams I follow
+  final List<String>? teams;
 
   Map<String, Object?> toJson() => {
         'name': name,
@@ -828,6 +884,139 @@ class ApiMe {
         if (pmPolicy != null) 'pmPolicy': pmPolicy!.wire,
         if (pinned != null) 'pinned': pinned,
         if (archived != null) 'archived': archived,
+        if (folders != null) 'folders': folders!.map((e) => e.toJson()).toList(),
+        if (teams != null) 'teams': teams,
+      };
+}
+
+/// A team known from the matches (J1).
+class ApiTeam {
+  const ApiTeam({required this.name, this.logo, required this.sport});
+
+  factory ApiTeam.fromJson(Map<String, Object?> json) => ApiTeam(
+      name: _req(json, 'name', 'ApiTeam') as String,
+      logo: json['logo'] == null ? null : json['logo'] as String,
+      sport: _req(json, 'sport', 'ApiTeam') as String,
+      );
+
+  final String name;
+  /// image address
+  final String? logo;
+  final String sport;
+
+  Map<String, Object?> toJson() => {
+        'name': name,
+        'logo': logo,
+        'sport': sport,
+      };
+}
+
+/// A match poll as I see it (I2).
+class ApiPredictionMatch {
+  const ApiPredictionMatch({required this.id, required this.open, required this.home, required this.draw, required this.away, required this.total, this.mine, this.result, this.winner});
+
+  factory ApiPredictionMatch.fromJson(Map<String, Object?> json) => ApiPredictionMatch(
+      id: _req(json, 'id', 'ApiPredictionMatch') as String,
+      open: _req(json, 'open', 'ApiPredictionMatch') as bool,
+      home: (_req(json, 'home', 'ApiPredictionMatch') as num).toInt(),
+      draw: (_req(json, 'draw', 'ApiPredictionMatch') as num).toInt(),
+      away: (_req(json, 'away', 'ApiPredictionMatch') as num).toInt(),
+      total: (_req(json, 'total', 'ApiPredictionMatch') as num).toInt(),
+      mine: json['mine'] == null ? null : ApiPredictionMatchMine.fromJson(json['mine'] as String),
+      result: json['result'] == null ? null : ApiPredictionMatchResult.fromJson(json['result'] as String),
+      winner: json['winner'] == null ? null : ApiPredictionMatchMine.fromJson(json['winner'] as String),
+      );
+
+  /// match id
+  final String id;
+  /// voting until kick-off
+  final bool open;
+  /// votes
+  final int home;
+  /// votes
+  final int draw;
+  /// votes
+  final int away;
+  final int total;
+  final ApiPredictionMatchMine? mine;
+  final ApiPredictionMatchResult? result;
+  /// once the match is over
+  final ApiPredictionMatchMine? winner;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'open': open,
+        'home': home,
+        'draw': draw,
+        'away': away,
+        'total': total,
+        'mine': mine?.wire,
+        'result': result?.wire,
+        'winner': winner?.wire,
+      };
+}
+
+class ApiPredictionRecordRecentItem {
+  const ApiPredictionRecordRecentItem({required this.match, required this.home, required this.away, this.startsAt, required this.pick, required this.result, required this.points});
+
+  factory ApiPredictionRecordRecentItem.fromJson(Map<String, Object?> json) => ApiPredictionRecordRecentItem(
+      match: _req(json, 'match', 'ApiPredictionRecordRecentItem') as String,
+      home: _req(json, 'home', 'ApiPredictionRecordRecentItem') as String,
+      away: _req(json, 'away', 'ApiPredictionRecordRecentItem') as String,
+      startsAt: json['startsAt'] == null ? null : json['startsAt'] as String,
+      pick: ApiPredictionMatchMine.fromJson(_req(json, 'pick', 'ApiPredictionRecordRecentItem') as String),
+      result: ApiPredictionMatchResult.fromJson(_req(json, 'result', 'ApiPredictionRecordRecentItem') as String),
+      points: (_req(json, 'points', 'ApiPredictionRecordRecentItem') as num).toInt(),
+      );
+
+  final String match;
+  final String home;
+  final String away;
+  final String? startsAt;
+  final ApiPredictionMatchMine pick;
+  final ApiPredictionMatchResult result;
+  final int points;
+
+  Map<String, Object?> toJson() => {
+        'match': match,
+        'home': home,
+        'away': away,
+        'startsAt': startsAt,
+        'pick': pick.wire,
+        'result': result.wire,
+        'points': points,
+      };
+}
+
+/// My predictions (I2).
+class ApiPredictionRecord {
+  const ApiPredictionRecord({required this.points, required this.right, required this.settled, required this.streak, required this.best, required this.recent});
+
+  factory ApiPredictionRecord.fromJson(Map<String, Object?> json) => ApiPredictionRecord(
+      points: (_req(json, 'points', 'ApiPredictionRecord') as num).toInt(),
+      right: (_req(json, 'right', 'ApiPredictionRecord') as num).toInt(),
+      settled: (_req(json, 'settled', 'ApiPredictionRecord') as num).toInt(),
+      streak: (_req(json, 'streak', 'ApiPredictionRecord') as num).toInt(),
+      best: (_req(json, 'best', 'ApiPredictionRecord') as num).toInt(),
+      recent: (_req(json, 'recent', 'ApiPredictionRecord') as List<Object?>).map((e) => ApiPredictionRecordRecentItem.fromJson(e as Map<String, Object?>)).toList(),
+      );
+
+  final int points;
+  final int right;
+  final int settled;
+  /// right in a row, newest first
+  final int streak;
+  /// best run
+  final int best;
+  final List<ApiPredictionRecordRecentItem> recent;
+
+  Map<String, Object?> toJson() => {
+        'points': points,
+        'right': right,
+        'settled': settled,
+        'streak': streak,
+        'best': best,
+        'recent': recent.map((e) => e.toJson()).toList(),
       };
 }
 
@@ -2201,6 +2390,186 @@ class ApiDeleteAccountResult {
       };
 }
 
+class ApiTeamsInput {
+  const ApiTeamsInput({this.q});
+
+  factory ApiTeamsInput.fromJson(Map<String, Object?> json) => ApiTeamsInput(
+      q: json['q'] == null ? null : json['q'] as String,
+      );
+
+  /// part of a name
+  final String? q;
+
+  Map<String, Object?> toJson() => {
+        if (q != null) 'q': q,
+      };
+}
+
+class ApiTeamsResult {
+  const ApiTeamsResult({required this.teams});
+
+  factory ApiTeamsResult.fromJson(Map<String, Object?> json) => ApiTeamsResult(
+      teams: (_req(json, 'teams', 'ApiTeamsResult') as List<Object?>).map((e) => ApiTeam.fromJson(e as Map<String, Object?>)).toList(),
+      );
+
+  final List<ApiTeam> teams;
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+        'teams': teams.map((e) => e.toJson()).toList(),
+      };
+}
+
+class ApiMyTeamsInput {
+  const ApiMyTeamsInput({required this.teams});
+
+  factory ApiMyTeamsInput.fromJson(Map<String, Object?> json) => ApiMyTeamsInput(
+      teams: (_req(json, 'teams', 'ApiMyTeamsInput') as List<Object?>).map((e) => e as String).toList(),
+      );
+
+  final List<String> teams;
+
+  Map<String, Object?> toJson() => {
+        'teams': teams,
+      };
+}
+
+class ApiMyTeamsResult {
+  const ApiMyTeamsResult({required this.teams});
+
+  factory ApiMyTeamsResult.fromJson(Map<String, Object?> json) => ApiMyTeamsResult(
+      teams: (_req(json, 'teams', 'ApiMyTeamsResult') as List<Object?>).map((e) => e as String).toList(),
+      );
+
+  final List<String> teams;
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+        'teams': teams,
+      };
+}
+
+class ApiPredictInput {
+  const ApiPredictInput({required this.match, required this.pick});
+
+  factory ApiPredictInput.fromJson(Map<String, Object?> json) => ApiPredictInput(
+      match: _req(json, 'match', 'ApiPredictInput') as String,
+      pick: ApiPredictionMatchMine.fromJson(_req(json, 'pick', 'ApiPredictInput') as String),
+      );
+
+  /// match id
+  final String match;
+  final ApiPredictionMatchMine pick;
+
+  Map<String, Object?> toJson() => {
+        'match': match,
+        'pick': pick.wire,
+      };
+}
+
+class ApiPredictResult {
+  const ApiPredictResult({required this.match});
+
+  factory ApiPredictResult.fromJson(Map<String, Object?> json) => ApiPredictResult(
+      match: ApiPredictionMatch.fromJson(_req(json, 'match', 'ApiPredictResult') as Map<String, Object?>),
+      );
+
+  final ApiPredictionMatch match;
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+        'match': match.toJson(),
+      };
+}
+
+class ApiPredictionsInput {
+  const ApiPredictionsInput({this.match, this.me});
+
+  factory ApiPredictionsInput.fromJson(Map<String, Object?> json) => ApiPredictionsInput(
+      match: json['match'] == null ? null : json['match'] as String,
+      me: json['me'] == null ? null : json['me'] as bool,
+      );
+
+  /// match id
+  final String? match;
+  /// members: my points, streak and last 20
+  final bool? me;
+
+  Map<String, Object?> toJson() => {
+        if (match != null) 'match': match,
+        if (me != null) 'me': me,
+      };
+}
+
+class ApiPredictionsResult {
+  const ApiPredictionsResult({this.match, this.me});
+
+  factory ApiPredictionsResult.fromJson(Map<String, Object?> json) => ApiPredictionsResult(
+      match: json['match'] == null ? null : ApiPredictionMatch.fromJson(json['match'] as Map<String, Object?>),
+      me: json['me'] == null ? null : ApiPredictionRecord.fromJson(json['me'] as Map<String, Object?>),
+      );
+
+  final ApiPredictionMatch? match;
+  final ApiPredictionRecord? me;
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+        if (match != null) 'match': match!.toJson(),
+        if (me != null) 'me': me!.toJson(),
+      };
+}
+
+class ApiChatFoldersInputFoldersItem {
+  const ApiChatFoldersInputFoldersItem({required this.id, required this.name, required this.rooms});
+
+  factory ApiChatFoldersInputFoldersItem.fromJson(Map<String, Object?> json) => ApiChatFoldersInputFoldersItem(
+      id: _req(json, 'id', 'ApiChatFoldersInputFoldersItem') as String,
+      name: _req(json, 'name', 'ApiChatFoldersInputFoldersItem') as String,
+      rooms: (_req(json, 'rooms', 'ApiChatFoldersInputFoldersItem') as List<Object?>).map((e) => e as String).toList(),
+      );
+
+  /// a-z 0-9, ≤ 12
+  final String id;
+  /// ≤ 24
+  final String name;
+  final List<String> rooms;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'name': name,
+        'rooms': rooms,
+      };
+}
+
+class ApiChatFoldersInput {
+  const ApiChatFoldersInput({required this.folders});
+
+  factory ApiChatFoldersInput.fromJson(Map<String, Object?> json) => ApiChatFoldersInput(
+      folders: (_req(json, 'folders', 'ApiChatFoldersInput') as List<Object?>).map((e) => ApiChatFoldersInputFoldersItem.fromJson(e as Map<String, Object?>)).toList(),
+      );
+
+  final List<ApiChatFoldersInputFoldersItem> folders;
+
+  Map<String, Object?> toJson() => {
+        'folders': folders.map((e) => e.toJson()).toList(),
+      };
+}
+
+class ApiChatFoldersResult {
+  const ApiChatFoldersResult({required this.folders});
+
+  factory ApiChatFoldersResult.fromJson(Map<String, Object?> json) => ApiChatFoldersResult(
+      folders: (_req(json, 'folders', 'ApiChatFoldersResult') as List<Object?>).map((e) => ApiFolder.fromJson(e as Map<String, Object?>)).toList(),
+      );
+
+  final List<ApiFolder> folders;
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+        'folders': folders.map((e) => e.toJson()).toList(),
+      };
+}
+
 class ApiChatPrefsInput {
   const ApiChatPrefsInput({required this.room, this.pin, this.archive});
 
@@ -2471,6 +2840,69 @@ class ApiVoiceResult {
       id: _req(json, 'id', 'ApiVoiceResult') as String,
       );
 
+  final String id;
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+        'id': id,
+      };
+}
+
+class ApiStickerSendInputReply {
+  const ApiStickerSendInputReply({required this.id});
+
+  factory ApiStickerSendInputReply.fromJson(Map<String, Object?> json) => ApiStickerSendInputReply(
+      id: _req(json, 'id', 'ApiStickerSendInputReply') as String,
+      );
+
+  final String id;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+      };
+}
+
+class ApiStickerSendInput {
+  const ApiStickerSendInput({required this.url, this.room, this.pmTo, this.dmTo, this.reply, this.clientId});
+
+  factory ApiStickerSendInput.fromJson(Map<String, Object?> json) => ApiStickerSendInput(
+      url: _req(json, 'url', 'ApiStickerSendInput') as String,
+      room: json['room'] == null ? null : json['room'] as String,
+      pmTo: json['pmTo'] == null ? null : json['pmTo'] as String,
+      dmTo: json['dmTo'] == null ? null : json['dmTo'] as String,
+      reply: json['reply'] == null ? null : ApiStickerSendInputReply.fromJson(json['reply'] as Map<String, Object?>),
+      clientId: json['clientId'] == null ? null : json['clientId'] as String,
+      );
+
+  /// as `config.stickers` (the team's) or `stickers` (mine) give it
+  final String url;
+  /// lounge · a match id · g:<roomId>
+  final String? room;
+  /// the other member's id (private chat)
+  final String? pmTo;
+  /// help chat: a member sends their own id, the team the member's id
+  final String? dmTo;
+  final ApiStickerSendInputReply? reply;
+  final String? clientId;
+
+  Map<String, Object?> toJson() => {
+        'url': url,
+        if (room != null) 'room': room,
+        if (pmTo != null) 'pmTo': pmTo,
+        if (dmTo != null) 'dmTo': dmTo,
+        if (reply != null) 'reply': reply!.toJson(),
+        if (clientId != null) 'clientId': clientId,
+      };
+}
+
+class ApiStickerSendResult {
+  const ApiStickerSendResult({required this.id});
+
+  factory ApiStickerSendResult.fromJson(Map<String, Object?> json) => ApiStickerSendResult(
+      id: _req(json, 'id', 'ApiStickerSendResult') as String,
+      );
+
+  /// message id
   final String id;
 
   Map<String, Object?> toJson() => {
@@ -3769,9 +4201,33 @@ class ApiMuteResult {
       };
 }
 
+/// J12 update required
+class ApiConfigApp {
+  const ApiConfigApp({this.minVersion, this.ios, this.android});
+
+  factory ApiConfigApp.fromJson(Map<String, Object?> json) => ApiConfigApp(
+      minVersion: json['minVersion'] == null ? null : json['minVersion'] as String,
+      ios: json['ios'] == null ? null : json['ios'] as String,
+      android: json['android'] == null ? null : json['android'] as String,
+      );
+
+  /// e.g. 1.2.0: older apps must update first
+  final String? minVersion;
+  /// App Store page
+  final String? ios;
+  /// Google Play page
+  final String? android;
+
+  Map<String, Object?> toJson() => {
+        'minVersion': minVersion,
+        'ios': ios,
+        'android': android,
+      };
+}
+
 /// Everything the app needs to draw the chat.
 class ApiConfig {
-  const ApiConfig({required this.locale, required this.defaultLocale, required this.dir, required this.languages, required this.siteName, this.agentName, this.siteUrl, required this.chat, required this.strings, required this.stickers, required this.wallpapers, required this.matches, required this.theme, required this.push});
+  const ApiConfig({required this.locale, required this.defaultLocale, required this.dir, required this.languages, required this.siteName, this.agentName, this.siteUrl, required this.chat, required this.strings, required this.stickers, required this.wallpapers, required this.matches, required this.theme, required this.push, this.app});
 
   factory ApiConfig.fromJson(Map<String, Object?> json) => ApiConfig(
       locale: _req(json, 'locale', 'ApiConfig') as String,
@@ -3788,6 +4244,7 @@ class ApiConfig {
       matches: (_req(json, 'matches', 'ApiConfig') as List<Object?>).map((e) => ApiMatch.fromJson(e as Map<String, Object?>)).toList(),
       theme: (_req(json, 'theme', 'ApiConfig') as Map<String, Object?>).map((k, v) => MapEntry(k, v)),
       push: ApiPushInfo.fromJson(_req(json, 'push', 'ApiConfig') as Map<String, Object?>),
+      app: json['app'] == null ? null : ApiConfigApp.fromJson(json['app'] as Map<String, Object?>),
       );
 
   /// the language of this answer
@@ -3809,6 +4266,8 @@ class ApiConfig {
   /// the OddsClub chat theme set in the back office (field → value)
   final Map<String, Object?> theme;
   final ApiPushInfo push;
+  /// J12 update required
+  final ApiConfigApp? app;
 
   Map<String, Object?> toJson() => {
         'ok': true,
@@ -3826,6 +4285,7 @@ class ApiConfig {
         'matches': matches.map((e) => e.toJson()).toList(),
         'theme': theme,
         'push': push.toJson(),
+        if (app != null) 'app': app!.toJson(),
       };
 }
 

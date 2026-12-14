@@ -92,6 +92,41 @@ class OcApi {
     await _t.postJson('/chat-api/delete-account', input.toJson());
   }
 
+  /// Teams known from the matches (to pick the ones I follow)
+  /// 
+  /// `POST /chat-api/teams`
+  Future<ApiTeamsResult> teams(ApiTeamsInput input) async {
+    return ApiTeamsResult.fromJson(await _t.postJson('/chat-api/teams', input.toJson()));
+  }
+
+  /// Replace the teams I follow (≤ 30)
+  /// 
+  /// `POST /chat-api/my-teams`
+  Future<ApiMyTeamsResult> myTeams(ApiMyTeamsInput input) async {
+    return ApiMyTeamsResult.fromJson(await _t.postJson('/chat-api/my-teams', input.toJson()));
+  }
+
+  /// Predict who wins a match (until kick-off; change it any time before)
+  /// 
+  /// `POST /chat-api/predict`
+  Future<ApiPredictResult> predict(ApiPredictInput input) async {
+    return ApiPredictResult.fromJson(await _t.postJson('/chat-api/predict', input.toJson()));
+  }
+
+  /// A match's poll, and/or my record
+  /// 
+  /// `POST /chat-api/predictions`
+  Future<ApiPredictionsResult> predictions(ApiPredictionsInput input) async {
+    return ApiPredictionsResult.fromJson(await _t.postJson('/chat-api/predictions', input.toJson()));
+  }
+
+  /// Replace my chat folders (≤ 10)
+  /// 
+  /// `POST /chat-api/chat-folders`
+  Future<ApiChatFoldersResult> chatFolders(ApiChatFoldersInput input) async {
+    return ApiChatFoldersResult.fromJson(await _t.postJson('/chat-api/chat-folders', input.toJson()));
+  }
+
   /// Pin a chat to the top (≤ 5) or archive it
   /// 
   /// `POST /chat-api/chat-prefs`
@@ -146,6 +181,13 @@ class OcApi {
   /// `POST /chat-api/voice`
   Future<ApiVoiceResult> voice({required OcUpload file, required String duration, String? peaks, String? room, String? pmTo, String? dmTo, String? clientId, String? reply}) async {
     return ApiVoiceResult.fromJson(await _t.postForm('/chat-api/voice', {'duration': duration, if (peaks != null) 'peaks': peaks, if (room != null) 'room': room, if (pmTo != null) 'pmTo': pmTo, if (dmTo != null) 'dmTo': dmTo, if (clientId != null) 'clientId': clientId, if (reply != null) 'reply': reply}, {'file': file}));
+  }
+
+  /// Send a sticker on its own
+  /// 
+  /// `POST /chat-api/sticker-send`
+  Future<ApiStickerSendResult> stickerSend(ApiStickerSendInput input) async {
+    return ApiStickerSendResult.fromJson(await _t.postJson('/chat-api/sticker-send', input.toJson()));
   }
 
   /// React to a message (one per person)
