@@ -48,7 +48,7 @@ import '../ui/views/invite_link/invite_link_view.dart';
 import '../ui/views/join_link/join_link_view.dart';
 import '../ui/views/remove_room/remove_room_view.dart';
 import '../ui/views/foundations/foundations_view.dart';
-import '../ui/views/house_rules/house_rules_view.dart';
+import '../ui/views/terms/terms_view.dart';
 import '../ui/views/message_info/message_info_view.dart';
 import '../ui/views/person/person_view.dart';
 import '../ui/views/picture_viewer/picture_viewer_view.dart';
@@ -93,7 +93,7 @@ import '../ui/views/welcome/welcome_view.dart';
     MaterialRoute(page: SignInCodeView),
     MaterialRoute(page: SignInPasswordView),
     MaterialRoute(page: SignUpView),
-    MaterialRoute(page: HouseRulesView),
+    MaterialRoute(page: TermsView),
     // B. Chat list
     MaterialRoute(page: ChatListView),
     MaterialRoute(page: SearchView),

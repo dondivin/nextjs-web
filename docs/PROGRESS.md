@@ -2887,3 +2887,11 @@ or overwrite a newer update.
   `_HoldMic` + `OcHoldBar` + `OcDraftBar` (oc_composer.dart), `MediaService.stopForReview`, `OcRecording.path`,
   `ConversationViewModel.holdStart/holdRelease/reviewRecording/sendDraft`. New texts `app.slideCancel`, `app.slideLock`,
   `app.listenFirst`. 251 tests. Not tried on a real finger: the slide distances (90 / 80 pt) are a first guess.
+
+## 2026-12-16 — Terms and agreements replace the house rules (mobile + API)
+
+- Mobile: the House rules screen is now **Terms and agreements** (`views/terms/`, read-only, "Got it"). New members tick "I agree to the Terms and Agreements" on the sign-up screen (it links to the screen); the account page row opens the same screen. Removed: the accept-before-first-post gate (`OcGate.rules`, `rulesAccepted`, `rulesDone`), the "House rules" link/pinned item, the start page's "House rules apply · 18+" line.
+- API: posting no longer needs `rulesAcceptedAt` (existing members who never accepted are not blocked). The back office list (Chat settings) is labelled "Terms and agreements" and is the content of the screen. Texts: `rules.*` → `terms.*`, removed `chat.rulesLink`, `chat.readRules`, `chat.gate.rules`, `chat.pinned.title`, `welcome.foot`; `app.err.agree` and `app.why.sellingHint` reworded (en + fr). Room rules (set per room) are unchanged.
+- The app name is fixed in the app (`constants/oc_brand.dart`): the server's Site name no longer changes it.
+- Needs: deploy + `pnpm seed --force-strings` on the real server; a new app build.
+- Back office: new page **Terms and agreements** (`/admin/settings/terms`, `views/terms-settings.tsx`, action `saveTerms`) edits the list that the app's Terms screen shows (the `rules` field of Chat settings; the House rules card left Chat settings). Default terms (8 sections, en + fr) in `seed/seed.ts`; the seed also replaces the old six default house rules when they are untouched. API docs and the Dart client regenerated.

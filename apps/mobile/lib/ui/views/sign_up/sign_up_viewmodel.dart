@@ -12,7 +12,7 @@ import '../../common/oc_form_model.dart';
 import '../../widgets/common/oc_toast.dart';
 
 /// A5 Create account (A5e = its errors), after a right code for an email with no account (`auth-name`): name, colours
-/// of the avatar and the house rules (no age limit: it is a chat with football scores, not betting). Ticking the box accepts the rules too (`rules` right after), so A9 doesn't ask
+/// of the avatar and the Terms and agreements (no age limit: it is a chat with football scores, not betting). Ticking the box records the agreement too (`rules` right after)
 /// again. Adding a photo comes with the photo picker (C6).
 class SignUpViewModel extends OcFormModel {
   final _session = locator<SessionService>();
@@ -59,5 +59,5 @@ class SignUpViewModel extends OcFormModel {
     await locator<StartService>().signedIn();
   }
 
-  void rules() => _nav.navigateToHouseRulesView();
+  void terms() => _nav.navigateToTermsView();
 }

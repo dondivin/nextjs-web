@@ -1,3 +1,4 @@
+import '../../../constants/oc_brand.dart';
 import 'package:flutter/material.dart';
 import 'package:stacked/stacked.dart';
 import 'package:stacked_services/stacked_services.dart';
@@ -63,7 +64,7 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
   bool get onBreak => _break.on;
   String get breakUntil => _break.until == null ? '' : t('app.breakUntil', {'time': OcFormat.until(_break.until!, BreakService.now())});
   Future<void> endBreak() => _break.stop();
-  String get siteName => _config.config?.siteName ?? 'TalkBie';
+  String get siteName => OcBrand.name;
   String get myName => _session.name ?? '';
   String? get myGradient => chat.uid == null ? null : chat.profiles[chat.uid]?.gradient;
   String? get myPhoto => chat.uid == null ? null : chat.personPicture(chat.uid!).photo;

@@ -1,3 +1,4 @@
+import '../../../constants/oc_brand.dart';
 import 'package:flutter/material.dart';
 import 'package:stacked/stacked.dart';
 import 'package:stacked_services/stacked_services.dart';
@@ -20,7 +21,7 @@ class WelcomeViewModel extends ReactiveViewModel with OcTexts {
   @override
   List<ListenableServiceMixin> get listenableServices => [_config];
 
-  String get siteName => _config.config?.siteName ?? 'TalkBie';
+  String get siteName => OcBrand.name;
 
   /// the language now, in its own words ("Français")
   String get language {

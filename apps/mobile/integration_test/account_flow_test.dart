@@ -72,14 +72,14 @@ void main() {
     await until(tester, find.text(t('auth.newAccountTitle')));
     await shot(tester, 'A5-new-account');
     await type(tester, 0, 'Ana Test');   // taken
-    await tapText(tester, t('rules.agree'));
+    await tapText(tester, t('terms.agree'));
     await tapText(tester, t('auth.submitSignUp'));
     await until(tester, find.text(t('auth.err.nameTaken')));
     await shot(tester, 'A5e-name-taken-from-server');
-    await tapText(tester, ConfigService.plain(locator<ConfigService>().raw('rules.title')));
-    await until(tester, find.text(t('rules.gotIt')));
+    await tapText(tester, ConfigService.plain(locator<ConfigService>().raw('terms.title')));
+    await until(tester, find.text(t('terms.gotIt')));
     await shot(tester, 'A9-house-rules');
-    await tapText(tester, t('rules.gotIt'));
+    await tapText(tester, t('terms.gotIt'));
     await until(tester, find.text(t('auth.newAccountTitle')));
     await type(tester, 0, 'Dan $n');
     await tapText(tester, t('auth.submitSignUp'));

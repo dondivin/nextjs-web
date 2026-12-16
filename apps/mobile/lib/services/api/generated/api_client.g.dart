@@ -71,7 +71,7 @@ class OcApi {
     return ApiAvatarResult.fromJson(await _t.postForm('/chat-api/avatar', {}, {'file': file}));
   }
 
-  /// Accept the house rules (needed before posting, reacting, requests, joining)
+  /// Record that the member agreed to the Terms and agreements (the sign-up checkbox calls it; nothing is blocked on it)
   /// 
   /// `POST /chat-api/rules`
   Future<void> rules() async {

@@ -2573,7 +2573,7 @@ class ApiChatSettings {
   /// longest text
   final int maxLength;
   final List<String> bannedWords;
-  /// house rules, already in this language
+  /// Terms and agreements, already in this language
   final List<ApiHouseRule> rules;
   final bool? loungeTeamOnly;
   final ApiRoomMedia? loungeMedia;
@@ -2741,7 +2741,7 @@ final class ApiHelloEvent extends ApiStreamEvent {
   /// team moderation tools
   final bool canEdit;
   final ApiMe? me;
-  /// false → show the house rules before the first post
+  /// kept for older apps; nothing is blocked on it any more
   final bool rulesAccepted;
   final ApiPerms perms;
   /// latest 40 of the lounge and of each board match room

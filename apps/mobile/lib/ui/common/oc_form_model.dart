@@ -1,3 +1,4 @@
+import '../../constants/oc_brand.dart';
 import 'package:flutter/widgets.dart';
 import 'package:stacked/stacked.dart';
 
@@ -19,7 +20,7 @@ mixin OcTexts {
 /// above the form, and the server's errors put under the field they are about.
 abstract class OcFormModel extends BaseViewModel with OcTexts {
   /// the name of the app, from the server's site settings (the logo of the sign-in screens)
-  String get siteName => locator<ConfigService>().config?.siteName ?? 'TalkBie';
+  String get siteName => OcBrand.name;
 
   final _controllers = <String, TextEditingController>{};
 

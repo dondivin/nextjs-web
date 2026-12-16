@@ -176,7 +176,6 @@ export function needPoster(ctx: Ctx) {
   if (!ctx.member) throw new ChatError(ctx.t('chat.signInToJoin'), 401)
   if (ctx.member.status === 'banned') throw new ChatError(ctx.t('chat.gate.readOnly'), 403)
   if (isMuted(ctx.member)) throw new ChatError(ctx.t('chat.mutedToast'), 403)
-  if (!ctx.member.rulesAcceptedAt) throw new ChatError(ctx.t('chat.gate.rules'), 403)
 }
 function needStaff(ctx: Ctx) {
   if (ctx.viewer.kind !== 'staff') throw new ChatError(ctx.t('chat.err.notAllowed'), 403)

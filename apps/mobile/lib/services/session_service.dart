@@ -208,7 +208,7 @@ class SessionService with ListenableServiceMixin {
     _flow.value = null;
   }
 
-  /// accept the house rules (A9); needed before posting
+  /// record the Terms and agreements as accepted (sign-up ticks it)
   Future<void> acceptRules() => _api.rules();
 
   /// sign out here and on the server (the token stops working). Notifications must be turned off before (PushService).

@@ -68,7 +68,8 @@ class AccountViewModel extends ReactiveViewModel with OcTexts {
       _nav.navigateToTakeBreakView();
     }
   }
-  void rules() => _nav.navigateToHouseRulesView();
+  void terms() => _nav.navigateToTermsView();
+  String get termsTitle => ConfigService.plain(raw('terms.title'));
   void help() => _nav.navigateToConversationView(roomId: OcRoomIds.support);
   void gallery() => _nav.navigateToFoundationsView();
 

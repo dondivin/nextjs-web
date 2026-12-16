@@ -53,10 +53,15 @@ export const chatSchema = z.object({
   pmPictures: z.boolean(),   // private chats between members: pictures
   pmVoice: z.boolean(),      // … and voice messages
   pmForward: z.boolean(),    // … and forwarding their messages
-  rules: z.array(z.object({ icon: z.string(), title: localized, body: localized })),
   bannedWords: z.string().max(20000), // one per line in the form
 })
 export type ChatForm = z.infer<typeof chatSchema>
+
+/* ---------- terms and agreements (what a new member agrees to when they create an account) ---------- */
+export const termsSchema = z.object({
+  rules: z.array(z.object({ icon: z.string(), title: localized, body: localized })),
+})
+export type TermsForm = z.infer<typeof termsSchema>
 
 /* ---------- community lounge (the chat's built-in main room) ---------- */
 export const loungeSchema = z.object({

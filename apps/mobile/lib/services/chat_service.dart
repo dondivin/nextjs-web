@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:stacked/stacked.dart';
 
 import '../app/app.locator.dart';
+import '../constants/oc_brand.dart';
 import '../constants/oc_storage_keys.dart';
 import '../models/chat_room.dart';
 import '../utils/message_rules.dart';
@@ -145,7 +146,6 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   bool get canEdit => _hello?.canEdit ?? false;
   bool get canPost => _canPost;
   bool get guest => uid == null;
-  bool get rulesAccepted => _hello?.rulesAccepted ?? false;
   ApiPerms? get perms => _hello?.perms;
   ApiMe? get me => _hello?.me;
   List<ApiMatch> get matches => _matches ?? _config.config?.matches ?? const [];
@@ -665,7 +665,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     return list;
   }
 
-  String get _agentName => _config.config?.agentName ?? agent?.profile.name ?? _config.config?.siteName ?? _config.t('chat.partnerTag');
+  String get _agentName => _config.config?.agentName ?? agent?.profile.name ?? OcBrand.name;
 
   bool _inTab(OcRoom r, OcRoomFilter f, int unread) => switch (f) {
         OcRoomFilter.all => !r.isMatch,
@@ -1827,7 +1827,6 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     }
     if (!canPost) return OcGate.readOnly;
     if (mutedNow) return OcGate.muted;
-    if (!rulesAccepted && !canEdit) return OcGate.rules;
     if (room == OcRoomIds.lounge && _config.config?.chat.loungeTeamOnly == true && !canEdit) return OcGate.teamOnly;
     final g = groupOf(room);
     if (g != null && !canEdit) {
@@ -1845,14 +1844,6 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   Future<void> join(String groupId) async {
     await locator<ApiService>().api.groupJoin(ApiGroupJoinInput(id: groupId));
     await refreshGroups();
-  }
-
-  /// the rules were accepted (A9): no gate any more
-  void rulesDone() {
-    final h = _hello;
-    if (h == null) return;
-    _hello = ApiHelloEvent.fromJson({...h.toJson(), 'rulesAccepted': true});
-    _changed();
   }
 
   // ---- the team (H1, H2) ----

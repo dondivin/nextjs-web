@@ -187,7 +187,7 @@ export const SCHEMAS: Record<string, Schema> = {
   HouseRule: obj({ icon: str(), title: str(), body: str() }),
   ChatSettings: obj({
     slowSeconds: int('slow mode between two messages'), voiceMax: int('longest voice message, seconds'), maxLength: int('longest text'),
-    bannedWords: arr(str()), rules: arr(ref('HouseRule'), 'house rules, already in this language'),
+    bannedWords: arr(str()), rules: arr(ref('HouseRule'), 'Terms and agreements, already in this language'),
     'loungeTeamOnly?': bool(), 'loungeMedia?': ref('RoomMedia'),
     'pmPictures?': bool(), 'pmVoice?': bool(), 'pmForward?': bool(),
   }),
@@ -206,7 +206,7 @@ export const EVENTS: Record<string, Schema> = {
     conn: str('this connection\'s id: send it with every `presence` call'),
     uid: nul(str('my id; null for guests')),
     staff: bool('I am the team'), canPost: bool(), canEdit: bool('team moderation tools'),
-    me: nul(ref('Me')), rulesAccepted: bool('false → show the house rules before the first post'),
+    me: nul(ref('Me')), rulesAccepted: bool('kept for older apps; nothing is blocked on it any more'),
     perms: ref('Perms'),
     messages: arr(ref('Message'), 'latest 40 of the lounge and of each board match room'),
     myDm: arr(ref('Message'), 'members: latest 40 of my help chat'),

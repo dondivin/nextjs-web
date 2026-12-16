@@ -3041,7 +3041,7 @@ export interface ChatSetting {
    */
   mediaRetentionDays?: number | null;
   /**
-   * Shown in the house rules sheet. Members must accept them before posting.
+   * Shown in the Terms and agreements page of the app. New members tick that they agree when they create their account.
    */
   rules?:
     | {

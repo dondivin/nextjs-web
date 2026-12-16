@@ -23,10 +23,10 @@ export const ChatSettings: GlobalConfig = {
     ] },
     {
       name: 'rules',
-      label: 'House rules',
+      label: 'Terms and agreements',
       type: 'array',
       labels: { singular: 'Rule', plural: 'Rules' },
-      admin: { description: 'Shown in the house rules sheet. Members must accept them before posting.' },
+      admin: { description: 'Shown in the Terms and agreements page of the app. New members tick that they agree when they create their account.' },
       fields: [
         { name: 'icon', type: 'select', required: true, defaultValue: 'shield', options: RULE_ICONS },
         localizedText('title', 'Title'),

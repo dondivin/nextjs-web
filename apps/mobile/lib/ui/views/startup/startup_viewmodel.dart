@@ -1,3 +1,4 @@
+import '../../../constants/oc_brand.dart';
 import 'package:stacked/stacked.dart';
 
 import '../../../app/app.locator.dart';
@@ -10,7 +11,7 @@ class StartupViewModel extends BaseViewModel {
 
   /// "Connecting to the club" once texts are on the phone (not on the very first start)
   String? get connecting => _config.has('app.connecting') ? _config.t('app.connecting') : null;
-  String get siteName => _config.config?.siteName ?? 'TalkBie';
+  String get siteName => OcBrand.name;
 
   Future<void> start() => locator<StartService>().start();
 }

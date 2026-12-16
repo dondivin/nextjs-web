@@ -290,7 +290,7 @@
           }
         },
         {
-          "name": "Accept the house rules (needed before posting, reacting, requests, joining) (rules)",
+          "name": "Record that the member agreed to the Terms and agreements (the sign-up checkbox calls it; nothing is blocked on it) (rules)",
           "request": {
             "method": "POST",
             "header": [

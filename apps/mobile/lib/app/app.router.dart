@@ -32,7 +32,6 @@ import 'package:oddsclub/ui/views/edit_profile/edit_profile_view.dart' as _i42;
 import 'package:oddsclub/ui/views/forward/forward_view.dart' as _i14;
 import 'package:oddsclub/ui/views/foundations/foundations_view.dart' as _i51;
 import 'package:oddsclub/ui/views/group_info/group_info_view.dart' as _i33;
-import 'package:oddsclub/ui/views/house_rules/house_rules_view.dart' as _i9;
 import 'package:oddsclub/ui/views/invite_link/invite_link_view.dart' as _i38;
 import 'package:oddsclub/ui/views/invite_people/invite_people_view.dart'
     as _i37;
@@ -69,6 +68,7 @@ import 'package:oddsclub/ui/views/sign_in_password/sign_in_password_view.dart'
 import 'package:oddsclub/ui/views/sign_up/sign_up_view.dart' as _i8;
 import 'package:oddsclub/ui/views/startup/startup_view.dart' as _i2;
 import 'package:oddsclub/ui/views/take_break/take_break_view.dart' as _i49;
+import 'package:oddsclub/ui/views/terms/terms_view.dart' as _i9;
 import 'package:oddsclub/ui/views/two_step/two_step_view.dart' as _i24;
 import 'package:oddsclub/ui/views/update_required/update_required_view.dart'
     as _i21;
@@ -94,7 +94,7 @@ class Routes {
 
   static const signUpView = '/sign-up-view';
 
-  static const houseRulesView = '/house-rules-view';
+  static const termsView = '/terms-view';
 
   static const chatListView = '/chat-list-view';
 
@@ -188,7 +188,7 @@ class Routes {
     signInCodeView,
     signInPasswordView,
     signUpView,
-    houseRulesView,
+    termsView,
     chatListView,
     searchView,
     conversationView,
@@ -243,7 +243,7 @@ class StackedRouter extends _i1.RouterBase {
     _i1.RouteDef(Routes.signInCodeView, page: _i6.SignInCodeView),
     _i1.RouteDef(Routes.signInPasswordView, page: _i7.SignInPasswordView),
     _i1.RouteDef(Routes.signUpView, page: _i8.SignUpView),
-    _i1.RouteDef(Routes.houseRulesView, page: _i9.HouseRulesView),
+    _i1.RouteDef(Routes.termsView, page: _i9.TermsView),
     _i1.RouteDef(Routes.chatListView, page: _i10.ChatListView),
     _i1.RouteDef(Routes.searchView, page: _i11.SearchView),
     _i1.RouteDef(Routes.conversationView, page: _i12.ConversationView),
@@ -354,13 +354,12 @@ class StackedRouter extends _i1.RouterBase {
         settings: data,
       );
     },
-    _i9.HouseRulesView: (data) {
-      final args = data.getArgs<HouseRulesViewArguments>(
-        orElse: () => const HouseRulesViewArguments(),
+    _i9.TermsView: (data) {
+      final args = data.getArgs<TermsViewArguments>(
+        orElse: () => const TermsViewArguments(),
       );
       return _i52.MaterialPageRoute<dynamic>(
-        builder: (context) =>
-            _i9.HouseRulesView(key: args.key, accept: args.accept),
+        builder: (context) => _i9.TermsView(key: args.key),
         settings: data,
       );
     },
@@ -938,27 +937,25 @@ class SignUpViewArguments {
   }
 }
 
-class HouseRulesViewArguments {
-  const HouseRulesViewArguments({this.key, this.accept = false});
+class TermsViewArguments {
+  const TermsViewArguments({this.key});
 
   final _i53.Key? key;
 
-  final bool accept;
-
   @override
   String toString() {
-    return '{"key": "$key", "accept": "$accept"}';
+    return '{"key": "$key"}';
   }
 
   @override
-  bool operator ==(covariant HouseRulesViewArguments other) {
+  bool operator ==(covariant TermsViewArguments other) {
     if (identical(this, other)) return true;
-    return other.key == key && other.accept == accept;
+    return other.key == key;
   }
 
   @override
   int get hashCode {
-    return key.hashCode ^ accept.hashCode;
+    return key.hashCode;
   }
 }
 
@@ -2195,9 +2192,8 @@ extension NavigatorStateExtension on _i59.NavigationService {
     );
   }
 
-  Future<dynamic> navigateToHouseRulesView({
+  Future<dynamic> navigateToTermsView({
     _i53.Key? key,
-    bool accept = false,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -2205,8 +2201,8 @@ extension NavigatorStateExtension on _i59.NavigationService {
     transition,
   }) async {
     return navigateTo<dynamic>(
-      Routes.houseRulesView,
-      arguments: HouseRulesViewArguments(key: key, accept: accept),
+      Routes.termsView,
+      arguments: TermsViewArguments(key: key),
       id: routerId,
       preventDuplicates: preventDuplicates,
       parameters: parameters,
@@ -3186,9 +3182,8 @@ extension NavigatorStateExtension on _i59.NavigationService {
     );
   }
 
-  Future<dynamic> replaceWithHouseRulesView({
+  Future<dynamic> replaceWithTermsView({
     _i53.Key? key,
-    bool accept = false,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3196,8 +3191,8 @@ extension NavigatorStateExtension on _i59.NavigationService {
     transition,
   }) async {
     return replaceWith<dynamic>(
-      Routes.houseRulesView,
-      arguments: HouseRulesViewArguments(key: key, accept: accept),
+      Routes.termsView,
+      arguments: TermsViewArguments(key: key),
       id: routerId,
       preventDuplicates: preventDuplicates,
       parameters: parameters,

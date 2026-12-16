@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { useTheme } from '@/backoffice/components/theme-provider'
 import {
-  LayoutDashboard, Palette, Trophy, Languages, ShieldAlert, Settings2, MessagesSquare, UserCog, Database,
+  ScrollText, LayoutDashboard, Palette, Trophy, Languages, ShieldAlert, Settings2, MessagesSquare, UserCog, Database,
   ExternalLink, LogOut, Search, Moon, Sun, ChevronsUpDown, Monitor,
   KeyRound, CircleUserRound, Users2, BadgeCheck,
   UserSearch,
@@ -27,7 +27,7 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbP
 type ShellUser = { name: string; email: string; roles: string[] }
 type NavItem = { title: string; href: string; icon: React.ComponentType<{ className?: string }>; external?: boolean; badge?: number }
 
-const LABELS: Record<string, string> = { admin: 'Dashboard', partners: 'Partners', translations: 'Translations', moderation: 'Moderation', resets: 'Password resets', profile: 'Chat profile', matches: 'Matches', history: 'History', settings: 'Settings', site: 'Site', chat: 'Chat', team: 'Team accounts', account: 'My account', groups: 'Groups & channels', roles: 'Member roles', members: 'Members', lounge: 'Community lounge', stickers: 'Stickers', wallpapers: 'Wallpapers', biography: 'Biography', storage: 'Storage', 'chat-theme': 'Chat theme' }
+const LABELS: Record<string, string> = { admin: 'Dashboard', partners: 'Partners', translations: 'Translations', moderation: 'Moderation', resets: 'Password resets', profile: 'Chat profile', matches: 'Matches', history: 'History', settings: 'Settings', site: 'Site', chat: 'Chat', team: 'Team accounts', account: 'My account', groups: 'Groups & channels', roles: 'Member roles', members: 'Members', lounge: 'Community lounge', stickers: 'Stickers', wallpapers: 'Wallpapers', biography: 'Biography', storage: 'Storage', 'chat-theme': 'Chat theme', terms: 'Terms and agreements' }
 
 export function AppShell({ user, openReports, pendingResets = 0, partners, brand, siteUrl = '', children }: { user: ShellUser; openReports: number; pendingResets?: number; siteUrl?: string; brand?: { logoUrl: string | null; siteName: string }; partners: { id: string; name: string }[]; children: React.ReactNode }) {
   const pathname = usePathname()
@@ -58,6 +58,7 @@ export function AppShell({ user, openReports, pendingResets = 0, partners, brand
         { title: 'My chat profile', href: '/admin/profile', icon: CircleUserRound },
         { title: 'Chat settings', href: '/admin/settings/chat', icon: MessagesSquare },
         { title: 'Chat theme', href: '/admin/settings/chat-theme', icon: Paintbrush },
+        { title: 'Terms and agreements', href: '/admin/settings/terms', icon: ScrollText },
       ],
     },
     {

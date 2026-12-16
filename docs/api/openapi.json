@@ -638,7 +638,7 @@
         "tags": [
           "Account and sign-in"
         ],
-        "summary": "Accept the house rules (needed before posting, reacting, requests, joining)",
+        "summary": "Record that the member agreed to the Terms and agreements (the sign-up checkbox calls it; nothing is blocked on it)",
         "operationId": "rules",
         "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
         "parameters": [
@@ -1750,7 +1750,7 @@
             }
           },
           "403": {
-            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.loungeTeam` — Only the team posts in the lounge.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.gate.rules` — Read and accept the house rules to start chatting.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `groups.err.channel` — Only the team posts in this channel.\n- `groups.err.channelOwned` — Only the admins of this channel post here.\n- `groups.err.join` — Join this room to post.\n- `pm.err.notAccepted` — You can only message this person after they accept your chat request.",
+            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.loungeTeam` — Only the team posts in the lounge.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `groups.err.channel` — Only the team posts in this channel.\n- `groups.err.channelOwned` — Only the admins of this channel post here.\n- `groups.err.join` — Join this room to post.\n- `pm.err.notAccepted` — You can only message this person after they accept your chat request.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1857,7 +1857,7 @@
             }
           },
           "403": {
-            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.imagesDmOnly` — Pictures can only be sent in your chat with the partner team.\n- `chat.err.loungeTeam` — Only the team posts in the lounge.\n- `chat.err.mediaOff` — Pictures and voice messages are turned off in this room.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.pmPicturesOff` — Pictures can’t be sent in private chats.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.gate.rules` — Read and accept the house rules to start chatting.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `groups.err.channel` — Only the team posts in this channel.\n- `groups.err.channelOwned` — Only the admins of this channel post here.\n- `groups.err.join` — Join this room to post.\n- `pm.err.notAccepted` — You can only message this person after they accept your chat request.\n- `Forbidden` — an upload from another website (Origin header)",
+            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.imagesDmOnly` — Pictures can only be sent in your chat with the partner team.\n- `chat.err.loungeTeam` — Only the team posts in the lounge.\n- `chat.err.mediaOff` — Pictures and voice messages are turned off in this room.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.pmPicturesOff` — Pictures can’t be sent in private chats.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `groups.err.channel` — Only the team posts in this channel.\n- `groups.err.channelOwned` — Only the admins of this channel post here.\n- `groups.err.join` — Join this room to post.\n- `pm.err.notAccepted` — You can only message this person after they accept your chat request.\n- `Forbidden` — an upload from another website (Origin header)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2068,7 +2068,7 @@
             }
           },
           "403": {
-            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.loungeTeam` — Only the team posts in the lounge.\n- `chat.err.mediaOff` — Pictures and voice messages are turned off in this room.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.pmVoiceOff` — Voice messages can’t be sent in private chats.\n- `chat.err.voiceNotHere` — You can’t send voice messages in this room.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.gate.rules` — Read and accept the house rules to start chatting.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `groups.err.channel` — Only the team posts in this channel.\n- `groups.err.channelOwned` — Only the admins of this channel post here.\n- `groups.err.join` — Join this room to post.\n- `pm.err.notAccepted` — You can only message this person after they accept your chat request.\n- `Forbidden` — an upload from another website (Origin header)",
+            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.loungeTeam` — Only the team posts in the lounge.\n- `chat.err.mediaOff` — Pictures and voice messages are turned off in this room.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.pmVoiceOff` — Voice messages can’t be sent in private chats.\n- `chat.err.voiceNotHere` — You can’t send voice messages in this room.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `groups.err.channel` — Only the team posts in this channel.\n- `groups.err.channelOwned` — Only the admins of this channel post here.\n- `groups.err.join` — Join this room to post.\n- `pm.err.notAccepted` — You can only message this person after they accept your chat request.\n- `Forbidden` — an upload from another website (Origin header)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2170,7 +2170,7 @@
             }
           },
           "403": {
-            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.loungeTeam` — Only the team posts in the lounge.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.gate.rules` — Read and accept the house rules to start chatting.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `groups.err.channel` — Only the team posts in this channel.\n- `groups.err.channelOwned` — Only the admins of this channel post here.\n- `groups.err.join` — Join this room to post.\n- `pm.err.notAccepted` — You can only message this person after they accept your chat request.",
+            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.loungeTeam` — Only the team posts in the lounge.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `groups.err.channel` — Only the team posts in this channel.\n- `groups.err.channelOwned` — Only the admins of this channel post here.\n- `groups.err.join` — Join this room to post.\n- `pm.err.notAccepted` — You can only message this person after they accept your chat request.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2282,7 +2282,7 @@
             }
           },
           "403": {
-            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.gate.rules` — Read and accept the house rules to start chatting.\n- `chat.mutedToast` — A moderator has muted you in this chat",
+            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat",
             "content": {
               "application/json": {
                 "schema": {
@@ -2383,7 +2383,7 @@
             }
           },
           "403": {
-            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.editTooLate` — Messages can only be changed for 48 hours.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.gate.rules` — Read and accept the house rules to start chatting.\n- `chat.mutedToast` — A moderator has muted you in this chat",
+            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.editTooLate` — Messages can only be changed for 48 hours.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat",
             "content": {
               "application/json": {
                 "schema": {
@@ -2818,7 +2818,7 @@
             }
           },
           "403": {
-            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.imagesDmOnly` — Pictures can only be sent in your chat with the partner team.\n- `chat.err.loungeTeam` — Only the team posts in the lounge.\n- `chat.err.mediaOff` — Pictures and voice messages are turned off in this room.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.pmPicturesOff` — Pictures can’t be sent in private chats.\n- `chat.err.pmVoiceOff` — Voice messages can’t be sent in private chats.\n- `chat.err.voiceNotHere` — You can’t send voice messages in this room.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.gate.rules` — Read and accept the house rules to start chatting.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `fwd.err.media` — This picture or voice message can’t be forwarded.\n- `fwd.err.noSave` — Pictures and voice messages from this chat can’t be forwarded.\n- `fwd.err.notAllowed` — Messages from this chat can’t be forwarded.\n- `groups.err.channel` — Only the team posts in this channel.\n- `groups.err.channelOwned` — Only the admins of this channel post here.\n- `groups.err.join` — Join this room to post.\n- `pm.err.notAccepted` — You can only message this person after they accept your chat request.",
+            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.imagesDmOnly` — Pictures can only be sent in your chat with the partner team.\n- `chat.err.loungeTeam` — Only the team posts in the lounge.\n- `chat.err.mediaOff` — Pictures and voice messages are turned off in this room.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.pmPicturesOff` — Pictures can’t be sent in private chats.\n- `chat.err.pmVoiceOff` — Voice messages can’t be sent in private chats.\n- `chat.err.voiceNotHere` — You can’t send voice messages in this room.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `fwd.err.media` — This picture or voice message can’t be forwarded.\n- `fwd.err.noSave` — Pictures and voice messages from this chat can’t be forwarded.\n- `fwd.err.notAllowed` — Messages from this chat can’t be forwarded.\n- `groups.err.channel` — Only the team posts in this channel.\n- `groups.err.channelOwned` — Only the admins of this channel post here.\n- `groups.err.join` — Join this room to post.\n- `pm.err.notAccepted` — You can only message this person after they accept your chat request.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6661,7 +6661,7 @@
             }
           },
           "403": {
-            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.gate.rules` — Read and accept the house rules to start chatting.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `pm.err.closed` — This member isn’t accepting new private chats.\n- `pm.err.staff` — As staff, message members from their profile (Message).\n- `pm.err.unavailable` — This person isn’t accepting chat requests.\n- `roles.err.noPrivateChats` — Your role can’t start private chats.",
+            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `pm.err.closed` — This member isn’t accepting new private chats.\n- `pm.err.staff` — As staff, message members from their profile (Message).\n- `pm.err.unavailable` — This person isn’t accepting chat requests.\n- `roles.err.noPrivateChats` — Your role can’t start private chats.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6949,7 +6949,7 @@
             }
           },
           "403": {
-            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.gate.rules` — Read and accept the house rules to start chatting.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `groups.err.inviteOnly` — This room is invite only.",
+            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `groups.err.inviteOnly` — This room is invite only.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7060,7 +7060,7 @@
             }
           },
           "403": {
-            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.gate.rules` — Read and accept the house rules to start chatting.\n- `chat.mutedToast` — A moderator has muted you in this chat",
+            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat",
             "content": {
               "application/json": {
                 "schema": {
@@ -7433,7 +7433,7 @@
             }
           },
           "403": {
-            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.gate.rules` — Read and accept the house rules to start chatting.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `rooms.err.kind` — Your role can’t make this kind of room.\n- `rooms.err.noRight` — Your role can’t create rooms.",
+            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `rooms.err.kind` — Your role can’t make this kind of room.\n- `rooms.err.noRight` — Your role can’t create rooms.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11519,7 +11519,7 @@
             "items": {
               "$ref": "#/components/schemas/HouseRule"
             },
-            "description": "house rules, already in this language"
+            "description": "Terms and agreements, already in this language"
           },
           "loungeTeamOnly": {
             "type": "boolean"
@@ -11705,7 +11705,7 @@
           },
           "rulesAccepted": {
             "type": "boolean",
-            "description": "false → show the house rules before the first post"
+            "description": "kept for older apps; nothing is blocked on it any more"
           },
           "perms": {
             "$ref": "#/components/schemas/Perms"

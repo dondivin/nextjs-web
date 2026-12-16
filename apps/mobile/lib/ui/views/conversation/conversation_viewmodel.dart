@@ -1324,7 +1324,6 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     final name = room?.title ?? '';
     return switch (gate!) {
       OcGate.signIn => (icon: Icons.login_rounded, text: t('chat.gate.signIn'), action: t('chat.signIn'), second: null),
-      OcGate.rules => (icon: Icons.gavel_rounded, text: t('chat.gate.rules'), action: t('chat.readRules'), second: null),
       OcGate.muted => (icon: Icons.volume_off_outlined, text: t('chat.gate.muted'), action: null, second: null),
       OcGate.readOnly => (icon: Icons.visibility_outlined, text: t('chat.gate.readOnly'), action: null, second: null),
       OcGate.teamOnly => (icon: Icons.campaign_outlined, text: t('chat.gate.loungeTeam'), action: null, second: null),
@@ -1355,9 +1354,6 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     switch (gate) {
       case OcGate.signIn:
         await _nav.navigateToSignInView();
-      case OcGate.rules:
-        final ok = await _nav.navigateToHouseRulesView(accept: true);
-        if (ok == true) chat.rulesDone();
       case OcGate.join:
       case OcGate.ask:
         if (g!.questions.isNotEmpty) {

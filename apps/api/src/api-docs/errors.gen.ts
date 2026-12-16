@@ -118,11 +118,6 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     },
     {
       "status": 403,
-      "key": "chat.gate.rules",
-      "text": "Read and accept the house rules to start chatting."
-    },
-    {
-      "status": 403,
       "key": "chat.mutedToast",
       "text": "A moderator has muted you in this chat"
     },
@@ -274,11 +269,6 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     },
     {
       "status": 403,
-      "key": "chat.gate.rules",
-      "text": "Read and accept the house rules to start chatting."
-    },
-    {
-      "status": 403,
       "key": "chat.mutedToast",
       "text": "A moderator has muted you in this chat"
     },
@@ -423,11 +413,6 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     },
     {
       "status": 403,
-      "key": "chat.gate.rules",
-      "text": "Read and accept the house rules to start chatting."
-    },
-    {
-      "status": 403,
       "key": "chat.mutedToast",
       "text": "A moderator has muted you in this chat"
     },
@@ -530,11 +515,6 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     },
     {
       "status": 403,
-      "key": "chat.gate.rules",
-      "text": "Read and accept the house rules to start chatting."
-    },
-    {
-      "status": 403,
       "key": "chat.mutedToast",
       "text": "A moderator has muted you in this chat"
     },
@@ -589,11 +569,6 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 403,
       "key": "chat.gate.readOnly",
       "text": "You can read along. Posting isn’t enabled for your account."
-    },
-    {
-      "status": 403,
-      "key": "chat.gate.rules",
-      "text": "Read and accept the house rules to start chatting."
     },
     {
       "status": 403,
@@ -741,11 +716,6 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 403,
       "key": "chat.gate.readOnly",
       "text": "You can read along. Posting isn’t enabled for your account."
-    },
-    {
-      "status": 403,
-      "key": "chat.gate.rules",
-      "text": "Read and accept the house rules to start chatting."
     },
     {
       "status": 403,
@@ -938,11 +908,6 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     },
     {
       "status": 403,
-      "key": "chat.gate.rules",
-      "text": "Read and accept the house rules to start chatting."
-    },
-    {
-      "status": 403,
       "key": "chat.mutedToast",
       "text": "A moderator has muted you in this chat"
     },
@@ -1130,11 +1095,6 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 403,
       "key": "chat.gate.readOnly",
       "text": "You can read along. Posting isn’t enabled for your account."
-    },
-    {
-      "status": 403,
-      "key": "chat.gate.rules",
-      "text": "Read and accept the house rules to start chatting."
     },
     {
       "status": 403,
@@ -1426,11 +1386,6 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     },
     {
       "status": 403,
-      "key": "chat.gate.rules",
-      "text": "Read and accept the house rules to start chatting."
-    },
-    {
-      "status": 403,
       "key": "chat.mutedToast",
       "text": "A moderator has muted you in this chat"
     },
@@ -1639,11 +1594,6 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     },
     {
       "status": 403,
-      "key": "chat.gate.rules",
-      "text": "Read and accept the house rules to start chatting."
-    },
-    {
-      "status": 403,
       "key": "chat.mutedToast",
       "text": "A moderator has muted you in this chat"
     },
@@ -1817,11 +1767,6 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 403,
       "key": "chat.gate.readOnly",
       "text": "You can read along. Posting isn’t enabled for your account."
-    },
-    {
-      "status": 403,
-      "key": "chat.gate.rules",
-      "text": "Read and accept the house rules to start chatting."
     },
     {
       "status": 403,

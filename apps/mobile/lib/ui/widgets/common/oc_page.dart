@@ -29,7 +29,7 @@ class OcPage extends StatelessWidget {
   final VoidCallback? back;
   final String backLabel;
 
-  /// small title next to the chevron (A9 "House rules")
+  /// small title next to the chevron (A9 "Terms and agreements")
   final String? title;
   final List<Widget> headerActions;
 

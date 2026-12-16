@@ -98,7 +98,7 @@ class AccountView extends StackedView<AccountViewModel> {
           row(Icons.notifications_none_rounded, m.t('app.notifications'), m.notifications),
           row(Icons.data_usage_rounded, m.t('app.data.title'), m.dataScreen),
           row(Icons.dark_mode_outlined, m.t('app.takeBreak'), m.takeBreak, value: m.breakValue),
-          row(Icons.gavel_rounded, m.t('chat.pinned.title'), m.rules),
+          row(Icons.gavel_rounded, m.termsTitle, m.terms),
           row(Icons.help_outline_rounded, m.t('app.help'), m.help),
           if (m.devTools) row(Icons.palette_outlined, m.t('app.devGallery'), m.gallery),
         ]),

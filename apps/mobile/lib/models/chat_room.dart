@@ -162,7 +162,6 @@ enum OcSendState {
 /// What replaces the composer (C13), and why.
 enum OcGate {
   signIn,
-  rules,
   muted,
   readOnly,
   teamOnly,

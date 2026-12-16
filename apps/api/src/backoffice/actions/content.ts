@@ -1,7 +1,7 @@
 'use server'
 import { revalidatePath } from 'next/cache'
 import { actionUser, payloadClient, run } from '@/backoffice/lib/server'
-import { chatSchema, matchSchema, siteSchema, type ChatForm, type Localized, type MatchForm, type SiteForm } from '@/backoffice/lib/forms'
+import { chatSchema, matchSchema, siteSchema, termsSchema, type ChatForm, type Localized, type MatchForm, type SiteForm, type TermsForm } from '@/backoffice/lib/forms'
 import { clearChatCache } from '@/chat/data'
 import { AvatarError, dropMedia, storeBrandImage, storeHeroImage } from '@/chat/avatar'
 import { cleanTheme, type ThemeValues } from '@/chat/theme'
@@ -86,9 +86,23 @@ export async function saveChatSettings(input: ChatForm) {
         voiceMaxSeconds: d.voiceMaxSeconds,
         mediaRetentionDays: d.mediaRetentionDays,
         privateChats: { pictures: d.pmPictures, voice: d.pmVoice, forward: d.pmForward },
-        rules: d.rules.map((r) => ({ icon: r.icon as never, title: clean(r.title), body: clean(r.body) })).filter((r) => r.title.length || r.body.length),
         bannedWords: words.map((word) => ({ word })),
       },
+    })
+    clearChatCache()
+    revalidatePath('/admin', 'layout')
+  })
+}
+
+/* ---------- terms and agreements (moderators) ---------- */
+export async function saveTerms(input: TermsForm) {
+  return run(async () => {
+    await actionUser('moderator')
+    const d = termsSchema.parse(input)
+    const payload = await payloadClient()
+    await payload.updateGlobal({
+      slug: 'chat-settings',
+      data: { rules: d.rules.map((r) => ({ icon: r.icon as never, title: clean(r.title), body: clean(r.body) })).filter((r) => r.title.length || r.body.length) },
     })
     clearChatCache()
     revalidatePath('/admin', 'layout')
