@@ -45,6 +45,9 @@ class SignInCodeViewModel extends OcFormModel {
   String get resendLabel => resendIn > 0 ? t('auth.resendIn', {'s': resendIn}) : t('auth.resend');
 
   @override
+  String? get noticeField => 'code';
+
+  @override
   bool check() => keep('code', RegExp(r'^\d{6}$').hasMatch(value('code').trim()) ? null : 'auth.err.codeFormat');
 
   /// typed: sent as soon as the 6 digits are there

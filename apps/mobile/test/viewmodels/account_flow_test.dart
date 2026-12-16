@@ -224,6 +224,19 @@ void main() {
       x.code.dispose();
     });
 
+    test('the name step taking too long is not shown under the name: back to the first step with a toast', () async {
+      final x = await newEmail();
+      x.server.fail('/chat-api/auth-name', 410, t('auth.err.expiredStep'));
+      final m = SignUpViewModel()
+        ..field('name').text = 'Dan'
+        ..setAgreed(true);
+      await m.create();
+      expect(m.errors['name'], isNull);
+      expect(locator<SessionService>().flow, isNull, reason: 'the old code is forgotten');
+      expect(x.nav.last, startsWith('popUntil'));
+      x.code.dispose();
+    });
+
     test('success: the name and colours, rules accepted, home', () async {
       final x = await newEmail();
       x.server.on('/chat-api/auth-name', (_) => {'ok': true, 'next': 'done', 'isNew': true, ...session('Dan K')});

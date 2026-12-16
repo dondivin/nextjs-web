@@ -213,7 +213,8 @@ async function loadChallenge(ctx: Ctx, b: Body) {
   if (ch.stage === 'denied') throw new ChatError(ctx.t('auth.err.denied'), 403)
   if (ch.stage === 'done' || ch.stage === 'expired' || Date.parse(ch.expiresAt) < Date.now()) {
     if (ch.stage !== 'expired' && ch.stage !== 'done') await ctx.payload.update({ collection: 'auth-challenges', id, data: { stage: 'expired' }, overrideAccess: true })
-    throw new ChatError(ctx.t('auth.err.expired'), 410)
+    // after the code was accepted (name / password step) the wait is for the next step, not the code
+    throw new ChatError(ctx.t(ch.stage === 'name' || ch.stage === 'password' ? 'auth.err.expiredStep' : 'auth.err.expired'), 410)
   }
   return ch
 }

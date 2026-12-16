@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/widgets.dart' show Animation, BuildContext, Color, GlobalKey, NavigatorState, RouteSettings, RouteTransitionsBuilder, Widget;
+import 'package:flutter/widgets.dart' show Animation, BuildContext, Color, GlobalKey, NavigatorState, RoutePredicate, RouteSettings, RouteTransitionsBuilder, Widget;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -263,6 +263,12 @@ class FakeNavigation extends NavigationService {
   Future<T?>? clearStackAndShow<T>(String routeName, {dynamic arguments, int? id, Map<String, String>? parameters}) {
     _go('clear', routeName, arguments);
     return Future.value();
+  }
+
+  @override
+  void popUntil(RoutePredicate predicate, {int? id}) {
+    log.add('popUntil');
+    args.add(null);
   }
 
   @override

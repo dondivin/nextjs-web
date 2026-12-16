@@ -17,6 +17,9 @@ class SignInViewModel extends OcFormModel {
   Map<String, List<String>> get serverErrors => const {'email': ['auth.err.email']};
 
   @override
+  String? get noticeField => 'email';
+
+  @override
   bool check() => keep('email', OcValidators.email(value('email')));
 
   Future<void> sendCode() async {

@@ -1,9 +1,12 @@
 import '../../constants/oc_brand.dart';
 import 'package:flutter/widgets.dart';
 import 'package:stacked/stacked.dart';
+import 'package:stacked_services/stacked_services.dart';
 
 import '../../app/app.locator.dart';
+import '../../app/app.router.dart';
 import '../../models/oc_error.dart';
+import '../../services/session_service.dart';
 import '../../services/logger_service.dart';
 import '../../services/config_service.dart';
 import '../../services/toast_service.dart';
@@ -27,20 +30,28 @@ abstract class OcFormModel extends BaseViewModel with OcTexts {
   /// errors under the fields (already translated), by field name
   final errors = <String, String>{};
 
-  /// an error that isn't about one field (A4e: "can't reach the server", "wrong code"). A form with a single field shows
-  /// it under that field, with the red ring; a form with several shows it as a toast that slides down from the top.
-  /// The last one stays here for the screen and the tests.
+  /// an error that isn't about one field (A4e: "can't reach the server", "wrong code"). A screen whose only field the
+  /// error is about ([noticeField]: the email, the code, the password) shows it under that field, with the red ring;
+  /// any other form shows it as a toast that slides down from the top. The last one stays here for the screen and
+  /// the tests.
   String? get notice => _notice;
   String? _notice;
   set notice(String? message) {
     _notice = message;
     if (message == null) return;
-    if (_controllers.length == 1) {
-      errors[_controllers.keys.single] = message;
+    final f = noticeField;
+    if (f != null && _controllers.containsKey(f)) {
+      errors[f] = message;
     } else {
       locator<ToastService>().show(message, kind: OcToastKind.bad);
     }
   }
+
+  /// the field a general error of this screen is about (null: show it as a toast)
+  String? get noticeField => null;
+
+  /// a screen that handles some failures its own way (true = handled, nothing is shown here)
+  bool placeError(OcError e) => false;
 
   /// the text field [name] (made once, disposed with the model)
   TextEditingController field(String name) => _controllers.putIfAbsent(name, () => TextEditingController()..addListener(() => _edited(name)));
@@ -82,6 +93,14 @@ abstract class OcFormModel extends BaseViewModel with OcTexts {
   }
 
   void _place(OcError e) {
+    if (placeError(e)) return;
+    // the name or password step took longer than 10 minutes after the code was accepted: start again at the email
+    if (e.message != null && e.message == t('auth.err.expiredStep')) {
+      locator<ToastService>().show(e.message!, kind: OcToastKind.bad);
+      locator<SessionService>().cancelCode();
+      locator<NavigationService>().popUntil((r) => r.settings.name == Routes.signInView || r.isFirst);
+      return;
+    }
     final msg = e.offline ? t('chat.offline') : (e.message ?? t('auth.err.generic'));
     for (final entry in serverErrors.entries) {
       if (entry.value.any((k) => t(k) == msg)) {

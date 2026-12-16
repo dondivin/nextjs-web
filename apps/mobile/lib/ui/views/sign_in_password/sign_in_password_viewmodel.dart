@@ -19,6 +19,9 @@ class SignInPasswordViewModel extends OcFormModel {
   }
 
   @override
+  String? get noticeField => 'password';
+
+  @override
   bool check() => keep('password', value('password').isEmpty ? 'auth.err.password' : null);
 
   Future<void> submitPassword() async {
