@@ -310,7 +310,7 @@ function LocationDialog({ initial, onClose, onSaved }: { initial: StorageLocatio
               </Select>
             )} />
           </div>
-          {field('name', 'Name in the back office', { placeholder: `${p.label} – OddsClub` })}
+          {field('name', 'Name in the back office', { placeholder: `${p.label} – TalkBie` })}
           {field('endpoint', 'Endpoint (S3 address)', { placeholder: p.endpoint })}
           <div className="grid gap-4 sm:grid-cols-2">
             {field('region', 'Region', { placeholder: p.region })}

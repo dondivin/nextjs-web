@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../common/theme/oc_surfaces.dart';
@@ -62,9 +64,12 @@ class OcTextField extends StatefulWidget {
   State<OcTextField> createState() => _OcTextFieldState();
 }
 
-class _OcTextFieldState extends State<OcTextField> {
+class _OcTextFieldState extends State<OcTextField> with SingleTickerProviderStateMixin {
   late bool _hidden = widget.secret;
   final _focus = FocusNode();
+
+  /// a short side-to-side shake when an error shows up (not when the phone asks to reduce motion)
+  late final AnimationController _shake = AnimationController(vsync: this, duration: const Duration(milliseconds: 380));
 
   @override
   void initState() {
@@ -73,7 +78,14 @@ class _OcTextFieldState extends State<OcTextField> {
   }
 
   @override
+  void didUpdateWidget(OcTextField old) {
+    super.didUpdateWidget(old);
+    if (widget.error != null && widget.error != old.error && !context.reduceMotion) _shake.forward(from: 0);
+  }
+
+  @override
   void dispose() {
+    _shake.dispose();
     _focus.dispose();
     super.dispose();
   }
@@ -105,7 +117,7 @@ class _OcTextFieldState extends State<OcTextField> {
         border: InputBorder.none,
         hintText: widget.hint,
         hintStyle: OcType.message.copyWith(fontSize: 17, color: p.inkSoft.withValues(alpha: .7)),
-        contentPadding: const EdgeInsets.only(top: 2),
+        contentPadding: const EdgeInsets.symmetric(vertical: 3),
       ),
     );
     final toggle = widget.secret
@@ -124,43 +136,86 @@ class _OcTextFieldState extends State<OcTextField> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        GestureDetector(
-          onTap: () => _focus.requestFocus(),
-          child: AnimatedContainer(
-            duration: OcMotion.colour,
-            decoration: BoxDecoration(
-              borderRadius: OcShapes.r(18),
-              boxShadow: ring == null ? null : [BoxShadow(color: ring, spreadRadius: 2)],
-            ),
-            child: OcSurface(
-              kind: OcSurfaceKind.card,
-              radius: 18,
-              padding: EdgeInsets.fromLTRB(16, 10, toggle == null && widget.suffix == null ? 16 : 8, 10),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-                if (widget.label != null) ExcludeSemantics(child: Text(widget.label!, style: OcType.label.copyWith(fontSize: 13, color: p.inkSoft))),
-                Row(children: [
-                  Expanded(child: Semantics(label: widget.label, child: field)),
-                  ?widget.suffix,
-                  ?toggle,
-                ]),
-              ]),
+        AnimatedBuilder(
+          animation: _shake,
+          builder: (context, child) => Transform.translate(offset: Offset(math.sin(_shake.value * math.pi * 4) * (1 - _shake.value) * 9, 0), child: child),
+          child: GestureDetector(
+            onTap: () => _focus.requestFocus(),
+            child: AnimatedContainer(
+              duration: OcMotion.colour,
+              decoration: BoxDecoration(
+                borderRadius: OcShapes.r(18),
+                boxShadow: ring == null ? null : [BoxShadow(color: ring, spreadRadius: 2)],
+              ),
+              child: OcSurface(
+                kind: OcSurfaceKind.card,
+                radius: 18,
+                padding: EdgeInsets.fromLTRB(16, 12, toggle == null && widget.suffix == null ? 16 : 8, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (widget.label != null)
+                      ExcludeSemantics(
+                        child: Text(widget.label!, style: OcType.label.copyWith(fontSize: 13, color: p.inkSoft)),
+                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Semantics(label: widget.label, child: field),
+                        ),
+                        ?widget.suffix,
+                        ?toggle,
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
-        if (bad)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
-            child: Semantics(
-              liveRegion: true,
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Padding(padding: const EdgeInsets.only(top: 1), child: Icon(Icons.error_outline_rounded, size: 16, color: p.bad)),
-                const SizedBox(width: 6),
-                Expanded(child: Text(widget.error!, style: OcType.meta.copyWith(color: p.bad))),
-              ]),
+        // (the error grows open under the field and fades in; the help line gives way to it)
+        _Grow(
+          still: context.reduceMotion,
+          child: AnimatedSwitcher(
+            duration: context.reduceMotion ? Duration.zero : OcMotion.colour,
+            transitionBuilder: (child, a) => FadeTransition(
+              opacity: a,
+              child: SlideTransition(
+                position: Tween(begin: const Offset(0, -.3), end: Offset.zero).animate(a),
+                child: child,
+              ),
             ),
-          )
-        else if (widget.help != null)
-          Padding(padding: const EdgeInsets.fromLTRB(6, 6, 6, 0), child: Text(widget.help!, style: OcType.meta.copyWith(color: p.inkSoft))),
+            child: bad
+                ? Padding(
+                    key: ValueKey(widget.error),
+                    padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(top: 1),
+                            child: Icon(Icons.error_outline_rounded, size: 16, color: p.bad),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(widget.error!, style: OcType.meta.copyWith(color: p.bad)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : widget.help != null
+                ? Padding(
+                    key: const ValueKey('help'),
+                    padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+                    child: Text(widget.help!, style: OcType.meta.copyWith(color: p.inkSoft)),
+                  )
+                : const SizedBox(key: ValueKey('none'), width: double.infinity),
+          ),
+        ),
       ],
     );
   }
@@ -183,39 +238,53 @@ class OcSearchField extends StatelessWidget {
       kind: OcSurfaceKind.card,
       radius: OcShapes.tap / 2 + 2,
       padding: const EdgeInsets.only(left: 14, right: 4),
-      child: Row(children: [
-        Icon(Icons.search_rounded, size: 21, color: p.inkSoft),
-        const SizedBox(width: OcSpace.s),
-        Expanded(
-          child: TextField(
-            controller: controller,
-            onChanged: onChanged,
-            autofocus: autofocus,
-            textInputAction: TextInputAction.search,
-            style: OcType.body.copyWith(color: p.ink),
-            decoration: InputDecoration(
-              isDense: true,
-              border: InputBorder.none,
-              hintText: hint,
-              hintStyle: OcType.body.copyWith(color: p.inkSoft),
-              contentPadding: const EdgeInsets.symmetric(vertical: 13),
+      child: Row(
+        children: [
+          Icon(Icons.search_rounded, size: 21, color: p.inkSoft),
+          const SizedBox(width: OcSpace.s),
+          Expanded(
+            child: TextField(
+              controller: controller,
+              onChanged: onChanged,
+              autofocus: autofocus,
+              textInputAction: TextInputAction.search,
+              style: OcType.body.copyWith(color: p.ink),
+              decoration: InputDecoration(
+                isDense: true,
+                border: InputBorder.none,
+                hintText: hint,
+                hintStyle: OcType.body.copyWith(color: p.inkSoft),
+                contentPadding: const EdgeInsets.symmetric(vertical: 13),
+              ),
             ),
           ),
-        ),
-        ListenableBuilder(
-          listenable: controller,
-          builder: (context, _) => controller.text.isEmpty
-              ? const SizedBox(width: 40)
-              : IconButton(
-                  tooltip: clearLabel,
-                  onPressed: () {
-                    controller.clear();
-                    onChanged?.call('');
-                  },
-                  icon: Icon(Icons.close_rounded, size: 20, color: p.inkSoft),
-                ),
-        ),
-      ]),
+          ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) => controller.text.isEmpty
+                ? const SizedBox(width: 40)
+                : IconButton(
+                    tooltip: clearLabel,
+                    onPressed: () {
+                      controller.clear();
+                      onChanged?.call('');
+                    },
+                    icon: Icon(Icons.close_rounded, size: 20, color: p.inkSoft),
+                  ),
+          ),
+        ],
+      ),
     );
   }
+}
+
+/// Grows open (and closed) as what is under a field changes; no growing when the phone asks to reduce motion (an
+/// AnimatedSize with no duration is not allowed).
+class _Grow extends StatelessWidget {
+  const _Grow({required this.still, required this.child});
+
+  final bool still;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => still ? child : AnimatedSize(duration: OcMotion.colour, curve: OcMotion.curve, alignment: Alignment.topCenter, child: child);
 }

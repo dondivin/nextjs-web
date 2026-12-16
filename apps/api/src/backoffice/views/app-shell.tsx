@@ -103,7 +103,7 @@ export function AppShell({ user, openReports, pendingResets = 0, partners, brand
                 <Link href="/admin">
                   <BrandLogo url={brand?.logoUrl} />
                   <span className="grid flex-1 text-left leading-tight">
-                    <span className="truncate font-semibold">{brand?.siteName || 'OddsClub'}</span>
+                    <span className="truncate font-semibold">{brand?.siteName || 'TalkBie'}</span>
                     <span className="truncate text-xs text-muted-foreground">Back office</span>
                   </span>
                 </Link>

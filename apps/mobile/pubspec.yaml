@@ -1,5 +1,5 @@
 name: oddsclub
-description: "OddsClub chat for iOS and Android"
+description: "TalkBie chat for iOS and Android"
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -17,7 +17,8 @@ dependencies:
   # storage: the token in the keychain / keystore, preferences (theme, style…) on disk
   flutter_secure_storage: ^9.2.4
   shared_preferences: ^2.5.5
-  # Sofia Sans + Sofia Sans Extra Condensed (OFL). Put the .ttf files in assets/google_fonts/ to ship them in the app.
+  # Sofia Sans, Sofia Sans Extra Condensed, IBM Plex Sans (OFL): the files are in assets/google_fonts/ (names as google_fonts
+  # expects: <Family>-<Weight>.ttf). Another weight or family: download it once and add it there.
   google_fonts: ^8.0.2
   image_picker: ^1.2.3
   record: ^6.2.1
@@ -29,6 +30,17 @@ dependencies:
   url_launcher: ^6.3.2
   gal: ^2.3.3
   app_links: ^7.0.0
+  drift: ^2.31.0
+  uuid: ^4.7.0
+  libsignal_protocol_dart: ^0.8.2
+  pointycastle: ^4.0.0
+  sqlcipher_flutter_libs: ^0.6.8
+  sqlite3: ^2.9.4
+  file_picker: ^10.2.4
+  video_player: ^2.11.1
+  video_thumbnail: ^0.5.6
+  open_file: ^3.5.11
+  video_compress: ^3.1.4
 
 
 dev_dependencies:
@@ -40,6 +52,11 @@ dev_dependencies:
   build_runner: ^2.15.1
   stacked_generator: ^1.6.2
   mockito: ^5.6.4
+  drift_dev: ^2.31.0
 
 flutter:
   uses-material-design: true
+  # the fonts, shipped in the app (OFL): google_fonts finds them here before it would download anything
+  assets:
+    - assets/google_fonts/
+    - assets/brand/

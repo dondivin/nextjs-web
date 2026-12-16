@@ -1,0 +1,278 @@
+import 'dart:io';
+import 'dart:math';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:path_provider/path_provider.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:sqlcipher_flutter_libs/sqlcipher_flutter_libs.dart';
+import 'package:sqlite3/open.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite;
+
+import '../../constants/oc_storage_keys.dart';
+
+part 'oc_database.g.dart';
+
+/// Messages from the server, as it sent them (JSON of ApiMessage), by the server's room id (`lounge`, a match id,
+/// `g:<id>`, `pm:<a>_<b>`, `dm:<uid>`): the app's id needs who is signed in (OcRoomIds.app).
+@DataClassName('OcMessageRow')
+class Messages extends Table {
+  TextColumn get id => text()();
+  TextColumn get room => text()();
+  IntColumn get ts => integer()();
+
+  /// the server's last change of it (`up`, ms; 0 = unknown): an older copy never replaces a newer one
+  IntColumn get up => integer().withDefault(const Constant(0))();
+  TextColumn get json => text()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Messages I deleted "for me": on this phone only (the server and the others keep them). Never shown again.
+@DataClassName('OcHiddenRow')
+class HiddenMessages extends Table {
+  TextColumn get id => text()();
+  TextColumn get room => text()();
+  IntColumn get at => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// The send queue: a message (or other change) of mine not yet on the server. [opId] is sent with every try, so the
+/// server does it once (a replay answers the first result). [local] is the message shown meanwhile (JSON),
+/// [file] the photo or recording (kept here, so it survives a restart).
+@DataClassName('OcOutboxRow')
+class Outbox extends Table {
+  TextColumn get opId => text()();
+  TextColumn get clientId => text().unique()();
+
+  /// the app's room id (`pm:<other>`, `g:<id>`, `support`, `sup:<member>`, `lounge`, a match)
+  TextColumn get room => text()();
+
+  /// text · photo · voice · sticker
+  TextColumn get kind => text()();
+
+  /// what to send (JSON): text, replyTo, batch, sticker, w, h, seconds, peaks, filename, contentType
+  TextColumn get payload => text()();
+  BlobColumn get file => blob().nullable()();
+  TextColumn get local => text()();
+
+  /// pending (waiting or on its way) · failed (refused: Retry or Discard)
+  TextColumn get state => text().withDefault(const Constant('pending'))();
+  IntColumn get attempts => integer().withDefault(const Constant(0))();
+
+  /// not before (ms); 0 = now
+  IntColumn get nextAt => integer().withDefault(const Constant(0))();
+  TextColumn get lastError => text().nullable()();
+  IntColumn get createdAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {opId};
+}
+
+/// People, as the server sent them (JSON of ApiProfile).
+@DataClassName('OcProfileRow')
+class Profiles extends Table {
+  TextColumn get id => text()();
+  TextColumn get json => text()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Small values: the sync position (`cursor`), whose data this is (`owner`).
+@DataClassName('OcValueRow')
+class KeyValues extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}
+
+/// End-to-end encryption, on this phone only (never sent): my identity and pre-keys, the sessions and sender keys,
+/// the identities of the people I write to, and small values. [kind] says which: identity · prekey · signed ·
+/// session · remote · sender · sent (my sender key given to someone in a group) · changed (a security code changed)
+/// · verified · meta. The private keys never leave this table (the whole file is encrypted: OcDatabase).
+@DataClassName('OcE2eeRow')
+class E2eeStore extends Table {
+  TextColumn get kind => text()();
+  TextColumn get id => text()();
+  BlobColumn get value => blob()();
+
+  @override
+  Set<Column> get primaryKey => {kind, id};
+}
+
+/// Sealed messages, opened: what each one says (the envelope, JSON), by message id and the sealed bytes' digest
+/// ([key] = `<id>:<digest>`), so an edit (new sealed bytes) is opened again and a copy already opened never is (a
+/// Signal message opens only once). [state]: ok · bad (this phone can't open it).
+@DataClassName('OcPlainRow')
+class E2eePlain extends Table {
+  TextColumn get key => text()();
+  TextColumn get id => text()();
+  TextColumn get state => text()();
+  TextColumn get json => text()();
+  IntColumn get at => integer()();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}
+
+/// The chat kept on the phone (sqlite): what the server sent, the send queue and the sync position. Only the
+/// repositories (lib/services/db/) read and write it. Tests open it in memory: `OcDatabase(NativeDatabase.memory())`.
+@DriftDatabase(tables: [Messages, Outbox, Profiles, KeyValues, HiddenMessages, E2eeStore, E2eePlain])
+class OcDatabase extends _$OcDatabase {
+  OcDatabase([QueryExecutor? executor]) : super(executor ?? _open());
+
+  /// Raise it with every change of the tables, and add the step to [migration].
+  @override
+  int get schemaVersion => 3;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) async {
+          await m.createAll();
+          await customStatement('CREATE INDEX IF NOT EXISTS messages_room_ts ON messages (room, ts)');
+          await customStatement('CREATE INDEX IF NOT EXISTS e2ee_plain_id ON e2ee_plain (id)');
+        },
+        onUpgrade: (m, from, to) async {
+          // 2: messages' change stamp (newest copy wins), messages deleted for me
+          if (from < 2) {
+            await m.addColumn(messages, messages.up);
+            await m.createTable(hiddenMessages);
+          }
+          // 3: end-to-end encryption (keys, sessions; sealed messages opened)
+          if (from < 3) {
+            await m.createTable(e2eeStore);
+            await m.createTable(e2eePlain);
+            await customStatement('CREATE INDEX IF NOT EXISTS e2ee_plain_id ON e2ee_plain (id)');
+          }
+        },
+        beforeOpen: (details) async => customStatement('PRAGMA foreign_keys = ON'),
+      );
+
+  /// Empty every table (signed out, or another account's data). [all] false: only what the server sent (its
+  /// `reset`), keeping the send queue and whose data it is.
+  Future<void> wipe({bool all = true}) => transaction(() async {
+        await delete(messages).go();
+        await delete(profiles).go();
+        if (all) {
+          await delete(hiddenMessages).go();
+          await delete(keyValues).go();
+          await delete(outbox).go();
+          // (the keys belong to the account on this phone: a new sign-in makes new ones)
+          await delete(e2eeStore).go();
+          await delete(e2eePlain).go();
+        }
+      });
+}
+
+/// The chat file, encrypted with SQLCipher (owner's decision: decrypted messages are kept here). Its key is 32 random
+/// bytes made once and kept in the keychain (OcStorageKeys.dbKey); it never leaves the phone.
+///
+/// - Android: SQLCipher replaces SQLite in **both** isolates (the database runs in a background one: `isolateSetup`).
+/// - A file from an older build (plain) is encrypted once (`sqlcipher_export`). A file that opens neither way (the
+///   key was lost, or it is damaged) is deleted: everything in it comes back from the server (`hello`, `sync`);
+///   only messages still waiting to be sent are lost.
+/// - No SQLCipher in this build: nothing is written to disk (a database in memory), never a plain file.
+LazyDatabase _open() => LazyDatabase(() async {
+      final dir = await getApplicationSupportDirectory();
+      final file = File('${dir.path}/oddsclub-chat.sqlite');
+      if (Platform.isAndroid) await applyWorkaroundToOpenSqlCipherOnOldAndroidVersions();
+      _useCipher();
+      if (!_cipherAvailable()) {
+        debugPrint('[OcDatabase] SQLCipher missing: the chat is kept in memory only');
+        return NativeDatabase.memory();
+      }
+      final key = await _dbKey();
+      if (file.existsSync() && !_opens(file, key: key)) {
+        if (!(_opens(file) && _encryptPlain(file, key))) {
+          debugPrint('[OcDatabase] the chat file can\'t be opened: starting again from the server');
+          _deleteFiles(file);
+        }
+      }
+      return NativeDatabase.createInBackground(file, isolateSetup: _useCipher, setup: (db) => db.execute(_keyPragma(key)));
+    });
+
+/// SQLCipher instead of SQLite (in each isolate that opens a database)
+void _useCipher() {
+  if (Platform.isAndroid) open.overrideFor(OperatingSystem.android, openCipherOnAndroid);
+}
+
+String _keyPragma(String keyHex) => 'PRAGMA key = "x\'$keyHex\'"';
+
+bool _cipherAvailable() {
+  try {
+    final db = sqlite.sqlite3.openInMemory();
+    try {
+      final r = db.select('PRAGMA cipher_version');
+      return r.isNotEmpty && '${r.first.values.first ?? ''}'.isNotEmpty;
+    } finally {
+      db.dispose();
+    }
+  } catch (_) {
+    return false;
+  }
+}
+
+Future<String> _dbKey() async {
+  const storage = FlutterSecureStorage();
+  final have = await storage.read(key: OcStorageKeys.dbKey);
+  if (have != null && RegExp(r'^[0-9a-f]{64}$').hasMatch(have)) return have;
+  final r = Random.secure();
+  final key = List<int>.generate(32, (_) => r.nextInt(256)).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  await storage.write(key: OcStorageKeys.dbKey, value: key);
+  return key;
+}
+
+/// does [file] open (with [key], or plain when null)?
+bool _opens(File file, {String? key}) {
+  sqlite.Database? db;
+  try {
+    db = sqlite.sqlite3.open(file.path);
+    if (key != null) db.execute(_keyPragma(key));
+    db.select('SELECT count(*) FROM sqlite_master');
+    return true;
+  } catch (_) {
+    return false;
+  } finally {
+    db?.dispose();
+  }
+}
+
+/// a plain file of an older build, encrypted in place (true: done)
+bool _encryptPlain(File file, String key) {
+  final enc = File('${file.path}.enc');
+  if (enc.existsSync()) enc.deleteSync();
+  try {
+    final db = sqlite.sqlite3.open(file.path);
+    try {
+      db.execute("ATTACH DATABASE '${enc.path.replaceAll("'", "''")}' AS enc KEY \"x'$key'\"");
+      db.execute("SELECT sqlcipher_export('enc')");
+      final v = db.select('PRAGMA user_version').first.values.first;
+      db.execute('PRAGMA enc.user_version = $v');   // (keeps the schema version: migrations run as usual)
+      db.execute('DETACH DATABASE enc');
+    } finally {
+      db.dispose();
+    }
+    if (!_opens(enc, key: key)) throw StateError('copy not readable');
+    _deleteFiles(file);
+    enc.renameSync(file.path);
+    debugPrint('[OcDatabase] the chat file is now encrypted');
+    return true;
+  } catch (e) {
+    debugPrint('[OcDatabase] the chat file was not encrypted: $e');
+    if (enc.existsSync()) enc.deleteSync();
+    return false;
+  }
+}
+
+void _deleteFiles(File file) {
+  for (final f in [file, File('${file.path}-wal'), File('${file.path}-shm'), File('${file.path}-journal')]) {
+    if (f.existsSync()) f.deleteSync();
+  }
+}

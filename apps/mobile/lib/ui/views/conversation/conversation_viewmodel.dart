@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:open_file/open_file.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:stacked/stacked.dart';
 import 'package:stacked_services/stacked_services.dart';
 
@@ -19,12 +22,15 @@ import '../../../services/menu_service.dart';
 import '../../../services/data_service.dart';
 import '../../../services/media_service.dart';
 import '../../../services/config_service.dart';
+import '../../../services/e2ee/oc_sealed.dart';
+import '../../../services/e2ee_service.dart';
 import '../../../services/live_service.dart';
 import '../../../services/room_service.dart';
 import '../../../services/toast_service.dart';
 import '../../../utils/format.dart';
 import '../../../utils/match_clock.dart';
 import '../../../utils/gradient.dart';
+import '../../widgets/common/oc_composer.dart';
 import '../../widgets/common/oc_message_menu.dart';
 import '../../widgets/common/oc_prediction_card.dart';
 import '../../widgets/common/oc_sticker.dart';
@@ -40,6 +46,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
 
   final String roomId;
   final chat = locator<ChatService>();
+  final _e2ee = locator<E2eeService>();
   final _live = locator<LiveService>();
   final _config = locator<ConfigService>();
   final _nav = locator<NavigationService>();
@@ -49,6 +56,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   final text = TextEditingController();
   final focus = FocusNode();
   Timer? _typing, _tick;
+  StreamSubscription<void>? _e2eeSub;
   bool _typingSent = false;
 
   @override
@@ -76,6 +84,8 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
       }
     }
     chat.addListener(_onChange);
+    _e2eeSub = _e2ee.opened.listen((_) => rebuildUi());
+    if (OcRoomIds.pmUid(roomId) case final pm?) unawaited(_e2ee.check(pm));
     unawaited(loadPoll());
     _data.watch();
     text.addListener(_onTyping);
@@ -85,6 +95,12 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     await chat.markRead(roomId);
     // slow mode count-down on the Send button
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      // a voice message has a longest length (the server refuses a longer one): at the limit it is sent as it is
+      final max = _config.config?.chat.voiceMax ?? 120;
+      if (recording && _media.recordedSeconds >= max) {
+        _toast.show(t('app.recordLimit', {'n': max}));
+        unawaited(sendRecording());
+      }
       if (chat.slowLeft(roomId) > 0 || _slowShown > 0) {
         _slowShown = chat.slowLeft(roomId);
         rebuildUi();
@@ -131,7 +147,8 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     final pl = poll, mt = room?.match;
     if (pl == null || mt == null) return const [];
     double share(int n) => pl.total == 0 ? 0 : n / pl.total;
-    OcPollOption o(ApiPredictionMatchMine k, String label, int n) => OcPollOption(id: k.wire, label: label, share: share(n), mine: pl.mine == k, right: pl.winner == k);
+    OcPollOption o(ApiPredictionMatchMine k, String label, int n) =>
+        OcPollOption(id: k.wire, label: label, share: share(n), mine: pl.mine == k, right: pl.winner == k);
     return [
       o(ApiPredictionMatchMine.home, mt.home, pl.home),
       if (_hasDraw) o(ApiPredictionMatchMine.draw, t('app.oddDraw'), pl.draw),
@@ -258,7 +275,10 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
         }
       }
     }
-    results = [for (final m in chat.messages(roomId)) if (m.text.toLowerCase().contains(q) && !chat.hidesAuthor(roomId, m.by) && !chat.hidden(roomId, m)) m];
+    results = [
+      for (final m in chat.messages(roomId))
+        if (m.text.toLowerCase().contains(q) && !chat.hidesAuthor(roomId, m.by) && !chat.hidden(roomId, m)) m,
+    ];
     resultAt = results.isEmpty ? 0 : results.length - 1;
     rebuildUi();
   }
@@ -297,9 +317,9 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
 
   /// minutes with a goal (dots on the bar)
   List<int> get goalMinutes => [
-        for (final m in chat.messages(roomId))
-          if (m.ev != null && const {ApiMatchEventK.goal, ApiMatchEventK.own, ApiMatchEventK.pen}.contains(m.ev!.k)) m.ev!.min,
-      ];
+    for (final m in chat.messages(roomId))
+      if (m.ev != null && const {ApiMatchEventK.goal, ApiMatchEventK.own, ApiMatchEventK.pen}.contains(m.ev!.k)) m.ev!.min,
+  ];
 
   /// start at the last goal (else ten minutes ago)
   void startTravel() {
@@ -364,7 +384,10 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     if (hit == null) return;
     final start = before.lastIndexOf('@');
     final insert = '@${chat.nameOf(id)} ';
-    text.value = TextEditingValue(text: before.substring(0, start) + insert + after, selection: TextSelection.collapsed(offset: start + insert.length));
+    text.value = TextEditingValue(
+      text: before.substring(0, start) + insert + after,
+      selection: TextSelection.collapsed(offset: start + insert.length),
+    );
     _mentionQuery = null;
     rebuildUi();
   }
@@ -392,8 +415,13 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   void dispose() {
     _goalSub?.cancel();
     _goalTimer?.cancel();
+    _e2eeSub?.cancel();
     chat.removeListener(_onChange);
     _typing?.cancel();
+    unawaited(_media.stopPlaying());
+    _forget(draft);
+    if (_media.recording) unawaited(_media.cancelRecording());
+    holdOffset.dispose();
     _tick?.cancel();
     unawaited(_live.setRoom(null));
     text.dispose();
@@ -414,21 +442,35 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     final typers = chat.typers(roomId);
     if (typers.isNotEmpty) {
       if (r.isPerson) return (text: t('chat.typingShort'), accent: true);
-      return (text: typers.length == 1 ? t('chat.isTyping', {'name': chat.nameOf(typers.first)}) : t('chat.peopleAreTyping', {'n': typers.length}), accent: true);
+      return (
+        text: typers.length == 1 ? t('chat.isTyping', {'name': chat.nameOf(typers.first)}) : t('chat.peopleAreTyping', {'n': typers.length}),
+        accent: true,
+      );
     }
     if (r.pendingOut) return (text: t('pm.waitingShort'), accent: false);
     if (searching && results.isNotEmpty) return (text: t('app.resultsFor', {'n': results.length, 'q': searchQuery}), accent: false);
     if (shield) return (text: t('app.shieldOn'), accent: false);
     final g = r.group;
-    if (g != null) return (text: t(g.members == 1 ? 'groups.sub1' : 'groups.sub', {'kind': t('groups.kind.${g.kind.wire}'), 'n': OcFormat.count(g.members)}), accent: false);
+    if (g != null) {
+      return (text: t(g.members == 1 ? 'groups.sub1' : 'groups.sub', {'kind': t('groups.kind.${g.kind.wire}'), 'n': OcFormat.count(g.members)}), accent: false);
+    }
     if (r.isPerson) {
       if (chat.isOnline(r.uid)) return (text: t('chat.online'), accent: true);
-      final seen = r.kind == OcRoomKind.support ? chat.agent?.lastSeen : r.kind == OcRoomKind.sup ? chat.threads[r.uid]?.lastSeen : chat.rels[r.uid]?.lastSeen;
+      final seen = r.kind == OcRoomKind.support
+          ? chat.agent?.lastSeen
+          : r.kind == OcRoomKind.sup
+          ? chat.threads[r.uid]?.lastSeen
+          : chat.rels[r.uid]?.lastSeen;
       if (seen != null && seen > 0) return (text: lastSeen(seen), accent: false);
       return (text: r.kind == OcRoomKind.support ? t('chat.agentSub') : '', accent: false);
     }
     final here = chat.hereCount(roomId);
-    if (r.isMatch) return (text: here > 0 ? '${r.match!.league ?? t('chat.eventRoom')} · ${t('app.here', {'n': OcFormat.count(here)})}' : (r.match!.league ?? t('chat.eventRoom')), accent: false);
+    if (r.isMatch) {
+      return (
+        text: here > 0 ? '${r.match!.league ?? t('chat.eventRoom')} · ${t('app.here', {'n': OcFormat.count(here)})}' : (r.match!.league ?? t('chat.eventRoom')),
+        accent: false,
+      );
+    }
     return (text: here > 0 ? t('chat.onlineCount', {'n': here}) : t('chat.loungeSub'), accent: false);
   }
 
@@ -471,6 +513,9 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     }
     final out = <OcItem>[];
     if (list.isNotEmpty && !readingDown) out.add(OcStartItem(loading: loadingOlder || chat.hasOlder(roomId)));
+    if (!readingDown && _e2ee.sealedChat(roomId)) {
+      out.add(OcNoteItem(t('e2ee.encrypted'), icon: Icons.lock_outline_rounded));
+    }
     final now = DateTime.now();
     DateTime? day;
     var newShown = false;
@@ -491,6 +536,10 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
       }
       bool same(ApiMessage? o) => o != null && o.ev == null && o.by == m.by && (o.ts - m.ts).abs() < 5 * 60 * 1000 && _sameDay(o.ts, m.ts);
       out.add(OcMessageItem(m, first: !same(i > 0 ? list[i - 1] : null), last: !same(i + 1 < list.length ? list[i + 1] : null)));
+    }
+    final pm = OcRoomIds.pmUid(roomId);
+    if (!readingDown && pm != null && _e2ee.codeChanged(pm)) {
+      out.add(OcNoteItem(t('e2ee.codeChanged', {'name': chat.nameOf(pm)}), icon: Icons.shield_outlined));
     }
     return out;
   }
@@ -557,17 +606,23 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   bool failed(ApiMessage m) => chat.stateOf(m) == OcSendState.failed;
 
   List<OcReaction> reactions(ApiMessage m) => [
-        for (final e in ChatService.reactions.entries)
-          if ((m.reactions[e.key]?.length ?? 0) > 0) OcReaction(key: e.key, emoji: e.value, count: m.reactions[e.key]!.length, mine: m.reactions[e.key]![chat.uid] == true),
-      ];
+    for (final e in ChatService.reactions.entries)
+      if ((m.reactions[e.key]?.length ?? 0) > 0)
+        OcReaction(key: e.key, emoji: e.value, count: m.reactions[e.key]!.length, mine: m.reactions[e.key]![chat.uid] == true),
+  ];
 
-  String reactionLabel(OcReaction r) => r.mine ? t('chat.reactionsAriaMine', {'n': r.count, 'name': r.key}) : t('chat.reactionsAria', {'n': r.count, 'name': r.key});
+  String reactionLabel(OcReaction r) =>
+      r.mine ? t('chat.reactionsAriaMine', {'n': r.count, 'name': r.key}) : t('chat.reactionsAria', {'n': r.count, 'name': r.key});
 
   String? quoteName(ApiMessage m) => m.reply == null ? null : chat.nameOf(m.reply!.by);
   String quoteText(ApiMessage m) {
     final q = m.reply!;
     if (q.text.isNotEmpty) return q.text;
-    return switch (q.kind) { ApiReplyRefKind.photo => t('chat.photo'), ApiReplyRefKind.voice => '${t('chat.voice')}${q.dur == null ? '' : ' · ${OcFormat.duration(q.dur!)}'}', _ => t('chat.quoteGone') };
+    return switch (q.kind) {
+      ApiReplyRefKind.photo => t('chat.photo'),
+      ApiReplyRefKind.voice => '${t('chat.voice')}${q.dur == null ? '' : ' · ${OcFormat.duration(q.dur!)}'}',
+      _ => t('chat.quoteGone'),
+    };
   }
 
   String eventTitle(ApiMatchEvent ev) => t(ev.off == true ? 'ev.off' : 'ev.${ev.k.wire}').toUpperCase();
@@ -577,7 +632,11 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     return '$who$score';
   }
 
-  String eventKind(ApiMatchEvent ev) => switch (ev.k) { ApiMatchEventK.yellow => 'yellow', ApiMatchEventK.red || ApiMatchEventK.red2 => 'red', _ => 'goal' };
+  String eventKind(ApiMatchEvent ev) => switch (ev.k) {
+    ApiMatchEventK.yellow => 'yellow',
+    ApiMatchEventK.red || ApiMatchEventK.red2 => 'red',
+    _ => 'goal',
+  };
 
   String fileUrl(String url) => locator<ApiService>().fileUrl(url);
 
@@ -610,8 +669,22 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   final _media = locator<MediaService>();
   bool isPlaying(ApiMessage m) => m.voice != null && m.voice!.url.isNotEmpty && _media.playing == fileUrl(m.voice!.url);
 
+  /// this voice message is the one the player holds (playing, or paused where it stopped): its bubble shows the progress
+  bool isLoaded(ApiMessage m) => m.voice != null && m.voice!.url.isNotEmpty && _media.current == fileUrl(m.voice!.url);
+  Stream<Duration>? voicePosition(ApiMessage m) => isLoaded(m) ? _media.position : null;
+
+  /// drag or tap on the waveform: go there ([fraction] 0–1)
+  Future<void> seekVoice(ApiMessage m, double fraction) async {
+    if (m.voice == null || m.voice!.url.isEmpty) return;
+    try {
+      await _media.seek(fileUrl(m.voice!.url), Duration(milliseconds: (m.voice!.dur * 1000 * fraction.clamp(0.0, 1.0)).round()));
+    } catch (_) {
+      _toast.show(t('app.voiceFailed'), kind: OcToastKind.bad);
+    }
+  }
+
   Future<void> playVoice(ApiMessage m) async {
-    if (m.voice == null || m.voice!.url.isEmpty) return;   // (still sending)
+    if (m.voice == null || m.voice!.url.isEmpty) return; // (still sending)
     try {
       await _media.toggle(fileUrl(m.voice!.url));
     } catch (_) {
@@ -653,9 +726,13 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     rebuildUi();
   }
 
+  /// counts what I send (any kind): the list scrolls down to it when I had scrolled up
+  int sends = 0;
+
   Future<void> sendSticker(String url) async {
     final quote = replyTo;
     replyTo = null;
+    sends++;
     rebuildUi();
     try {
       await chat.sendSticker(roomId, url, replyTo: quote);
@@ -691,14 +768,134 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
 
   Future<void> cancelRecording() => _media.cancelRecording();
 
+  // ---- holding the microphone: let go to send, slide left to throw away, slide up to lock ----
+  /// the microphone is held (the recording shows in the hold bar, the finger still on the button)
+  bool holding = false;
+
+  /// where the finger is from where it began
+  final holdOffset = ValueNotifier<Offset>(Offset.zero);
+
+  /// the finger is down: set at once, cleared when it lifts (the permission and the recorder take a moment)
+  bool _holdLive = false;
+  OcMicRelease? _released;
+
+  Future<void> holdStart() async {
+    _holdLive = true;
+    _released = null;
+    if (!await locator<PermissionFlow>().ensure(OcPermission.microphone)) {
+      _holdLive = false;
+      return;
+    }
+    // (let go while the permission was asked: nothing was recorded)
+    if (!_holdLive) return;
+    holding = true;
+    holdOffset.value = Offset.zero;
+    unawaited(HapticFeedback.selectionClick());
+    rebuildUi();
+    try {
+      await _media.startRecording();
+    } catch (_) {
+      holding = false;
+      _toast.show(t('app.recordFailed'), kind: OcToastKind.bad);
+      rebuildUi();
+      return;
+    }
+    // (let go before the recorder had started: finish as the finger did)
+    if (!_holdLive && _released != null) await holdRelease(_released!);
+  }
+
+  void holdMove(Offset o) => holdOffset.value = o;
+
+  Future<void> holdRelease(OcMicRelease how) async {
+    _released = how;
+    _holdLive = false;
+    if (!holding || !_media.recording) return; // (the recorder is still starting: holdStart finishes it)
+    holding = false;
+    holdOffset.value = Offset.zero;
+    switch (how) {
+      case OcMicRelease.cancel:
+        await _media.cancelRecording();
+      case OcMicRelease.lock:
+        // (the same recording goes on, now with its own bar: delete, listen, send)
+        unawaited(HapticFeedback.mediumImpact());
+      case OcMicRelease.send:
+        await sendRecording();
+    }
+    rebuildUi();
+  }
+
+  // ---- a recording to listen to before it is sent ----
+  OcRecording? draft;
+  String? get draftUrl => draft?.path == null ? null : Uri.file(draft!.path!).toString();
+  bool get draftPlaying => draftUrl != null && _media.playing == draftUrl;
+  Stream<Duration>? get draftPosition => draftUrl != null && _media.current == draftUrl ? _media.position : null;
+
+  Future<void> reviewRecording() async {
+    final r = await _media.stopForReview();
+    if (r == null) {
+      _toast.show(t('app.recordShort'));
+      return;
+    }
+    draft = r;
+    rebuildUi();
+  }
+
+  Future<void> toggleDraft() async {
+    final url = draftUrl;
+    if (url == null) return;
+    try {
+      await _media.toggle(url);
+    } catch (_) {
+      _toast.show(t('app.voiceFailed'), kind: OcToastKind.bad);
+    }
+  }
+
+  Future<void> seekDraft(double fraction) async {
+    final url = draftUrl, d = draft;
+    if (url == null || d == null) return;
+    try {
+      await _media.seek(url, Duration(milliseconds: (d.seconds * 1000 * fraction.clamp(0.0, 1.0)).round()));
+    } catch (_) {
+      _toast.show(t('app.voiceFailed'), kind: OcToastKind.bad);
+    }
+  }
+
+  Future<void> discardDraft() async {
+    final d = draft;
+    draft = null;
+    await _media.stopPlaying();
+    _forget(d);
+    rebuildUi();
+  }
+
+  Future<void> sendDraft() async {
+    final d = draft;
+    if (d == null) return;
+    draft = null;
+    await _media.stopPlaying();
+    await _sendVoice(d);
+    _forget(d);
+  }
+
+  /// the file of a kept recording is no longer needed
+  void _forget(OcRecording? d) {
+    final path = d?.path;
+    if (path != null) unawaited(File(path).delete().catchError((Object _) => File(path)));
+  }
+
   Future<void> sendRecording() async {
     final r = await _media.stopRecording();
     if (r == null) {
       _toast.show(t('app.recordShort'));
       return;
     }
+    await _sendVoice(r);
+  }
+
+  Future<void> _sendVoice(OcRecording r) async {
     final quote = replyTo;
     replyTo = null;
+    sends++;
     rebuildUi();
     try {
       await chat.sendVoice(roomId, r, replyTo: quote);
@@ -708,16 +905,16 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   }
 
   Future<void> openPicture(ApiMessage m) => _nav.navigateToPictureViewerView(
-        url: fileUrl(m.image!.url),
-        thumb: m.image!.thumb,
-        title: mine(m) ? t('chat.you') : author(m),
-        subtitle: time(m),
-        caption: m.text,
-        heroTag: m.id,
-        saveLabel: m.nosave == true || m.image!.url.isEmpty ? null : t('app.saveToPhone'),
-        savedLabel: t('app.savedToPhone'),
-        saveFailedLabel: t('app.saveFailed'),
-      );
+    url: fileUrl(m.image!.url),
+    thumb: m.image!.thumb,
+    title: mine(m) ? t('chat.you') : author(m),
+    subtitle: time(m),
+    caption: m.text,
+    heroTag: m.id,
+    saveLabel: m.nosave == true || m.image!.url.isEmpty ? null : t('app.saveToPhone'),
+    savedLabel: t('app.savedToPhone'),
+    saveFailedLabel: t('app.saveFailed'),
+  );
 
   // ---- composer ----
   ApiMessage? replyTo;
@@ -738,8 +935,16 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
 
   /// the bar over the composer: replying to someone, or changing my message
   bool get hasBar => replyTo != null || editing != null;
-  String get replyTitle => editing != null ? t('app.editing') : replyTo == null ? '' : t('chat.replyingTo', {'name': mine(replyTo!) ? t('chat.you') : author(replyTo!)});
-  String get replyLine => editing != null ? chat.messagePreview(editing!) : replyTo == null ? '' : chat.messagePreview(replyTo!);
+  String get replyTitle => editing != null
+      ? t('app.editing')
+      : replyTo == null
+      ? ''
+      : t('chat.replyingTo', {'name': mine(replyTo!) ? t('chat.you') : author(replyTo!)});
+  String get replyLine => editing != null
+      ? chat.messagePreview(editing!)
+      : replyTo == null
+      ? ''
+      : chat.messagePreview(replyTo!);
 
   // ---- edit my message (the composer takes its text; Send saves) ----
   ApiMessage? editing;
@@ -776,6 +981,105 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   }
 
   /// C6 + : a photo from the library or the camera; the text in the box goes with it as its caption
+  /// a video (squeezed first) or a document: picked, then queued like a photo
+  Future<void> _attachFile({required bool video, bool camera = false}) async {
+    final caption = text.text.trim(), quote = replyTo;
+    // (recording needs the camera and the microphone; the library needs nothing)
+    if (camera && !(await locator<PermissionFlow>().ensure(OcPermission.camera) && await locator<PermissionFlow>().ensure(OcPermission.microphone))) return;
+    try {
+      if (video) {
+        final v = await _media.pickVideo(camera: camera);
+        if (v == null) return;
+        text.clear();
+        replyTo = null;
+        sends++;
+        rebuildUi();
+        await chat.sendVideo(roomId, v, caption: caption, replyTo: quote);
+      } else {
+        final d = await _media.pickDocument();
+        if (d == null) return;
+        text.clear();
+        replyTo = null;
+        sends++;
+        rebuildUi();
+        await chat.sendDocument(roomId, d, caption: caption, replyTo: quote);
+      }
+    } on OcMediaLimit catch (e) {
+      _toast.show(t(e.key, e.args), kind: OcToastKind.bad);
+    } on OcError catch (e) {
+      _toast.show(e.message ?? t('chat.sendFailed'), kind: OcToastKind.bad);
+    } catch (_) {
+      _toast.show(t('app.pickFailed'), kind: OcToastKind.bad);
+    }
+  }
+
+  // ---- opening a video or a document: it is brought to the phone (checked), then shown ----
+  final _opening = <String>{};
+  bool isOpening(ApiMessage m) => _opening.contains(m.id);
+
+  /// a copy of the file in the phone's temporary folder under its real name (the viewers need the extension); null
+  /// when it can't be had
+  Future<String?> _localCopy(ApiMessage m, String url, String name, String? sha) async {
+    var u = url;
+    if (u.startsWith('sealed:')) {
+      u = await locator<E2eeService>().openSealed(u) ?? '';
+      if (u.isEmpty) return null;
+    }
+    final dir = Directory('${(await getTemporaryDirectory()).path}/oc-open');
+    await dir.create(recursive: true);
+    final safe = '${m.id}-$name'.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    final out = File('${dir.path}/$safe');
+    if (out.existsSync()) return out.path;
+    if (u.startsWith('file:')) {
+      await File.fromUri(Uri.parse(u)).copy(out.path);
+    } else {
+      final data = await locator<ApiService>().download(fileUrl(u));
+      if (sha != null && sha.isNotEmpty && OcFileCrypto.sha256Hex(data) != sha) throw const FormatException('checksum');
+      await out.writeAsBytes(data, flush: true);
+    }
+    return out.path;
+  }
+
+  Future<void> openVideo(ApiMessage m) async {
+    final v = m.video;
+    if (v == null || v.url.isEmpty || !_opening.add(m.id)) return; // (still sending, or already opening)
+    rebuildUi();
+    try {
+      final path = await _localCopy(m, v.url, 'video.mp4', v.sha256);
+      if (path == null) throw const FormatException('not here');
+      await _nav.navigateToVideoPlayerView(
+        path: path,
+        title: mine(m) ? t('chat.you') : author(m),
+        subtitle: time(m),
+        saveLabel: m.nosave == true ? null : t('app.saveToPhone'),
+        savedLabel: t('app.savedToPhone'),
+        saveFailedLabel: t('app.saveFailed'),
+      );
+    } catch (_) {
+      _toast.show(t('app.fileFailed'), kind: OcToastKind.bad);
+    } finally {
+      _opening.remove(m.id);
+      rebuildUi();
+    }
+  }
+
+  Future<void> openDocument(ApiMessage m) async {
+    final d = m.doc;
+    if (d == null || d.url.isEmpty || !_opening.add(m.id)) return;
+    rebuildUi();
+    try {
+      final path = await _localCopy(m, d.url, d.name, d.sha256);
+      if (path == null) throw const FormatException('not here');
+      final r = await OpenFile.open(path);
+      if (r.type != ResultType.done) _toast.show(t('app.fileNoViewer'), kind: OcToastKind.bad);
+    } catch (_) {
+      _toast.show(t('app.fileFailed'), kind: OcToastKind.bad);
+    } finally {
+      _opening.remove(m.id);
+      rebuildUi();
+    }
+  }
+
   Future<void> attach() async {
     final pick = await locator<MenuService>().show(
       align: OcMenuAlign.start,
@@ -783,9 +1087,13 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
       actions: [
         OcMenuAction(id: 'library', label: t('app.photoLibrary'), icon: Icons.photo_library_outlined),
         OcMenuAction(id: 'camera', label: t('app.camera'), icon: Icons.photo_camera_outlined),
+        OcMenuAction(id: 'recordVideo', label: t('app.recordVideo'), icon: Icons.video_camera_back_outlined),
+        OcMenuAction(id: 'video', label: t('chat.video'), icon: Icons.videocam_outlined),
+        OcMenuAction(id: 'document', label: t('chat.document'), icon: Icons.description_outlined),
       ],
     );
     if (pick == null) return;
+    if (pick == 'video' || pick == 'document' || pick == 'recordVideo') return _attachFile(video: pick != 'document', camera: pick == 'recordVideo');
     final camera = pick == 'camera';
     // (the library picker of iOS 14+ and Android needs no permission; the camera does)
     if (camera && !await locator<PermissionFlow>().ensure(OcPermission.camera)) return;
@@ -803,6 +1111,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
         // C6 several: an album, straight away
         text.clear();
         replyTo = null;
+        sends++;
         rebuildUi();
         await chat.sendAlbum(roomId, photos, caption: caption);
         return;
@@ -812,13 +1121,13 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
       if (r is! OcEditedPhoto) return;
       text.clear();
       replyTo = null;
+      sends++;
       rebuildUi();
       await chat.sendPhoto(roomId, r.photo, caption: r.caption, replyTo: quote);
     } on OcError catch (e) {
       _toast.show(e.message ?? t('chat.sendFailed'), kind: OcToastKind.bad);
     }
   }
-
 
   Future<void> send() async {
     final value = text.text;
@@ -831,6 +1140,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     final quote = replyTo;
     text.clear();
     replyTo = null;
+    sends++;
     rebuildUi();
     try {
       await chat.send(roomId, value, replyTo: quote);
@@ -841,9 +1151,9 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
 
   /// "Didn't send": the menu next to the message offers these (no sheet)
   List<OcMenuAction> get failedActions => [
-        OcMenuAction(id: 'retry', label: t('mp.retry'), icon: Icons.refresh_rounded),
-        OcMenuAction(id: 'discard', label: t('app.discard'), icon: Icons.delete_outline_rounded, danger: true),
-      ];
+    OcMenuAction(id: 'retry', label: t('mp.retry'), icon: Icons.refresh_rounded),
+    OcMenuAction(id: 'discard', label: t('app.discard'), icon: Icons.delete_outline_rounded, danger: true),
+  ];
 
   Future<void> retry(ApiMessage m, String? picked) async {
     if (picked == 'discard') return chat.discard(m);
@@ -859,8 +1169,9 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   /// reacting: whoever may write, and also members of channels / a team-only lounge (they can't write but react)
   bool get canReact => chat.canEdit || const {null, OcGate.channel, OcGate.teamOnly}.contains(chat.gate(roomId));
 
-  List<({String key, String emoji, bool mine})> reactionChoices(ApiMessage m) =>
-      [for (final e in ChatService.reactions.entries) (key: e.key, emoji: e.value, mine: m.reactions[e.key]?[chat.uid] == true)];
+  List<({String key, String emoji, bool mine})> reactionChoices(ApiMessage m) => [
+    for (final e in ChatService.reactions.entries) (key: e.key, emoji: e.value, mine: m.reactions[e.key]?[chat.uid] == true),
+  ];
 
   Future<void> _saveEdit(String value) async {
     final m = editing!;
@@ -887,7 +1198,11 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     if (pending) return const [];
     final hasText = m.text.isNotEmpty;
     final copyOff = g?.media.save == false && m.text.isEmpty;
-    final forwardOk = !chat.guest && (chat.canEdit || (g == null ? (OcRoomIds.pmUid(roomId) == null || _config.config?.chat.pmForward == true) : g.forward)) && m.locked == null && m.expired == null;
+    final forwardOk =
+        !chat.guest &&
+        (chat.canEdit || (g == null ? (OcRoomIds.pmUid(roomId) == null || _config.config?.chat.pmForward == true) : g.forward)) &&
+        m.locked == null &&
+        m.expired == null;
     return [
       if (chat.gate(roomId) == null) OcMenuAction(id: 'reply', label: t('chat.reply'), icon: Icons.reply_rounded),
       if (chat.canChange(m) && chat.gate(roomId) == null) OcMenuAction(id: 'edit', label: t('app.edit'), icon: Icons.edit_outlined),
@@ -909,6 +1224,8 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
             : OcMenuAction(id: 'mute', label: t('chat.mute', {'name': author(m)}), icon: Icons.volume_off_outlined, danger: true),
       if (g != null && (g.isAdmin || chat.canEdit) && m.by != null && !mine(m) && chat.profiles[m.by]?.staff != true)
         OcMenuAction(id: 'kick', label: t('app.removeFromRoom'), icon: Icons.person_remove_outlined, danger: true),
+      // delete for me: this phone only, at once; for everyone: mine (or the team), once the server confirms
+      if (!chat.guest && !m.id.startsWith('local-')) OcMenuAction(id: 'hide', label: t('chat.deleteForMe'), icon: Icons.delete_sweep_outlined, danger: true),
       if (mine(m) || chat.canEdit) OcMenuAction(id: 'delete', label: t('chat.delete'), icon: Icons.delete_outline_rounded, danger: true),
     ];
   }
@@ -940,11 +1257,42 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
         await _guard(() => chat.muteMember(m.by!, false), done: t('chat.unmutedUser', {'name': author(m)}));
       case 'kick':
         final g = chat.groupOf(roomId)!;
-        final sure = await _dialogs.showCustomDialog(variant: DialogType.confirm, title: t('rooms.removeConfirm', {'name': author(m)}), mainButtonTitle: t('rooms.remove'), secondaryButtonTitle: t('search.cancel'), data: true);
-        if (sure?.confirmed == true) await _guard(() => locator<RoomService>().member(g.id, m.by!, ApiRoomMemberInputAction.remove), done: t('app.removedFromRoom', {'name': author(m)}));
+        final sure = await _dialogs.showCustomDialog(
+          variant: DialogType.confirm,
+          title: t('rooms.removeConfirm', {'name': author(m)}),
+          mainButtonTitle: t('rooms.remove'),
+          secondaryButtonTitle: t('search.cancel'),
+          data: true,
+        );
+        if (sure?.confirmed == true) {
+          await _guard(() => locator<RoomService>().member(g.id, m.by!, ApiRoomMemberInputAction.remove), done: t('app.removedFromRoom', {'name': author(m)}));
+        }
       case 'delete':
-        final ok = await _dialogs.showCustomDialog(variant: DialogType.confirm, title: t('app.deleteConfirm'), mainButtonTitle: t('chat.delete'), secondaryButtonTitle: t('search.cancel'), data: true);
-        if (ok?.confirmed == true) await _guard(() => chat.remove(m), done: t('chat.deleted'));
+        final ok = await _dialogs.showCustomDialog(
+          variant: DialogType.confirm,
+          title: t('app.deleteConfirm'),
+          mainButtonTitle: t('chat.delete'),
+          secondaryButtonTitle: t('search.cancel'),
+          data: true,
+        );
+        if (ok?.confirmed == true) {
+          try {
+            await chat.remove(m);
+            _toast.show(t('chat.deleted'), kind: OcToastKind.ok);
+          } on OcError catch (e) {
+            // (everyone sees a delete: without the server's yes it doesn't happen)
+            _toast.show(e.offline || e.message == null ? t('chat.deleteFailed') : e.message!, kind: OcToastKind.bad);
+          }
+        }
+      case 'hide':
+        final ok = await _dialogs.showCustomDialog(
+          variant: DialogType.confirm,
+          title: t('chat.deleteForMeConfirm'),
+          mainButtonTitle: t('chat.deleteForMe'),
+          secondaryButtonTitle: t('search.cancel'),
+          data: true,
+        );
+        if (ok?.confirmed == true) await _guard(() => chat.hideForMe(m), done: t('chat.deletedForMe'));
       default:
         if (ChatService.reactions.containsKey(action)) await react(m, action);
     }
@@ -980,11 +1328,21 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
       OcGate.muted => (icon: Icons.volume_off_outlined, text: t('chat.gate.muted'), action: null, second: null),
       OcGate.readOnly => (icon: Icons.visibility_outlined, text: t('chat.gate.readOnly'), action: null, second: null),
       OcGate.teamOnly => (icon: Icons.campaign_outlined, text: t('chat.gate.loungeTeam'), action: null, second: null),
-      OcGate.channel => (icon: Icons.campaign_outlined, text: room?.group?.owned == true ? t('groups.gate.channelOwned') : t('groups.gate.channel'), action: null, second: null),
+      OcGate.channel => (
+        icon: Icons.campaign_outlined,
+        text: room?.group?.owned == true ? t('groups.gate.channelOwned') : t('groups.gate.channel'),
+        action: null,
+        second: null,
+      ),
       OcGate.join => (icon: Icons.group_add_outlined, text: t('groups.gate.open', {'name': name}), action: t('groups.join'), second: null),
       OcGate.ask => (icon: Icons.group_add_outlined, text: t('groups.gate.request', {'name': name}), action: t('groups.requestJoin'), second: null),
       OcGate.requested => (icon: Icons.schedule_rounded, text: t('groups.gate.requested'), action: null, second: t('groups.cancelRequest')),
-      OcGate.invited => (icon: Icons.mail_outline_rounded, text: t('groups.gate.invited', {'name': name}), action: t('groups.join'), second: t('groups.decline')),
+      OcGate.invited => (
+        icon: Icons.mail_outline_rounded,
+        text: t('groups.gate.invited', {'name': name}),
+        action: t('groups.join'),
+        second: t('groups.decline'),
+      ),
       OcGate.answer => (icon: Icons.list_alt_rounded, text: t('groups.gate.answer', {'name': name}), action: t('groups.answer'), second: null),
       OcGate.waiting => (icon: Icons.schedule_rounded, text: t('pm.waiting', {'name': name}), action: null, second: t('pm.cancel')),
       OcGate.blocked => (icon: Icons.block_rounded, text: t('pm.blockedGate'), action: null, second: null),

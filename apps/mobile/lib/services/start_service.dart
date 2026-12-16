@@ -5,17 +5,19 @@ import '../app/app.locator.dart';
 import '../app/app.router.dart';
 import '../models/oc_error.dart';
 import '../ui/widgets/common/oc_toast.dart';
-import '../services/api/generated/api_models.g.dart';
 import '../utils/version.dart';
 import 'break_service.dart';
 import 'chat_service.dart';
 import 'config_service.dart';
+import 'deep_link_service.dart';
 import 'live_service.dart';
 import 'logger_service.dart';
+import 'security_service.dart';
 import 'session_service.dart';
 import 'toast_service.dart';
 
-/// Where the app goes: at start (A1) and after every way of signing in (A4, A5, A8). One place, so the screens never
+/// Where the app goes: at start (A1) and after every way of signing in (A4 code, A4p two-step, A5 new account, A4t
+/// team). One place, so the screens never
 /// decide it themselves (docs/CHAT-MOBILE-SCREENS.md §A).
 class StartService {
   final _session = locator<SessionService>();
@@ -47,30 +49,18 @@ class StartService {
       }
     }
     locator<ChatService>().attach();   // the list kept on the phone shows until `hello`
+    locator<SecurityService>().attach();   // codes asked for this account elsewhere; signed out when replaced
+    locator<DeepLinkService>().start();   // the sign-in link of the code email
     // the live stream is for signed-in members only (no guests in the app); on a break it stays closed (I7)
     if (_session.signedIn && !locator<BreakService>().on) _live.start();
     if (_session.signedIn) return home();
-    // a password reset asked on this phone comes first (A7 / A8)
-    if (_session.pendingReset != null) {
-      final st = await _resetStatus();
-      if (st == ApiResetStatusResultStatus.approved) {
-        await _nav.clearStackAndShow(Routes.welcomeView);
-        await _nav.navigateToNewPasswordView();
-        return;
-      }
-      if (st != null && st != ApiResetStatusResultStatus.done) {
-        await _nav.clearStackAndShow(Routes.welcomeView);
-        await _nav.navigateToResetStatusView();
-        return;
-      }
-    }
     await _nav.clearStackAndShow(Routes.welcomeView);
   }
 
   /// this app's version ("1.0.0"); tests replace it
   static Future<String> Function() appVersion = () async => (await PackageInfo.fromPlatform()).version;
 
-  /// after signing in / up / a new password: the stream with the new token, then home
+  /// after signing in (code, two-step, new account, team): the stream with the new token, then home
   Future<void> signedIn() async {
     _live.start();
     await home();
@@ -81,6 +71,7 @@ class StartService {
     _live.stop();
     await locator<ChatService>().signedOut();
     await locator<BreakService>().clear();   // a break belongs to the account
+    locator<SecurityService>().forget();
     await _nav.clearStackAndShow(Routes.welcomeView);
   }
 
@@ -92,15 +83,4 @@ class StartService {
 
   /// home: the chat list (B1)
   Future<void> home() async => _nav.clearStackAndShow(Routes.chatListView);
-
-  Future<ApiResetStatusResultStatus?> _resetStatus() async {
-    try {
-      final st = await _session.resetStatus();
-      if (st == ApiResetStatusResultStatus.done) await _session.dropReset();
-      return st;
-    } catch (e) {
-      _log.warn('start: reset status unknown', e);
-      return null;
-    }
-  }
 }

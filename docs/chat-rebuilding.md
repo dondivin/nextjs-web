@@ -1899,12 +1899,12 @@ This must be a real, reliable mobile messaging architecture, not a web applicati
 # 31. ADDITIONS FOR ODDSCLUB (what this prompt does not cover)
 
 Added on 2026-12-14 (updated the same day: no guests in the mobile app) after comparing this prompt with the real project (`apps/api`, `apps/web`, `apps/mobile`). Sections
-1–30 are generic; this section lists what they miss or contradict for OddsClub. Where it conflicts with them, it needs
+1–30 are generic; this section lists what they miss or contradict for TalkBie. Where it conflicts with them, it needs
 the owner's decision before implementation (31.1).
 
 ## 31.1 Decisions the owner must take first
 
-1. **Which conversations are end-to-end encrypted.** OddsClub is mostly public: the lounge and the match rooms are
+1. **Which conversations are end-to-end encrypted.** TalkBie is mostly public: the lounge and the match rooms are
    open to every member (and, on the website, to guests), the team moderates every room, the server checks every message
    (links, promo codes, scams, banned words, caps, slow mode), reports keep a copy of the reported text for the team,
    the website shows the same chats, and notifications show a preview. None of this can work on content the server
@@ -1918,7 +1918,7 @@ the owner's decision before implementation (31.1).
    Postmark, Amazon SES, or SMTP), a sending domain with SPF / DKIM / DMARC on Cloudflare DNS, and its cost.
 4. **Scope order.** This prompt asks for everything at once (local database, sync, OTP, devices, E2EE, stories, calls,
    backup). Agree the order and what ships first (31.12).
-5. **What "contacts" means for story audiences.** OddsClub has no phone contacts. Proposal: contacts = members I have
+5. **What "contacts" means for story audiences.** TalkBie has no phone contacts. Proposal: contacts = members I have
    an accepted private chat with; "everyone" = all signed-in members; plus "selected members".
 
 ## 31.2 What already exists and must be kept (not listed in this prompt)
@@ -2028,7 +2028,7 @@ as a device.
 The Android build fails in `permission_handler_android` 14.1.1 (`build.gradle.kts`: `kotlin { compilerOptions … }`
 not resolved) with the project's current Gradle / Kotlin setup. iOS builds. Fix before any device testing.
 
-## 31.12 Proposed order for OddsClub
+## 31.12 Proposed order for TalkBie
 
 1. Fix the Android build; remove guest mode from the app (31.2); deploy what is built; test on real phones.
 2. Server foundations: sequence numbers, change log, operation ids, `pull` per stream (keeping SSE and the website).
@@ -2052,3 +2052,24 @@ Progress (2026-12-15): the remaining server items are done too: the sign-in link
 App Links / Universal Links files), story privacy (except, hide, mute), story notifications, encrypted stories for
 contacts / chosen people, video and document messages, link previews, SHA-256 checks on encrypted files and backups,
 and message edit history (CHAT-MOBILE-API §8.11–8.17). Not deployed. Next: step 3 on the phone.
+Progress (2026-12-15, later): step 3 started on the phone. A Drift database (messages, profiles, send queue, sync
+position) and the sync engine (`SyncService`): what I send is written to the queue first (with its photo or recording)
+and sent with an opId, waits while offline and goes by itself (start-up, back online, app resumed, a new `hello`); the
+server's changes come from `sync` and are saved with the cursor in one transaction; `reset` asks a new `hello`. The
+chat list and conversations still read ChatService, which now fills itself from the database too (offline start,
+older messages offline). Then: the kept `hello` (the list: rooms, groups, requests, me) moved from preferences into
+the database, updated by each `sync` page in the same transaction; reactions, edits and deletions go through the
+queue with opIds too (shown at once, kept across a restart, undone when refused). Decision: screens keep reading
+ChatService (one reactive state filled from the database and the stream) rather than database streams directly, so
+no state is built twice (owner-approved). Copies of a message are reconciled by id (clientId for mine on their way)
+and the server's change stamp `up`: an older copy never replaces a newer one, on screen or in the database; my
+queued changes are applied again on top. Delete for everyone is not queued: it waits for the server's answer;
+delete for me is on this phone only, at once (database version 2). Settings changes (profile, chat-prefs, folders, my-teams, pm-policy) go through the queue too
+(done). Step 3 is done; the stories / calls / E2EE / backup tables come with those screens.
+Progress (2026-12-15, sign-in): code sign-in on the phone (email → code by email or on the account's other device →
+two-step password if set, or the name of a new account), the sign-in link of the email opens the app (App Links /
+Associated Domains set up; the site host is a build setting), a code asked elsewhere can be refused, being signed in
+on another device signs this phone out. Owner's choice: the member password screens (sign in with password, create
+account, forgot / reset) are gone from the app; back-office accounts keep a small "Team sign-in" (email + password).
+Then the Security screen (J10): two-step on / change / off, stop a pending removal, this phone and the earlier devices.
+Next: E2EE (step 7).

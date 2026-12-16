@@ -1,4 +1,4 @@
-# OddsClub — architecture
+# TalkBie — architecture
 
 ## 1. Big picture
 
@@ -207,6 +207,6 @@ The database is the cache; API-Football is asked only when someone needs somethi
 - `src/chat/questions.ts`: a room's questions (`chat-rooms.questions`) and members' answers (`chat-room-members.answers`),
   checked on join / edit; `roomsFor` adds `questions`, `answered`, `myAnswers` and the `badges` this viewer may see. A
   member who hasn't answered the required questions has `canPost: false`.
-- `src/chat/theme.ts`: the list of editable values of the default (OddsClub) chat theme, their checks, and `themeCss()`.
+- `src/chat/theme.ts`: the list of editable values of the default (TalkBie) chat theme, their checks, and `themeCss()`.
   Stored in `chat-settings.chatTheme`; rendered as one `<style id="ocTheme">` by `render-site.tsx`. The back-office page
   previews the real chat in a frame (`?theme-preview=1`) fed by postMessage.

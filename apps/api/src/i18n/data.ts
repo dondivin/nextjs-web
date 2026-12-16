@@ -95,7 +95,7 @@ export async function loadSite(locale: string) {
     partners,
     defaultPartner,
     matches,
-    siteName: site.siteName || 'OddsClub',
+    siteName: site.siteName || 'TalkBie',
     agentName: site.agentName || undefined,
     chat: {
       slowSeconds: chat.slowModeSeconds ?? 0,

@@ -28,7 +28,7 @@ const IMAGE_MAX = 2 * 1024 * 1024
 const REDIRECTS = 3
 const KEEP_MS = 24 * 3600e3
 const KEEP_FAILED_MS = 10 * 60e3   // a page that gave nothing is tried again after 10 minutes
-const UA = 'Mozilla/5.0 (compatible; OddsClubPreview/1.0)'
+const UA = 'Mozilla/5.0 (compatible; TalkBiePreview/1.0)'
 
 // two lists: in one list, the IPv6 rule for IPv4-mapped addresses (::ffff:0:0/96) would match every IPv4 address
 const blocked = new BlockList(), blocked6 = new BlockList()

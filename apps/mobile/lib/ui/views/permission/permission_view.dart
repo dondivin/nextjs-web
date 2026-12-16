@@ -10,7 +10,7 @@ import '../../widgets/common/widgets.dart';
 import 'permission_viewmodel.dart';
 
 /// J6 Permission primer ("Never miss a goal" + three ticks + Allow / Not now) and denied ("Microphone is off for
-/// OddsClub" + Open Settings, Find OddsClub, Turn on Microphone + Open Settings / Not now).
+/// TalkBie" + Open Settings, Find TalkBie, Turn on Microphone + Open Settings / Not now).
 class PermissionView extends StackedView<PermissionViewModel> {
   const PermissionView({super.key, required this.kind, this.denied = false});
 

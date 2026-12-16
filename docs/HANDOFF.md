@@ -1,11 +1,11 @@
-# OddsClub — project handoff (read this first)
+# TalkBie — project handoff (read this first)
 
 This file is the single source of truth for anyone (human or another Claude session) continuing the build.
 Read it top to bottom, then `docs/ARCHITECTURE.md`, then the newest entries in `docs/PROGRESS.md`.
 
 ## 1. What we are building
 
-OddsClub is a **betting-affiliate promo site** built for a client (the client is an affiliate partner of
+TalkBie is a **betting-affiliate promo site** built for a client (the client is an affiliate partner of
 betting brands, similar to 1xPartners). It promotes several partner bookmakers with promo codes and bonuses,
 shows live/upcoming matches with odds across many sports, and has a **real community chat**.
 
@@ -21,7 +21,7 @@ The approved design is a working single-file prototype:
 - **Language switcher**; admins can **add new languages** and **translate manually** in the back office.
 - Real chat: rooms per match + community lounge + direct chat with the partner team ("support"/agent),
   presence (online dot, "last seen"), typing indicator, reactions, replies, reports, mute, delete, slow mode,
-  house rules gate (18+ acceptance), per-user chat themes (OddsClub, WhatsApp, WhatsApp Dark, Telegram,
+  house rules gate (18+ acceptance), per-user chat themes (TalkBie, WhatsApp, WhatsApp Dark, Telegram,
   iMessage, Messenger, Discord, Signal).
 - Motion: iOS-style springs/smoothness (NOT the iOS glass look). Dialed-coffee-style scroll storytelling with a 3D smartphone.
 

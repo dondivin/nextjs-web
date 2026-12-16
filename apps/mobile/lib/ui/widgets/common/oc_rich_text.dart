@@ -1,5 +1,8 @@
 import 'package:flutter/widgets.dart';
 
+import '../../common/theme/oc_theme.dart';
+import 'oc_brand.dart';
+
 /// A server text with its markup: `**bold**` and `__em__` (em = the action colour unless [emColor] says otherwise).
 /// Every translated text with markup is drawn with this (ConfigService.raw gives the markup).
 class OcRichText extends StatelessWidget {
@@ -38,14 +41,14 @@ class OcRichText extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Text.rich(
-        TextSpan(children: [
-          for (final (text, bold, em) in parse(markup))
-            TextSpan(
-              text: text,
-              style: style.copyWith(fontWeight: bold ? FontWeight.w700 : null, color: em ? (emColor ?? style.color) : null),
-            ),
-        ]),
-        textAlign: textAlign,
-      );
+  Widget build(BuildContext context) {
+    final brand = context.oc.action;
+    return Text.rich(
+      TextSpan(children: [
+        for (final (text, bold, em) in parse(markup))
+          ...OcBrand.spans(text, style.copyWith(fontWeight: bold ? FontWeight.w700 : null, color: em ? (emColor ?? style.color) : null), brand),
+      ]),
+      textAlign: textAlign,
+    );
+  }
 }

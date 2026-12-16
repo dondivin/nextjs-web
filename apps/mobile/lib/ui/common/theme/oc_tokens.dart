@@ -15,6 +15,13 @@ abstract final class OcMotion {
   static const arriveRise = 14.0;
   static const arriveStagger = Duration(milliseconds: 70);
   static const send = Duration(milliseconds: 500);
+
+  /// a new message in the list: it rises and grows into its place
+  static const pop = Duration(milliseconds: 240);
+  static const popRise = 10.0;
+
+  /// a button turning into another (the microphone and Send)
+  static const swap = Duration(milliseconds: 180);
   static const sheet = Duration(milliseconds: 450);
   static const fade = Duration(milliseconds: 350);
   static const colour = Duration(milliseconds: 250);

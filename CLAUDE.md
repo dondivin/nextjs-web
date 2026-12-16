@@ -1,6 +1,6 @@
-# Claude Code — OddsClub
+# Claude Code — TalkBie
 
-**Start here:** `docs/HANDOFF.md` (requirements, fixed decisions, environment), then `docs/ARCHITECTURE.md`,
+**Start here:** `docs/NEXT-STEPS.md` (where the work stands, rules, the task list to continue), then `docs/HANDOFF.md` (requirements, fixed decisions, environment), then `docs/ARCHITECTURE.md`,
 then the latest entries in `docs/PROGRESS.md`. The approved design is `design/prototype/oddsclub-prototype.html`.
 
 Mobile app: **Flutter with Stacked** (MVVM; not Expo). Before touching it read `docs/MOBILE-APP-DESIGN.md` (design files grouped by theme in

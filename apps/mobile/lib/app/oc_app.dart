@@ -14,7 +14,7 @@ class OcApp extends StatelessWidget {
   Widget build(BuildContext context) => ViewModelBuilder<_AppModel>.reactive(
         viewModelBuilder: _AppModel.new,
         builder: (context, m, _) => MaterialApp(
-          title: 'OddsClub',
+          title: 'TalkBie',
           debugShowCheckedModeBanner: false,
           theme: m.theme,
           navigatorKey: StackedService.navigatorKey,

@@ -12,6 +12,7 @@ import '../../../services/break_service.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/menu_service.dart';
 import '../../../services/config_service.dart';
+import '../../../services/e2ee_service.dart';
 import '../../../services/live_service.dart';
 import '../../../services/session_service.dart';
 import '../../../services/toast_service.dart';
@@ -62,7 +63,7 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
   bool get onBreak => _break.on;
   String get breakUntil => _break.until == null ? '' : t('app.breakUntil', {'time': OcFormat.until(_break.until!, BreakService.now())});
   Future<void> endBreak() => _break.stop();
-  String get siteName => _config.config?.siteName ?? 'OddsClub';
+  String get siteName => _config.config?.siteName ?? 'TalkBie';
   String get myName => _session.name ?? '';
   String? get myGradient => chat.uid == null ? null : chat.profiles[chat.uid]?.gradient;
   String? get myPhoto => chat.uid == null ? null : chat.personPicture(chat.uid!).photo;
@@ -197,6 +198,9 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
   // ---- rows ----
   OcRoomPicture picture(OcRoom r) => chat.roomPicture(r);
 
+  /// a lock by the name: the chat is end-to-end encrypted (E2eeService)
+  bool isLocked(OcRoom r) => locator<E2eeService>().sealedChat(r.id);
+
   String time(OcRoomRow row) => chat.listTime(row.ts);
 
   /// "Partner", "Channel"
@@ -233,11 +237,6 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
   /// my role may create groups or channels (the team always)
   bool get canCreate => (chat.canEdit || (chat.perms?.createGroups ?? false) || (chat.perms?.createChannels ?? false));
   void newRoom() => _nav.navigateToRoomFormView();
-
-  /// the team: help chats waiting for an answer
-  bool get team => chat.canEdit;
-  int get waiting => chat.waitingThreads.length;
-  void inbox() => _nav.navigateToTeamInboxView();
 
   void dock(int i) {
     if (i != 0) _toast.show(t('app.soon'));

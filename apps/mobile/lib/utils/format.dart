@@ -6,10 +6,24 @@ abstract final class OcFormat {
   /// a message time from the API's milliseconds
   static String timeMs(int ms) => time(DateTime.fromMillisecondsSinceEpoch(ms));
 
+  /// "22/12/2026"
+  static String date(DateTime t) => '${t.day}/${t.month}/${t.year}';
+
+  /// "22/12/2026 09:30"
+  static String dateTime(DateTime t) => '${date(t)} ${time(t)}';
+
   /// "67'" or "45+2'": the match minute
   static String minute(int minute, [int? added]) => added != null && added > 0 ? "$minute+$added'" : "$minute'";
 
   /// "0:07", "1:23": a voice message's length (seconds)
+  /// "240 KB", "1.2 MB": a file's size
+  static String size(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).round()} KB';
+    final mb = bytes / (1024 * 1024);
+    return '${mb < 10 ? mb.toStringAsFixed(1) : mb.round()} MB';
+  }
+
   static String duration(num seconds) {
     final s = seconds.round();
     return '${s ~/ 60}:${_two(s % 60)}';

@@ -17,6 +17,11 @@ import '../services/break_service.dart';
 import '../services/chat_service.dart';
 import '../services/config_service.dart';
 import '../services/data_service.dart';
+import '../services/db/oc_database.dart';
+import '../services/deep_link_service.dart';
+import '../services/device_key_service.dart';
+import '../services/device_service.dart';
+import '../services/e2ee_service.dart';
 import '../services/live_service.dart';
 import '../services/logger_service.dart';
 import '../services/match_service.dart';
@@ -24,9 +29,11 @@ import '../services/media_service.dart';
 import '../services/menu_service.dart';
 import '../services/permission_service.dart';
 import '../services/room_service.dart';
+import '../services/security_service.dart';
 import '../services/session_service.dart';
 import '../services/start_service.dart';
 import '../services/storage_service.dart';
+import '../services/sync_service.dart';
 import '../services/theme_service.dart';
 import '../services/toast_service.dart';
 
@@ -52,6 +59,13 @@ Future<void> setupLocator({
 
   locator.registerLazySingleton(() => LoggerService());
   locator.registerLazySingleton(() => ApiService());
+  locator.registerLazySingleton(() => OcDatabase());
+  locator.registerLazySingleton(() => SyncService());
+  locator.registerLazySingleton(() => DeviceService());
+  locator.registerLazySingleton(() => DeviceKeyService());
+  locator.registerLazySingleton(() => SecurityService());
+  locator.registerLazySingleton(() => E2eeService());
+  locator.registerLazySingleton(() => DeepLinkService());
   locator.registerLazySingleton(() => SessionService());
   locator.registerLazySingleton(() => ConfigService());
   locator.registerLazySingleton(() => ThemeService());

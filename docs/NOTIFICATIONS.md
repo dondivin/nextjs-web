@@ -53,7 +53,7 @@ The same notifications (same people, same text, same muted groups) also go to th
 
 | Service | When | Settings (in `.env` and on the hosting, all secret) |
 |---|---|---|
-| **Expo** | only for an app built with Expo (`expo-notifications`). The OddsClub app is Flutter, so it uses FCM + APNs below | `EXPO_ACCESS_TOKEN=…` (Expo → Access tokens), or `EXPO_PUSH=on` if the Expo project doesn't require one |
+| **Expo** | only for an app built with Expo (`expo-notifications`). The TalkBie app is Flutter, so it uses FCM + APNs below | `EXPO_ACCESS_TOKEN=…` (Expo → Access tokens), or `EXPO_PUSH=on` if the Expo project doesn't require one |
 | **FCM** (Android) | app sends Firebase tokens itself | `FCM_SERVICE_ACCOUNT=` the service-account JSON from Firebase → Project settings → Service accounts (one line, or base64) |
 | **Test** (development only) | try notifications without Firebase or Apple: never on in production | `PUSH_TEST=on` (ignored when `NODE_ENV=production`). The app subscribes with `kind: 'test'` and a token `test-<anything>`; the last 200 notifications are listed at `GET /docs/test-push?token=test-…` (only while the docs are on) |
 | **APNs** (iOS) | app sends Apple device tokens itself | `APNS_KEY=` the `.p8` key (contents, or base64) · `APNS_KEY_ID` · `APNS_TEAM_ID` · `APNS_BUNDLE_ID` · `APNS_PRODUCTION=true` for App Store / TestFlight builds (leave out for development builds) |

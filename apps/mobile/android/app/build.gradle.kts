@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.oddsclub.oddsclub"
+    namespace = "com.talkbie.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -21,13 +21,15 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.oddsclub.oddsclub"
+        applicationId = "com.talkbie.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // the website that sends sign-in links (see AndroidManifest.xml)
+        manifestPlaceholders["ocSiteHost"] = (project.findProperty("ocSiteHost") as String?) ?: "localhost"
     }
 
     buildTypes {

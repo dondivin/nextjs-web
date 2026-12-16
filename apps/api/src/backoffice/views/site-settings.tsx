@@ -50,7 +50,7 @@ export function SiteSettingsView({
   })
   const e = formState.errors
   const watched = useWatch({ control })
-  const siteName = watched.siteName || 'OddsClub'
+  const siteName = watched.siteName || 'TalkBie'
   const defLang = languages.find((l) => l.isDefault) || languages[0]
   const desc = (watched.seoDescription || []).find((r) => r?.locale === defLang?.code)?.value || ''
 
@@ -237,7 +237,7 @@ export function SiteSettingsView({
             </div>
             <div className="grid gap-2 sm:col-span-2">
               <Label htmlFor="agentName">Team name in the chat</Label>
-              <Input id="agentName" placeholder="OddsClub team" {...register('agentName')} />
+              <Input id="agentName" placeholder="TalkBie team" {...register('agentName')} />
               <p className="text-xs text-muted-foreground">
                 What members see as the name of their direct chat with your team (and as a reserved
                 name nobody can take).

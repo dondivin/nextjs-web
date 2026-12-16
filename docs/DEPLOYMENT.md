@@ -1,4 +1,4 @@
-# Deploying OddsClub
+# Deploying TalkBie
 
 How to put the site, the back office, the chat and the API online, and keep them running. Read section 1 first: it
 decides where each part can be hosted.

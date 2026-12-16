@@ -67,6 +67,7 @@ export const ACTIONS: Record<string, Handler> = {
   'auth-status': auth.authStatus,
   'auth-password-forgot': auth.authPasswordForgot,
   'auth-requests': auth.authRequests,
+  'device-key-set': auth.deviceKeySet,
   'auth-deny': auth.authDeny,
   devices: auth.devices,
   security: auth.security,
@@ -111,6 +112,7 @@ export const AUTH_SESSION_ACTIONS: Record<string, Handler> = {
   'auth-verify': auth.authVerify,
   'auth-password': auth.authPassword,
   'auth-name': auth.authName,
+  'session-renew': auth.sessionRenew,   // a new token from the device's proof (no code)
 }
 
 /** Handled by the route itself, not through ACTIONS. */

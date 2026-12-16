@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "OddsClub API",
+    "title": "TalkBie API",
     "version": "1.0",
     "description": "One API for the website and the mobile app.\n\n**Try it:** call `login` (it sends `x-oc-client: app`), copy `token` from the answer, click **Authorize** and paste it. Every signed-in call then sends `Authorization: Bearer <token>`.\n\n**Test accounts (development and staging only):** `pnpm seed:test` on the API server creates `ana@oddsclub.test`, `ben@oddsclub.test`, `cleo@oddsclub.test` (members) and `team@oddsclub.test` (team), all with the password `oddsclub-test-1`. Ana and Ben already have a private chat. Sample matches come from `pnpm seed`; test notifications: `PUSH_TEST=on`, see **Testing**.\n\nAnswers are `{ ok: true, … }` or `{ error: \"<already translated>\" }`. Language of the errors: header `x-oc-locale`. Each action lists its possible error keys under its error statuses.\n\n**Offline and retries:** the actions marked with `opId` run once per account and opId (kept 7 days). `hello.cursor` + **sync** give what changed while away.\n\nFull guide: docs/CHAT-MOBILE-API.md. This description as a file: GET /docs/openapi.json (Postman: docs/api/oddsclub.postman_collection.json)."
   },
@@ -307,7 +307,7 @@
         "tags": [
           "Account and sign-in"
         ],
-        "summary": "New token for the same sign-in (30 more days)",
+        "summary": "New token for the same sign-in (a new lifetime)",
         "operationId": "refresh",
         "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
         "parameters": [
@@ -1697,7 +1697,7 @@
         ],
         "summary": "Send a text message",
         "operationId": "send",
-        "description": "Signed in (member or team).\n\nTarget: one of `room` · `pmTo` · `dmTo` (API §4).\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "description": "Signed in (member or team).\n\nTarget: one of `room` · `pmTo` · `dmTo` (API §4). End-to-end encrypted (§8.12): `cipher` instead of `text`, only to `pmTo` or an encrypted group (`room` g:<id>); the server adds `cipher.d`.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
         "parameters": [
           {
             "$ref": "#/components/parameters/locale"
@@ -3465,6 +3465,163 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthRequestsResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `Bad request` — the body is not valid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Body is not JSON. `error` is the translated text of one of:\n- `Unsupported content type` — send content-type: application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. `error` is the translated text of one of:\n- `auth.err.generic`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat-api/device-key-set": {
+      "post": {
+        "tags": [
+          "Sign-in by code and devices"
+        ],
+        "summary": "Give this device its key (a sign-in that began before keys existed)",
+        "operationId": "deviceKeySet",
+        "description": "Signed-in member.\n\nOnly once: a device that has a key keeps it (409). A new sign-in sends the key in `auth-start` (`device.key`) instead.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/locale"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceKeySetInput"
+              },
+              "example": {
+                "key": "<key>"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceKeySetResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `Bad request` — the body is not valid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Body is not JSON. `error` is the translated text of one of:\n- `Unsupported content type` — send content-type: application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. `error` is the translated text of one of:\n- `auth.err.generic`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat-api/session-renew": {
+      "post": {
+        "tags": [
+          "Sign-in by code and devices"
+        ],
+        "summary": "A new token from the device's proof, no code",
+        "operationId": "sessionRenew",
+        "description": "Anyone (also signed out).\n\nNo sign-in needed: the proof is the sign-in. 401 = this phone is no longer the account's device (signed out, replaced by another phone, deleted): sign out here. 409 = the phone's clock is off (nothing is ended). 400 bad request. A proof works once. 30 a device in 10 minutes. The new token replaces the session.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/locale"
+          },
+          {
+            "$ref": "#/components/parameters/client"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionRenewInput"
+              },
+              "example": {
+                "device": "a1b2c3d4e5f6",
+                "at": 1799688391000,
+                "sig": "<signature>"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionRenewResult"
+                },
+                "example": {
+                  "ok": true,
+                  "token": "<JWT>",
+                  "exp": 1799688391,
+                  "name": "Ana"
                 }
               }
             }
@@ -9452,6 +9609,10 @@
             "type": "integer",
             "description": "its text was changed by the author (when): show \"edited\" (milliseconds since 1970)"
           },
+          "up": {
+            "type": "integer",
+            "description": "last change of this message, any field: when two copies meet (stream, sync, history, the phone), keep the one with the highest `up` (milliseconds since 1970)"
+          },
           "lr": {
             "type": "object",
             "properties": {
@@ -10503,6 +10664,10 @@
           "app": {
             "type": "string",
             "description": "app version"
+          },
+          "key": {
+            "type": "string",
+            "description": "the public key of this device (a P-256 point, 65 bytes: 04 · x · y, base64url). Made on the phone, the private half never leaves it. With it the phone gets new tokens by `session-renew`, no code."
           }
         },
         "required": [
@@ -13200,7 +13365,8 @@
         "type": "object",
         "properties": {
           "text": {
-            "type": "string"
+            "type": "string",
+            "description": "\"\" when `cipher` is given"
           },
           "room": {
             "type": "string",
@@ -13228,6 +13394,13 @@
           "clientId": {
             "type": "string",
             "description": "your optimistic id, echoed in the `msg` event"
+          },
+          "cipher": {
+            "$ref": "#/components/schemas/Cipher"
+          },
+          "file": {
+            "type": "string",
+            "description": "an encrypted attachment's id (`file`), with `cipher`"
           },
           "opId": {
             "type": "string",
@@ -13643,7 +13816,10 @@
           },
           "text": {
             "type": "string",
-            "description": "the new text; same rules as `send`"
+            "description": "the new text; same rules as `send` (\"\" with `cipher`)"
+          },
+          "cipher": {
+            "$ref": "#/components/schemas/Cipher"
           },
           "opId": {
             "type": "string",
@@ -13830,6 +14006,10 @@
           "note": {
             "type": "string",
             "description": "a line for the team, ≤ 140"
+          },
+          "plain": {
+            "type": "string",
+            "description": "an encrypted message: its text as the reporter's phone shows it, ≤ 500 (marked as the reporter's copy)"
           },
           "opId": {
             "type": "string",
@@ -14376,6 +14556,76 @@
         "required": [
           "ok",
           "requests"
+        ]
+      },
+      "DeviceKeySetInput": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "the public key: a P-256 point, 65 bytes (04 · x · y), base64url"
+          }
+        },
+        "required": [
+          "key"
+        ]
+      },
+      "DeviceKeySetResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "SessionRenewInput": {
+        "type": "object",
+        "properties": {
+          "device": {
+            "type": "string",
+            "description": "the device id"
+          },
+          "at": {
+            "type": "integer",
+            "description": "now, by the phone's clock (the server accepts ±5 minutes) (milliseconds since 1970)"
+          },
+          "sig": {
+            "type": "string",
+            "description": "base64url of the 64 bytes r·s: ECDSA P-256 / SHA-256 over the text `oc-renew:v1:<device>:<at>`, signed with the private half of the key"
+          }
+        },
+        "required": [
+          "device",
+          "at",
+          "sig"
+        ]
+      },
+      "SessionRenewResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "token": {
+            "type": "string"
+          },
+          "exp": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "token",
+          "exp",
+          "name"
         ]
       },
       "AuthDenyInput": {
@@ -15964,6 +16214,26 @@
               "$ref": "#/components/schemas/Match"
             },
             "description": "the board (sent whole when it changed)"
+          },
+          "stories": {
+            "type": "boolean",
+            "description": "stories changed: ask `stories`"
+          },
+          "inbox": {
+            "type": "boolean",
+            "description": "sealed boxes waiting: ask `inbox`"
+          },
+          "keyChanged": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "member id"
+            },
+            "description": "their encryption identity changed: start new sessions"
+          },
+          "calls": {
+            "type": "boolean",
+            "description": "call history changed: ask `calls`"
           }
         },
         "required": [
@@ -16552,6 +16822,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "e2ee": {
+            "type": "boolean",
+            "description": "end-to-end encrypted: only a private group (join request / invite, not public; no preview), ≤ 200 members, sealed messages only; chosen once"
           }
         },
         "required": [
@@ -17260,7 +17534,7 @@
                 "boolean"
               ]
             },
-            "description": "the OddsClub chat theme set in the back office (field → value)"
+            "description": "the TalkBie chat theme set in the back office (field → value)"
           },
           "push": {
             "$ref": "#/components/schemas/PushInfo"

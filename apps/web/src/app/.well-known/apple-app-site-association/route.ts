@@ -1,6 +1,6 @@
 /**
- * iOS Universal Links: lets the OddsClub app open https://<site>/signin links itself (the sign-in email's link).
- * APPLE_APP_ID: "<Team ID>.<bundle id>", e.g. ABCDE12345.com.oddsclub.oddsclub (comma-separated for several).
+ * iOS Universal Links: lets the TalkBie app open https://<site>/signin links itself (the sign-in email's link).
+ * APPLE_APP_ID: "<Team ID>.<bundle id>", e.g. ABCDE12345.com.talkbie.app (comma-separated for several).
  * The app declares the domain under Associated Domains: applinks:<site domain>.
  */
 export const dynamic = 'force-dynamic'

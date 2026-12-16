@@ -9,7 +9,7 @@
     <!-- notifications (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
-        android:label="oddsclub"
+        android:label="TalkBie"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -33,9 +33,20 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- The sign-in email's link (https://<site>/signin#…) opens the app (Android App Links). The site's
+                 /.well-known/assetlinks.json must list this app's signing key (ANDROID_CERT_SHA256 in apps/web).
+                 Site host: -PocSiteHost=… or ocSiteHost=… in android/gradle.properties. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="${ocSiteHost}" android:path="/signin"/>
+            </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <!-- links are read by app_links (DeepLinkService), not by Flutter's own router -->
+        <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

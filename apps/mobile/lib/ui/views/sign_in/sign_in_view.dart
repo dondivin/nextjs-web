@@ -5,43 +5,36 @@ import '../../common/theme/oc_tokens.dart';
 import '../../widgets/common/widgets.dart';
 import 'sign_in_viewmodel.dart';
 
-/// A4 Sign in · A4e errors.
+/// A4 Sign in · A4e errors: the email; a code comes next.
 class SignInView extends StackedView<SignInViewModel> {
   const SignInView({super.key});
 
   @override
   Widget builder(BuildContext context, SignInViewModel m, Widget? child) => AutofillGroup(
         child: OcPage(
+          middle: true,
+          art: OcBrandHeader(name: m.siteName),
+          gap: OcSpace.l + 4,
           back: () => Navigator.of(context).maybePop(),
           backLabel: m.t('app.back'),
-          actions: [Center(child: OcTextLink(label: m.t('auth.toSignUp'), onTap: m.signUp))],
           children: [
-            OcScreenTitle(title: m.t('app.signInTitle'), intro: m.t('auth.signInIntro')),
-            if (m.notice != null) OcInset(OcNotice(text: m.notice!)),
-            OcInset(Column(children: [
-              OcTextField(
-                controller: m.field('email'),
-                label: m.t('auth.email'),
-                error: m.errors['email'],
-                keyboard: TextInputType.emailAddress,
-                action: TextInputAction.next,
-                autofill: const [AutofillHints.email, AutofillHints.username],
-              ),
-              const SizedBox(height: OcSpace.m),
-              OcTextField(
-                controller: m.field('password'),
-                label: m.t('auth.password'),
-                error: m.errors['password'],
-                secret: true,
-                showLabel: m.t('auth.showPassword'),
-                hideLabel: m.t('auth.hidePassword'),
-                action: TextInputAction.done,
-                autofill: const [AutofillHints.password],
-                onSubmitted: (_) => m.signIn(),
-              ),
-            ])),
-            OcInset(Align(alignment: Alignment.centerRight, child: OcTextLink(label: m.t('auth.forgot'), onTap: m.forgot))),
-            OcInset(OcButton(label: m.t('auth.submitSignIn'), busy: m.isBusy, onTap: m.signIn, expand: true)),
+            OcScreenTitle(
+              hero: true,
+              title: m.t('app.signInTitle'),
+              soft: m.t('app.signInTitle.soft'),
+              intro: m.t('auth.emailIntro'),
+            ),
+            OcArrive(index: 3, child: OcInset(OcTextField(
+              controller: m.field('email'),
+              label: m.t('auth.email'),
+              error: m.errors['email'],
+              keyboard: TextInputType.emailAddress,
+              action: TextInputAction.done,
+              autofill: const [AutofillHints.email, AutofillHints.username],
+              autofocus: true,
+              onSubmitted: (_) => m.sendCode(),
+            ))),
+            OcArrive(index: 4, child: OcInset(OcButton(label: m.t('auth.sendCode'), busy: m.isBusy, onTap: m.sendCode, expand: true))),
           ],
         ),
       );

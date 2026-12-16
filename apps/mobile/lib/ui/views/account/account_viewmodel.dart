@@ -31,7 +31,6 @@ class AccountViewModel extends ReactiveViewModel with OcTexts {
 
   String get name => _session.name ?? '';
   String get email => chat.me?.email ?? '';
-  bool get team => _session.team;
   String? get gradient => chat.uid == null ? null : chat.profiles[chat.uid]?.gradient;
   String? get photo {
     final u = chat.uid == null ? null : chat.profiles[chat.uid]?.avatarUrl;
@@ -75,6 +74,7 @@ class AccountViewModel extends ReactiveViewModel with OcTexts {
 
   void deleteAccount() => _nav.navigateToDeleteAccountView();
   void dataScreen() => _nav.navigateToDataStorageView();
+  void securityScreen() => _nav.navigateToSecurityView();
 
   // J1 my teams, I2 my predictions
   String? get teamsValue => chat.myTeams.isEmpty ? null : chat.myTeams.length == 1 ? chat.myTeams.first : '${chat.myTeams.length}';

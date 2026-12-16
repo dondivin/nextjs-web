@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart' show Animation, BuildContext, Color, GlobalKey, NavigatorState, RouteSettings, RouteTransitionsBuilder, Widget;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oddsclub/app/app.locator.dart';
 import 'package:oddsclub/models/oc_error.dart';
@@ -16,6 +18,14 @@ import 'package:oddsclub/services/live_service.dart';
 import 'package:oddsclub/services/break_service.dart';
 import 'package:oddsclub/services/match_service.dart';
 import 'package:oddsclub/services/data_service.dart';
+import 'package:oddsclub/services/deep_link_service.dart';
+import 'package:oddsclub/constants/oc_storage_keys.dart';
+import 'package:oddsclub/services/device_key_service.dart';
+import 'package:oddsclub/services/device_service.dart';
+import 'package:oddsclub/services/e2ee_service.dart';
+import 'package:oddsclub/services/security_service.dart';
+import 'package:oddsclub/services/db/oc_database.dart';
+import 'package:oddsclub/services/sync_service.dart';
 import 'package:oddsclub/services/media_service.dart';
 import 'package:oddsclub/services/menu_service.dart';
 import 'package:oddsclub/services/permission_service.dart';
@@ -58,7 +68,13 @@ class FakeServer implements OcTransport {
   Future<Map<String, Object?>> get(String path, Map<String, String> query) async => _answer(path, query);
 
   @override
-  Future<Map<String, Object?>> postForm(String path, Map<String, String> fields, Map<String, OcUpload> files) async => _answer(path, fields);
+  Future<Map<String, Object?>> postForm(String path, Map<String, String> fields, Map<String, OcUpload> files) async {
+    uploads.add((path, files));
+    return _answer(path, fields);
+  }
+
+  /// the files of each multipart call (path, field → file)
+  final uploads = <(String, Map<String, OcUpload>)>[];
 }
 
 /// The pop-up menu without a screen: records what was offered and answers with [next] (null = closed).
@@ -281,14 +297,32 @@ class FakeLive extends LiveService {
 Map<String, Object?> fixture(String name) => jsonDecode(File('test/fixtures/$name').readAsStringSync()) as Map<String, Object?>;
 
 /// Every service of the app, real except the server, navigation and stream. [secrets]: what the keychain holds.
-Future<({FakeServer server, FakeNavigation nav, FakeLive live})> setUpServices({Map<String, String> secrets = const {}, bool config = true}) async {
+/// [db]: the phone's database to use (a restart keeps it); default a new one in memory.
+Future<({FakeServer server, FakeNavigation nav, FakeLive live})> setUpServices({Map<String, String> secrets = const {}, bool config = true, OcDatabase? db}) async {
   TestWidgetsFlutterBinding.ensureInitialized();
   OcType.useGoogleFonts = false;
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;   // (a new database in memory per test)
+  DeepLinkService.source = () => const Stream<Uri>.empty();   // (tests open links with DeepLinkService.handle)
+  DeviceService.platform = ApiDevicePlatform.android;
+  StartService.appVersion = () async => '1.0.0';
+  E2eeService.mediaDir = () async => Directory.systemTemp.createTempSync('oc-e2ee');
   await locator.reset();
   SharedPreferences.setMockInitialValues({});
-  FlutterSecureStorage.setMockInitialValues(Map.of(secrets));
+  // a phone that is signed in has its key on the server already (a sign-in from before keys would send it at start: one
+  // more call, which some tests count)
+  final keyed = secrets.containsKey(OcStorageKeys.token) && !secrets.containsKey(OcStorageKeys.deviceKey);
+  FlutterSecureStorage.setMockInitialValues({
+    ...secrets,
+    if (keyed) OcStorageKeys.deviceKey: 'a' * 63 + '1',
+    if (keyed) OcStorageKeys.deviceKeyOnServer: '1',
+  });
   final server = FakeServer(), nav = FakeNavigation();
   if (config) server.on('/chat-api/config', (_) => fixture('config_en.json'));
+  // end-to-end encryption: by default nobody has keys (messages go plain, as to an older app); E2EE tests override
+  server.on('/chat-api/keys-get', (b) => {'bundles': <Object?>[], 'missing': [?b['uid'], ...?(b['uids'] as List?)]});
+  server.on('/chat-api/keys-count', (_) => {'identity': true, 'preKeys': 100, 'signedPreKeyId': 1, 'max': 200});
+  server.on('/chat-api/keys-upload', (_) => {'identity': true, 'preKeys': 100, 'signedPreKeyId': 1, 'max': 200});
+  server.on('/chat-api/inbox', (_) => {'items': <Object?>[], 'more': false});
   final storage = StorageService();
   await storage.init();
   locator
@@ -297,6 +331,13 @@ Future<({FakeServer server, FakeNavigation nav, FakeLive live})> setUpServices({
     ..registerSingleton<NavigationService>(nav)
     ..registerLazySingleton<DialogService>(() => FakeDialogs())
     ..registerSingleton<ApiService>(ApiService(transport: server))
+    ..registerSingleton<OcDatabase>(db ?? OcDatabase(NativeDatabase.memory()))
+    ..registerLazySingleton(() => SyncService())
+    ..registerLazySingleton(() => DeviceService())
+    ..registerLazySingleton(() => DeviceKeyService())
+    ..registerLazySingleton(() => SecurityService())
+    ..registerLazySingleton(() => E2eeService())
+    ..registerLazySingleton(() => DeepLinkService())
     ..registerLazySingleton(() => SessionService())
     ..registerLazySingleton(() => ConfigService())
     ..registerLazySingleton(() => ThemeService())

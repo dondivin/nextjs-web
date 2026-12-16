@@ -50,7 +50,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {denied && <div className="rounded-md border border-warning/40 bg-warning/10 px-4 py-3 text-sm">Your account doesn’t have access to that page. Ask the owner to add the right role.</div>}
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{hello}{user.name ? `, ${user.name.split(' ')[0]}` : ''}</h1>
-        <p className="text-sm text-muted-foreground">Here’s what’s happening on OddsClub today.</p>
+        <p className="text-sm text-muted-foreground">Here’s what’s happening on TalkBie today.</p>
       </div>
       {resets.totalDocs > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-warning/40 bg-warning/10 px-4 py-3 text-sm">

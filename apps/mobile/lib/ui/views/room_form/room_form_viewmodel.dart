@@ -37,6 +37,7 @@ class RoomFormViewModel extends OcFormModel {
     preview = g.preview;
     forward = g.forward;
     gradient = g.gradient;
+    e2ee = g.e2ee == true;
     for (final q in g.questions) {
       final d = OcQuestionDraft(key: 'q${_n++}', id: q.id, kind: q.kind, required: q.required, badge: q.badge);
       field('${d.key}.text').text = q.text;
@@ -63,6 +64,12 @@ class RoomFormViewModel extends OcFormModel {
   String? gradient = OcGradient.roomColors.first;
   final questions = <OcQuestionDraft>[];
 
+  /// end-to-end encrypted (a group only; chosen when creating, never changed later)
+  bool e2ee = false;
+
+  /// encryption needs a group joined by request or invite that isn't public (the server's rule, `e2ee.err.groupKind`)
+  bool get e2eeAllowed => kind == ApiGroupKind.group && join != ApiGroupJoin.open && visibility != ApiGroupVis.public;
+
   /// kinds my role may make (the team: both)
   List<ApiGroupKind> get kinds => [
         if (chat.canEdit || (chat.perms?.createGroups ?? false) || kind == ApiGroupKind.group) ApiGroupKind.group,
@@ -71,6 +78,8 @@ class RoomFormViewModel extends OcFormModel {
 
   void set(void Function() change) {
     change();
+    if (creating && !e2eeAllowed) e2ee = false;
+    if (e2ee) preview = false;
     rebuildUi();
   }
 
@@ -142,6 +151,7 @@ class RoomFormViewModel extends OcFormModel {
           gradient: gradient,
           questions: _questions,
           bannedWords: _words,
+          e2ee: e2ee ? true : null,
         ));
       } else {
         await rooms.update(ApiRoomUpdateInput(

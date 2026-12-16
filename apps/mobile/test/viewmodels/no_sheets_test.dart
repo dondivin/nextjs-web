@@ -42,7 +42,7 @@ void main() {
 
   test("a message that didn't send: Retry / Delete from the menu next to it", () async {
     final x = await member();
-    x.server.fail('/chat-api/send', 0, 'offline');
+    x.server.fail('/chat-api/send', 400, 'refused');
     final m = ConversationViewModel(roomId: 'lounge');
     m.text.text = 'Row F';
     await m.send();
@@ -54,7 +54,7 @@ void main() {
     await m.retry(failed(), 'retry');
     expect(x.server.paths.where((p) => p == '/chat-api/send'), hasLength(2));
 
-    x.server.fail('/chat-api/send', 0, 'offline');
+    x.server.fail('/chat-api/send', 400, 'refused');
     m.text.text = 'Row G';
     await m.send();
     final g = chat.messages('lounge').lastWhere((x) => x.text == 'Row G');

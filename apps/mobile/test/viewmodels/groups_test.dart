@@ -84,6 +84,32 @@ void main() {
     expect((body['questions'] as List).single, {'text': 'Which block?', 'kind': 'choice', 'options': ['A', 'B'], 'required': true, 'badge': 'none'});
   });
 
+  test('create an encrypted group: only by request / invite and not public; preview off; sent as e2ee', () async {
+    final server = await member();
+    server.on('/chat-api/room-create', (_) => {'ok': true, 'id': 'newroom123newroom123new1'});
+    final m = RoomFormViewModel()..field('name').text = 'Inner Circle';
+    expect(m.e2eeAllowed, isFalse, reason: 'open and public by default');
+    m.set(() => m.e2ee = true);
+    expect(m.e2ee, isFalse);
+    m.set(() {
+      m.join = ApiGroupJoin.invite;
+      m.visibility = ApiGroupVis.members;
+    });
+    m.set(() => m.e2ee = true);
+    expect(m.e2ee, isTrue);
+    expect(m.preview, isFalse);
+    // made public again: encryption is turned off
+    m.set(() => m.visibility = ApiGroupVis.public);
+    expect(m.e2ee, isFalse);
+    m.set(() => m.visibility = ApiGroupVis.hidden);
+    m.set(() => m.e2ee = true);
+    await m.save();
+    final body = server.calls.lastWhere((c) => c.$1 == '/chat-api/room-create').$2;
+    expect(body['e2ee'], isTrue);
+    expect(body['preview'], isFalse);
+    expect(body['join'], 'invite');
+  });
+
   test('settings: start from the room; save sends all fields and the new colours', () async {
     final server = await member();
     server.on('/chat-api/room-update', (_) => {'ok': true});

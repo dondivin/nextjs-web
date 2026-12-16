@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart';
+
 import '../../../services/api/generated/api_models.g.dart';
 
 /// One line of a conversation, in display order (oldest first).
@@ -20,6 +22,13 @@ final class OcNewItem extends OcItem {
 final class OcStartItem extends OcItem {
   const OcStartItem({required this.loading});
   final bool loading;
+}
+
+/// An inline system note (e.g. end-to-end encryption banner, security code changed).
+final class OcNoteItem extends OcItem {
+  const OcNoteItem(this.text, {this.icon});
+  final String text;
+  final IconData? icon;
 }
 
 /// a goal, a card (C11)

@@ -28,7 +28,7 @@ function hexOf(v: string) {
 }
 
 /**
- * The default chat theme (OddsClub), field by field (src/chat/theme.ts), with the real chat beside it: a frame of the site's
+ * The default chat theme (TalkBie), field by field (src/chat/theme.ts), with the real chat beside it: a frame of the site's
  * chat (?theme-preview) that gets the values live. Saving changes it for everyone who uses this theme (other themes stay).
  */
 export function ChatThemeView({ initial, locale }: { initial: ThemeValues; locale: string }) {
@@ -81,7 +81,7 @@ export function ChatThemeView({ initial, locale }: { initial: ThemeValues; local
     <div>
       <PageHeader
         title="Chat theme"
-        description="The default OddsClub look of the chat: colours, bubbles, text sizes, wallpaper and layout. Members who picked another theme (WhatsApp, Telegram…) or their own font / wallpaper keep their choice."
+        description="The default TalkBie look of the chat: colours, bubbles, text sizes, wallpaper and layout. Members who picked another theme (WhatsApp, Telegram…) or their own font / wallpaper keep their choice."
       >
         <Button type="button" variant="ghost" disabled={pending || !changed} onClick={() => setConfirmReset(true)}><RotateCcw />Back to defaults</Button>
         <Button type="button" variant="outline" disabled={pending || !dirty} onClick={() => setV(saved)}><Undo2 />Undo changes</Button>
@@ -132,7 +132,7 @@ export function ChatThemeView({ initial, locale }: { initial: ThemeValues; local
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Back to the original theme?</AlertDialogTitle>
-            <AlertDialogDescription>Every value goes back to the original OddsClub theme. Nothing changes on the site until you save.</AlertDialogDescription>
+            <AlertDialogDescription>Every value goes back to the original TalkBie theme. Nothing changes on the site until you save.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>

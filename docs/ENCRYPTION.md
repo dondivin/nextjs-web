@@ -209,6 +209,26 @@ There is no undo: once a key is erased, nothing can bring those texts back.
 - Room names used for keys are the stored ones: `lounge`, a match id, `g:<room id>`, `pm:<memberA>_<memberB>`,
   `dm:<member id>`.
 
+## 9b. End-to-end encryption (the mobile app) — a different, second layer
+
+Everything above is **server-side** encryption: the server holds the master key, so the team can read messages for
+moderation, and the back office shows plain text.
+
+**End-to-end encryption** (E2EE) is separate and applies only to **private chats between app users** and to
+**encrypted groups** (chosen when the group is created; only for groups joined by request or invite that aren't
+public). There the phones encrypt with the Signal protocol before anything is sent:
+
+| | Server-side encryption | End-to-end encryption |
+|---|---|---|
+| Who can read | the server, the team, `/cms` | only the members' phones |
+| What the database holds | `enc:v2:…` texts the server can open | `text` empty, plus a sealed `cipher` nobody on the server can open |
+| Pictures / voice | not encrypted (R2) | encrypted on the phone (AES-256-GCM), the key travels inside the sealed message |
+| Moderation | the team reads messages | the team only sees what a **reporter's phone** sends with a report (marked as such) |
+| If the phone is lost | — | messages are restored from the server only as sealed copies: they stay unreadable on a new phone (until the encrypted backup, planned) |
+
+On the phone, the chat database is itself encrypted (SQLCipher, a random key kept in the keychain). Details for
+developers: `docs/CHAT-MOBILE-API.md` §8.12.
+
 ## 10. Troubleshooting
 
 | You see | Why | What to do |

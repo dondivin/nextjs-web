@@ -70,6 +70,10 @@ export function syncIndexes(payload: Payload): Promise<void> {
         payload.logger.warn({ err: e, msg: `[sync] index on ${slug} not made (it may exist with other options)` })
       }
     }
+    // an older database may hold a plain index on `at` (made by the collection's own setting): it blocks the expiry one
+    for (const slug of ['sync-changes', 'sync-ops']) {
+      await model(payload, slug).collection.dropIndex('at_1').catch(() => {})
+    }
     await make('sync-counters', { key: 1 }, { unique: true })
     await make('sync-changes', { seq: 1 }, { unique: true })
     await make('sync-ops', { key: 1 }, { unique: true })

@@ -44,6 +44,7 @@ class OcChatRow extends StatelessWidget {
     this.accentPreview = false,
     this.muted = false,
     this.pinned = false,
+    this.locked = false,
     this.onTap,
     this.onLongPress,
     this.semanticsLabel,
@@ -66,6 +67,7 @@ class OcChatRow extends StatelessWidget {
 
   /// pinned to the top (B6): a pin at the end of the second line
   final bool pinned;
+  final bool locked;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
@@ -88,6 +90,7 @@ class OcChatRow extends StatelessWidget {
               Expanded(
                 child: Row(children: [
                   Flexible(child: highlight == null ? Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: titleStyle) : OcHighlight(text: title, query: highlight!, style: titleStyle)),
+                  if (locked) ...[const SizedBox(width: 5), Icon(Icons.lock_outline_rounded, size: 14, color: p.inkSoft)],
                   for (final t in tags) ...[const SizedBox(width: 6), t],
                 ]),
               ),

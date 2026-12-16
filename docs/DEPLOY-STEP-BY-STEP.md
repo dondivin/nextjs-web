@@ -9,7 +9,7 @@ Domain: **`avitburundi.com`** (server `77.216.176.98`). The commands below are r
 
 | Your server | Do |
 |---|---|
-| Already runs OddsClub (the old single service `oddsclub`) | Parts 1 → 2 → 3 → 4 → 5 → 6 |
+| Already runs TalkBie (the old single service `oddsclub`) | Parts 1 → 2 → 3 → 4 → 5 → 6 |
 | A brand-new server | Part 1, then Appendix A, then parts 5 → 6 |
 
 **How long:** about 45 minutes the first time. The build on the server takes 3–6 minutes, and the old site stays
@@ -358,7 +358,7 @@ Parts 2 to 4 aren't needed again, unless the files in `deploy/vps/` change.
 
 ## Appendix A — A brand-new server
 
-If the server has never run OddsClub, do these steps from `docs/VPS-SETUP.md` instead of parts 2 to 4, then come back
+If the server has never run TalkBie, do these steps from `docs/VPS-SETUP.md` instead of parts 2 to 4, then come back
 to part 5. Each has the exact commands there.
 
 | Step in VPS-SETUP | What it does | Where |

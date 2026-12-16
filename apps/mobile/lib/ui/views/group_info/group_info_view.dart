@@ -62,6 +62,14 @@ class GroupInfoView extends StackedView<GroupInfoViewModel> {
           Semantics(header: true, child: Text(m.name, textAlign: TextAlign.center, style: OcType.title.copyWith(fontSize: 24, color: p.ink))),
           const SizedBox(height: 4),
           Text('${m.subtitle} · ${m.howToJoin}', textAlign: TextAlign.center, style: OcType.meta.copyWith(color: p.inkSoft)),
+          if (m.encrypted) ...[
+            const SizedBox(height: 6),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.lock_outline_rounded, size: 14, color: p.inkSoft),
+              const SizedBox(width: 4),
+              Text(m.t('e2ee.encryptedGroup'), style: OcType.meta.copyWith(color: p.inkSoft)),
+            ]),
+          ],
           if (m.owner || m.admin) ...[
             const SizedBox(height: 6),
             Text(m.owner ? m.t('rooms.youOwn') : m.t('rooms.youAdmin'), style: OcType.label.copyWith(color: p.action)),

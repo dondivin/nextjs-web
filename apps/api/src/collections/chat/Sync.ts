@@ -31,7 +31,7 @@ export const SyncChanges: CollectionConfig = {
     { name: 'stream', type: 'text', required: true, index: true },   // a stored room id, 'u:<uid>', 'board'
     { name: 'kind', type: 'text', required: true },                  // msg · me · rel · groups · board
     { name: 'entity', type: 'text' },                                // the message id, the other member's id…
-    { name: 'at', type: 'date', index: true },
+    { name: 'at', type: 'date' },   // (its index is the expiry one, made by syncIndexes)
   ],
 }
 
@@ -46,6 +46,6 @@ export const SyncOps: CollectionConfig = {
     { name: 'action', type: 'text', required: true },
     { name: 'status', type: 'text', required: true },   // running · done
     { name: 'result', type: 'json' },
-    { name: 'at', type: 'date', index: true },
+    { name: 'at', type: 'date' },   // (its index is the expiry one, made by syncIndexes)
   ],
 }

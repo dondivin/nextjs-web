@@ -100,7 +100,7 @@ function sameSite(origin: string, req: Request) {
 /** multipart uploads */
 const UPLOADS = new Set(['avatar', 'image', 'voice', 'video', 'doc', 'sticker', 'room-photo', 'file', 'story-post', 'backup-put'])
 
-/** the OddsClub mobile app (it says so with this header) */
+/** the TalkBie mobile app (it says so with this header) */
 const isApp = (req: Request) => (req.headers.get('x-oc-client') || '').toLowerCase() === 'app'
 
 function json(data: unknown, status = 200, cookie?: string) {

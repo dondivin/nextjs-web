@@ -2584,3 +2584,306 @@ and a status line (package installed, master key, last email sent, last failure)
   wrong password → test and save refused with "the user name or password was refused"; right password → test email
   delivered, saved; then a new member's sign-in code arrived through these settings; the stored password is encrypted.
   API type-check and production build pass.
+
+## 2026-12-15 — Phone: local database and sync engine (step 3, first part)
+
+Packages added by the owner: `drift`, `sqlite3_flutter_libs`, `uuid`, dev `drift_dev`. Code generation now needs
+`dart run build_runner build --delete-conflicting-outputs --force-jit` (a package uses build hooks, which the default
+compiled build script does not support).
+- **Database** `lib/services/db/oc_database.dart` (Drift, schemaVersion 1, migration hook ready): `messages` (by id,
+  the server's room id, time, JSON), `outbox` (the send queue: opId, clientId, room, kind, payload, the file, the
+  message shown meanwhile, state, attempts, next try, last error), `profiles`, `key_values` (cursor, owner).
+  Repositories in `oc_repositories.dart`. Registered in the locator (`OcDatabase`, `SyncService`).
+- **Sync engine** `lib/services/sync_service.dart`: pushes the queue first (oldest first; a newer message waits behind
+  an older one), then pulls `sync` from the cursor (pages while `more`, `deleted`, `reset` → drop the copy and ask a
+  new `hello`), each page saved with its cursor in one transaction. One run at a time. Retry: no network, 408, 425,
+  5xx → waits (2 s doubling, max 5 min; 409 "busy" 3 s); other 4xx → failed (Retry / Discard). Runs at start-up, on
+  each `hello`, when the app comes back, when the network returns (DataService `backOnline`), and on its timer.
+- **ChatService**: sending (text, photo, album, voice, sticker) goes through the queue with an opId; offline the
+  message now waits (clock) and goes by itself instead of failing; it survives closing the app. Messages from the
+  stream, `history` and `sync` are kept; after `hello` the database adds older messages and my queued ones; older
+  messages load from the phone when offline. Another account's data is dropped; sign-out empties the database.
+  The screens did not change.
+- **Bug caught by the tests (fixed):** saving a deleted message threw (wrong list), so a deletion would have stopped
+  the save of its whole batch.
+- **Checked:** 177 mobile tests pass (163 earlier, 3 updated for the new behaviour: the opId in the send body; offline
+  waits instead of failing; 14 new in `test/services/local_first_test.dart`: repositories, same opId on every try,
+  restart with a queued message, retry policy, order, photo kept with its file, sync pages / cursor / deleted / pms,
+  `reset`, offline older messages, another account, sign-out). `flutter analyze`: only the 2 warnings of the owner's
+  `oc_env.dart` edit. Not yet run on a phone.
+- **Next in step 3:** rooms / groups / requests in the database, screens on database streams, the other changes
+  (react, edit, remove, profile…) through the queue with opIds.
+
+## 2026-12-15 — Phone: step 3, second part
+
+- **The list kept on the phone** (rooms, groups, private-chat requests, me, …): the last `hello` is now kept in the
+  database (`key_values`, saved with the messages in `adoptHello`) instead of preferences, and each `sync` page
+  writes the lists it sent whole (`pms`, `groups`, `me`) into it in the same transaction as the cursor, so a start
+  without network shows them as they were last synced. A copy kept in preferences by the earlier version is used
+  once, then deleted. (Guests still keep theirs in preferences: the app has no guests.)
+- **Reactions, edits and deletions** go through the send queue with opIds (new kinds `react`, `edit`, `remove`):
+  shown at once, wait while offline, shown again after a restart, sent in order; a refusal undoes the change,
+  leaves the queue and is shown (the error is thrown as before). Deleting now hides the message at once.
+- **Decision:** screens keep reading ChatService (one reactive state, filled from the database and the stream) and
+  do not read database streams themselves: nothing is kept twice, and the screens did not change.
+- **Checked:** 180 mobile tests pass (2 earlier tests updated for the opId in the react and edit bodies; 3 new:
+  offline changes across a restart then sent with their opIds, a refused change undone, the kept list with the
+  lists sync changed). `flutter analyze`: only the 2 warnings of the owner's `oc_env.dart`.
+- **Next:** settings changes through the queue (profile, chat-prefs, folders, my-teams, pm-policy), then the new
+  sign-in screens (code sign-in, device, two-step) on the phone.
+
+## 2026-12-15 — Deleting, and one message from many sources
+
+Owner: delete for everyone must wait for the server's confirmation; delete for me disappears at once, without the
+server. Owner-approved: screens read chat data only through ChatService (one state for the UI, database history +
+live updates), reconciled by stable message ids so reconnects, retries and incoming events never duplicate a message
+or overwrite a newer update.
+- **Delete for everyone** (`remove`): no longer optimistic nor queued. Sent with an opId; the message goes only when
+  the server says yes; no network or a refusal shows "Could not delete that message" / the server's reason, and the
+  message stays.
+- **Delete for me** (new, menu "Delete for me" on any message): gone at once, no server call; kept in the new
+  `hidden_messages` table, so it never comes back (stream, sync, history, hello, restart). Emptied on sign-out.
+- **Newest copy wins.** Server: every message now carries `up` (its `updatedAt`, ms; `toWire` in src/chat/data.ts,
+  described in the API docs; Dart client regenerated). Phone: a copy replaces the one shown, or the one in the
+  database (conditional upsert), only when its `up` is at least as new; matched by id, and by clientId for my
+  message on its way. My queued reactions / edits are applied again on top of an incoming copy.
+- **Database version 2** (migration from 1: `messages.up`, `hidden_messages`), tested from a version-1 file.
+- **Texts** (strings.ts, en + fr): `chat.delete` now reads "Delete for everyone"; new `chat.deleteForMe`,
+  `chat.deletedForMe`, `chat.deleteForMeConfirm`. New keys work at once in English (built-in fallback); run
+  `pnpm seed` for French. The changed `chat.delete` text needs `pnpm seed --force-strings` (or an edit in the back
+  office) where the old "Delete" is already stored.
+- **Checked:** 187 mobile tests pass (7 new: delete for everyone offline / refused / confirmed, delete for me kept
+  out everywhere, the menu, older copy never wins on screen and in the database, the same message from stream /
+  history / retry once, a queued reaction kept on top, the version 1 → 2 update). `flutter analyze`: only the owner's
+  `oc_env.dart` warnings. API type-check passes; `api:check`: no breaking change against `origin/main`.
+
+## 2026-12-15 — Phone: settings through the send queue (step 3 done)
+
+- Pins, archive, followed teams, folders, "who can write to me" and the profile (name, colours, remove photo) are
+  shown at once, wait in the send queue while offline (new queue kind `setting`: the call and its body, with the
+  values before), are shown again after a restart / a new hello / a sync that replaced my lists, and are sent in
+  order with their opIds. A newer whole value (teams, folders, pm-policy) replaces one still waiting. A refusal puts
+  the values back and is thrown as before (toast); once sent, the server's answer (pins / archive, teams, folders)
+  is kept unless a newer change of the same kind still waits. The pin / archive rules match the server's.
+- Checked: 189 mobile tests pass (1 updated for the opId in the my-teams body; 2 new: all six settings offline →
+  restart → sent in order with their opIds, two team changes sent as one; refusals undone and the server's answer
+  kept). `flutter analyze`: only the owner's `oc_env.dart` warnings.
+- Step 3 (local database, send queue, sync) is done. Next: the new sign-in screens (code sign-in, device, two-step).
+
+## 2026-12-15 — Phone: sign-in by code, one device, two-step password
+
+- Owner's choices: members sign in only by code (the password sign-in, create account and forgot / reset screens are
+  removed from the app; their files are deleted); back-office accounts keep a small "Team sign-in" link (email +
+  password). The new screens have no designs: built in the V2 Sign-in look from the shared widgets, no new style.
+- Screens: A4 email → "Send code"; A4c the code (6 digits, sent by itself when complete; resend after the wait;
+  "send it by email instead" when the code went to the account's other device, whose name is shown; "use another
+  email"); A4p the two-step password (with its hint; "Forgot it?" says when it will be removed); A5 is now the name
+  of a new account (name, colours, 18+ / rules); A4t team sign-in.
+- Services: `DeviceService` (a stable id per install, sent with `auth-start`), `SessionService` code flow
+  (startCode / resendCode / verifyCode / twoStep / forgotTwoStep / finishName / openLink; password sign-up and reset
+  removed), `SecurityService` (a code asked elsewhere → dialog → "It wasn't me" = auth-deny; `signedOut` replaced →
+  signed out here with the reason), `DeepLinkService` (https://<site>/signin#… opens the code screen's sign-in).
+- Sign-in link on the phone: Android intent filter with autoVerify for `https://<ocSiteHost>/signin` (gradle
+  property `ocSiteHost`, default localhost) and Flutter's own link handling turned off; iOS `Runner.entitlements`
+  with `applinks:$(OC_SITE_HOST)` (set in ios/Flutter/*.xcconfig, default localhost), FlutterDeepLinkingEnabled off.
+  The website's files need ANDROID_CERT_SHA256 / APPLE_APP_ID (apps/web/.env.example).
+- Texts: ~29 new `auth.*` keys (en + fr) — English works at once; `pnpm seed` for French.
+- Tests: the account tests rewritten for the code flow (17 view-model tests: device sent, code by email / on the
+  other device, wrong code, link opened, two-step, new account, team sign-in, code asked elsewhere refused, signed
+  out by another device, offline). The end-to-end tests sign in by code, read from the dev API's test mailbox
+  (`MAIL_TEST=on`, GET /docs/test-mail); the team test uses Team sign-in.
+- Checked: all mobile tests pass; `flutter analyze` (lib, test, integration_test): only the owner's `oc_env.dart`
+  warnings; the Android manifest merges with the link filter. Not run on a phone.
+- Not done: the Security screen (devices list, two-step on / off / reset cancel) — the server calls exist.
+
+## 2026-12-15 — Phone: Security screen (J10)
+
+- Account → Privacy → **Security** (V2-Security look, adapted to the owner's sign-in decisions):
+  - Signing in: "Two-step password" On / Off with its hint → **J10b** page: turn on (password twice, optional
+    hint), change (current + new) or turn off (current, then a confirmation). Checked on the phone first (8+
+    characters, the two match, the hint must not contain the password); the server's errors go under their field
+    (wrong current password, locked for a while).
+  - A pending removal ("forgot it" on another phone) is shown at the top with "Stop it, it wasn't me"
+    (`two-step-reset-cancel`).
+  - Signed in on: this phone, app version, since when; the note "one phone at a time". Earlier devices with how
+    they ended (signed out / replaced by another device / by the team) and when.
+  - Danger zone: blocked people, delete account (the existing screens).
+  - Not built: the design's "Lock the app" (face / fingerprint): needs a package (`local_auth`), owner to decide.
+    The design's "Password · Change" and session list don't apply any more (code sign-in, one device).
+- `SecurityService` now also holds the security state and devices (reactive), forgotten on sign-out;
+  `OcFormat.date` / `dateTime` (one date format, also used by A4p).
+- Texts: 32 new `app.security.*` / `app.twoStep.*` keys (en + fr) — `pnpm seed` for French.
+- Checked: 198 mobile tests pass (9 new: Account → Security; states and devices; stop a removal; offline; turn
+  on with the phone's checks; change with a wrong / right current password; turn off with confirmation;
+  forgotten on sign-out; both screens in every style). `flutter analyze`: only the owner's `oc_env.dart` warnings.
+  API type-check passes.
+
+## 2026-12-15 — Phone: end-to-end encryption started; handoff written
+
+- Owner's choices: the phone's chat database is encrypted at rest (SQLCipher); E2EE built all at once (private
+  chats, attachments, encrypted private groups). Packages added by the owner: `libsignal_protocol_dart`,
+  `pointycastle`, `sqlcipher_flutter_libs` (but see NEXT-STEPS A1: version 0.7.0+eol is empty; 0.6.8 is needed).
+- Written (not yet tested on its own, not run on a phone): database v3 (`e2ee_store`, `e2ee_plain`),
+  `E2eeRepository`, `OcSignalStore`, `OcEnvelope` / `OcFileCrypto` (AES-256-GCM), `E2eeService` (keys, seal / open,
+  group sender keys through `inbox`, key changes, security codes, encrypted attachments), sealing in the send queue
+  (messages and edits), `ChatService.messages()` shows opened messages, `report` sends `plain`.
+- API description: `send` / `edit` `cipher`, `send` `file`, `report` `plain`, `room-create` `e2ee`, `sync` signals;
+  Dart client regenerated; `api:check`: no breaking change.
+- Tests: helper registers `E2eeService` (default: nobody has keys); one timing test made robust. 198 pass;
+  `flutter analyze`: only the owner's `oc_env.dart` warnings.
+- **`docs/NEXT-STEPS.md`**: the goal, the owner's rules, how the code is laid out, and the ordered task list (E2EE
+  A1–A11, owner actions, then push / stories / calls / backup). Linked from CLAUDE.md.
+
+## 2026-12-15 — Phone: end-to-end encryption finished (A1–A10)
+
+- Picked up from `docs/NEXT-STEPS.md`. Another session had added the SQLCipher packages, the database opener, the
+  texts, the security code page and the lock icon, and had started the tests. It left 4 compile errors in `lib`
+  (missing imports, a wrong button kind, a missing `isLocked`). The top of `e2ee_test.dart` (fake relay, two-phone
+  helper) was also missing. Both fixed.
+- **A2 database encryption, made robust:**
+  - SQLCipher is now also loaded in the background isolate (`isolateSetup`), without which Android couldn't open the
+    file.
+  - The old-Android workaround is awaited.
+  - A plain file is encrypted once, and its schema version is kept.
+  - A file that opens neither way is deleted (no double dispose, no half-moved file).
+  - With no SQLCipher available, the database is kept in memory only, never a plain file.
+- **A8 encrypted groups:**
+  - Room form: an "End-to-end encrypted" switch, only for a group joined by request or invite that isn't public. It
+    turns off when those change, forces preview off, and is sent as `e2ee: true`.
+  - Editing an encrypted group hides the choices the server would refuse.
+  - Group info shows "Encrypted group".
+  - `E2eeService.membersChanged` is called from `refreshGroups` when an encrypted group's member count changes.
+- **A9 forwarding sealed messages:** `ChatService.forward` sends what this phone shows again through the send queue.
+  It is sealed again where needed, the attachment is re-encrypted, and the envelope carries `fwd`. The same checks
+  as the server apply: locked, no-save, and not yet downloaded.
+- **A10 docs:** CHAT-MOBILE-API §8.12 "The phone side" (envelope, file format, address, sender keys, queue, codes,
+  forwarding), MOBILE-APP-DESIGN §7 (`e2ee_service`), ENCRYPTION.md §9b (server-side vs end-to-end).
+- **Texts:** `rooms.e2ee`, `rooms.e2eeHint`, `rooms.e2eeNeeds` (en + fr). Run `pnpm seed` for French.
+- **Checked:** 212 mobile tests pass. There are 2 new ones: forwarding a sealed message across three phones, and the
+  encrypted-group form rules. `flutter analyze` shows only the owner's `oc_env.dart` warnings. The API type-check
+  passes.
+- **Left:** A11, two real phones after deploy; the first device build should confirm SQLCipher links.
+
+
+## 2026-12-15 — The app is now TalkBie (name, icons, green theme, new start page)
+
+- **Name:** the visible name is TalkBie everywhere in `apps/` and `docs/` (texts, emails, back office, app labels, iOS
+  `CFBundleDisplayName`/`CFBundleName`, Android label). Old progress entries above keep the old name as history.
+  **Not renamed on purpose** (technical ids, changing them breaks things): the folder and Dart package `oddsclub`,
+  the Android `applicationId` / iOS bundle id `com.oddsclub.oddsclub`, test emails `*@oddsclub.test`, the database
+  and Redis prefix, the `oddsclub` palette id. Renaming the bundle ids is cheapest now, before the Firebase files and
+  the Apple key are made: **owner decision**.
+- **Icons:** from `~/Downloads/talkbie_app_icons`: all iOS AppIcon sizes, Android legacy `mipmap-*` plus an adaptive
+  icon (`drawable-xxxhdpi/ic_launcher_{foreground,background}.png`, `mipmap-anydpi-v26/ic_launcher.xml`). The 512 px
+  Play Store icon was not copied into the project (it is for the store listing).
+- **Logo in the app:** `OcLogo` now draws `assets/brand/talkbie_mark.png` (the mark cut out of the 1024 icon, white on
+  transparent, tinted with the theme colour). The old "1:1" bubble painter is gone.
+- **Default theme:** the `meadow` palette (green on sand) is the default and first in the picker, now labelled
+  "TalkBie" / "TalkBie night". The old claret theme stays, labelled "Claret" / "Claret night". Changed in
+  `design/mobile/tokens.json`, then `dart run tool/gen_tokens.dart`.
+- **Start page:** the football picture is replaced by `OcChatHero` (a chat that plays by itself, 12 s loop, still when
+  "reduce motion" is on). New title "Every chat, in one place." and intro that makes live match rooms an add-on; new
+  texts `app.hero.*` (en + fr).
+- **Test fix:** the e2ee attachment test waited a fixed 30 ms for the download and failed when the machine was busy;
+  it now waits for the download. This was the flaky test seen earlier.
+- **Checked:** 212 mobile tests pass (two full runs), analyzer clean, API type-check passes.
+- **Owner to do:** in the real back office set Site name to "TalkBie" (the stored value stays as it was until changed),
+  then run `pnpm seed --force-strings`; decide on the bundle ids; the web site still has the old look and its own
+  icons/favicon (not touched).
+- **Spelling and colour of the name (same day):** the name is written **TalkBie** everywhere (texts, docs, labels). In the
+  app "Bie" is drawn in the theme's action colour by one helper, `OcBrand.spans` (`lib/ui/widgets/common/oc_brand.dart`),
+  used by `OcLogo`, `OcScreenTitle` (title, second half, intro) and `OcRichText` (every text with markup). A plain `Text`
+  that holds the name (a dialog, a button, a notification, an email) cannot be coloured: to colour one, draw it with
+  `OcRichText` or `OcBrand.spans`. Test: `test/unit/oc_brand_test.dart`. 214 mobile tests pass.
+
+## 2026-12-15 — Bundle id com.talkbie.app, one way in, no team sign-in on the phone
+
+- **Bundle id:** `com.talkbie.app` for Android (`namespace`, `applicationId`, `MainActivity.kt` moved to
+  `kotlin/com/talkbie/app/`) and iOS (`PRODUCT_BUNDLE_IDENTIFIER`, RunnerTests `com.talkbie.app.RunnerTests`), and in the
+  web site's app links (`ANDROID_PACKAGE`, store badges, assetlinks / apple-app-site-association comments). The Dart
+  package name stays `oddsclub` (an internal name). The simulator build installs as `com.talkbie.app`.
+- **One way in:** the start page has one button, "Get started" (`app.getStarted`). The email step is one screen
+  ("Sign in or join / in one step."); after the code the server already says what comes next (`auth-verify` →
+  `done` signed in, `password` two-step, `name` new account → the name step), so nothing is chosen up front. Removed:
+  "Create account" / "I already have an account", the `join` flag, `app.signUpTitle*`, `auth.emailIntroJoin`,
+  `app.haveAccount`.
+- **No team sign-in on the phone:** removed the screen (`team_sign_in`), its route, the "Partner team?" link,
+  `SessionService.signInTeam`, the A4t tests and `integration_test/team_test.dart`, and the texts `auth.teamSignIn`,
+  `auth.teamTitle*`, `auth.teamIntro`. The API's team login (`/api/users/login`) and its generated client stay.
+  **Left over, now unreachable from the phone:** the team inbox and team-only screens in the app and the `team` flag
+  of `SessionService`; decide whether to delete them.
+- **Checked:** 213 mobile tests pass, analyzer clean, API type-check passes.
+
+## 2026-12-15 — No age limit in the chat
+
+- It is a chat with football scores, not betting, so every age may join. Texts changed (en + fr): `rules.agree` ("I agree to the
+  house rules."), `app.err.agree`, `auth.signUpIntro`, `auth.newAccountIntro`, `auth.signUpIntro2` (no "18 or older"),
+  `chat.rulesLink` and `chat.pinned.body` (no "18+"). The "18+ only" rule is removed from the seeded house rules
+  (`apps/api/src/seed/seed.ts`) and from the scratch database. The sign-up checkbox now only accepts the house rules.
+- **Owner:** the seed fills the rules only when the list is empty, so in the real database remove the "18+ only" rule in
+  the back office (Chat settings → rules), then run `pnpm seed --force-strings`.
+- **Not touched:** the odds website's own texts (`features.safe.body`, `join.small`, `board.note`, `welcome.foot`,
+  `phone.*`): they are about betting on the website, which keeps its 18+ notice.
+
+## 2026-12-15 — Team inbox removed from the phone
+
+- Deleted the team inbox screen (`team_inbox`) and its route, the inbox button in the chat list header, and the
+  `team` flag of `SessionService` (and the `team:` argument of `_keep`; the old `oc.session.team` key is cleared when
+  signing in or out). The account screen is now always the member's: no "edit in the back office" branch.
+- Texts removed (en + fr): `app.teamInbox`, `app.waitingTab`, `app.waitingCount`, `app.noThreads`, `auth.editInBackOffice`.
+- Test: the inbox build test is gone from `test/viewmodels/team_test.dart` (the service-level team tests stay).
+- **Still in the code, no screen uses it:** `ChatService` keeps the help-thread and report-count logic (`waitingThreads`,
+  `loadThread`, `reportsOf`) and `ChatService.canEdit`. It is shared with sync and the conversation screen
+  (`sup:` rooms, "Reported by n" under a bubble); remove it only after deciding that staff never use the phone at all.
+- **Checked:** 212 mobile tests, analyzer clean, API type-check passes.
+
+## 2026-12-15 — Per-device key: tokens renew without a code
+
+- **Why:** a member token lasted 30 days; after that the person had to ask for a code again. WhatsApp keeps a registration
+  that does not expire. Now each phone has a key and renews its short token by itself.
+- **Server** (`apps/api/src/chat/auth.ts`): `device.key` of `auth-start` → `auth-challenges.deviceKey` → `member-devices.publicKey`
+  (+ `lastProofAt`) when the sign-in ends. New actions `session-renew` (public: the signed proof is the sign-in; 401 gone,
+  409 clock, 429, one proof once) and `device-key-set` (a session from before keys; once). Member tokens now last **3 days**
+  (`Members.ts`). New texts `auth.err.deviceGone`, `auth.err.clock` (en + fr). Documented in `openapi.ts` / `schemas.ts`;
+  `pnpm api:docs` regenerated the Dart client, `docs/api/*` and the Postman collection. Docs: CHAT-MOBILE-API §8.11.
+- **Phone:** `DeviceKeyService` (P-256 with pointycastle; private key in secure storage, `oc.device.key`), `OcRenew`
+  (`lib/models/oc_renew.dart`), `SessionService.restore/renew/ensureFresh` (one renewal at a time; offline or a wrong clock
+  keeps the sign-in), `OcHttpTransport.onUnauthorized` (a 401 renews and repeats the call once; the renew call sends no
+  token and never loops), the live stream renews before connecting and after a 401. `OcLimits.refreshBefore` is 1 day.
+- **Checked:** 224 mobile tests (12 new: the key, renewal, offline / revoked / clock, old sessions getting their key, one
+  renewal at a time, the network layer's retry); API type-check passes. A phone-made signature verifies in Node's crypto
+  (interop). **End to end against the local API** (a scripted phone): sign in with a key, renew, old token stops, same proof
+  twice refused, 10 minutes off gives 409, another phone's proof refused, a second phone replaces the first, the first can
+  no longer renew, a key cannot be replaced, and after sign-out the key stops working. 14 of 14.
+- **Owner:** the real database needs nothing (the new fields appear with the first sign-in). Phones signed in before this
+  version give their key to the server at the next app start, then renew by themselves. Not done: a hardware-bound key
+  (Secure Enclave / StrongBox) through a platform channel.
+
+## 2026-12-16 — Voice fixes, motion in the chat, videos and documents
+
+- **Voice:** a paused message goes on where it stopped (the player kept it; before, a tap loaded it again from the start).
+  The bubble shows progress (played bars full, the time counts up) and a tap or drag on the waveform goes there
+  (`OcVoiceView`: `position` stream, `onSeek`). The recording bar slides in and out; the red dot breathes. A recording stops
+  and is sent at `chat.voiceMax` (new text `app.recordLimit`). Leaving the chat stops playback.
+- **Chat motion:** the message menu lifts the message from where it is in the list (buzz + `from` rect, `_Lift`); a new
+  message rises in (`OcPop`, only when written in the last 8 s; rows are keyed by client id so nothing replays); the list
+  scrolls to my own message after I send (`ConversationViewModel.sends`); the microphone and Send swap with a short scale.
+- **Photo viewer:** the hero flight uses a cover-fit shuttle (no jump on the first frame); double tap zooms to 2.5x and
+  back; the swipe-down switches off while zoomed (it used to stay on).
+- **Videos and documents (owner installed `file_picker`, `video_player`, `video_thumbnail`, `open_file`, `video_compress`):**
+  bubbles (`OcVideoView`, `OcDocView`), the `+` menu entries, picking + squeezing + first frame (`MediaService.pickVideo` /
+  `pickDocument`, `OcMediaLimit` for the limits), the send queue kinds `video` / `doc`, the `video` / `doc` API calls in
+  `SyncService`, sealing for encrypted chats (`OcEnvelope.video/doc`, `OcSealedFile.name/mime/size`, `E2eeService.openSealed`:
+  big sealed files download on the first tap), `VideoPlayerView`, opening documents with the phone's viewer. Forwarding them
+  is off for now. Docs: CHAT-MOBILE-API §8.17 "on the phone".
+- **Checked:** 243 mobile tests (new: viewer zoom, menu lift, motion, voice view, attachments, plain and sealed video /
+  document send); analyzer clean; API type-check passes. **Not tried on a device:** picking and compressing a real video,
+  playing it, opening a document; the first iOS build with the new plugins.
+- **Videos, finished (same day):** *Record a video* (camera), Save to phone in the video player (`MediaService.saveVideo`),
+  and forwarding a video or document by the phone (`ChatService._forwardSealed` now also for plain ones: `_fileOf` brings the
+  file, checks `sha256`, sends it again through the queue). Gallery file names now start with `talkbie-`. 245 tests.
+- **Voice recording, finished (2026-12-16):** hold the microphone to record (let go sends, slide left throws away, slide up
+  locks), and *listen first* (the tap bar's pause button keeps the file and shows a bar to play, drag, delete or send it).
+  `_HoldMic` + `OcHoldBar` + `OcDraftBar` (oc_composer.dart), `MediaService.stopForReview`, `OcRecording.path`,
+  `ConversationViewModel.holdStart/holdRelease/reviewRecording/sendDraft`. New texts `app.slideCancel`, `app.slideLock`,
+  `app.listenFirst`. 251 tests. Not tried on a real finger: the slide distances (90 / 80 pt) are a first guess.

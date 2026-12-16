@@ -68,11 +68,11 @@ export default buildConfig({
   // (with its cookie: private chat pictures) and the back office from this one. The app prefixes the API's address.
   serverURL: '',
   csrf: [...new Set(trustedOrigins)],
-  // Payload's built-in admin moved to /cms (raw data editor for the owner). The OddsClub back office lives at /admin.
+  // Payload's built-in admin moved to /cms (raw data editor for the owner). The TalkBie back office lives at /admin.
   routes: { admin: '/cms' },
   admin: {
     user: Users.slug,
-    meta: { titleSuffix: ' · OddsClub admin' },
+    meta: { titleSuffix: ' · TalkBie admin' },
     importMap: {
       baseDir: path.resolve(dirname),
     },

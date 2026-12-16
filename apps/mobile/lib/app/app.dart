@@ -12,6 +12,13 @@ import '../services/session_service.dart';
 import '../services/break_service.dart';
 import '../services/match_service.dart';
 import '../services/data_service.dart';
+import '../services/deep_link_service.dart';
+import '../services/device_key_service.dart';
+import '../services/device_service.dart';
+import '../services/e2ee_service.dart';
+import '../services/security_service.dart';
+import '../services/db/oc_database.dart';
+import '../services/sync_service.dart';
 import '../services/media_service.dart';
 import '../services/menu_service.dart';
 import '../services/permission_service.dart';
@@ -32,7 +39,6 @@ import '../ui/views/blocked/blocked_view.dart';
 import '../ui/views/chat_list/chat_list_view.dart';
 import '../ui/views/chat_unavailable/chat_unavailable_view.dart';
 import '../ui/views/conversation/conversation_view.dart';
-import '../ui/views/forgot_password/forgot_password_view.dart';
 import '../ui/views/group_info/group_info_view.dart';
 import '../ui/views/join_questions/join_questions_view.dart';
 import '../ui/views/room_form/room_form_view.dart';
@@ -44,13 +50,15 @@ import '../ui/views/remove_room/remove_room_view.dart';
 import '../ui/views/foundations/foundations_view.dart';
 import '../ui/views/house_rules/house_rules_view.dart';
 import '../ui/views/message_info/message_info_view.dart';
-import '../ui/views/new_password/new_password_view.dart';
 import '../ui/views/person/person_view.dart';
 import '../ui/views/picture_viewer/picture_viewer_view.dart';
+import '../ui/views/video_player/video_player_view.dart';
+import '../ui/views/security_code/security_code_view.dart';
 import '../ui/views/requests/requests_view.dart';
-import '../ui/views/reset_status/reset_status_view.dart';
 import '../ui/views/search/search_view.dart';
 import '../ui/views/sign_in/sign_in_view.dart';
+import '../ui/views/sign_in_code/sign_in_code_view.dart';
+import '../ui/views/sign_in_password/sign_in_password_view.dart';
 import '../ui/views/sign_up/sign_up_view.dart';
 import '../ui/views/startup/startup_view.dart';
 import '../ui/views/archived/archived_view.dart';
@@ -61,6 +69,8 @@ import '../ui/views/match_stats/match_stats_view.dart';
 import '../ui/views/permission/permission_view.dart';
 import '../ui/views/update_required/update_required_view.dart';
 import '../ui/views/data_storage/data_storage_view.dart';
+import '../ui/views/security/security_view.dart';
+import '../ui/views/two_step/two_step_view.dart';
 import '../ui/views/photo_crop/photo_crop_view.dart';
 import '../ui/views/photo_editor/photo_editor_view.dart';
 import '../ui/views/pick_teams/pick_teams_view.dart';
@@ -68,7 +78,6 @@ import '../ui/views/predictions/predictions_view.dart';
 import '../ui/views/report/report_view.dart';
 import '../ui/views/saved/saved_view.dart';
 import '../ui/views/take_break/take_break_view.dart';
-import '../ui/views/team_inbox/team_inbox_view.dart';
 import '../ui/views/welcome/welcome_view.dart';
 
 /// The app's routes, services and dialogs (no bottom sheets: pop-up menus and dialogs, owner's choice). After changing this file run
@@ -81,10 +90,9 @@ import '../ui/views/welcome/welcome_view.dart';
     MaterialRoute(page: ChatUnavailableView),
     MaterialRoute(page: WelcomeView),
     MaterialRoute(page: SignInView),
+    MaterialRoute(page: SignInCodeView),
+    MaterialRoute(page: SignInPasswordView),
     MaterialRoute(page: SignUpView),
-    MaterialRoute(page: ForgotPasswordView),
-    MaterialRoute(page: ResetStatusView),
-    MaterialRoute(page: NewPasswordView),
     MaterialRoute(page: HouseRulesView),
     // B. Chat list
     MaterialRoute(page: ChatListView),
@@ -101,12 +109,16 @@ import '../ui/views/welcome/welcome_view.dart';
     MaterialRoute(page: PermissionView),
     MaterialRoute(page: UpdateRequiredView),
     MaterialRoute(page: DataStorageView),
+    MaterialRoute(page: SecurityView),
+    MaterialRoute(page: TwoStepView),
     // C7 photo editor, C7c crop
     CustomRoute(page: PhotoEditorView, transitionsBuilder: TransitionsBuilders.slideBottom),
     MaterialRoute(page: PhotoCropView),
     CustomRoute(page: PictureViewerView, opaque: false, transitionsBuilder: TransitionsBuilders.fadeIn),
+    CustomRoute(page: VideoPlayerView, transitionsBuilder: TransitionsBuilders.fadeIn),
     // D. People
     MaterialRoute(page: PersonView),
+    MaterialRoute(page: SecurityCodeView),
     MaterialRoute(page: RequestsView),
     MaterialRoute(page: BlockedView),
     // E. Groups & channels
@@ -126,7 +138,6 @@ import '../ui/views/welcome/welcome_view.dart';
     MaterialRoute(page: AppearanceView),
     MaterialRoute(page: LanguageView),
     // H. Team
-    MaterialRoute(page: TeamInboxView),
     // B6 archive, J5 delete account
     MaterialRoute(page: ArchivedView),
     MaterialRoute(page: DeleteAccountView),
@@ -144,6 +155,13 @@ import '../ui/views/welcome/welcome_view.dart';
     InitializableSingleton(classType: StorageService),
     LazySingleton(classType: LoggerService),
     LazySingleton(classType: ApiService),
+    LazySingleton(classType: OcDatabase),
+    LazySingleton(classType: SyncService),
+    LazySingleton(classType: DeviceService),
+    LazySingleton(classType: DeviceKeyService),
+    LazySingleton(classType: SecurityService),
+    LazySingleton(classType: E2eeService),
+    LazySingleton(classType: DeepLinkService),
     LazySingleton(classType: SessionService),
     LazySingleton(classType: ConfigService),
     LazySingleton(classType: ThemeService),

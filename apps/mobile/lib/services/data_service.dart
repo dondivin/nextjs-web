@@ -35,10 +35,23 @@ class DataService with ListenableServiceMixin {
     await locator<StorageService>().write(OcStorageKeys.autoPhotos, v.name);
   }
 
-  /// watch Wi-Fi vs mobile data (only needed when photos wait for Wi-Fi)
+  final _back = StreamController<void>.broadcast();
+  bool _offline = false;
+
+  /// the phone has a network again (after none): the send queue goes, the chat syncs
+  Stream<void> get backOnline => _back.stream;
+
+  void _seen(List<ConnectivityResult> r) {
+    _wifi.value = r.contains(ConnectivityResult.wifi) || r.contains(ConnectivityResult.ethernet);
+    final none = r.isEmpty || r.every((x) => x == ConnectivityResult.none);
+    if (_offline && !none) _back.add(null);
+    _offline = none;
+  }
+
+  /// watch the network: Wi-Fi vs mobile data (photos that wait for Wi-Fi) and coming back online (sync)
   void watch() {
-    _sub ??= Connectivity().onConnectivityChanged.listen((r) => _wifi.value = r.contains(ConnectivityResult.wifi) || r.contains(ConnectivityResult.ethernet), onError: (Object _) {});
-    unawaited(Connectivity().checkConnectivity().then((r) => _wifi.value = r.contains(ConnectivityResult.wifi) || r.contains(ConnectivityResult.ethernet)).catchError((Object _) => true));
+    _sub ??= Connectivity().onConnectivityChanged.listen(_seen, onError: (Object _) {});
+    unawaited(Connectivity().checkConnectivity().then(_seen).catchError((Object _) {}));
   }
 
   /// a chat photo loads by itself now

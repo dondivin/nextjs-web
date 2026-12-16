@@ -16,10 +16,17 @@
  * `auth-requests`; "It wasn't me" is `auth-deny`. A two-step password forgotten is removed 7 days after asking
  * (`auth-password-forgot`), unless the member stops it from their device (`two-step-reset-cancel`).
  *
+ * Tokens without codes (like WhatsApp's registration, but with short tokens): the phone makes a key pair (P-256) when it
+ * first asks for a code and sends the public half in `device.key`; it becomes the device's `publicKey` when the sign-in
+ * ends. When a token has run out the phone signs `oc-renew:v1:<deviceId>:<ms>` with the private half (kept in the
+ * keychain / keystore, never sent) and `session-renew` answers with a new token: no code, no screen. It stops working
+ * when the device is no longer the account's device (signed out, replaced by another phone, account deleted).
+ * `device-key-set` gives the key to a session that began before keys existed (only when the device has none).
+ *
  * The old email + password sign-in (`login` / `signup`, the website) still works for accounts with no device signed in
  * and no two-step password; it counts as the device too.
  */
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomInt, scrypt, timingSafeEqual } from 'crypto'
+import { createCipheriv, createDecipheriv, createHash, createHmac, createPublicKey, randomBytes, randomInt, scrypt, timingSafeEqual, verify as verifySignature, type KeyObject } from 'crypto'
 import { promisify } from 'util'
 import { createLocalReq, getFieldsToSign, jwtSign, type Payload } from 'payload'
 import { addSessionToUser } from 'payload/shared'
@@ -117,13 +124,22 @@ async function activeDevice(payload: Payload, memberId: string): Promise<MemberD
   return res.docs.find((d) => d.sid && live.has(d.sid)) || null
 }
 
-type DeviceInfo = { id: string; name: string; platform: 'ios' | 'android' | 'web' | null; app: string }
+type DeviceInfo = { id: string; name: string; platform: 'ios' | 'android' | 'web' | null; app: string; key: string }
 function deviceOf(ctx: Ctx, b: Body): DeviceInfo {
   const d = (b.device && typeof b.device === 'object' ? b.device : {}) as Body
   const id = str(d.id, 64).trim()
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) throw new ChatError(ctx.t('auth.err.device'))
   const p = str(d.platform, 10)
-  return { id, name: str(d.name, 60).trim() || 'Device', platform: p === 'ios' || p === 'android' || p === 'web' ? p : null, app: str(d.app, 20) }
+  const key = str(d.key, 100).trim()
+  return { id, name: str(d.name, 60).trim() || 'Device', platform: p === 'ios' || p === 'android' || p === 'web' ? p : null, app: str(d.app, 20), key: keyOf(key) ? key : '' }
+}
+
+/** A device key: a P-256 public point (65 bytes: 04 · x · y), base64url; null when it isn't one. */
+function keyOf(b64: string): KeyObject | null {
+  if (!/^[A-Za-z0-9_-]{87}$/.test(b64)) return null
+  const raw = Buffer.from(b64, 'base64url')
+  if (raw.length !== 65 || raw[0] !== 4) return null
+  try { return createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: raw.subarray(1, 33).toString('base64url'), y: raw.subarray(33).toString('base64url') }, format: 'jwk' }) } catch { return null }
 }
 const deviceView = (d: MemberDevice) => ({
   id: d.deviceId, name: d.name || 'Device', platform: d.platform || null, app: d.appVersion || null,
@@ -177,6 +193,7 @@ export async function authStart(ctx: Ctx, b: Body) {
     data: {
       email, member: member?.id, deviceId: dev.id, deviceName: dev.name, platform: dev.platform, appVersion: dev.app || undefined,
       via, stage: 'code', tokenHash: sha(token), tries: 0, pwTries: 0, sends: 1, sentAt: now().toISOString(), expiresAt: new Date(Date.now() + CODE_TTL).toISOString(),
+      ...(dev.key ? { deviceKey: dev.key } : {}),
     },
   })
   const link = via === 'email' ? newLink(String(ch.id)) : null
@@ -348,7 +365,7 @@ async function finish(ctx: Ctx, ch: AuthChallenge, memberId: string, isNew = fal
   if (changed) await dropIdentity(p, memberId)
   const s = await issueSession(p, memberId)
   const mine = await p.find({ collection: 'member-devices', where: { and: [{ member: { equals: memberId } }, { deviceId: { equals: ch.deviceId } }] }, limit: 1, depth: 0, overrideAccess: true })
-  const data = { member: memberId, deviceId: ch.deviceId, name: ch.deviceName, platform: ch.platform, appVersion: ch.appVersion, sid: s.sid, active: true, signedInAt: at, lastSeenAt: at, signedOutAt: null, endReason: null }
+  const data = { member: memberId, deviceId: ch.deviceId, name: ch.deviceName, platform: ch.platform, appVersion: ch.appVersion, sid: s.sid, active: true, signedInAt: at, lastSeenAt: at, signedOutAt: null, endReason: null, publicKey: ch.deviceKey || null, lastProofAt: 0 }
   if (mine.docs[0]) await p.update({ collection: 'member-devices', id: mine.docs[0].id, overrideAccess: true, data })
   else await p.create({ collection: 'member-devices', overrideAccess: true, data })
   await p.update({ collection: 'members', id: memberId, overrideAccess: true, data: { activeDevice: ch.deviceId, twoStepFails: null, lastSeenAt: at } })
@@ -486,4 +503,58 @@ export async function deviceSignedOut(ctx: Ctx) {
 export async function touchDevice(ctx: Ctx) {
   if (!ctx.member || !ctx.sid) return
   await ctx.payload.update({ collection: 'member-devices', where: { and: [{ member: { equals: String(ctx.member.id) } }, { sid: { equals: ctx.sid } }] }, overrideAccess: true, data: { lastSeenAt: now().toISOString() } }).catch(() => {})
+}
+
+/* ---------- new tokens with the device key ---------- */
+
+const PROOF_WINDOW = 5 * 60e3       // a proof's time may differ from the server's by 5 minutes
+const RENEW_MAX = 30                // proofs per device in 10 minutes
+const renewTries = new Map<string, { n: number; t: number }>()
+
+/**
+ * A new token for the device that proves it holds its key (see the top of this file). No sign-in needed: the proof is
+ * the sign-in. 401 = this device is no longer the account's device (the phone signs out); 409 = the phone's clock is
+ * off (nothing is ended; the phone tries again later).
+ */
+export async function sessionRenew(ctx: Ctx, b: Body) {
+  const id = str(b.device, 64).trim(), at = Number(b.at), sig = str(b.sig, 200)
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(id) || !Number.isFinite(at) || !/^[A-Za-z0-9_-]{80,100}$/.test(sig)) throw new ChatError(ctx.t('auth.err.challenge'), 400)
+  const tries = renewTries.get(id), t0 = Date.now()
+  if (tries && t0 - tries.t < 600e3) {
+    if (tries.n >= RENEW_MAX) throw new ChatError(ctx.t('auth.err.tooMany'), 429)
+    tries.n++
+  } else renewTries.set(id, { n: 1, t: t0 })
+  if (renewTries.size > 5000) for (const [k, v] of renewTries) if (t0 - v.t > 600e3) renewTries.delete(k)
+  const p = ctx.payload
+  const found = await p.find({ collection: 'member-devices', where: { and: [{ deviceId: { equals: id } }, { active: { equals: true } }] }, sort: '-signedInAt', limit: 1, depth: 0, overrideAccess: true, showHiddenFields: true })
+  const d = found.docs[0]
+  const key = d?.publicKey ? keyOf(d.publicKey) : null
+  const gone = new ChatError(ctx.t('auth.err.deviceGone'), 401)
+  if (!d || !key) throw gone
+  if (Math.abs(t0 - at) > PROOF_WINDOW) throw new ChatError(ctx.t('auth.err.clock'), 409)
+  if (at <= (d.lastProofAt || 0)) throw gone          // the same proof twice
+  let ok = false
+  try { ok = verifySignature('sha256', Buffer.from(`oc-renew:v1:${id}:${at}`), { key, dsaEncoding: 'ieee-p1363' }, Buffer.from(sig, 'base64url')) } catch { ok = false }
+  if (!ok) throw gone
+  const memberId = relId(d.member)
+  if (!(await p.findByID({ collection: 'members', id: memberId, depth: 0, overrideAccess: true, disableErrors: true }))) throw gone
+  const s = await issueSession(p, memberId)
+  const stamp = now().toISOString()
+  await p.update({ collection: 'member-devices', id: d.id, overrideAccess: true, data: { sid: s.sid, lastProofAt: at, lastSeenAt: stamp } })
+  await p.update({ collection: 'members', id: memberId, overrideAccess: true, data: { lastSeenAt: stamp } })
+  return { token: s.token, exp: s.exp, name: s.name }
+}
+
+/** The key of a device whose sign-in began before keys existed. Only once: a device that has a key keeps it. */
+export async function deviceKeySet(ctx: Ctx, b: Body) {
+  needMember(ctx)
+  const key = str(b.key, 100).trim()
+  if (!keyOf(key)) throw new ChatError(ctx.t('auth.err.device'))
+  const mid = String(ctx.member!.id)
+  const res = await ctx.payload.find({ collection: 'member-devices', where: { and: [{ member: { equals: mid } }, { active: { equals: true } }] }, pagination: false, depth: 0, overrideAccess: true, showHiddenFields: true })
+  const mine = res.docs.find((d) => ctx.sid && d.sid === ctx.sid)
+  if (!mine) throw new ChatError(ctx.t('auth.err.challenge'), 404)
+  if (mine.publicKey) throw new ChatError(ctx.t('auth.err.generic'), 409)
+  await ctx.payload.update({ collection: 'member-devices', id: mine.id, overrideAccess: true, data: { publicKey: key, lastProofAt: 0 } })
+  return {}
 }

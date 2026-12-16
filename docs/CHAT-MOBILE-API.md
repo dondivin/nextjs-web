@@ -1,4 +1,4 @@
-# OddsClub Chat — complete function reference for the mobile app
+# TalkBie Chat — complete function reference for the mobile app
 
 This page lists **everything the chat can do today**: every API call, every live event, every rule and limit, and which
 screen uses what. It was written from the code (`src/chat/*`, `src/app/chat-api/*`, `src/collections/chat/*`,
@@ -93,7 +93,7 @@ offline starts. Unknown language → the default one (`locale` in the answer say
   "ok": true,
   "locale": "fr", "defaultLocale": "en", "dir": "ltr",           // dir: "rtl" for right-to-left languages
   "languages": [{ "code", "name", "nativeName", "dir", "isDefault", "iconUrl" }],
-  "siteName": "OddsClub", "agentName": "Ana" | null,
+  "siteName": "TalkBie", "agentName": "Ana" | null,
   "chat": {
     "slowSeconds", "voiceMax", "maxLength", "bannedWords": string[],
     "rules": [{ "icon", "title", "body" }],                       // house rules, already in this language
@@ -104,7 +104,7 @@ offline starts. Unknown language → the default one (`locale` in the answer say
   "stickers": [{ "name", "url" }],                                 // team stickers (photo editor)
   "wallpapers": [{ "id", "name", "url", "mode": "cover" | "tile", "dim" }],
   "matches": [ … ],                                                // the board's matches, as on the website
-  "theme": { "--c-accent": "#7CC242", … },                         // the OddsClub theme's values (every field)
+  "theme": { "--c-accent": "#7CC242", … },                         // the TalkBie theme's values (every field)
   "push": { "web": "<VAPID key>" | null, "native": ["expo" | "fcm" | "apns"] }
 }
 ```
@@ -541,6 +541,10 @@ servers before this change). Keep it with the local data.
   copy of the chat, take `hello` again, and keep the `cursor` this answer gives.
 - Changes younger than 2 seconds wait for the next pull (so a slower write with a lower number is never skipped);
   the live stream already brought them.
+- **One message, many copies.** The same message can come from `hello`, the stream, `sync`, `history` and the phone's
+  own copy, in any order. Match them by `id` (my message still on its way: by `clientId`), never add a second one, and
+  keep the copy with the highest `up` (the message's last change, any field, ms): an older copy never replaces a
+  newer one. A copy without `up` (older servers) replaces the one shown.
 
 **Sending once.** These actions take an optional `opId` (8–64 of `A-Z a-z 0-9 _ -`, one per operation, made on the
 phone and kept with it in the outbox): `send`, `image`, `voice`, `sticker-send`, `react`, `edit`, `remove`, `forward`,
@@ -594,6 +598,31 @@ in a row → locked an hour. `logout` ends this device (the next sign-in code go
 The older `login` / `signup` (email + password, the website) still work for an account with **no device signed in and
 no two-step password**, and make the browser the account's device; otherwise `login` answers 409 `auth.err.useCode`.
 
+#### Tokens without codes: the device key
+
+A sign-in token lasts **3 days**, but nobody types a code again until the server ends this phone. Like WhatsApp's
+registration, the phone has a key that proves who it is; unlike it, the tokens are short.
+
+| Step | What happens |
+|---|---|
+| First `auth-start` | The phone makes a **P-256 key pair** (`DeviceKeyService`). The private half (32 bytes) stays in the keychain / keystore and is never sent. The public half goes in `device.key`: the point `04 · x · y` (65 bytes), base64url, 87 characters. |
+| Sign-in ends (`auth-verify` / `auth-name` / `auth-password` → `done`) | The key of the challenge becomes the device's `publicKey`; `lastProofAt` starts at 0. The phone remembers that the server has it (`oc.device.keyOnServer`). |
+| A token has run out, or runs out within a day | `session-renew { device, at, sig }`. `sig` = base64url of the 64 bytes `r · s` (ECDSA P-256, SHA-256) over the text `oc-renew:v1:<device>:<at>` (`at` = ms now). No token is sent. The answer is `{ token, exp, name }`; the new session replaces the old one (one device per account). |
+| A call answers 401 | The network layer asks `SessionService.renew()` (one renewal at a time), then makes the call **once more**. The live stream renews before it connects, and after a 401. |
+
+Answers of `session-renew`: **401** this phone is no longer the account's device (signed out, replaced by another phone,
+account deleted, no key on the server): the phone signs out. **409** the phone's clock is off by more than 5 minutes:
+nothing ends, the phone tries later. **429** more than 30 proofs a device in 10 minutes. **400** a malformed request.
+A proof is accepted once (`at` must be greater than the last one). A phone that cannot reach the server stays signed in.
+
+`device-key-set { key }` is for a sign-in that began **before keys existed**: the server accepts the key once, for the
+session that sends it, and refuses (409) a device that already has one (a stolen token cannot swap the key).
+
+What the key protects against: a copied token is good for at most 3 days, and only this phone can ask for the next one.
+What it does not: someone who unlocks the phone and uses the app, or who reads the keychain on a rooted / jailbroken
+phone. The key is in secure storage, not in the Secure Enclave / StrongBox (non-exportable hardware keys need a
+platform channel; a later step).
+
 ### 8.12 End-to-end encryption (private chats, encrypted groups)
 
 Signal protocol on the phone (X3DH + Double Ratchet; Sender Keys in groups). The server never sees private keys or
@@ -617,6 +646,31 @@ plain text; it only stores public keys and sealed bytes.
   (`e2ee.err.sealedOnly`). Groups carry `e2ee: true`.
 - Sealed messages are not forwarded by the server (the phone seals again); a report sends `plain` (what the reporter's
   phone shows), marked as the reporter's copy for the team.
+
+**The phone side** (`lib/services/e2ee_service.dart`, `lib/services/e2ee/`):
+
+- **Address**: one device per member, so every member is `(uid, 1)`. Keys are made at the first sign-in on a phone
+  (identity, signed pre-key, 100 pre-keys, made in a background isolate) and kept in the encrypted phone database
+  (tables `e2ee_store`, `e2ee_plain`); more pre-keys on `keysLow` or below 10. Sign-out wipes them.
+- **What is sealed** (`cipher.b`) is an *envelope*, JSON in UTF-8:
+  `{ v: 1, text, sticker?, image?: F, voice?: F, fwd?: true }`, where an attachment
+  `F = { url, key, sha, thumb?, w?, h?, dur?, peaks? }`. `fwd` = forwarded by the phone.
+- **Attachments**: AES-256-GCM with a fresh 32-byte key per file; the uploaded bytes are `nonce (12) ‖ ciphertext ‖
+  tag (16)`; `sha` = SHA-256 hex of those bytes (the `file` call's `sha256`). The receiver downloads, checks `sha`, then
+  decrypts into the app's files (`file://` URLs on screen).
+- **Private chats**: a session per member (X3DH from `keys-get`); the first messages go as `pre`, then `msg`. The app
+  seals only when the other side has keys (`missing` → plain).
+- **Encrypted groups**: one sender key per room, named by the room id `g:<id>`. It goes to each member in a sealed box
+  (`inbox-send`, kind `senderkey`) before my first message and to newcomers later; when a member leaves, a new key is
+  made (they can't read what comes next). A message whose key hasn't arrived waits and opens after `inbox`.
+- **Send queue**: the sealed form is kept in the queue row (`sealed`), so a retry sends the same bytes; my own sealed
+  messages are kept opened on the phone by the digest of their cipher.
+- **Opening**: each message is opened once and kept (`e2ee_plain`); "Opening this message…" meanwhile, "This message
+  can't be read on this phone." when it can't be.
+- **Security code**: 60 digits (12 groups of 5, the same on both phones), from both identity keys; `keyChanged` →
+  a new session and "X's security code changed" in the chat until the code is seen again.
+- **Forwarding** a sealed message: the phone sends what it shows again to each chat through the send queue (sealed
+  again where that chat is sealed, attachment encrypted again), marked `fwd` inside the envelope.
 
 ### 8.13 Stories
 
@@ -694,6 +748,37 @@ null }` (check `sha256` after downloading) (only the owner can download `url`, n
 - **Edit history**: every `edit` keeps the version before (encrypted like the message; for a sealed message, its
   earlier sealed form). `message-edits { id }` → `{ versions: [{ at, text? | cipher? }] }`, newest first, at most 20,
   for anyone who can read the message. Deleting the message deletes them.
+
+#### Videos and documents on the phone
+
+- **Sending:** `+` offers *Video* and *Document* beside *Photo library* and *Camera*. A video is picked from the library,
+  squeezed by `video_compress` (medium quality) and checked: at most 120 s and 64 MB, else the texts `app.videoTooLong`
+  / `app.fileTooBig`; its first frame (240 px JPEG) comes from `video_thumbnail`. A document is picked with `file_picker`
+  (pdf, doc(x), xls(x), ppt(x), odt / ods / odp, txt, csv, rtf; at most 50 MB; others `app.docType`). Both go through the
+  same send queue as photos (`OcOutboxKind.video` / `.doc`: the file in the queue, the frame in the payload as
+  `thumbB64`), so they wait offline and survive a restart.
+- **Encrypted chats:** the file is encrypted and uploaded with `file` (`kind: video` / `doc`); the sealed envelope has
+  `video` / `doc` entries (`url`, `key`, `sha`, `thumb`, `w`, `h`, `dur`, `name`, `mime`, `size`).
+- **Opening:** the phone downloads the file (checking `sha256`), keeps a copy named after the document in the temporary
+  folder, then shows a video in `VideoPlayerView` (`video_player`) or hands a document to the phone's viewer
+  (`open_file`). In encrypted chats a big file is **not** downloaded when the message arrives: its address is
+  `sealed:<digest>` until the first tap (`E2eeService.openSealed`). While it comes, the bubble shows a spinner.
+- **Camera, saving, forwarding:** *Record a video* (camera + microphone permission, at most 120 s) uses the same squeeze
+  and checks. The video player has a Save to phone button (gallery; hidden where `nosave`). A video or document is
+  **forwarded by the phone**, not by the server (`forward` copies only text, pictures and voice): it takes the file from
+  its own copy (downloading and checking `sha256` if needed, opening a sealed one) and sends it again through the queue to
+  each chat, sealed where the chat is sealed. In a **plain** chat a forwarded video or document is not marked "Forwarded"
+  (the `video` / `doc` calls have no `fwd` field); in a sealed chat it is.
+
+#### Recording a voice message (the phone)
+
+- **Tap** the microphone: recording starts with its bar (delete · time and live waveform · *listen* · send).
+- **Hold** it (after 0.22 s): it records while held, the text box gives way to a hold bar with the time and
+  "‹ Slide to cancel". Let go = send; slide left more than 90 pt = throw it away; slide up more than 80 pt = lock (the
+  same recording goes on in the tap bar). A buzz on starting and on locking.
+- **Listen first:** *listen* in the tap bar stops the recording and keeps the file: a bar with delete · play / pause with
+  the waveform going along (drag to go elsewhere) · send. Sending or deleting removes the file; leaving the chat does too.
+- The length is capped at `config.chat.voiceMax` (the recording is sent at the limit).
 
 ## 9. Files: pictures, voice messages, avatars, stickers
 
@@ -775,7 +860,7 @@ These live only in the browser (`engine.ts`), the server knows nothing about the
 
 | Feature | Website behaviour | Storage key (web) |
 |---|---|---|
-| **8 chat themes** | OddsClub (editable by the team), WhatsApp, WhatsApp Dark, Telegram, iMessage, Messenger, Discord, Signal. Names/descriptions: `theme.<id>.name` / `.desc` | `ps_chat_theme` |
+| **8 chat themes** | TalkBie (editable by the team), WhatsApp, WhatsApp Dark, Telegram, iMessage, Messenger, Discord, Signal. Names/descriptions: `theme.<id>.name` / `.desc` | `ps_chat_theme` |
 | **Bubble shapes** | theme, classic, curl, pill, card, outline, comic, leaf (not for Discord) | `ps_bubble` |
 | **Wallpaper** | theme · plain · team wallpapers (cover photo or tiled pattern) + **darkness slider 0–80 %** per wallpaper | `ps_wall`, `ps_wall_dim` |
 | **Chat font** | theme · system · Inter · Poppins · Fredoka · Oswald · Exo 2 · Merriweather · Playfair Display · Space Mono · Patrick Hand · Atkinson Hyperlegible | `ps_font` |
@@ -812,7 +897,7 @@ others newer than that, match events excluded. Send `receipt read` for one-to-on
 | 2 | **Sign in** | — | `login` |
 | 3 | **Create account** (name, email, password, avatar gradient picker / photo) | random gradient (`randomGradient()` logic) | `signup`, then `avatar` |
 | 4 | **Forgot password** → waiting → new password | stored `{id, token}` | `forgot`, `reset-status`, `reset` |
-| 5 | **House rules gate (18+)** | `config.rules`, `hello.rulesAccepted` | `rules` |
+| 5 | **House rules gate** | `config.rules`, `hello.rulesAccepted` | `rules` |
 | 6 | **Chat list** with tabs + search + notification card | `hello`, `peersDelta`, `msg`, `pm`, `groups`, `matches`, `receipt` | `presence {room:null}` |
 | 7 | **Search** (chats + people) | local rooms + `people` | `people`, `chat-request` |
 | 8 | **Conversation** (all room kinds) | messages, profiles, peers, receipts, group / match header | `send`, `image`, `voice`, `react`, `remove`, `report`, `forward`, `history`, `presence`, `receipt` |
@@ -849,7 +934,7 @@ others newer than that, match events excluded. Send `receipt read` for one-to-on
 | Chat settings | `bannedWords[]` | pre-check |
 | Chat settings → Private chats | `pictures` (off by default), `voice` (on), `forward` (on) | attach / mic / forward in `pm:` chats |
 | Chat settings → Lounge | name, subtitle, description, chat title (per language), `postBy` everyone/team, `mediaView`, `mediaSave` | lounge row/header, composer hidden for members when team-only, media lock |
-| Chat theme page | colours / sizes of the OddsClub theme (`src/chat/theme.ts`) | default theme look |
+| Chat theme page | colours / sizes of the TalkBie theme (`src/chat/theme.ts`) | default theme look |
 | Member roles | rights per role (§5.2) | buttons shown / hidden |
 | Groups & channels | everything in §5.4, auto-add, order | room list |
 | Stickers, Wallpapers | team stickers, wallpapers (+ default darkness) | photo editor, appearance |
@@ -891,7 +976,7 @@ WhatsApp and Telegram are general. Our edge: **we are where the match is**. Ever
 | Feature | Today | Needs |
 |---|---|---|
 | Edit a sent message (with "edited") | ✗ | [server] `edit` action, `editedAt` field, 15-min window |
-| Delete for everyone vs for me | soft delete for everyone only | [app] local "delete for me" |
+| Delete for everyone vs for me | soft delete for everyone only | [app] local "delete for me" (done 2026-12-15: this phone only, at once; for everyone waits for the server) |
 | Pin messages in a group / help chat | ✗ (only room rules are pinned) | [server] `pinned` on room |
 | More reactions (any emoji) | 5 fixed | [server] widen `REACTIONS` set (or allow a curated 20) |
 | Sticker messages (send a sticker alone) | stickers only inside the photo editor | [server] `sticker` message kind |
@@ -942,4 +1027,4 @@ WhatsApp and Telegram are general. Our edge: **we are where the match is**. Ever
 - [ ] RTL languages (the website supports `dir: rtl`).
 - [ ] Message rules pre-check (§10) matches the server.
 - [ ] iOS voice recording in AAC (`audio/mp4`), Android in Opus/WebM or AAC.
-- [ ] 18+ and responsible-gambling notices as on the website.
+- [ ] House rules shown once at sign-up (no age limit in the chat).

@@ -6,7 +6,7 @@
  *  1. the back office → Settings → Email (global `email-settings`, owners only; the password is stored locked with
  *     CHAT_MASTER_KEY), when its server name is filled in;
  *  2. otherwise the server's .env: SMTP_HOST, SMTP_PORT (587), SMTP_SECURE (true for port 465), SMTP_USER, SMTP_PASS,
- *     MAIL_FROM ("OddsClub <no-reply@…>").
+ *     MAIL_FROM ("TalkBie <no-reply@…>").
  * Changes made in the back office apply at once (no restart).
  *
  * Development only (NODE_ENV ≠ production) with MAIL_TEST=on: nothing is sent; the last 200 emails are kept in memory and
@@ -67,7 +67,7 @@ export async function mailConfig(payload: Payload): Promise<SmtpConfig | null> {
       source: 'backoffice', enabled: s.enabled !== false, host, port: Number(s.port) || 587,
       security: s.security === 'ssl' || s.security === 'none' ? s.security : 'starttls',
       user: (s.user || '').trim(), password: openMailPassword(s.password),
-      from: fromLine(s.fromName || 'OddsClub', (s.fromAddress || '').trim() || 'no-reply@' + host.replace(/^smtp\./, '')),
+      from: fromLine(s.fromName || 'TalkBie', (s.fromAddress || '').trim() || 'no-reply@' + host.replace(/^smtp\./, '')),
       replyTo: (s.replyTo || '').trim() || undefined,
     }
   }
@@ -77,7 +77,7 @@ export async function mailConfig(payload: Payload): Promise<SmtpConfig | null> {
     source: 'env', enabled: true, host: env('SMTP_HOST'), port,
     security: /^(1|true|on|yes)$/i.test(env('SMTP_SECURE')) || port === 465 ? 'ssl' : 'starttls',
     user: env('SMTP_USER'), password: env('SMTP_PASS'),
-    from: env('MAIL_FROM') || 'OddsClub <no-reply@' + env('SMTP_HOST').replace(/^smtp\./, '') + '>',
+    from: env('MAIL_FROM') || 'TalkBie <no-reply@' + env('SMTP_HOST').replace(/^smtp\./, '') + '>',
   }
 }
 

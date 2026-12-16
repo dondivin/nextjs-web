@@ -23,7 +23,6 @@ function today(h: number, m: number) {
 }
 
 const RULES = [
-  { icon: 'age', en: ['18+ only', 'This chat is for adults. Betting talk is for people aged 18 and over.'], fr: ['18+ uniquement', 'Ce chat est réservé aux adultes. Les discussions sur les paris sont réservées aux 18 ans et plus.'] },
   { icon: 'heart', en: ['Respect everyone', 'No insults, hate, threats or harassment. Banter about teams is fine, abuse of people is not.'], fr: ['Respectez tout le monde', 'Pas d’insultes, de haine, de menaces ni de harcèlement. Chambrer les équipes, oui ; attaquer les personnes, non.'] },
   { icon: 'nolink', en: ['No links or contact details', 'Links, phone numbers and email addresses are blocked to stop scams.'], fr: ['Pas de liens ni de coordonnées', 'Les liens, numéros de téléphone et adresses e-mail sont bloqués pour éviter les arnaques.'] },
   { icon: 'shield', en: ['No paid tips or "fixed matches"', 'Selling tips, fixed-match offers and money requests are removed and the sender is muted.'], fr: ['Pas de pronos payants ni de « matchs truqués »', 'La vente de pronos, les offres de matchs truqués et les demandes d’argent sont supprimées et l’auteur est rendu muet.'] },
@@ -100,7 +99,7 @@ export async function seed(payload: Payload, opts: { forceStrings?: boolean } = 
   // site settings
   const site = await payload.findGlobal({ slug: 'site-settings' })
   if (!site.defaultPartner) {
-    await payload.updateGlobal({ slug: 'site-settings', data: { siteName: site.siteName || 'OddsClub', defaultPartner: partnerIds['1xbet'] as string, agentName: site.agentName || 'OddsClub team' } })
+    await payload.updateGlobal({ slug: 'site-settings', data: { siteName: site.siteName || 'TalkBie', defaultPartner: partnerIds['1xbet'] as string, agentName: site.agentName || 'TalkBie team' } })
     log('site settings')
   }
 

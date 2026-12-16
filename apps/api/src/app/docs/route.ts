@@ -17,7 +17,7 @@ const page = `<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>OddsClub API</title>
+<title>TalkBie API</title>
 <link rel="stylesheet" href="${CSS.href}" integrity="${CSS.sri}" crossorigin="anonymous">
 <style>body{margin:0;background:#fafafa}.topbar{display:none}</style>
 </head>

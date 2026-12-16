@@ -115,7 +115,7 @@ export function EmailView({ initial, hasPassword, status, myEmail }: { initial: 
               <p className="text-xs text-muted-foreground">Stored encrypted; never shown again. Gmail needs an app password, not your normal one.</p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              {field('fromName', 'Sender name', { placeholder: 'OddsClub' })}
+              {field('fromName', 'Sender name', { placeholder: 'TalkBie' })}
               {field('fromAddress', 'Sender address', { placeholder: 'no-reply@yourdomain.com', type: 'email' })}
             </div>
             {field('replyTo', 'Reply-to address (optional)', { type: 'email' })}

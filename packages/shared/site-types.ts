@@ -31,7 +31,7 @@ export type SitePayload = {
   languages: Language[]
   language: Language
   defaultLocale: string
-  /** the OddsClub chat theme's changes as one checked <style> rule ('' when none) */
+  /** the TalkBie chat theme's changes as one checked <style> rule ('' when none) */
   themeStyle: string
   /** the same as values (mobile app) */
   chatTheme: Record<string, string | number | boolean>

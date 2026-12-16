@@ -64,7 +64,7 @@ void main() {
       expect(m.replyTitle, t('app.editing'));
       m.text.text = 'Row F, gate 3';
       await m.send();
-      expect(x.server.calls.last.$2, {'id': mine.id, 'text': 'Row F, gate 3'});
+      expect(x.server.calls.last.$2, {'id': mine.id, 'text': 'Row F, gate 3', 'opId': x.server.calls.last.$2['opId']});
       final now = locator<ChatService>().messages('lounge').firstWhere((e) => e.id == mine.id);
       expect(now.text, 'Row F, gate 3');
       expect(m.timeLabel(now), startsWith(t('app.edited')));
@@ -122,7 +122,10 @@ void main() {
       x.server.on('/chat-api/profiles', (_) => {'profiles': <String, Object?>{}});
       final chat = locator<ChatService>();
       expect(chat.nameOf('6b1e9be452f3730f6bbe9bff'), '…');
-      await Future<void>.delayed(const Duration(milliseconds: 150));
+      // (asked after 80 ms; the first start also makes the encryption keys, so wait for it rather than a fixed time)
+      for (var i = 0; i < 100 && chat.nameOf('6b1e9be452f3730f6bbe9bff') == '…'; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
       expect(chat.nameOf('6b1e9be452f3730f6bbe9bff'), t('app.deletedAccount'));
     });
 

@@ -25,7 +25,7 @@ export default async function SiteSettingsPage() {
       updatedAt={site.updatedAt || null}
       brand={{ logoUrl: brand.logoUrl, iconUrl: brand.iconUrl, iconV: iconVersion(brand), shareUrl: brand.shareUrl, siteUrl: siteUrl() }}
       initial={{
-        siteName: site.siteName || 'OddsClub',
+        siteName: site.siteName || 'TalkBie',
         defaultPartner: dp ? String(typeof dp === 'object' ? dp.id : dp) : null,
         agentName: site.agentName || '',
         helpline: fillLanguages(site.helpline, languages),

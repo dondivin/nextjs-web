@@ -20,14 +20,10 @@ void main() {
   testWidgets('report with a reason, hide the author here; mention someone with "@"', (tester) async {
     OcType.useGoogleFonts = false;
     await app.main();
-    await until(tester, find.byWidgetPredicate((w) => w is Text && (w.data == t('app.haveAccount') || w.data == t('app.dock.chats'))));
+    await until(tester, find.byWidgetPredicate((w) => w is Text && (w.data == t('app.getStarted') || w.data == t('app.dock.chats'))));
     await settle(tester);
     if (!locator<SessionService>().signedIn) {
-      await tapText(tester, t('app.haveAccount'));
-      await until(tester, find.text(t('app.signInTitle')));
-      await type(tester, 0, 'ana@oddsclub.test');
-      await type(tester, 1, 'oddsclub-test-1');
-      await tapText(tester, t('auth.submitSignIn'));
+      await signInInApp(tester, 'ana@oddsclub.test');
     }
     await until(tester, find.text(t('chat.lounge')));
     await noToast(tester);

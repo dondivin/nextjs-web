@@ -1,0 +1,422 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:uuid/uuid.dart';
+
+import '../app/app.locator.dart';
+import '../models/oc_error.dart';
+import 'api/generated/api_client.g.dart';
+import 'api/generated/api_models.g.dart';
+import 'api_service.dart';
+import 'db/oc_database.dart';
+import 'db/oc_repositories.dart';
+import 'e2ee_service.dart';
+import 'logger_service.dart';
+
+/// What the sync engine did, for ChatService to show.
+sealed class OcSyncEvent {
+  const OcSyncEvent();
+}
+
+/// a queued message reached the server: its id there
+class OcSent extends OcSyncEvent {
+  const OcSent({required this.clientId, required this.room, required this.id, this.item, this.result});
+  final String clientId, room, id;
+  final OcQueued? item;
+
+  /// a setting: the server's answer (JSON), e.g. the pins and archive as saved
+  final Map<String, Object?>? result;
+}
+
+/// not sent yet (no network, server busy): it waits and goes by itself
+class OcWaiting extends OcSyncEvent {
+  const OcWaiting({required this.clientId, required this.error});
+  final String clientId;
+  final OcError error;
+}
+
+/// the server refused it (Retry / Discard)
+class OcRefused extends OcSyncEvent {
+  const OcRefused({required this.clientId, required this.error, this.item});
+  final String clientId;
+  final OcError error;
+
+  /// what was refused (a change: to undo it)
+  final OcQueued? item;
+}
+
+/// a page of `sync` (already saved on the phone)
+class OcPulled extends OcSyncEvent {
+  const OcPulled(this.page);
+  final ApiSyncResult page;
+}
+
+/// The sync engine (docs/CHAT-MOBILE-API.md §8.10): sends the queue first (each with its opId, so a retry never
+/// sends twice), then asks `sync` for what changed since the cursor, saving each page and the new cursor in one
+/// transaction. [run] at start-up, when the app comes back, when the network returns and after a push; never two at
+/// once. Screens don't use it: ChatService does, and follows [events].
+class SyncService {
+  final _db = locator<OcDatabase>();
+  late final _outbox = OutboxRepository(_db);
+  late final _messages = MessageRepository(_db);
+  late final _profiles = ProfileRepository(_db);
+  late final _state = SyncStateRepository(_db);
+  late final _hidden = HiddenRepository(_db);
+  final _log = locator<LoggerService>();
+
+  final _events = StreamController<OcSyncEvent>.broadcast(sync: true);
+  Stream<OcSyncEvent> get events => _events.stream;
+
+  OutboxRepository get outbox => _outbox;
+  MessageRepository get messages => _messages;
+  ProfileRepository get profiles => _profiles;
+  SyncStateRepository get state => _state;
+  HiddenRepository get hidden => _hidden;
+
+  /// a new id for one change (8–64 of A-Z a-z 0-9 _ -)
+  static String newOpId() => const Uuid().v4();
+
+  /// the clock (tests move it)
+  int Function() now = () => DateTime.now().millisecondsSinceEpoch;
+
+  /// sync only while someone is signed in (ChatService sets it)
+  bool Function() canRun = () => false;
+
+  Future<void>? _running;
+  bool _again = false, _stopped = false;
+  Timer? _timer;
+  final _inFlight = <String>{};
+
+  // ---- the whole run ----
+  /// Push the queue, then pull; a call during a run makes one more run after it. Something changed (start-up, back
+  /// online, the app came back, a push): everything waiting goes now. [timed]: the retry timer, only what is due.
+  Future<void> run({bool timed = false}) {
+    if (!timed) _all = true;
+    if (_running != null) {
+      _again = true;
+      return _running!;
+    }
+    return _running = _loop().whenComplete(() => _running = null);
+  }
+
+  bool _all = false;
+
+  Future<void> _loop() async {
+    do {
+      _again = false;
+      if (!canRun() || _stopped) return;
+      final all = _all;
+      _all = false;
+      try {
+        final offline = !await push(all: all);
+        if (!offline) await pull();
+      } catch (e, s) {
+        _log.error('sync: run stopped', e, s);
+      }
+    } while (_again);
+  }
+
+  /// Stop (signed out): no more runs or retries until [resume].
+  void stop() {
+    _stopped = true;
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  void resume() => _stopped = false;
+
+  // ---- the send queue ----
+  /// Send what waits, oldest first ([all]: also what waits for its next try). False: the network is gone (the
+  /// rest waits).
+  Future<bool> push({bool all = false}) async {
+    for (final q in await _outbox.due(all ? 1 << 53 : now())) {
+      final e = await _deliver(q);
+      if (e is OcWaiting) {
+        _schedule();
+        return !e.error.offline;
+      }
+    }
+    _schedule();
+    return true;
+  }
+
+  /// Send one queued message now (its first try, or Retry), after the older ones still waiting, so a chat keeps its
+  /// order. Null: not in the queue, or already on its way.
+  Future<OcSyncEvent?> deliver(String clientId) async {
+    final all = await _outbox.all();
+    final at = all.indexWhere((x) => x.clientId == clientId);
+    if (at < 0) return null;
+    for (final older in all.take(at)) {
+      if (older.failed) continue;
+      final e = await _deliver(older);
+      if (e is OcWaiting) {
+        // (the older one waits: this one waits behind it)
+        final q = all[at];
+        await _outbox.missed(q.opId, failed: false, nextAt: now() + 1000, error: e.error.message ?? '${e.error.status}');
+        final w = OcWaiting(clientId: clientId, error: e.error);
+        _events.add(w);
+        _schedule();
+        return w;
+      }
+    }
+    final e = await _deliver(all[at]);
+    if (e is OcWaiting) _schedule();
+    return e;
+  }
+
+  Future<OcSyncEvent?> _deliver(OcQueued q) async {
+    if (!_inFlight.add(q.opId)) return null;
+    OcSyncEvent e;
+    try {
+      final id = await _call(q);
+      await _outbox.remove(q.clientId);
+      e = OcSent(clientId: q.clientId, room: q.room, id: id, item: q, result: _results.remove(q.opId));
+    } on OcError catch (err) {
+      final wait = _retryIn(err, q.attempts);
+      await _outbox.missed(q.opId, failed: wait == null, nextAt: wait == null ? 0 : now() + wait.inMilliseconds, error: err.message ?? '${err.status}');
+      // (a refused change has no Retry: it leaves the queue and is undone)
+      if (wait == null && !q.kind.isMessage) await _outbox.remove(q.clientId);
+      e = wait == null ? OcRefused(clientId: q.clientId, error: err, item: q) : OcWaiting(clientId: q.clientId, error: err);
+    } catch (err) {
+      // (not an answer of the server: a bug or a broken row; it would fail again the same way)
+      _log.warn('sync: queued message ${q.opId} not sendable', err);
+      final failure = OcError(status: -1, message: '$err');
+      await _outbox.missed(q.opId, failed: true, nextAt: 0, error: '$err');
+      if (!q.kind.isMessage) await _outbox.remove(q.clientId);
+      e = OcRefused(clientId: q.clientId, error: failure, item: q);
+    } finally {
+      _inFlight.remove(q.opId);
+    }
+    _events.add(e);
+    return e;
+  }
+
+  /// how long until the next try; null = refused for good (the person decides)
+  Duration? _retryIn(OcError e, int attempts) {
+    final s = e.status;
+    if (s == 409) return const Duration(seconds: 3);   // chat.err.opBusy: the first try is still running
+    if (s == 0 || s == 408 || s == 425 || s >= 500) return Duration(milliseconds: min(2000 * pow(2, min(attempts, 8)).toInt(), 5 * 60 * 1000));
+    return null;   // 400 (opId, rules), 401, 403, 404, 413, 429 (slow mode)…
+  }
+
+  void _schedule() {
+    unawaited(_outbox.nextDue().then((at) {
+      _timer?.cancel();
+      _timer = null;
+      if (at == null || _stopped) return;
+      _timer = Timer(Duration(milliseconds: max(0, at - now()) + 50), () => unawaited(run(timed: true)));
+    }).catchError((Object e) {
+      _log.warn('sync: next try not planned', e);
+    }));
+  }
+
+  final _results = <String, Map<String, Object?>>{};
+
+  Future<String> _call(OcQueued q) async {
+    final api = locator<ApiService>().api;
+    if (q.kind == OcOutboxKind.setting) {
+      final b = {...q.body, 'opId': q.opId};
+      _results[q.opId] = switch (q.call) {
+        'chat-prefs' => (await api.chatPrefs(ApiChatPrefsInput.fromJson(b))).toJson(),
+        'my-teams' => (await api.myTeams(ApiMyTeamsInput.fromJson(b))).toJson(),
+        'chat-folders' => (await api.chatFolders(ApiChatFoldersInput.fromJson(b))).toJson(),
+        'pm-policy' => (await api.pmPolicy(ApiPmPolicyInput.fromJson(b))).toJson(),
+        'profile' => (await api.profile(ApiProfileInput.fromJson(b))).toJson(),
+        _ => throw StateError('unknown setting ${q.call}'),
+      };
+      return '';
+    }
+    final p = q.payload;
+    final room = p['room'] as String?, pmTo = p['pmTo'] as String?, dmTo = p['dmTo'] as String?;
+    final replyTo = q.replyTo;
+    final text = q.text ?? '';
+    // end-to-end encrypted: a private chat whose other side has keys, an encrypted group (E2eeService)
+    if (q.kind.isMessage) {
+      final e2ee = locator<E2eeService>();
+      final sealed = await e2ee.sealQueued(q);
+      if (sealed != null) {
+        final id = (await api.send(ApiSendInput(
+          text: '',
+          room: pmTo == null ? room : null,
+          pmTo: pmTo,
+          clientId: q.clientId,
+          reply: replyTo == null ? null : ApiSendInputReply(id: replyTo),
+          cipher: sealed.cipher,
+          file: sealed.fileId,
+          opId: q.opId,
+        )))
+            .id;
+        await e2ee.rememberMine(id, sealed);
+        return id;
+      }
+    }
+    switch (q.kind) {
+      case OcOutboxKind.photo:
+        return (await api.image(
+          file: _upload(q),
+          text: text.isEmpty ? null : text,
+          room: room,
+          pmTo: pmTo,
+          dmTo: dmTo,
+          clientId: q.clientId,
+          reply: replyTo == null ? null : jsonEncode({'id': replyTo}),
+          batch: p['batch'] as String?,
+          opId: q.opId,
+        ))
+            .id;
+      case OcOutboxKind.voice:
+        return (await api.voice(
+          file: _upload(q),
+          duration: ((p['seconds'] as num?) ?? 0).toStringAsFixed(1),
+          peaks: jsonEncode(p['peaks'] ?? const []),
+          room: room,
+          pmTo: pmTo,
+          dmTo: dmTo,
+          clientId: q.clientId,
+          reply: replyTo == null ? null : jsonEncode({'id': replyTo}),
+          opId: q.opId,
+        ))
+            .id;
+      case OcOutboxKind.video:
+        final thumb = base64Decode((p['thumbB64'] as String?) ?? '');
+        return (await api.video(
+          file: _upload(q),
+          duration: ((p['seconds'] as num?) ?? 0).toStringAsFixed(1),
+          width: '${p['w'] ?? 0}',
+          height: '${p['h'] ?? 0}',
+          thumb: thumb.isEmpty ? null : OcUpload(bytes: thumb, filename: 'thumb.jpg', contentType: 'image/jpeg'),
+          text: text.isEmpty ? null : text,
+          room: room,
+          pmTo: pmTo,
+          dmTo: dmTo,
+          clientId: q.clientId,
+          reply: replyTo == null ? null : jsonEncode({'id': replyTo}),
+          opId: q.opId,
+        ))
+            .id;
+      case OcOutboxKind.doc:
+        return (await api.doc(
+          file: _upload(q),
+          name: p['name'] as String?,
+          text: text.isEmpty ? null : text,
+          room: room,
+          pmTo: pmTo,
+          dmTo: dmTo,
+          clientId: q.clientId,
+          reply: replyTo == null ? null : jsonEncode({'id': replyTo}),
+          opId: q.opId,
+        ))
+            .id;
+      case OcOutboxKind.sticker:
+        return (await api.stickerSend(ApiStickerSendInput(
+          url: p['sticker'] as String,
+          room: room,
+          pmTo: pmTo,
+          dmTo: dmTo,
+          clientId: q.clientId,
+          reply: replyTo == null ? null : ApiStickerSendInputReply(id: replyTo),
+          opId: q.opId,
+        )))
+            .id;
+      case OcOutboxKind.react:
+        await api.react(ApiReactInput(id: p['id'] as String, key: ApiReactInputKey.fromJson(p['key'] as String), on: p['on'] as bool, opId: q.opId));
+        return p['id'] as String;
+      case OcOutboxKind.edit:
+        final cipher = await locator<E2eeService>().sealEdit(q);
+        await api.edit(ApiEditInput(id: p['id'] as String, text: cipher == null ? p['text'] as String : '', cipher: cipher, opId: q.opId));
+        return p['id'] as String;
+      case OcOutboxKind.setting:
+        throw StateError('(sent above)');
+      case OcOutboxKind.text:
+        return (await api.send(ApiSendInput(
+          text: text,
+          room: room,
+          pmTo: pmTo,
+          dmTo: dmTo,
+          clientId: q.clientId,
+          reply: replyTo == null ? null : ApiSendInputReply(id: replyTo),
+          opId: q.opId,
+        )))
+            .id;
+    }
+  }
+
+  OcUpload _upload(OcQueued q) {
+    final f = q.file;
+    if (f == null) throw StateError('no file kept for ${q.opId}');
+    return OcUpload(bytes: f, filename: q.payload['filename'] as String? ?? 'file', contentType: q.payload['contentType'] as String?);
+  }
+
+  // ---- what changed on the server ----
+  /// Ask `sync` from the cursor until nothing more; each page and its cursor are saved together. No cursor yet:
+  /// nothing to ask (the first `hello` gives it).
+  Future<void> pull() async {
+    var cursor = await _state.cursor();
+    for (var page = 0; cursor != null && page < 100; page++) {
+      if (!canRun() || _stopped) return;
+      final r = await locator<ApiService>().api.sync(ApiSyncInput(cursor: cursor));
+      await _db.transaction(() async {
+        if (r.reset == true) await _db.wipe(all: false);
+        await _messages.put(r.messages ?? const []);
+        await _messages.remove([for (final d in r.deleted ?? const <ApiSyncResultDeletedItem>[]) d.id]);
+        await _profiles.put(r.profiles ?? const {});
+        // (my lists come whole: the kept hello takes them, so the next start shows them)
+        await _state.patchKept({
+          if (r.pms != null) 'pms': [for (final x in r.pms!) x.toJson()],
+          if (r.groups != null) 'groups': [for (final x in r.groups!) x.toJson()],
+          if (r.me != null) 'me': r.me!.toJson(),
+        });
+        await _state.setCursor(r.cursor);
+      });
+      _events.add(OcPulled(r));
+      if (r.reset == true || !r.more) return;
+      cursor = r.cursor;
+    }
+  }
+
+  /// A `hello` from the stream: keep its messages and people. Another account's data is dropped first (true then).
+  /// Its cursor is taken only when there is none yet: an older one still has changes to catch up.
+  /// The `hello` itself is kept too (the list shown at the next start, before the stream answers).
+  Future<bool> adoptHello(ApiHelloEvent h) {
+    final uid = h.uid;
+    if (uid == null) return Future.value(false);
+    return _db.transaction(() async {
+      final other = await _state.owner() != uid;
+      if (other) {
+        await _db.wipe();
+        await _state.setOwner(uid);
+      }
+      await _messages.put([
+        ...h.messages,
+        ...h.myDm,
+        for (final l in h.pmMsgs.values) ...l,
+        for (final l in h.gMsgs.values) ...l,
+      ]);
+      await _profiles.put(h.profiles);
+      await _state.setKept(h.toJson(), now());
+      if (h.cursor != null && await _state.cursor() == null) await _state.setCursor(h.cursor!);
+      return other;
+    });
+  }
+
+  /// the last `hello` kept for [uid] (with the lists `sync` changed since), and when it came; null: none
+  Future<(ApiHelloEvent, DateTime)?> kept(String? uid) async {
+    final k = await _state.kept();
+    if (k == null) return null;
+    try {
+      final h = ApiStreamEvent.fromJson(k.$1);
+      if (h is! ApiHelloEvent || (uid != null && h.uid != uid) || h.uid != await _state.owner()) return null;
+      return (h, DateTime.fromMillisecondsSinceEpoch(k.$2));
+    } catch (e) {
+      _log.warn('sync: kept hello unreadable', e);
+      return null;
+    }
+  }
+
+  /// signed out: forget it all
+  Future<void> forget() async {
+    stop();
+    await _db.wipe();
+  }
+}

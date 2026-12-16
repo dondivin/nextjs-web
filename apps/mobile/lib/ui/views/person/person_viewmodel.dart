@@ -10,6 +10,7 @@ import '../../../models/oc_error.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/api_service.dart';
 import '../../../services/chat_service.dart';
+import '../../../services/e2ee_service.dart';
 import '../../../services/toast_service.dart';
 import '../../../utils/format.dart';
 import '../../common/oc_form_model.dart';
@@ -21,11 +22,19 @@ class PersonViewModel extends ReactiveViewModel with OcTexts {
 
   final String uid;
   final chat = locator<ChatService>();
+  final _e2ee = locator<E2eeService>();
   final _nav = locator<NavigationService>();
   final _toast = locator<ToastService>();
 
   @override
   List<ListenableServiceMixin> get listenableServices => [chat];
+
+  bool get showSecurityCode => relation == OcRelation.chatting && _e2ee.sealedChat(OcRoomIds.pm(uid));
+  bool get verified => _e2ee.verified(uid);
+  Future<void> openSecurityCode() async {
+    await _nav.navigateToSecurityCodeView(uid: uid);
+    rebuildUi();
+  }
 
   ApiProfile? get profile => chat.profiles[uid];
   String get name => chat.nameOf(uid);

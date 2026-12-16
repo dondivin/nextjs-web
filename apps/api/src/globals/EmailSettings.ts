@@ -18,7 +18,7 @@ export const EmailSettings: GlobalConfig = {
     { name: 'security', type: 'select', defaultValue: 'starttls', options: [{ label: 'STARTTLS (port 587)', value: 'starttls' }, { label: 'SSL / TLS (port 465)', value: 'ssl' }, { label: 'None (not recommended)', value: 'none' }] },
     { name: 'user', type: 'text' },
     { name: 'password', type: 'text', admin: { hidden: true }, access: { read: () => false } },
-    { name: 'fromName', type: 'text', admin: { description: 'Shown as the sender, e.g. OddsClub' } },
+    { name: 'fromName', type: 'text', admin: { description: 'Shown as the sender, e.g. TalkBie' } },
     { name: 'fromAddress', type: 'email', admin: { description: 'The sender address, e.g. no-reply@yourdomain.com' } },
     { name: 'replyTo', type: 'email' },
     { name: 'lastOkAt', type: 'date', admin: { readOnly: true, description: 'Last email that left' } },

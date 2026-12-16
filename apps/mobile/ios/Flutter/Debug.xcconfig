@@ -1,2 +1,4 @@
 #include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"
 #include "Generated.xcconfig"
+// the website that sends sign-in links (Runner.entitlements)
+OC_SITE_HOST = localhost

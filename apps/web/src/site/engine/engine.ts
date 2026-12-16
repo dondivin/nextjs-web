@@ -1,6 +1,6 @@
 // @ts-nocheck
 /*
- * OddsClub site engine — faithful port of design/prototype/oddsclub-prototype.html (script section).
+ * TalkBie site engine — faithful port of design/prototype/oddsclub-prototype.html (script section).
  * Kept close to the prototype on purpose (same functions, same order) so behaviour stays identical.
  * Differences from the prototype:
  *   - libraries come from npm (gsap, ScrollTrigger, Draggable, lenis, motion, dayjs, floating-ui, three)

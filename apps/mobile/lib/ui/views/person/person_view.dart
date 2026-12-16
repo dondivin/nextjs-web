@@ -88,6 +88,18 @@ class PersonView extends StackedView<PersonViewModel> {
             padding: const EdgeInsets.all(OcSpace.l),
             child: Text(m.cardText!, style: OcType.body.copyWith(fontWeight: FontWeight.w400, height: 1.45, color: p.ink)),
           )),
+        if (m.showSecurityCode)
+          OcInset(OcSurface(
+            kind: OcSurfaceKind.card,
+            radius: 22,
+            child: OcListRow(
+              leading: Icon(m.verified ? Icons.verified_user_rounded : Icons.lock_outline_rounded, color: m.verified ? p.ok : p.action),
+              title: m.t('e2ee.securityCode'),
+              subtitle: m.verified ? m.t('e2ee.verified') : null,
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: m.openSecurityCode,
+            ),
+          )),
         if (m.relation == OcRelation.chatting || m.relation == OcRelation.received || m.relation == OcRelation.askFirst || m.relation == OcRelation.open || m.relation == OcRelation.sent)
           OcInset(OcSurface(
             kind: OcSurfaceKind.card,

@@ -1,6 +1,6 @@
 # VPS setup, A to Z
 
-Putting OddsClub online on the Cloud VPS 4 (Ubuntu 24.04), domain on Cloudflare, database on MongoDB Atlas, files on
+Putting TalkBie online on the Cloud VPS 4 (Ubuntu 24.04), domain on Cloudflare, database on MongoDB Atlas, files on
 Cloudflare R2. Do the steps in order. Commands marked **Mac** run in Terminal on your computer; **server** runs on the VPS.
 
 Files used: `deploy/vps/` (`harden.sh`, `setup-server.sh`, `deploy.sh`, `oddsclub-api.service`, `oddsclub-web.service`, `nginx-oddsclub.conf`).

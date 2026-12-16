@@ -19,10 +19,7 @@ class WelcomeView extends StackedView<WelcomeViewModel> {
       header: false,
       top: 0,
       gap: 0,
-      actions: [
-        OcButton(label: m.t('auth.submitSignUp'), onTap: m.signUp, expand: true),
-        OcButton(label: m.t('app.haveAccount'), kind: OcButtonKind.plain, onTap: m.signIn, expand: true),
-      ],
+      actions: [OcButton(label: m.t('app.getStarted'), onTap: m.start, expand: true)],
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(OcSpace.screen, OcSpace.m, OcSpace.l, 0),
@@ -47,100 +44,17 @@ class WelcomeView extends StackedView<WelcomeViewModel> {
           ]),
         ),
         const SizedBox(height: OcSpace.xl),
-        const _Art(),
-        const SizedBox(height: OcSpace.xxl),
-        OcInset(OcRichText(m.raw('app.welcomeTitle'), style: OcType.title.copyWith(fontSize: 30, height: 1.12, color: p.ink), emColor: p.action)),
+        OcInset(OcChatHero(question: m.t('app.hero.question'), reply: m.t('app.hero.reply'), last: m.t('app.hero.last'), joined: m.t('app.hero.joined'), secure: m.t('app.hero.secure'))),
+        const SizedBox(height: OcSpace.xl),
+        // (each line of the title arrives after the one above; a `__em__` stays inside its line)
+        for (final (i, line) in m.raw('app.welcomeTitle').split('\n').indexed)
+          OcInset(OcArrive(index: i, child: OcRichText(line, style: OcScreenTitle.heroStyle(p.ink), emColor: p.action))),
         const SizedBox(height: OcSpace.m),
-        OcInset(Text(m.t('app.welcomeIntro'), style: OcType.message.copyWith(fontSize: 15.5, height: 1.5, color: p.inkSoft))),
+        OcInset(OcArrive(index: m.raw('app.welcomeTitle').split('\n').length, child: Text(m.t('app.welcomeIntro'), style: OcScreenTitle.heroIntro(p.inkSoft)))),
       ],
     );
   }
 
   @override
   WelcomeViewModel viewModelBuilder(BuildContext context) => WelcomeViewModel();
-}
-
-/// The picture of A3: a phone showing a live match between two tilted cards (drawn, no image files).
-class _Art extends StatelessWidget {
-  const _Art();
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.oc;
-    Widget side(double turn, Alignment at) => Align(
-          alignment: at,
-          child: Transform.rotate(
-            angle: turn,
-            child: Container(
-              width: 120,
-              height: 210,
-              decoration: BoxDecoration(
-                borderRadius: OcShapes.r(18),
-                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [p.action, Color.lerp(p.action, Colors.black, .35)!]),
-              ),
-              child: Align(alignment: Alignment.centerLeft, child: Container(margin: const EdgeInsets.only(left: 14), width: 10, color: p.onAction.withValues(alpha: .25))),
-            ),
-          ),
-        );
-    return ExcludeSemantics(
-      child: SizedBox(
-        height: 260,
-        child: Stack(children: [
-          side(-.16, const Alignment(-.82, .1)),
-          side(.16, const Alignment(.82, .1)),
-          Center(
-            child: Container(
-              width: 148,
-              height: 250,
-              padding: const EdgeInsets.all(5),
-              decoration: BoxDecoration(color: p.card, borderRadius: OcShapes.r(26), boxShadow: const [BoxShadow(offset: Offset(0, 18), blurRadius: 40, color: Color(0x33000000))]),
-              child: ClipRRect(
-                borderRadius: OcShapes.r(21),
-                child: Stack(fit: StackFit.expand, children: [
-                  const DecoratedBox(
-                    decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1B2235), Color(0xFF2E6B3A), Color(0xFF3A8A47)], stops: [0, .45, 1])),
-                  ),
-                  CustomPaint(painter: _Pitch()),
-                  Align(
-                    alignment: const Alignment(0, -.55),
-                    child: FittedBox(fit: BoxFit.scaleDown, child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(color: const Color(0x66000000), borderRadius: OcShapes.r(12)),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text('2–1', style: OcType.score(26).copyWith(color: Colors.white)),
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                          decoration: BoxDecoration(color: p.bad, borderRadius: OcShapes.r(6)),
-                          child: Text("67'", style: OcType.label.copyWith(fontSize: 10, color: Colors.white)),
-                        ),
-                      ]),
-                    )),
-                  ),
-                ]),
-              ),
-            ),
-          ),
-        ]),
-      ),
-    );
-  }
-}
-
-class _Pitch extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final line = Paint()
-      ..color = const Color(0x4DFFFFFF)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-    final top = size.height * .48;
-    canvas.drawLine(Offset(size.width * .3, top), Offset(size.width * .05, size.height), line);
-    canvas.drawLine(Offset(size.width * .7, top), Offset(size.width * .95, size.height), line);
-    canvas.drawLine(Offset(size.width * .3, top), Offset(size.width * .7, top), line);
-    canvas.drawOval(Rect.fromCenter(center: Offset(size.width / 2, size.height * .72), width: size.width * .36, height: size.height * .12), line);
-  }
-
-  @override
-  bool shouldRepaint(_Pitch old) => false;
 }

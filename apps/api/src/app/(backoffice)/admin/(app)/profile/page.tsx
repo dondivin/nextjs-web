@@ -13,5 +13,5 @@ export default async function ChatProfilePage() {
     payload.findGlobal({ slug: 'site-settings', depth: 0 }),
   ])
   const photo = me.chatAvatar && typeof me.chatAvatar === 'object' ? me.chatAvatar.url || null : null
-  return <ChatProfileView name={me.name || ''} gradient={me.chatGradient || null} photo={photo} fallbackName={site.agentName || 'OddsClub team'} />
+  return <ChatProfileView name={me.name || ''} gradient={me.chatGradient || null} photo={photo} fallbackName={site.agentName || 'TalkBie team'} />
 }

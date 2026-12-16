@@ -19,7 +19,7 @@ const stored = async () => (await storageSettings(await payloadClient())).locati
 
 /** Write, read back and delete a small test file. Also tries the public address, when one is set. */
 async function check(loc: Location) {
-  const d = driverFor(loc), key = `oddsclub-check/${randomBytes(6).toString('hex')}.txt`, body = Buffer.from('OddsClub storage check ' + new Date().toISOString())
+  const d = driverFor(loc), key = `oddsclub-check/${randomBytes(6).toString('hex')}.txt`, body = Buffer.from('TalkBie storage check ' + new Date().toISOString())
   const step = async <T,>(what: string, fn: () => Promise<T>) => { try { return await fn() } catch (e) { throw new Error(`${what} failed: ${explain(e)}`) } }
   await step('Writing a test file', () => d.put(key, body, 'text/plain'))
   try {

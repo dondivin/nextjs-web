@@ -1,4 +1,4 @@
-# OddsClub — mobile app (Flutter + Stacked)
+# TalkBie — mobile app (Flutter + Stacked)
 
 The chat app for iOS and Android. Read first: `docs/MOBILE-APP-DESIGN.md` (design, foundations, build order),
 `docs/CHAT-MOBILE-API.md` (the server), `docs/CHAT-MOBILE-SCREENS.md`.

@@ -1,19 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/constants/oc_storage_keys.dart';
-import 'package:oddsclub/models/pending_reset.dart';
 import 'package:oddsclub/services/config_service.dart';
 import 'package:oddsclub/services/session_service.dart';
 import 'package:oddsclub/ui/common/theme/oc_palettes.g.dart';
 import 'package:oddsclub/ui/common/theme/oc_style.dart';
 import 'package:oddsclub/ui/common/theme/oc_theme.dart';
 import 'package:oddsclub/ui/views/chat_unavailable/chat_unavailable_view.dart';
-import 'package:oddsclub/ui/views/forgot_password/forgot_password_view.dart';
 import 'package:oddsclub/ui/views/house_rules/house_rules_view.dart';
-import 'package:oddsclub/ui/views/new_password/new_password_view.dart';
-import 'package:oddsclub/ui/views/reset_status/reset_status_view.dart';
 import 'package:oddsclub/ui/views/sign_in/sign_in_view.dart';
+import 'package:oddsclub/ui/views/sign_in_code/sign_in_code_view.dart';
+import 'package:oddsclub/ui/views/sign_in_password/sign_in_password_view.dart';
 import 'package:oddsclub/ui/views/sign_up/sign_up_view.dart';
 import 'package:oddsclub/ui/views/welcome/welcome_view.dart';
 import 'package:oddsclub/ui/widgets/common/oc_rich_text.dart';
@@ -26,29 +23,23 @@ void main() {
     expect(OcRichText.parse('a **b** c'), [('a ', false, false), ('b', true, false), (' c', false, false)]);
   });
 
-  test('a kept reset that cannot be read counts as none', () {
-    expect(PendingReset.decode('{bad'), isNull);
-    final p = PendingReset(id: 'i', secret: 's', email: 'e@x.io', at: DateTime(2026, 1, 2, 3, 4));
-    expect(PendingReset.decode(p.encode())!.at, p.at);
-  });
-
   testWidgets('every start and account screen builds in every style, light and night, with the server texts', (tester) async {
     late ({FakeServer server, FakeNavigation nav, FakeLive live}) s;
     await tester.runAsync(() async {
-      s = await setUpServices(secrets: {OcStorageKeys.reset: PendingReset(id: 'r', secret: 's', email: 'ana@oddsclub.test', at: DateTime(2026, 12, 13, 20, 14)).encode()});
+      s = await setUpServices();
       await locator<ConfigService>().load();
       await locator<SessionService>().restore();
+      s.server.on('/chat-api/auth-start', (_) => {'ok': true, 'id': 'c', 'token': 't', 'via': 'device', 'email': 'a***@oddsclub.test', 'expiresAt': 4102444800000, 'resendIn': 30, 'device': {'name': 'Pixel 8'}});
+      await locator<SessionService>().startCode('ana@oddsclub.test');
     });
-    s.server.on('/chat-api/reset-status', (_) => {'ok': true, 'status': 'pending', 'email': 'ana@oddsclub.test'});
     final screens = <String, Widget>{
       'A2': const ChatUnavailableView(offline: false),
       'A2n': const ChatUnavailableView(offline: true),
       'A3': const WelcomeView(),
       'A4': const SignInView(),
+      'A4c': const SignInCodeView(),
+      'A4p': const SignInPasswordView(),
       'A5': const SignUpView(),
-      'A6': const ForgotPasswordView(email: 'ana@oddsclub.test'),
-      'A7': const ResetStatusView(),
-      'A8': const NewPasswordView(),
       'A9': const HouseRulesView(accept: true),
     };
     tester.view.physicalSize = const Size(390, 844);
@@ -70,7 +61,22 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: const SignUpView()));
     await tester.pump();
     expect(find.textContaining('auth.'), findsNothing);
-    expect(find.text(locator<ConfigService>().t('auth.submitSignUp')), findsOneWidget);
+    final cfg = locator<ConfigService>();
+    expect(find.text(cfg.t('auth.submitSignUp')), findsOneWidget);
+    // one way in: Welcome has a single "Get started" button (no separate create-account or team entry)
+    await tester.pumpWidget(MaterialApp(home: const WelcomeView()));
+    await tester.pump();
+    expect(find.text(cfg.t('app.getStarted')), findsOneWidget);
+    expect(find.text(cfg.t('auth.submitSignUp')), findsNothing);
+    await tester.pumpWidget(const MaterialApp(home: SignInView()));
+    await tester.pump();
+    expect(find.text(cfg.t('app.signInTitle')), findsOneWidget);
+    expect(find.text(cfg.t('auth.emailIntro')), findsOneWidget);
+    expect(find.text(cfg.t('auth.teamSignIn')), findsNothing);
+    await tester.pumpWidget(MaterialApp(home: const SignInCodeView()));
+    await tester.pump();
+    expect(find.textContaining('auth.'), findsNothing);
+    expect(find.textContaining('Pixel 8'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 }

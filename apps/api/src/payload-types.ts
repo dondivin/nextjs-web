@@ -1478,6 +1478,10 @@ export interface AuthChallenge {
    * The asking device (an id made by the app when installed)
    */
   deviceId: string;
+  /**
+   * Public key of the asking device: becomes the device's key when the sign-in ends (new tokens without a code)
+   */
+  deviceKey?: string | null;
   deviceName?: string | null;
   platform?: ('ios' | 'android' | 'web') | null;
   appVersion?: string | null;
@@ -1528,6 +1532,14 @@ export interface MemberDevice {
    * Its sign-in session
    */
   sid?: string | null;
+  /**
+   * Public key of the device (P-256, made on the phone, the private half never leaves it). The phone signs a proof with it to get a new token when the old one has run out (`session-renew`).
+   */
+  publicKey?: string | null;
+  /**
+   * Time (ms) of the last proof: a proof is accepted once
+   */
+  lastProofAt?: number | null;
   active?: boolean | null;
   signedInAt?: string | null;
   lastSeenAt?: string | null;
@@ -2673,6 +2685,7 @@ export interface AuthChallengesSelect<T extends boolean = true> {
   email?: T;
   member?: T;
   deviceId?: T;
+  deviceKey?: T;
   deviceName?: T;
   platform?: T;
   appVersion?: T;
@@ -2701,6 +2714,8 @@ export interface MemberDevicesSelect<T extends boolean = true> {
   platform?: T;
   appVersion?: T;
   sid?: T;
+  publicKey?: T;
+  lastProofAt?: T;
   active?: T;
   signedInAt?: T;
   lastSeenAt?: T;
@@ -3413,7 +3428,7 @@ export interface EmailSetting {
   user?: string | null;
   password?: string | null;
   /**
-   * Shown as the sender, e.g. OddsClub
+   * Shown as the sender, e.g. TalkBie
    */
   fromName?: string | null;
   /**

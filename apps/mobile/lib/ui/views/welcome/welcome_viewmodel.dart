@@ -11,7 +11,7 @@ import '../../widgets/common/oc_message_menu.dart';
 import '../../common/oc_form_model.dart';
 import '../../widgets/common/oc_toast.dart';
 
-/// A3 Welcome: create an account or sign in (the app has no guests); pick the language.
+/// A3 Welcome: one way in, by email and code (the app has no guests; the server tells a new email after the code); pick the language.
 class WelcomeViewModel extends ReactiveViewModel with OcTexts {
   final _config = locator<ConfigService>();
   final _nav = locator<NavigationService>();
@@ -20,7 +20,7 @@ class WelcomeViewModel extends ReactiveViewModel with OcTexts {
   @override
   List<ListenableServiceMixin> get listenableServices => [_config];
 
-  String get siteName => _config.config?.siteName ?? 'OddsClub';
+  String get siteName => _config.config?.siteName ?? 'TalkBie';
 
   /// the language now, in its own words ("Français")
   String get language {
@@ -30,8 +30,8 @@ class WelcomeViewModel extends ReactiveViewModel with OcTexts {
 
   bool get manyLanguages => (_config.config?.languages.length ?? 0) > 1;
 
-  void signUp() => _nav.navigateToSignUpView();
-  void signIn() => _nav.navigateToSignInView();
+  /// opens A4: the email, then a code; a new email becomes an account after the code
+  void start() => _nav.navigateToSignInView();
 
   Future<void> pickLanguage() async {
     final langs = _config.config?.languages ?? const [];

@@ -28,10 +28,6 @@ class ChatListView extends StackedView<ChatListViewModel> {
         padding: const EdgeInsets.fromLTRB(OcSpace.screen, OcSpace.s, OcSpace.m, OcSpace.s),
         child: Row(children: [
           Expanded(child: Align(alignment: Alignment.centerLeft, child: OcLogo(size: 30, bubble: p.action, marks: p.onAction, word: m.siteName, wordColor: p.ink, wordSize: 24, label: m.siteName))),
-          if (m.team) ...[
-            OcIconButton(icon: Icons.support_agent_rounded, label: m.waiting > 0 ? '${m.t('app.teamInbox')}, ${m.t('app.waitingCount', {'n': m.waiting})}' : m.t('app.teamInbox'), onTap: m.inbox, badge: m.waiting > 0 ? OcBadge(count: m.waiting) : null),
-            const SizedBox(width: OcSpace.xs),
-          ],
           if (m.canCreate) ...[OcIconButton(icon: Icons.add_rounded, label: m.t('rooms.newAria'), onTap: m.newRoom), const SizedBox(width: OcSpace.xs)],
           OcIconButton(icon: Icons.search_rounded, label: m.t('chat.searchRooms'), onTap: m.search),
           const SizedBox(width: OcSpace.xs),
@@ -144,6 +140,7 @@ class ChatListView extends StackedView<ChatListViewModel> {
                 ticks: row.tick,
                 muted: row.muted,
                 pinned: m.chat.isPinned(r.id),
+                locked: m.isLocked(r),
                 semanticsLabel: m.rowLabel(row),
                 onTap: lifted ? null : () => m.open(r),
                 onLongPress: lifted ? null : () => m.rowActions(row, preview: OcSurface(kind: OcSurfaceKind.card, radius: 24, child: chatRow(lifted: true))),

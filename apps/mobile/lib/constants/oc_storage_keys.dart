@@ -5,7 +5,10 @@ abstract final class OcStorageKeys {
   static const tokenExp = 'oc.session.exp';
   static const name = 'oc.session.name';
   static const team = 'oc.session.team';
-  static const reset = 'oc.session.reset';   // a pending password reset (PendingReset)
+  static const device = 'oc.device.id';   // this install's device id (code sign-in, one device per account)
+  static const dbKey = 'oc.db.key';       // database encryption key (32 bytes, hex)
+  static const deviceKey = 'oc.device.key';   // this phone's private key (P-256, 32 bytes hex): never sent (DeviceKeyService)
+  static const deviceKeyOnServer = 'oc.device.keyOnServer';   // '1' once the server has the public half
 
   // preferences
   static const palette = 'oc.theme.palette';

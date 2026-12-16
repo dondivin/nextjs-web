@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
   let v = 'default'
   try { v = iconVersion(await getBrand(await getPayload({ config }))) } catch {}
   return {
-    title: { default: 'OddsClub admin', template: '%s · OddsClub admin' },
+    title: { default: 'TalkBie admin', template: '%s · TalkBie admin' },
     robots: { index: false, follow: false },
     icons: { icon: [{ url: '/brand/icon/32?v=' + v, sizes: '32x32', type: 'image/png' }], apple: [{ url: '/brand/icon/180?v=' + v, sizes: '180x180', type: 'image/png' }] },
   }

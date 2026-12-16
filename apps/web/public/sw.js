@@ -1,5 +1,5 @@
 /*
- * OddsClub service worker — retired.
+ * TalkBie service worker — retired.
  * It used to show the website chat's notifications. The chat now lives in the mobile app, so a browser that still has
  * this worker installed gets this version on its next update check: it stops the browser's notifications for the site
  * (the push subscription is cancelled, so the server stops sending to it) and then removes itself.

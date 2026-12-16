@@ -14,6 +14,7 @@ import 'api/generated/api_models.g.dart';
 import 'api_service.dart';
 import 'config_service.dart';
 import 'logger_service.dart';
+import '../models/oc_renew.dart';
 import 'session_service.dart';
 
 enum OcLiveState {
@@ -93,8 +94,11 @@ class LiveService with ListenableServiceMixin, WidgetsBindingObserver {
     _close();
     _state.value = OcLiveState.connecting;
     final locale = locator<ConfigService>().locale;
-    final token = locator<SessionService>().token;
+    final session = locator<SessionService>();
     final gen = ++_gen;
+    await session.ensureFresh();   // (a token that runs out within a day is renewed with the phone's key first)
+    if (gen != _gen) return;   // closed or connected again while it renewed
+    final token = session.token;
     final abort = _abort = Completer<void>();
     final req = http.AbortableRequest('GET', Uri.parse('${OcEnv.apiBase}${OcApi.streamPath}?locale=$locale'), abortTrigger: abort.future)
       ..headers.addAll({'accept': 'text/event-stream', 'x-oc-locale': locale, if (token != null) 'authorization': 'JWT $token'});
@@ -105,6 +109,10 @@ class LiveService with ListenableServiceMixin, WidgetsBindingObserver {
       final client = _client = _newClient();
       final res = await client.send(req);
       if (gen != _gen) return;   // closed while it was opening
+      if (res.statusCode == 401 && token != null) {
+        // the token was refused: renew it with the phone's key (the retry after this uses it); a sign-in the server ended is over
+        if (await session.renew() == OcRenew.revoked) await session.ended(byServer: true);
+      }
       if (res.statusCode != 200) throw http.ClientException('stream answered ${res.statusCode}');
       _sub = res.stream.transform(utf8.decoder).transform(const LineSplitter()).transform(const OcSseDecoder()).listen(
             (e) {

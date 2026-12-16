@@ -94,6 +94,34 @@ Future<void> noToast(WidgetTester tester) async {
   }
 }
 
+/// The newest sign-in code sent to [email], read from the dev server's test mailbox (`MAIL_TEST=on`, see
+/// GET /docs/test-mail). Waits for it to arrive.
+Future<String> codeSentTo(String email, {DateTime? after}) async {
+  final since = (after ?? DateTime.now().subtract(const Duration(minutes: 1))).millisecondsSinceEpoch;
+  for (var i = 0; i < 40; i++) {
+    final res = await http.get(Uri.parse('${OcEnv.apiBase}/docs/test-mail?to=${Uri.encodeQueryComponent(email)}'));
+    if (res.statusCode == 404) throw StateError('the dev API keeps no test emails: start it with MAIL_TEST=on');
+    final mails = (jsonDecode(res.body) as Map)['mails'] as List;
+    for (final m in mails.cast<Map>()) {
+      final code = RegExp(r'\b(\d{6})\b').firstMatch('${m['subject']}')?.group(1);
+      if (code != null && (m['at'] as num) >= since) return code;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+  }
+  throw StateError('no sign-in code reached $email');
+}
+
+/// Signs in through the app's screens from Welcome: email, then the code from the test mailbox.
+Future<void> signInInApp(WidgetTester tester, String email) async {
+  await tapText(tester, t('app.getStarted'));
+  await until(tester, find.text(t('app.signInTitle')));
+  final asked = DateTime.now();
+  await type(tester, 0, email);
+  await tapText(tester, t('auth.sendCode'));
+  await until(tester, find.text(t('auth.codeTitle')));
+  await type(tester, 0, await codeSentTo(email, after: asked));   // (6 digits: sent by itself)
+}
+
 /// Another test member, acting through the API (not the app).
 class OtherMember {
   OtherMember._(this.token);

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -29,11 +31,49 @@ class PictureViewerView extends StatefulWidget {
   State<PictureViewerView> createState() => _PictureViewerViewState();
 }
 
-class _PictureViewerViewState extends State<PictureViewerView> {
+class _PictureViewerViewState extends State<PictureViewerView> with SingleTickerProviderStateMixin {
   final _zoom = TransformationController();
   double _drag = 0;
 
   bool get _zoomed => _zoom.value.getMaxScaleOnAxis() > 1.01;
+  bool _wasZoomed = false;
+
+  /// double tap: in to 2.5x where the finger is, or back out
+  late final AnimationController _zoomAnim;
+  Offset _tap = Offset.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _zoomAnim = AnimationController(vsync: this, duration: const Duration(milliseconds: 260));
+    // (the swipe-down must switch off while zoomed: a zoom doesn't rebuild the page by itself)
+    _zoom.addListener(() {
+      if (_zoomed != _wasZoomed) setState(() => _wasZoomed = _zoomed);
+    });
+  }
+
+  void _doubleTap() {
+    final from = _zoom.value.clone();
+    final Matrix4 to;
+    if (_zoomed) {
+      to = Matrix4.identity();
+    } else {
+      const s = 2.5;
+      to = Matrix4.identity()
+        ..translateByDouble(-_tap.dx * (s - 1), -_tap.dy * (s - 1), 0, 1)
+        ..scaleByDouble(s, s, 1, 1);
+    }
+    final tween = Matrix4Tween(begin: from, end: to).chain(CurveTween(curve: Curves.easeOutCubic));
+    void tick() => _zoom.value = tween.evaluate(_zoomAnim);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _zoom.value = to;
+      return;
+    }
+    _zoomAnim
+      ..removeListener(tick)
+      ..addListener(tick)
+      ..forward(from: 0).whenComplete(() => _zoomAnim.removeListener(tick));
+  }
 
   bool _saving = false;
 
@@ -53,6 +93,7 @@ class _PictureViewerViewState extends State<PictureViewerView> {
 
   @override
   void dispose() {
+    _zoomAnim.dispose();
     _zoom.dispose();
     super.dispose();
   }
@@ -60,15 +101,21 @@ class _PictureViewerViewState extends State<PictureViewerView> {
   @override
   Widget build(BuildContext context) {
     final blur = OcPhotoView.thumbImage(widget.thumb);
-    Widget img = Image.network(
-      widget.url,
-      fit: BoxFit.contain,
-      loadingBuilder: (context, child, progress) => progress == null
-          ? child
-          : Stack(alignment: Alignment.center, children: [if (blur != null) Image(image: blur, fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox.shrink()), const CircularProgressIndicator(color: Colors.white, strokeWidth: 2)]),
-      errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined, color: Colors.white54, size: 48),
-    );
-    if (widget.heroTag != null) img = Hero(tag: widget.heroTag!, child: img);
+    Widget img = widget.url.startsWith('file:')
+        ? Image.file(
+            File.fromUri(Uri.parse(widget.url)),
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined, color: Colors.white54, size: 48),
+          )
+        : Image.network(
+            widget.url,
+            fit: BoxFit.contain,
+            loadingBuilder: (context, child, progress) => progress == null
+                ? child
+                : Stack(alignment: Alignment.center, children: [if (blur != null) Image(image: blur, fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox.shrink()), const CircularProgressIndicator(color: Colors.white, strokeWidth: 2)]),
+            errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined, color: Colors.white54, size: 48),
+          );
+    if (widget.heroTag != null) img = Hero(tag: widget.heroTag!, flightShuttleBuilder: (_, _, _, _, _) => OcPhotoView.flightOf(widget.url), child: img);
     final fade = (1 - (_drag.abs() / 300)).clamp(.3, 1.0);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -77,6 +124,8 @@ class _PictureViewerViewState extends State<PictureViewerView> {
         body: Stack(children: [
           Positioned.fill(
             child: GestureDetector(
+              onDoubleTapDown: (d) => _tap = d.localPosition,
+              onDoubleTap: _doubleTap,
               onVerticalDragUpdate: _zoomed ? null : (d) => setState(() => _drag += d.delta.dy),
               onVerticalDragEnd: _zoomed
                   ? null

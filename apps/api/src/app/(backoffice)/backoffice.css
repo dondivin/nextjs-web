@@ -3,7 +3,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* OddsClub back office — shadcn/ui tokens (zinc base) with the OddsClub green as accent */
+/* TalkBie back office — shadcn/ui tokens (zinc base) with the TalkBie green as accent */
 :root {
   --radius: 0.625rem;
   --background: oklch(0.985 0 0);

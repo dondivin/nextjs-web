@@ -30,7 +30,9 @@ void main() {
     expect(local.text, 'See you at 8');
     expect(x.chat.stateOf(local), OcSendState.pending);
     await sending;
-    expect(x.server.calls.lastWhere((c) => c.$1 == '/chat-api/send').$2, {'text': 'See you at 8', 'pmTo': ben, 'clientId': local.clientId});
+    final body = x.server.calls.lastWhere((c) => c.$1 == '/chat-api/send').$2;
+    expect(body, {'text': 'See you at 8', 'pmTo': ben, 'clientId': local.clientId, 'opId': body['opId']});
+    expect(body['opId'], matches(RegExp(r'^[A-Za-z0-9_-]{8,64}$')), reason: 'sent with an opId, so a retry never sends twice');
     expect(x.chat.messages(pm).last.id, 'srv1');
     expect(x.chat.stateOf(x.chat.messages(pm).last), isNull);
     x.live.emit({'type': 'msg', 'm': {'id': 'srv1', 'by': ana, 'text': 'See you at 8', 'ts': 1797170000000, 'room': stored, 'reply': null, 'reactions': <String, Object?>{}, 'clientId': local.clientId}});
@@ -58,8 +60,10 @@ void main() {
     x.server.on('/chat-api/send', (b) => {'ok': true, 'id': 'ok1'});
     await x.chat.retry(m);
     expect(x.chat.messages(pm).last.id, 'ok1');
+    // no network: nothing thrown, it waits (clock) in the send queue; Discard still takes it away
     x.server.fail('/chat-api/send', 0, 'offline');
-    await expectLater(x.chat.send(pm, 'lost'), throwsA(isA<OcError>()));
+    await x.chat.send(pm, 'lost');
+    expect(x.chat.stateOf(x.chat.messages(pm).last), OcSendState.pending);
     x.chat.discard(x.chat.messages(pm).last);
     expect(x.chat.messages(pm).any((m) => m.text == 'lost'), isFalse);
   });
@@ -75,7 +79,7 @@ void main() {
     now = x.chat.messages(pm).first;
     expect(now.reactions.containsKey('goal'), isFalse);
     expect(now.reactions['fire']?[ana], isTrue);
-    expect(x.server.calls.last.$2, {'id': m.id, 'key': 'fire', 'on': true});
+    expect(x.server.calls.last.$2, {'id': m.id, 'key': 'fire', 'on': true, 'opId': x.server.calls.last.$2['opId']});
     await x.chat.react(now, 'fire');
     expect(x.chat.messages(pm).first.reactions.containsKey('fire'), isFalse);
   });

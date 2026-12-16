@@ -40,7 +40,7 @@ export function LoginForm({ firstUser, next }: { firstUser: boolean; next: strin
     <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-6" noValidate>
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">{firstUser ? 'Create the owner account' : 'Sign in'}</h1>
-        <p className="text-sm text-muted-foreground">{firstUser ? 'This first account gets full access. You can invite your team afterwards.' : 'Use your OddsClub back-office account.'}</p>
+        <p className="text-sm text-muted-foreground">{firstUser ? 'This first account gets full access. You can invite your team afterwards.' : 'Use your TalkBie back-office account.'}</p>
       </div>
       {firstUser && (
         <div className="grid gap-2">

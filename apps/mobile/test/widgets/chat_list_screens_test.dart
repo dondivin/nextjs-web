@@ -62,7 +62,7 @@ void main() {
     await tester.pumpWidget(app(const ChatListView(), ocDefaultPalette, OcStyle.flat));
     await tester.pump();
     String t(String k, [Map<String, Object> v = const {}]) => locator<ConfigService>().t(k, v);
-    expect(find.text('OddsClub team'), findsOneWidget);
+    expect(find.text('TalkBie team'), findsOneWidget);
     expect(find.text(t('chat.lounge')), findsOneWidget);
     expect(find.text('Ben Test'), findsWidgets);   // row + online strip
     expect(find.byType(OcPeopleStrip), findsOneWidget);

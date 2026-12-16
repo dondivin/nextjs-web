@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The sign-in email's link (https://<site>/signin#…) opens the app. OC_SITE_HOST is set in Flutter/*.xcconfig;
+	     the site's /.well-known/apple-app-site-association must name this app (APPLE_APP_ID in apps/web). -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:$(OC_SITE_HOST)</string>
+	</array>
+</dict>
+</plist>

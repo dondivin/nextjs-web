@@ -86,7 +86,7 @@ void main() {
     expect(m.saveLabel, t('app.followN1'));
     expect(m.teams.first.name, 'Northgate');
     await m.save();
-    expect(server.calls.last.$2, {'teams': ['Northgate']});
+    expect(server.calls.last.$2, {'teams': ['Northgate'], 'opId': server.calls.last.$2['opId']});
     expect(chat.myTeams, ['Northgate']);
     expect(chat.rows(OcRoomFilter.matches).first.room.id, up);
   });

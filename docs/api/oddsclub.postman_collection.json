@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "OddsClub API",
+    "name": "TalkBie API",
     "description": "One API for the website and the mobile app.\n\n**Try it:** call `login` (it sends `x-oc-client: app`), copy `token` from the answer, click **Authorize** and paste it. Every signed-in call then sends `Authorization: Bearer <token>`.\n\n**Test accounts (development and staging only):** `pnpm seed:test` on the API server creates `ana@oddsclub.test`, `ben@oddsclub.test`, `cleo@oddsclub.test` (members) and `team@oddsclub.test` (team), all with the password `oddsclub-test-1`. Ana and Ben already have a private chat. Sample matches come from `pnpm seed`; test notifications: `PUSH_TEST=on`, see **Testing**.\n\nAnswers are `{ ok: true, … }` or `{ error: \"<already translated>\" }`. Language of the errors: header `x-oc-locale`. Each action lists its possible error keys under its error statuses.\n\n**Offline and retries:** the actions marked with `opId` run once per account and opId (kept 7 days). `hello.cursor` + **sync** give what changed while away.\n\nFull guide: docs/CHAT-MOBILE-API.md. This description as a file: GET /docs/openapi.json (Postman: docs/api/oddsclub.postman_collection.json).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -137,7 +137,7 @@
           ]
         },
         {
-          "name": "New token for the same sign-in (30 more days) (refresh)",
+          "name": "New token for the same sign-in (a new lifetime) (refresh)",
           "request": {
             "method": "POST",
             "header": [
@@ -810,7 +810,7 @@
                 "send"
               ]
             },
-            "description": "Signed in (member or team).\n\nTarget: one of `room` · `pmTo` · `dmTo` (API §4).\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+            "description": "Signed in (member or team).\n\nTarget: one of `room` · `pmTo` · `dmTo` (API §4). End-to-end encrypted (§8.12): `cipher` instead of `text`, only to `pmTo` or an encrypted group (`room` g:<id>); the server adds `cipher.d`.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
           }
         },
         {
@@ -1818,6 +1818,82 @@
               ]
             },
             "description": "Signed-in member.\n\nAlso arrive live (`authCode`). Opened from the notification: call this.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Give this device its key (a sign-in that began before keys existed) (deviceKeySet)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"key\": \"<key>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/device-key-set",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "device-key-set"
+              ]
+            },
+            "description": "Signed-in member.\n\nOnly once: a device that has a key keeps it (409). A new sign-in sends the key in `auth-start` (`device.key`) instead.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "A new token from the device's proof, no code (sessionRenew)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "x-oc-client",
+                "value": "app"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"device\": \"a1b2c3d4e5f6\",\n  \"at\": 1799688391000,\n  \"sig\": \"<signature>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/session-renew",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "session-renew"
+              ]
+            },
+            "description": "Anyone (also signed out).\n\nNo sign-in needed: the proof is the sign-in. 401 = this phone is no longer the account's device (signed out, replaced by another phone, deleted): sign out here. 409 = the phone's clock is off (nothing is ended). 400 bad request. A proof works once. 30 a device in 10 minutes. The new token replaces the session.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
           }
         },
         {

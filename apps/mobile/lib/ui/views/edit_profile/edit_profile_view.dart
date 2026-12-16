@@ -24,7 +24,6 @@ class EditProfileView extends StackedView<EditProfileViewModel> {
             ]),
           ),
           OcInset(Text(m.t('auth.profileIntro'), textAlign: TextAlign.center)),
-          if (m.notice != null) OcInset(OcNotice(text: m.notice!)),
           OcInset(OcTextField(controller: m.field('name'), label: m.t('auth.username'), error: m.errors['name'], maxLength: 24)),
         ],
       );

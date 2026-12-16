@@ -81,8 +81,7 @@ class ConversationView extends StackedView<ConversationViewModel> {
           ),
           if (!m.searching && r != null && m.gate != OcGate.signIn)
             OcIconButton(key: const Key('search-start'), icon: Icons.search_rounded, label: m.t('app.searchChat'), onTap: m.startSearch),
-          if (m.canTravel)
-            OcIconButton(key: const Key('travel-start'), icon: Icons.history_rounded, label: m.t('app.travel'), onTap: m.startTravel),
+          if (m.canTravel) OcIconButton(key: const Key('travel-start'), icon: Icons.history_rounded, label: m.t('app.travel'), onTap: m.startTravel),
           if (m.canShield)
             OcIconButton(
               key: const Key('spoiler-shield'),
@@ -117,13 +116,45 @@ class ConversationView extends StackedView<ConversationViewModel> {
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(OcSpace.m, OcSpace.s, OcSpace.s, OcSpace.s),
-              child: Row(children: [
-                Expanded(child: OcSearchField(key: const Key('search-field'), controller: m.searchText, hint: m.t('app.searchChat'), onChanged: m.search, clearLabel: m.t('app.search.clear'), autofocus: true)),
-                if (m.searchCount.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: OcSpace.s), child: Text(m.searchCount, style: OcType.meta.copyWith(color: context.oc.inkSoft))),
-                OcIconButton(key: const Key('search-older'), icon: Icons.keyboard_arrow_up_rounded, label: m.t('app.searchOlder'), onTap: m.resultAt > 0 ? m.searchOlder : null),
-                OcIconButton(key: const Key('search-newer'), icon: Icons.keyboard_arrow_down_rounded, label: m.t('app.searchNewer'), onTap: m.resultAt < m.results.length - 1 ? m.searchNewer : null),
-                TextButton(key: const Key('search-done'), onPressed: m.stopSearch, child: Text(m.t('app.done'), style: OcType.body.copyWith(fontWeight: FontWeight.w600, color: context.oc.action))),
-              ]),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OcSearchField(
+                      key: const Key('search-field'),
+                      controller: m.searchText,
+                      hint: m.t('app.searchChat'),
+                      onChanged: m.search,
+                      clearLabel: m.t('app.search.clear'),
+                      autofocus: true,
+                    ),
+                  ),
+                  if (m.searchCount.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: OcSpace.s),
+                      child: Text(m.searchCount, style: OcType.meta.copyWith(color: context.oc.inkSoft)),
+                    ),
+                  OcIconButton(
+                    key: const Key('search-older'),
+                    icon: Icons.keyboard_arrow_up_rounded,
+                    label: m.t('app.searchOlder'),
+                    onTap: m.resultAt > 0 ? m.searchOlder : null,
+                  ),
+                  OcIconButton(
+                    key: const Key('search-newer'),
+                    icon: Icons.keyboard_arrow_down_rounded,
+                    label: m.t('app.searchNewer'),
+                    onTap: m.resultAt < m.results.length - 1 ? m.searchNewer : null,
+                  ),
+                  TextButton(
+                    key: const Key('search-done'),
+                    onPressed: m.stopSearch,
+                    child: Text(
+                      m.t('app.done'),
+                      style: OcType.body.copyWith(fontWeight: FontWeight.w600, color: context.oc.action),
+                    ),
+                  ),
+                ],
+              ),
             ),
           )
         : m.gate == null
@@ -142,10 +173,47 @@ class ConversationView extends StackedView<ConversationViewModel> {
             stickersOpen: m.stickersOpen,
             onMic: m.canVoice && m.editing == null ? m.startRecording : null,
             micLabel: m.t('app.recordVoice'),
-            recording: !m.recording
+            onMicHoldStart: m.canVoice && m.editing == null ? m.holdStart : null,
+            onMicHoldMove: m.holdMove,
+            onMicRelease: m.holdRelease,
+            holdBar: !m.holding
                 ? null
-                : OcRecordingBar(time: m.recordTime, levels: m.recordLevels, onCancel: m.cancelRecording, onSend: m.sendRecording, cancelLabel: m.t('app.deleteRecording'), sendLabel: m.t('chat.sendAria')),
-            top: !m.hasBar ? null : OcReplyBar(title: m.replyTitle, text: m.replyLine, onCancel: m.cancelReply, cancelLabel: m.t('chat.cancelReply'), icon: m.editing != null ? Icons.edit_outlined : null),
+                : OcHoldBar(time: m.recordTime, offset: m.holdOffset, cancelText: m.t('app.slideCancel'), lockText: m.t('app.slideLock')),
+            recording: m.draft != null
+                ? OcDraftBar(
+                    peaks: m.draft!.peaks,
+                    length: OcFormat.duration(m.draft!.seconds),
+                    seconds: m.draft!.seconds,
+                    playing: m.draftPlaying,
+                    position: m.draftPosition,
+                    onPlay: m.toggleDraft,
+                    onSeek: m.seekDraft,
+                    onDelete: m.discardDraft,
+                    onSend: m.sendDraft,
+                    deleteLabel: m.t('app.deleteRecording'),
+                    sendLabel: m.t('chat.sendAria'),
+                  )
+                : !m.recording || m.holding
+                ? null
+                : OcRecordingBar(
+                    time: m.recordTime,
+                    levels: m.recordLevels,
+                    onCancel: m.cancelRecording,
+                    onSend: m.sendRecording,
+                    onReview: m.reviewRecording,
+                    reviewLabel: m.t('app.listenFirst'),
+                    cancelLabel: m.t('app.deleteRecording'),
+                    sendLabel: m.t('chat.sendAria'),
+                  ),
+            top: !m.hasBar
+                ? null
+                : OcReplyBar(
+                    title: m.replyTitle,
+                    text: m.replyLine,
+                    onCancel: m.cancelReply,
+                    cancelLabel: m.t('chat.cancelReply'),
+                    icon: m.editing != null ? Icons.edit_outlined : null,
+                  ),
           )
         : OcGateCard(
             icon: m.gateView.icon,
@@ -172,7 +240,11 @@ class ConversationView extends StackedView<ConversationViewModel> {
                 mine: m.myStickers,
                 onPick: m.sendSticker,
                 fileUrl: m.fileUrl,
-                labels: {OcStickerTab.recent: m.t('app.stickers.recent'), OcStickerTab.team: m.t('app.stickers.team'), OcStickerTab.mine: m.t('app.stickers.mine')},
+                labels: {
+                  OcStickerTab.recent: m.t('app.stickers.recent'),
+                  OcStickerTab.team: m.t('app.stickers.team'),
+                  OcStickerTab.mine: m.t('app.stickers.mine'),
+                },
                 emptyLabel: m.t(m.stickerTab == OcStickerTab.mine ? 'app.stickers.noneMine' : 'app.stickers.none'),
               ),
             ),
@@ -181,107 +253,121 @@ class ConversationView extends StackedView<ConversationViewModel> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       resizeToAvoidBottomInset: true,
-      body: Stack(children: [
-       OcBackground(
-        child: Column(
-          children: [
-            if (m.travelMin != null)
-              SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(OcSpace.s, OcSpace.xs, OcSpace.s, OcSpace.s),
-                  child: OcMinuteBar(
-                    minute: m.travelMin!,
-                    max: m.travelMax,
-                    goals: m.goalMinutes,
-                    onChanged: m.travelTo,
-                    onLive: m.backToLive,
-                    title: m.travelTitle,
-                    liveLabel: m.t('app.backLive'),
-                    backLabel: m.t('app.back'),
-                  ),
-                ),
-              )
-            else
-              SafeArea(bottom: false, child: header),
-            if (match != null && m.travelMin == null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.s),
-                child: OcMatchHeader(
-                  home: match.home,
-                  away: match.away,
-                  homeLogo: match.hl,
-                  awayLogo: match.al,
-                  homeScore: m.shield ? null : match.hs,
-                  awayScore: m.shield ? null : match.asValue,
-                  status: m.matchStatus(match),
-                  live: match.status == ApiMatchStatus.live,
-                  onTap: m.openStats,
-                  tapLabel: m.t('md.open'),
-                ),
-              ),
-            Expanded(child: OcWallpaperView(child: body)),
-            if (m.mentionPeople.isNotEmpty)
-              Padding(
-                key: const Key('mention-picker'),
-                padding: const EdgeInsets.fromLTRB(OcSpace.s, 0, OcSpace.s, OcSpace.xs),
-                child: OcSurface(
-                  kind: OcSurfaceKind.card,
-                  radius: 22,
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    for (final id in m.mentionPeople)
-                      OcListRow(
-                        leading: OcAvatar(name: m.chat.nameOf(id), gradient: m.chat.personPicture(id).gradient, photo: m.chat.personPicture(id).photo, size: 36),
-                        title: m.chat.nameOf(id),
-                        onTap: () => m.pickMention(id),
+      body: Stack(
+        children: [
+          OcBackground(
+            child: Column(
+              children: [
+                if (m.travelMin != null)
+                  SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(OcSpace.s, OcSpace.xs, OcSpace.s, OcSpace.s),
+                      child: OcMinuteBar(
+                        minute: m.travelMin!,
+                        max: m.travelMax,
+                        goals: m.goalMinutes,
+                        onChanged: m.travelTo,
+                        onLive: m.backToLive,
+                        title: m.travelTitle,
+                        liveLabel: m.t('app.backLive'),
+                        backLabel: m.t('app.back'),
                       ),
-                  ]),
-                ),
-              ),
-            if (m.showPoll && !m.searching && m.travelMin == null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(OcSpace.m, OcSpace.xs, OcSpace.m, OcSpace.xs),
-                child: OcPredictionCard(
-                  key: const Key('poll'),
-                  caption: m.pollCaption,
-                  question: m.t('app.whoWins'),
-                  options: m.pollOptions,
-                  showShares: m.poll!.mine != null || !m.poll!.open,
-                  footer: m.pollFooter,
-                  onPick: m.poll!.open ? m.vote : null,
-                  onMore: m.openPredictions,
-                  moreLabel: m.t('app.myPredictions'),
-                  onClose: m.closePoll,
-                  closeLabel: m.t('md.close'),
-                ),
-              ),
-            if (m.shield)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(OcSpace.m, OcSpace.xs, OcSpace.m, OcSpace.s),
-                child: OcNotice(text: m.t('app.shieldNotice'), kind: OcNoticeKind.info, icon: Icons.shield_outlined),
-              ),
-            bottom,
-            belowComposer,
-          ],
-        ),
-      ),
-        if (goal != null && goalTeam != null)
-          Positioned.fill(
-            child: OcGoalMoment(
-              key: const Key('goal-moment'),
-              team: goalTeam,
-              teamLogo: goalTeam == match?.home ? match?.hl : goalTeam == match?.away ? match?.al : null,
-              title: m.t('app.goal'),
-              who: m.goalWho,
-              line: m.goalLine,
-              reactions: m.canReact ? m.goalReactions : const [],
-              onReact: m.reactToGoal,
-              onClose: m.closeGoal,
-              closeLabel: m.t('app.backToRoom'),
+                    ),
+                  )
+                else
+                  SafeArea(bottom: false, child: header),
+                if (match != null && m.travelMin == null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.s),
+                    child: OcMatchHeader(
+                      home: match.home,
+                      away: match.away,
+                      homeLogo: match.hl,
+                      awayLogo: match.al,
+                      homeScore: m.shield ? null : match.hs,
+                      awayScore: m.shield ? null : match.asValue,
+                      status: m.matchStatus(match),
+                      live: match.status == ApiMatchStatus.live,
+                      onTap: m.openStats,
+                      tapLabel: m.t('md.open'),
+                    ),
+                  ),
+                Expanded(child: OcWallpaperView(child: body)),
+                if (m.mentionPeople.isNotEmpty)
+                  Padding(
+                    key: const Key('mention-picker'),
+                    padding: const EdgeInsets.fromLTRB(OcSpace.s, 0, OcSpace.s, OcSpace.xs),
+                    child: OcSurface(
+                      kind: OcSurfaceKind.card,
+                      radius: 22,
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final id in m.mentionPeople)
+                            OcListRow(
+                              leading: OcAvatar(
+                                name: m.chat.nameOf(id),
+                                gradient: m.chat.personPicture(id).gradient,
+                                photo: m.chat.personPicture(id).photo,
+                                size: 36,
+                              ),
+                              title: m.chat.nameOf(id),
+                              onTap: () => m.pickMention(id),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                if (m.showPoll && !m.searching && m.travelMin == null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(OcSpace.m, OcSpace.xs, OcSpace.m, OcSpace.xs),
+                    child: OcPredictionCard(
+                      key: const Key('poll'),
+                      caption: m.pollCaption,
+                      question: m.t('app.whoWins'),
+                      options: m.pollOptions,
+                      showShares: m.poll!.mine != null || !m.poll!.open,
+                      footer: m.pollFooter,
+                      onPick: m.poll!.open ? m.vote : null,
+                      onMore: m.openPredictions,
+                      moreLabel: m.t('app.myPredictions'),
+                      onClose: m.closePoll,
+                      closeLabel: m.t('md.close'),
+                    ),
+                  ),
+                if (m.shield)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(OcSpace.m, OcSpace.xs, OcSpace.m, OcSpace.s),
+                    child: OcNotice(text: m.t('app.shieldNotice'), kind: OcNoticeKind.info, icon: Icons.shield_outlined),
+                  ),
+                bottom,
+                belowComposer,
+              ],
             ),
           ),
-      ]),
+          if (goal != null && goalTeam != null)
+            Positioned.fill(
+              child: OcGoalMoment(
+                key: const Key('goal-moment'),
+                team: goalTeam,
+                teamLogo: goalTeam == match?.home
+                    ? match?.hl
+                    : goalTeam == match?.away
+                    ? match?.al
+                    : null,
+                title: m.t('app.goal'),
+                who: m.goalWho,
+                line: m.goalLine,
+                reactions: m.canReact ? m.goalReactions : const [],
+                onReact: m.reactToGoal,
+                onClose: m.closeGoal,
+                closeLabel: m.t('app.backToRoom'),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -307,9 +393,19 @@ class _MessagesState extends State<_Messages> {
   bool _away = false;
   int _countAway = 0;
 
+  /// what I had sent when this list was last built (a new send: scroll down to it)
+  int _sends = 0;
+
+  /// the messages already on the list, and the ones that just arrived (they rise in; history does not)
+  final _known = <String>{};
+  final _fresh = <String>{};
+
+  static String _keyOf(ApiMessage m) => m.clientId ?? m.id;
+
   @override
   void initState() {
     super.initState();
+    _sends = widget.m.sends;
     _scroll.addListener(() {
       final away = _scroll.offset > 400;
       if (away != _away) {
@@ -334,15 +430,39 @@ class _MessagesState extends State<_Messages> {
   Widget build(BuildContext context) {
     final m = widget.m, items = widget.items;
     final typers = m.chat.typers(m.roomId);
-    final travel = m.readingDown;   // (J13 a minute of the match, J8 a search result: read from there down)
+    final travel = m.readingDown; // (J13 a minute of the match, J8 a search result: read from there down)
     final showTyping = !travel && typers.isNotEmpty && !(m.room?.isPerson ?? true);
     final newCount = _away ? (items.length - _countAway).clamp(0, 999) : 0;
+    // I just sent something: show it, even if I had scrolled up
+    if (m.sends != _sends) {
+      _sends = m.sends;
+      if (!travel) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _scroll.hasClients && _scroll.offset > 0) _toBottom();
+        });
+      }
+    }
+    // a message that is new on the list and was written just now rises in; older ones (history, paging) just are
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final indexOf = <String, int>{};
+    for (var n = 0; n < items.length; n++) {
+      final it = items[n];
+      if (it is! OcMessageItem) continue;
+      final key = _keyOf(it.m);
+      indexOf[key] = travel ? n : items.length - 1 - n + (showTyping ? 1 : 0);
+      if (_known.add(key) && now - it.m.ts < 8000) _fresh.add(key);
+    }
+    if (_fresh.isNotEmpty) {
+      final fresh = _fresh.toList();
+      WidgetsBinding.instance.addPostFrameCallback((_) => _fresh.removeAll(fresh));
+    }
     return Stack(
       children: [
         ListView.builder(
           controller: _scroll,
           reverse: !travel,
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          findChildIndexCallback: (key) => key is ValueKey<String> ? indexOf[key.value] : null,
           padding: const EdgeInsets.fromLTRB(OcSpace.m, OcSpace.s, OcSpace.m, OcSpace.s),
           itemCount: items.length + (showTyping ? 1 : 0),
           itemBuilder: (context, i) {
@@ -360,9 +480,12 @@ class _MessagesState extends State<_Messages> {
                         child: Center(child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2))),
                       )
                     : OcSystemNote(m.startText),
+              OcNoteItem(:final text, :final icon) => OcSystemNote(text, icon: icon),
               OcEventItem(m: final msg) when m.hidden(msg) => Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Center(child: OcSpoilerPill(label: m.t('app.shieldTap'), onTap: () => m.reveal(msg))),
+                child: Center(
+                  child: OcSpoilerPill(label: m.t('app.shieldTap'), onTap: () => m.reveal(msg)),
+                ),
               ),
               OcEventItem(m: final msg) => OcEventRow(
                 kind: m.eventKind(msg.ev!),
@@ -371,7 +494,7 @@ class _MessagesState extends State<_Messages> {
                 detail: m.eventDetail(msg.ev!),
                 off: msg.ev!.off == true,
               ),
-              OcMessageItem() => _MessageRow(m: m, item: item),
+              OcMessageItem(m: final msg) => _MessageRow(key: ValueKey(_keyOf(msg)), m: m, item: item, arrives: _fresh.contains(_keyOf(msg))),
             };
           },
         ),
@@ -406,17 +529,25 @@ class _MessagesState extends State<_Messages> {
 
 /// One message: avatar (others, shared rooms, last of a run), the bubble, swipe right to reply, long-press for C2.
 class _MessageRow extends StatefulWidget {
-  const _MessageRow({required this.m, required this.item});
+  const _MessageRow({super.key, required this.m, required this.item, this.arrives = false});
   final ConversationViewModel m;
   final OcMessageItem item;
+
+  /// written just now: it rises into the list (decided once, when the row is made)
+  final bool arrives;
 
   @override
   State<_MessageRow> createState() => _MessageRowState();
 }
 
 class _MessageRowState extends State<_MessageRow> {
+  late final bool _arrives = widget.arrives;
   double _dx = 0;
   static const _trigger = 56.0;
+
+  /// the message as it sits in the list (where a long-press lifts it from), and hidden while its menu is open
+  final _msgKey = GlobalKey();
+  bool _lifted = false;
 
   Widget _bubble(BuildContext context, {bool inMenu = false}) {
     final m = widget.m, msg = widget.item.m, mine = m.mine(msg);
@@ -439,6 +570,31 @@ class _MessageRowState extends State<_MessageRow> {
         heroTag: inMenu ? null : msg.id,
         onTap: inMenu ? null : () => loads ? m.openPicture(msg) : m.loadPhoto(msg),
       );
+    } else if (msg.video != null) {
+      media = OcVideoView(
+        thumb: msg.video!.thumb,
+        width: msg.video!.w,
+        height: msg.video!.h,
+        length: OcFormat.duration(msg.video!.dur),
+        size: msg.video!.size == null ? null : OcFormat.size(msg.video!.size!),
+        label: '${m.t('chat.video')} ${OcFormat.duration(msg.video!.dur)}',
+        busy: m.isOpening(msg),
+        onTap: inMenu || msg.video!.url.isEmpty ? null : () => m.openVideo(msg),
+      );
+    } else if (msg.doc != null) {
+      final ext = msg.doc!.name.contains('.') ? msg.doc!.name.split('.').last.toUpperCase() : m.t('chat.document');
+      media = Padding(
+        padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+        child: OcDocView(
+          name: msg.doc!.name,
+          detail: msg.doc!.size == null ? ext : '$ext · ${OcFormat.size(msg.doc!.size!)}',
+          mime: msg.doc!.mime,
+          mine: mine,
+          label: '${m.t('chat.document')} ${msg.doc!.name}',
+          busy: m.isOpening(msg),
+          onTap: inMenu || msg.doc!.url.isEmpty ? null : () => m.openDocument(msg),
+        ),
+      );
     } else if (msg.voice != null) {
       media = Padding(
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
@@ -448,6 +604,9 @@ class _MessageRowState extends State<_MessageRow> {
           mine: mine,
           onPlay: () => m.playVoice(msg),
           playing: m.isPlaying(msg),
+          position: inMenu ? null : m.voicePosition(msg),
+          seconds: msg.voice!.dur,
+          onSeek: inMenu ? null : (f) => m.seekVoice(msg, f),
           label: '${m.t('chat.voice')} ${OcFormat.duration(msg.voice!.dur)}',
         ),
       );
@@ -494,14 +653,19 @@ class _MessageRowState extends State<_MessageRow> {
   /// "Didn't send · Tap to retry": Retry / Delete in the same menu as a long-press, next to the message
   Future<void> _failedMenu(BuildContext context) async {
     final m = widget.m, msg = widget.item.m;
+    final box = _msgKey.currentContext?.findRenderObject();
+    final from = box is RenderBox && box.hasSize && box.attached ? box.localToGlobal(Offset.zero) & box.size : null;
+    if (from != null) setState(() => _lifted = true);
     final picked = await showOcMessageMenu(
       context,
+      from: from,
       message: _bubble(context, inMenu: true),
       mine: true,
       reactions: const [],
       actions: m.failedActions,
       closeLabel: m.t('md.close'),
     );
+    if (mounted && _lifted) setState(() => _lifted = false);
     await m.retry(msg, picked);
   }
 
@@ -509,8 +673,12 @@ class _MessageRowState extends State<_MessageRow> {
     final m = widget.m, msg = widget.item.m;
     final actions = m.actions(msg);
     if (actions.isEmpty && !m.canReact) return;
+    final box = _msgKey.currentContext?.findRenderObject();
+    final from = box is RenderBox && box.hasSize && box.attached ? box.localToGlobal(Offset.zero) & box.size : null;
+    if (from != null) setState(() => _lifted = true);
     final picked = await showOcMessageMenu(
       context,
+      from: from,
       message: _bubble(context, inMenu: true),
       mine: m.mine(msg),
       reactions: m.canReact && !msg.id.startsWith('local-')
@@ -522,6 +690,7 @@ class _MessageRowState extends State<_MessageRow> {
       actions: actions,
       closeLabel: m.t('md.close'),
     );
+    if (mounted && _lifted) setState(() => _lifted = false);
     if (picked != null) await m.act(msg, picked);
   }
 
@@ -550,19 +719,27 @@ class _MessageRowState extends State<_MessageRow> {
           const SizedBox(width: 8),
         ],
         Flexible(
-          child: m.hidden(msg)
-              ? OcSpoilerPill(label: m.t('app.shieldTap'), onTap: () => m.reveal(msg))
-              : msg.sticker != null
+          child: KeyedSubtree(
+            key: _msgKey,
+            child: Opacity(
+              opacity: _lifted ? 0 : 1,
+              child: m.hidden(msg)
+                  ? OcSpoilerPill(label: m.t('app.shieldTap'), onTap: () => m.reveal(msg))
+                  : msg.sticker != null
                   ? OcStickerMessage(
                       url: msg.sticker!.isEmpty ? '' : m.fileUrl(msg.sticker!),
                       mine: mine,
                       time: m.timeLabel(msg),
                       meta: m.tick(msg) == null ? null : OcTickIcon(m.tick(msg)!),
-                      reactions: m.reactions(msg).isEmpty ? null : OcReactions(items: m.reactions(msg), onTap: m.canReact ? (k) => m.react(msg, k) : null, labelOf: m.reactionLabel),
+                      reactions: m.reactions(msg).isEmpty
+                          ? null
+                          : OcReactions(items: m.reactions(msg), onTap: m.canReact ? (k) => m.react(msg, k) : null, labelOf: m.reactionLabel),
                       onLongPress: () => _menu(context),
                       semanticsLabel: '${mine ? m.t('chat.you') : m.author(msg)}, ${m.t('chat.sticker')}, ${m.time(msg)}',
                     )
                   : _bubble(context),
+            ),
+          ),
         ),
       ],
     );
@@ -589,7 +766,7 @@ class _MessageRowState extends State<_MessageRow> {
     }
     return Padding(
       padding: EdgeInsets.only(top: widget.item.first ? 6 : 2),
-      child: row,
+      child: _arrives ? OcPop(mine: mine, child: row) : row,
     );
   }
 }
@@ -601,6 +778,7 @@ class _HeaderTap extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) =>
-      onTap == null ? KeyedSubtree(key: const Key('conversation-header'), child: child) : OcPressable(key: const Key('conversation-header'), onTap: onTap, scale: .98, child: child);
+  Widget build(BuildContext context) => onTap == null
+      ? KeyedSubtree(key: const Key('conversation-header'), child: child)
+      : OcPressable(key: const Key('conversation-header'), onTap: onTap, scale: .98, child: child);
 }

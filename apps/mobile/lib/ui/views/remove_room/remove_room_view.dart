@@ -28,7 +28,6 @@ class RemoveRoomView extends StackedView<RemoveRoomViewModel> {
           ),
         ],
         children: [
-          if (m.notice != null) OcInset(OcNotice(text: m.notice!)),
           OcInset(OcChoiceCard(title: m.t('rooms.archive'), hint: m.t('app.archiveHint'), selected: !m.deleting, onTap: () => m.pick(ApiRoomRemoveInputMode.archive))),
           OcInset(OcChoiceCard(title: m.t('rooms.delete'), hint: m.t('app.deleteHint'), selected: m.deleting, danger: true, onTap: () => m.pick(ApiRoomRemoveInputMode.delete))),
           if (m.deleting) OcInset(OcTextField(controller: m.field('name'), label: m.t('app.typeName'), hint: m.name)),

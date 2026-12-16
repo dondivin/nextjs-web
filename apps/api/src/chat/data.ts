@@ -25,6 +25,7 @@ export type WireMsg = {
   clientId?: string
   fwd?: boolean   // a forwarded copy (shows "Forwarded")
   edited?: number   // when its text was last changed (ms)
+  up?: number   // last change of any field (ms, the document's updatedAt): the newest copy wins on the phone
   sticker?: string   // a sticker sent on its own (its address)
   cipher?: { v: 1; t: 'pre' | 'msg' | 'skm'; b: string; d?: string }   // end-to-end encrypted: the sealed message (text is empty)
   file?: { url: string; size?: number; kind?: string; sha256?: string }   // its encrypted attachment (the key is inside the sealed message; sha256 of the encrypted bytes)
@@ -116,6 +117,7 @@ export function toWire(doc: any, images?: Map<string, ChatImage | ChatVoiceInfo>
     mod: doc.isMod ? true : undefined,
     fwd: doc.forwarded ? true : undefined,
     edited: doc.editedAt ? Date.parse(doc.editedAt) || undefined : undefined,
+    up: doc.updatedAt ? Date.parse(doc.updatedAt) || undefined : undefined,
     sticker: typeof doc.sticker === 'string' && doc.sticker ? doc.sticker : undefined,
     cipher: doc.cipher && typeof doc.cipher === 'object' ? doc.cipher : undefined,
     file: relId(doc.file) && images ? (images.get('f:' + relId(doc.file)) as unknown as { url: string; size?: number } | undefined) : undefined,
@@ -187,7 +189,7 @@ export async function profilesFor(payload: Payload, ids: (string | null | undefi
   }
   for (const u of staff.docs) {
     const av = u.chatAvatar && typeof u.chatAvatar === 'object' ? u.chatAvatar.url : null
-    out[String(u.id)] = { name: u.name || cfg.agentName || 'OddsClub team', staff: true, gradient: u.chatGradient || undefined, color: gradientColor(u.chatGradient), avatarUrl: av || undefined }
+    out[String(u.id)] = { name: u.name || cfg.agentName || 'TalkBie team', staff: true, gradient: u.chatGradient || undefined, color: gradientColor(u.chatGradient), avatarUrl: av || undefined }
   }
   return out
 }

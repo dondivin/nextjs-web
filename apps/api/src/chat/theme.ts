@@ -1,5 +1,5 @@
 /*
- * The default chat theme (OddsClub), editable in the back office (Chat theme page). Other themes (WhatsApp, Telegram…) stay
+ * The default chat theme (TalkBie), editable in the back office (Chat theme page). Other themes (WhatsApp, Telegram…) stay
  * as they are in site.css.
  *
  * Stored in chat-settings.chatTheme (JSON): only the values that differ from the defaults below. The site turns them into
@@ -193,7 +193,7 @@ export function themeVars(stored: unknown, all = false): string {
 }
 
 /**
- * The <style> rule for the site: the changes on the OddsClub theme. [data-ct="oddsclub"][data-ct] is more specific than the
+ * The <style> rule for the site: the changes on the TalkBie theme. [data-ct="oddsclub"][data-ct] is more specific than the
  * built-in [data-ct] / [data-ct="oddsclub"] rules in site.css, so the changes win wherever the theme is used.
  */
 export function themeCss(stored: unknown, all = false): string {

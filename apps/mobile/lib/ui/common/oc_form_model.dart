@@ -5,6 +5,8 @@ import '../../app/app.locator.dart';
 import '../../models/oc_error.dart';
 import '../../services/logger_service.dart';
 import '../../services/config_service.dart';
+import '../../services/toast_service.dart';
+import '../widgets/common/oc_toast.dart';
 
 /// Texts of the server for view models: `t('auth.email')` (docs/MOBILE-APP-DESIGN.md: every text comes from the server).
 mixin OcTexts {
@@ -16,13 +18,28 @@ mixin OcTexts {
 /// The base of every form screen's view model (A4, A5, A6, A8…): text controllers, an error per field, one notice
 /// above the form, and the server's errors put under the field they are about.
 abstract class OcFormModel extends BaseViewModel with OcTexts {
+  /// the name of the app, from the server's site settings (the logo of the sign-in screens)
+  String get siteName => locator<ConfigService>().config?.siteName ?? 'TalkBie';
+
   final _controllers = <String, TextEditingController>{};
 
   /// errors under the fields (already translated), by field name
   final errors = <String, String>{};
 
-  /// a message above the form (A4e) when it isn't about one field
-  String? notice;
+  /// an error that isn't about one field (A4e: "can't reach the server", "wrong code"). A form with a single field shows
+  /// it under that field, with the red ring; a form with several shows it as a toast that slides down from the top.
+  /// The last one stays here for the screen and the tests.
+  String? get notice => _notice;
+  String? _notice;
+  set notice(String? message) {
+    _notice = message;
+    if (message == null) return;
+    if (_controllers.length == 1) {
+      errors[_controllers.keys.single] = message;
+    } else {
+      locator<ToastService>().show(message, kind: OcToastKind.bad);
+    }
+  }
 
   /// the text field [name] (made once, disposed with the model)
   TextEditingController field(String name) => _controllers.putIfAbsent(name, () => TextEditingController()..addListener(() => _edited(name)));
@@ -36,12 +53,13 @@ abstract class OcFormModel extends BaseViewModel with OcTexts {
   /// check the fields here (keys of the validators → [errors]); false = stop
   bool check();
 
-  /// run [work] with the button busy; a failed call shows its error under its field, or as the notice
-  Future<bool> submit(Future<void> Function() work) async {
+  /// run [work] with the button busy; a failed call shows its error under its field, or as the notice. [checks]:
+  /// check the fields first.
+  Future<bool> submit(Future<void> Function() work, {bool checks = true}) async {
     if (isBusy) return false;
     notice = null;
     errors.clear();
-    if (!check()) {
+    if (checks && !check()) {
       rebuildUi();
       return false;
     }

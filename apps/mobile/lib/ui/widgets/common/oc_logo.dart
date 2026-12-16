@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../../common/theme/oc_type.dart';
+import '../../common/theme/oc_theme.dart';
+import 'oc_arrive.dart';
+import 'oc_brand.dart';
 
-/// The OddsClub mark: a speech bubble with "1:1" (design A1, A3; drawn from its 32 × 32 SVG), and the word next to it.
+/// The TalkBie mark (two interlocking speech bubbles, assets/brand/talkbie_mark.png: white on transparent, tinted with [bubble]), and the word next to it.
 class OcLogo extends StatelessWidget {
-  const OcLogo({super.key, this.size = 32, required this.bubble, required this.marks, this.word, this.wordColor, this.wordSize, this.label = 'OddsClub'});
+  const OcLogo({super.key, this.size = 32, required this.bubble, this.marks, this.word, this.wordColor, this.wordSize, this.label = 'TalkBie'});
 
   final double size;
   final Color bubble;
-  final Color marks;
+  /// kept for the old call sites (the mark was a bubble with marks inside); the new mark is one colour
+  final Color? marks;
 
   /// the name next to the mark (A3 header) or under it (A1)
   final String? word;
@@ -18,7 +22,7 @@ class OcLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mark = CustomPaint(size: Size.square(size), painter: _Mark(bubble, marks));
+    final mark = Image.asset('assets/brand/talkbie_mark.png', height: size, color: bubble, colorBlendMode: BlendMode.srcIn, filterQuality: FilterQuality.high, excludeFromSemantics: true);
     if (word == null) return Semantics(label: label, image: true, child: mark);
     return Semantics(
       label: label,
@@ -26,42 +30,21 @@ class OcLogo extends StatelessWidget {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         mark,
         SizedBox(width: size * .25),
-        Flexible(child: Text(word!, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.score(wordSize ?? size * .7).copyWith(color: wordColor ?? bubble, height: .9))),
+        Flexible(child: Text.rich(TextSpan(children: OcBrand.spans(word!, OcType.score(wordSize ?? size * .7).copyWith(color: wordColor ?? bubble, height: .9), bubble)), maxLines: 1, overflow: TextOverflow.ellipsis)),
       ]),
     );
   }
 }
 
-class _Mark extends CustomPainter {
-  _Mark(this.bubble, this.marks);
-  final Color bubble, marks;
+/// The logo for the top of the sign-in screens (OcPage.art): the mark and the name, arriving first.
+class OcBrandHeader extends StatelessWidget {
+  const OcBrandHeader({super.key, required this.name});
+
+  final String name;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 32);
-    // M16 3C8.3 3 3 8.2 3 15c0 6.8 5.3 12 13 12h1.5l5.5 4v-6C27 22.6 29 19 29 15 29 8.2 23.7 3 16 3Z
-    final b = Path()
-      ..moveTo(16, 3)
-      ..cubicTo(8.3, 3, 3, 8.2, 3, 15)
-      ..cubicTo(3, 21.8, 8.3, 27, 16, 27)
-      ..lineTo(17.5, 27)
-      ..lineTo(23, 31)
-      ..lineTo(23, 25)
-      ..cubicTo(27, 22.6, 29, 19, 29, 15)
-      ..cubicTo(29, 8.2, 23.7, 3, 16, 3)
-      ..close();
-    canvas.drawPath(b, Paint()..color = bubble);
-    final line = Paint()
-      ..color = marks
-      ..strokeWidth = 2.6
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(const Offset(10, 10.5), const Offset(10, 19.5), line);
-    canvas.drawLine(const Offset(22, 10.5), const Offset(22, 19.5), line);
-    final dot = Paint()..color = marks;
-    canvas.drawCircle(const Offset(16, 12), 1.9, dot);
-    canvas.drawCircle(const Offset(16, 18), 1.9, dot);
+  Widget build(BuildContext context) {
+    final p = context.oc;
+    return OcArrive(child: OcLogo(size: 60, bubble: p.action, word: name, wordColor: p.ink, wordSize: 38, label: name));
   }
-
-  @override
-  bool shouldRepaint(_Mark old) => old.bubble != bubble || old.marks != marks;
 }

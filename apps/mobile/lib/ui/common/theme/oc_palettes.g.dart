@@ -8,8 +8,8 @@ import 'oc_palette.dart';
 const ocPalettes = <String, OcPalette>{
   'oddsclub': OcPalette(
     id: 'oddsclub',
-    label: 'OddsClub',
-    subtitle: 'Claret and sky, our own look',
+    label: 'Claret',
+    subtitle: 'Claret and sky',
     dark: false,
     nightId: 'night',
     ground: Color(0xFFFBF7F9),
@@ -32,7 +32,7 @@ const ocPalettes = <String, OcPalette>{
   ),
   'night': OcPalette(
     id: 'night',
-    label: 'OddsClub night',
+    label: 'Claret night',
     subtitle: 'Claret after dark',
     dark: true,
     nightId: null,
@@ -56,8 +56,8 @@ const ocPalettes = <String, OcPalette>{
   ),
   'meadow': OcPalette(
     id: 'meadow',
-    label: 'Meadow',
-    subtitle: 'Green on sand',
+    label: 'TalkBie',
+    subtitle: 'Green on sand, our own look',
     dark: false,
     nightId: 'meadownight',
     ground: Color(0xFFF7F3EC),
@@ -80,8 +80,8 @@ const ocPalettes = <String, OcPalette>{
   ),
   'meadownight': OcPalette(
     id: 'meadownight',
-    label: 'Meadow night',
-    subtitle: 'Meadow after dark',
+    label: 'TalkBie night',
+    subtitle: 'TalkBie after dark',
     dark: true,
     nightId: null,
     ground: Color(0xFF101C22),
@@ -297,7 +297,7 @@ const ocPalettes = <String, OcPalette>{
 };
 
 /// The themes offered on F5 "Appearance, theme", in this order.
-const ocPickerOrder = <String>['oddsclub', 'night', 'meadow', 'meadownight', 'cloud', 'silver', 'dusk', 'ink'];
+const ocPickerOrder = <String>['meadow', 'meadownight', 'oddsclub', 'night', 'cloud', 'silver', 'dusk', 'ink'];
 
-const ocDefaultPalette = 'oddsclub';
+const ocDefaultPalette = 'meadow';
 const ocDefaultStyle = 'flat';

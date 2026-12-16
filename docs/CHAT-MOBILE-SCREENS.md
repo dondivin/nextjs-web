@@ -1,4 +1,4 @@
-# OddsClub Chat — mobile app screens
+# TalkBie Chat — mobile app screens
 
 Every screen the mobile chat app needs: its **name**, **what it does**, **who sees it**, **how you get there**, **what is
 on it**, **what the user can do** (with the API call behind it) and **its states** (loading, empty, error…).
@@ -26,7 +26,7 @@ hard-coded. "Web:" names the matching part of the website (`/<lang>/chat`) so yo
 | A6 | Forgot password | Screen | 👤 | Ask the team to approve a password reset |
 | A7 | Reset status | Screen | 👤 | Waiting / declined / expired |
 | A8 | New password | Screen | 👤 | Set a new password after approval |
-| A9 | House rules (18+) | Sheet | 🔒 | Read and accept the rules before taking part |
+| A9 | House rules | Sheet | 🔒 | Read and accept the rules before taking part |
 | **B** | **Chat list** | | | |
 | B1 | Chat list (home) | Screen | 👤 | Every conversation, tabs, unread counts |
 | B2 | Search | Screen state | 👤 | Find chats and people |
@@ -162,7 +162,7 @@ Deep links: /<lang>/chat/<room> ─► C1 · /<lang>/chat/join-<token> ─► E8
 - **What it does:** after approval, choose a new password → `reset`; the user is signed in.
 - **On screen:** "New password for <email>", password + hint, **Save and sign in**.
 
-### A9 · House rules (18+)
+### A9 · House rules
 - **What it does:** the team's house rules (Chat settings → rules: icon, title, text in the user's language). Accepting
   is required before posting, reacting, sending requests, joining groups → `rules`.
 - **Who:** signed-in members who haven't accepted (`hello.rulesAccepted = false`). Guests see it read-only from the pinned bar.
@@ -462,7 +462,7 @@ Deep links: /<lang>/chat/<room> ─► C1 · /<lang>/chat/join-<token> ─► E8
   **Show message text** on the lock screen (`push-prefs {preview}`) · list of **muted groups** (unmute) ⭐.
 
 ### F5 · Appearance — 1. Theme
-- **What it does:** the look of the chat, saved on the phone. **8 themes:** OddsClub (the team can edit its colours),
+- **What it does:** the look of the chat, saved on the phone. **8 themes:** TalkBie (the team can edit its colours),
   WhatsApp, WhatsApp Dark, Telegram, iMessage, Messenger, Discord, Signal. Each card = a small live preview + name +
   description. Picking one goes to step 2 (Discord skips to step 3: no bubbles).
 

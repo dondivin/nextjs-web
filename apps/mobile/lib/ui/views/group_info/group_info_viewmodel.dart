@@ -31,6 +31,9 @@ class GroupInfoViewModel extends ReactiveViewModel with OcTexts {
   List<ListenableServiceMixin> get listenableServices => [chat];
 
   ApiGroup? get group => chat.groupOf(OcRoomIds.group(groupId));
+
+  /// an end-to-end encrypted group
+  bool get encrypted => group?.e2ee == true;
   ApiRoomInfoResult? info;
   bool failed = false;
 

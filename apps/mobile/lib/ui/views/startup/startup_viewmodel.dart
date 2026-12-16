@@ -10,7 +10,7 @@ class StartupViewModel extends BaseViewModel {
 
   /// "Connecting to the club" once texts are on the phone (not on the very first start)
   String? get connecting => _config.has('app.connecting') ? _config.t('app.connecting') : null;
-  String get siteName => _config.config?.siteName ?? 'OddsClub';
+  String get siteName => _config.config?.siteName ?? 'TalkBie';
 
   Future<void> start() => locator<StartService>().start();
 }

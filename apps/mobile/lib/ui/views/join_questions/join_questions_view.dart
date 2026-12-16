@@ -26,7 +26,6 @@ class JoinQuestionsView extends StackedView<JoinQuestionsViewModel> {
       actions: [OcButton(label: edit ? m.t('rooms.save') : m.t('app.sendAnswers'), busy: m.isBusy, onTap: m.send, expand: true)],
       children: [
         OcInset(Text(m.t('app.answersIntro', {'name': m.name}), style: OcType.body.copyWith(fontWeight: FontWeight.w400, color: p.inkSoft))),
-        if (m.notice != null) OcInset(OcNotice(text: m.notice!)),
         if (m.rules.isNotEmpty)
           OcInset(OcSurface(
             kind: OcSurfaceKind.card,

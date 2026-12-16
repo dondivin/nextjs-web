@@ -9,7 +9,7 @@
 export type StoreLinks = { ios: string; android: string }
 
 /** The app's package name on Google Play (apps/mobile/android/app/build.gradle.kts applicationId). */
-const ANDROID_PACKAGE = 'com.oddsclub.oddsclub'
+const ANDROID_PACKAGE = 'com.talkbie.app'
 
 const httpsOnly = (u: string | undefined) => (u && /^https:\/\/\S+$/.test(u.trim()) ? u.trim() : '')
 

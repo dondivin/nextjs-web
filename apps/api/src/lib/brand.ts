@@ -11,7 +11,7 @@ export async function getBrand(payload: Payload): Promise<Brand> {
   const site = await payload.findGlobal({ slug: 'site-settings', depth: 2 })
   const dp = site.defaultPartner && typeof site.defaultPartner === 'object' ? site.defaultPartner : null
   return {
-    siteName: site.siteName || 'OddsClub',
+    siteName: site.siteName || 'TalkBie',
     logoUrl: urlOf(site.logo),
     logoId: idOf(site.logo),
     iconUrl: urlOf(site.icon),

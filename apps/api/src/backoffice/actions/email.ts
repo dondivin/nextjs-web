@@ -25,7 +25,7 @@ async function configOf(d: EmailSettingsForm): Promise<SmtpConfig> {
   return {
     source: 'backoffice', enabled: true, host, port: d.port, security: d.security, user: d.user,
     password: d.password || (saved?.source === 'backoffice' ? saved.password : ''),
-    from: fromLine(d.fromName || 'OddsClub', d.fromAddress || 'no-reply@' + host.replace(/^smtp\./, '')),
+    from: fromLine(d.fromName || 'TalkBie', d.fromAddress || 'no-reply@' + host.replace(/^smtp\./, '')),
     replyTo: d.replyTo || undefined,
   }
 }
@@ -42,7 +42,7 @@ export async function testEmailSettings(form: EmailSettingsForm, to?: string) {
     if (!t) throw new Error('The email package isn’t installed on the server.')
     try {
       await t.verify()
-      await t.sendMail({ from: c.from, to: dest, ...(c.replyTo ? { replyTo: c.replyTo } : {}), subject: 'OddsClub email test', text: 'This test email shows that OddsClub can send email (sign-in codes) with these settings.' })
+      await t.sendMail({ from: c.from, to: dest, ...(c.replyTo ? { replyTo: c.replyTo } : {}), subject: 'TalkBie email test', text: 'This test email shows that TalkBie can send email (sign-in codes) with these settings.' })
     } catch (e) {
       throw new Error('It didn’t work: ' + explain(e))
     } finally {

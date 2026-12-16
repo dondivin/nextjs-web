@@ -31,8 +31,7 @@ class RoomFormView extends StackedView<RoomFormViewModel> {
       actions: [OcButton(label: m.creating ? m.t('rooms.create') : m.t('rooms.save'), busy: m.isBusy, onTap: m.save, expand: true)],
       children: [
         if (m.creating) OcInset(Text(m.chat.canEdit ? m.t('rooms.newIntroTeam') : m.t('rooms.newIntro'), style: OcType.body.copyWith(fontWeight: FontWeight.w400, color: p.inkSoft))),
-        if (m.notice != null) Padding(padding: const EdgeInsets.only(top: OcSpace.m), child: OcInset(OcNotice(text: m.notice!))),
-        if (m.kinds.length > 1) ...[
+        if (m.kinds.length > 1 && !(m.e2ee && !m.creating)) ...[
           section(m.t('rooms.kind')),
           OcInset(Column(children: [
             choice(ApiGroupKind.group, m.kind, m.t('rooms.kind.group'), m.t('rooms.kind.groupHint'), (v) => m.kind = v),
@@ -67,13 +66,13 @@ class RoomFormView extends StackedView<RoomFormViewModel> {
         ])),
         section(m.t('rooms.join')),
         OcInset(Column(children: [
-          choice(ApiGroupJoin.open, m.join, m.t('rooms.join.open'), m.t('rooms.join.openHint'), (v) => m.join = v),
+          if (!(m.e2ee && !m.creating)) choice(ApiGroupJoin.open, m.join, m.t('rooms.join.open'), m.t('rooms.join.openHint'), (v) => m.join = v),
           choice(ApiGroupJoin.request, m.join, m.t('rooms.join.request'), m.t('rooms.join.requestHint'), (v) => m.join = v),
           choice(ApiGroupJoin.invite, m.join, m.t('rooms.join.invite'), m.t('rooms.join.inviteHint'), (v) => m.join = v),
         ])),
         section(m.t('rooms.vis')),
         OcInset(Column(children: [
-          choice(ApiGroupVis.public, m.visibility, m.t('rooms.vis.public'), m.t('rooms.vis.publicHint'), (v) => m.visibility = v),
+          if (!(m.e2ee && !m.creating)) choice(ApiGroupVis.public, m.visibility, m.t('rooms.vis.public'), m.t('rooms.vis.publicHint'), (v) => m.visibility = v),
           choice(ApiGroupVis.members, m.visibility, m.t('rooms.vis.members'), m.t('rooms.vis.membersHint'), (v) => m.visibility = v),
           choice(ApiGroupVis.hidden, m.visibility, m.t('rooms.vis.hidden'), m.t('rooms.vis.hiddenHint'), (v) => m.visibility = v),
         ])),
@@ -82,13 +81,28 @@ class RoomFormView extends StackedView<RoomFormViewModel> {
           kind: OcSurfaceKind.card,
           radius: 22,
           child: Column(children: [
-            OcSwitchRow(
-              title: m.t('rooms.preview'),
-              hint: m.visibility == ApiGroupVis.hidden ? m.t('rooms.previewHiddenHint') : m.t('rooms.previewHint'),
-              value: m.preview,
-              onChanged: (v) => m.set(() => m.preview = v),
-            ),
-            Divider(height: 1, color: p.line),
+            if (m.creating && m.kind == ApiGroupKind.group) ...[
+              OcSwitchRow(
+                key: const ValueKey('room.e2ee'),
+                title: m.t('rooms.e2ee'),
+                hint: m.e2eeAllowed ? m.t('rooms.e2eeHint') : m.t('rooms.e2eeNeeds'),
+                value: m.e2ee,
+                onChanged: m.e2eeAllowed ? (v) => m.set(() => m.e2ee = v) : null,
+              ),
+              Divider(height: 1, color: p.line),
+            ] else if (m.e2ee) ...[
+              OcListRow(leading: Icon(Icons.lock_outline_rounded, color: p.ink), title: m.t('e2ee.encryptedGroup')),
+              Divider(height: 1, color: p.line),
+            ],
+            if (!m.e2ee) ...[
+              OcSwitchRow(
+                title: m.t('rooms.preview'),
+                hint: m.visibility == ApiGroupVis.hidden ? m.t('rooms.previewHiddenHint') : m.t('rooms.previewHint'),
+                value: m.preview,
+                onChanged: (v) => m.set(() => m.preview = v),
+              ),
+              Divider(height: 1, color: p.line),
+            ],
             OcSwitchRow(title: m.t('rooms.forward'), hint: m.t('rooms.forwardHint'), value: m.forward, onChanged: (v) => m.set(() => m.forward = v)),
           ]),
         ), margin: OcSpace.l),

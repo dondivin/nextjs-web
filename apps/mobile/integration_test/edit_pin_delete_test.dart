@@ -23,15 +23,9 @@ void main() {
   testWidgets('edit a message; pin and archive chats; delete a throwaway account', (tester) async {
     OcType.useGoogleFonts = false;
     await app.main();
-    await until(tester, find.byWidgetPredicate((w) => w is Text && (w.data == t('app.haveAccount') || w.data == t('app.dock.chats'))));
+    await until(tester, find.byWidgetPredicate((w) => w is Text && (w.data == t('app.getStarted') || w.data == t('app.dock.chats'))));
     await settle(tester);
-    Future<void> signIn(String email) async {
-      await tapText(tester, t('app.haveAccount'));
-      await until(tester, find.text(t('app.signInTitle')));
-      await type(tester, 0, email);
-      await type(tester, 1, 'oddsclub-test-1');
-      await tapText(tester, t('auth.submitSignIn'));
-    }
+    Future<void> signIn(String email) => signInInApp(tester, email);
 
     if (!locator<SessionService>().signedIn) await signIn('ana@oddsclub.test');
     await until(tester, find.text(t('chat.lounge')));
@@ -106,7 +100,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel(t('auth.accountAria')));
     await until(tester, find.byType(AccountView));
     await tapText(tester, t('auth.signOut'));
-    await until(tester, find.text(t('app.haveAccount')));
+    await until(tester, find.text(t('app.getStarted')));
     final email = 'gone$stamp@oddsclub.test';
     await OtherMember.signUp(email, 'Gone $stamp');
     await signIn(email);
@@ -121,7 +115,7 @@ void main() {
     await tester.pump();
     await shot(tester, 'J5-delete-account');
     await tester.tap(find.byKey(const Key('delete-account')));
-    await until(tester, find.text(t('app.haveAccount')));
+    await until(tester, find.text(t('app.getStarted')));
     expect(locator<SessionService>().signedIn, isFalse);
     // the account is gone: signing in fails
     await expectLater(OtherMember.signIn(email), throwsA(isA<StateError>()));

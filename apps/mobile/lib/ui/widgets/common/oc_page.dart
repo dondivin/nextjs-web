@@ -19,6 +19,8 @@ class OcPage extends StatelessWidget {
     this.gap = OcSpace.l,
     this.top = OcSpace.s,
     this.header = true,
+    this.middle = false,
+    this.art,
   });
 
   final List<Widget> children;
@@ -41,6 +43,13 @@ class OcPage extends StatelessWidget {
   /// false: no header row at all (A1, A3 draw their own)
   final bool header;
 
+  /// the content sits in the vertical middle of the space between the header and the actions (sign-in screens);
+  /// it still scrolls when it doesn't fit (big text, keyboard)
+  final bool middle;
+
+  /// with [middle]: a picture (the logo) centred in the free space above the content
+  final Widget? art;
+
   @override
   Widget build(BuildContext context) {
     final head = !header
@@ -62,13 +71,42 @@ class OcPage extends StatelessWidget {
           child: Column(children: [
             ?head,
             Expanded(
-              child: ListView(
-                padding: EdgeInsets.only(top: top, bottom: OcSpace.xxl),
-                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                children: [
-                  for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(height: gap), children[i]],
-                ],
-              ),
+              child: middle
+                  ? LayoutBuilder(
+                      builder: (context, box) => SingleChildScrollView(
+                        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: box.maxHeight),
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: OcSpace.xl),
+                            child: art == null
+                                ? Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(height: gap), children[i]]],
+                                  )
+                                // (the picture sits in the middle of the free space above; the same space is left below)
+                                : IntrinsicHeight(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      children: [
+                                        Expanded(child: Center(child: Padding(padding: const EdgeInsets.symmetric(vertical: OcSpace.m), child: art))),
+                                        for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(height: gap), children[i]],
+                                        const Expanded(child: SizedBox.shrink()),
+                                      ],
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ),
+                    )
+                  : ListView(
+                      padding: EdgeInsets.only(top: top, bottom: OcSpace.xxl),
+                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                      children: [
+                        for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(height: gap), children[i]],
+                      ],
+                    ),
             ),
             if (actions.isNotEmpty)
               Padding(

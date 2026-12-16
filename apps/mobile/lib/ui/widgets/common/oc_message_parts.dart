@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -39,39 +40,57 @@ class OcDayChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: OcSpace.s),
-          child: Semantics(
-            header: true,
-            child: OcSurface(
-              kind: OcSurfaceKind.card,
-              radius: 13,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-              child: Text(text, style: OcType.meta.copyWith(fontSize: 13, color: context.oc.inkSoft)),
-            ),
-          ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: OcSpace.s),
+      child: Semantics(
+        header: true,
+        child: OcSurface(
+          kind: OcSurfaceKind.card,
+          radius: 13,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          child: Text(text, style: OcType.meta.copyWith(fontSize: 13, color: context.oc.inkSoft)),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 /// A line from the room itself (welcome, "Lena joined"): centred, small, on a card.
 class OcSystemNote extends StatelessWidget {
-  const OcSystemNote(this.text, {super.key});
+  const OcSystemNote(this.text, {super.key, this.icon});
 
   final String text;
+  final IconData? icon;
 
   @override
-  Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: OcSpace.xs, horizontal: OcSpace.xxl),
-          child: OcSurface(
-            kind: OcSurfaceKind.card,
-            radius: 13,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Text(text, textAlign: TextAlign.center, style: OcType.meta.copyWith(fontSize: 13, color: context.oc.inkSoft)),
-          ),
+  Widget build(BuildContext context) {
+    final p = context.oc;
+    final label = Text(
+      text,
+      textAlign: TextAlign.center,
+      style: OcType.meta.copyWith(fontSize: 13, color: p.inkSoft),
+    );
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: OcSpace.xs, horizontal: OcSpace.xxl),
+        child: OcSurface(
+          kind: OcSurfaceKind.card,
+          radius: 13,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: icon == null
+              ? label
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: 14, color: p.inkSoft),
+                    const SizedBox(width: 6),
+                    Flexible(child: label),
+                  ],
+                ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// "New messages": where unread starts.
@@ -85,11 +104,16 @@ class OcNewDivider extends StatelessWidget {
     final p = context.oc;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: OcSpace.s),
-      child: Row(children: [
-        Expanded(child: Divider(color: p.action.withValues(alpha: .4))),
-        Padding(padding: const EdgeInsets.symmetric(horizontal: OcSpace.s), child: Text(text, style: OcType.label.copyWith(color: p.action))),
-        Expanded(child: Divider(color: p.action.withValues(alpha: .4))),
-      ]),
+      child: Row(
+        children: [
+          Expanded(child: Divider(color: p.action.withValues(alpha: .4))),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: OcSpace.s),
+            child: Text(text, style: OcType.label.copyWith(color: p.action)),
+          ),
+          Expanded(child: Divider(color: p.action.withValues(alpha: .4))),
+        ],
+      ),
     );
   }
 }
@@ -117,8 +141,16 @@ class OcEventRow extends StatelessWidget {
     final goal = kind == 'goal' && !off;
     final fg = goal ? p.onAction : p.ink;
     final icon = switch (kind) {
-      'yellow' => Container(width: 12, height: 16, decoration: BoxDecoration(color: const Color(0xFFF2C230), borderRadius: OcShapes.r(2))),
-      'red' => Container(width: 12, height: 16, decoration: BoxDecoration(color: const Color(0xFFD83A2B), borderRadius: OcShapes.r(2))),
+      'yellow' => Container(
+        width: 12,
+        height: 16,
+        decoration: BoxDecoration(color: const Color(0xFFF2C230), borderRadius: OcShapes.r(2)),
+      ),
+      'red' => Container(
+        width: 12,
+        height: 16,
+        decoration: BoxDecoration(color: const Color(0xFFD83A2B), borderRadius: OcShapes.r(2)),
+      ),
       _ => Icon(Icons.sports_soccer_rounded, size: 18, color: goal ? p.action : p.inkSoft),
     };
     return Center(
@@ -130,14 +162,37 @@ class OcEventRow extends StatelessWidget {
           child: Container(
             height: 44,
             padding: const EdgeInsets.fromLTRB(8, 0, 18, 0),
-            decoration: BoxDecoration(color: goal ? p.action : p.card, borderRadius: OcShapes.r(22), border: goal ? null : Border.all(color: p.line)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Container(width: 30, height: 30, alignment: Alignment.center, decoration: BoxDecoration(color: goal ? p.onAction : p.soft, shape: BoxShape.circle), child: icon),
-              const SizedBox(width: 10),
-              Text('$title $minute', style: OcType.score(21).copyWith(color: fg, decoration: off ? TextDecoration.lineThrough : null)),
-              const SizedBox(width: 10),
-              Flexible(child: Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(fontSize: 14, fontWeight: FontWeight.w600, color: fg))),
-            ]),
+            decoration: BoxDecoration(
+              color: goal ? p.action : p.card,
+              borderRadius: OcShapes.r(22),
+              border: goal ? null : Border.all(color: p.line),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: goal ? p.onAction : p.soft, shape: BoxShape.circle),
+                  child: icon,
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  '$title $minute',
+                  style: OcType.score(21).copyWith(color: fg, decoration: off ? TextDecoration.lineThrough : null),
+                ),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    detail,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: OcType.body.copyWith(fontSize: 14, fontWeight: FontWeight.w600, color: fg),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -179,29 +234,45 @@ class _OcTypingRowState extends State<OcTypingRow> with SingleTickerProviderStat
       excludeSemantics: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: OcSpace.xs),
-        child: Row(children: [
-          OcSurface(
-            kind: OcSurfaceKind.card,
-            radius: 14,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            child: AnimatedBuilder(
-              animation: _c,
-              builder: (context, _) => Row(mainAxisSize: MainAxisSize.min, children: [
-                for (var i = 0; i < 3; i++)
-                  Padding(
-                    padding: EdgeInsets.only(left: i == 0 ? 0 : 3),
-                    // each dot bounces a little after the one before
-                    child: Transform.translate(
-                      offset: Offset(0, -3 * math.max(0, math.sin(((_c.value - i * .15) % 1) * 2 * math.pi))),
-                      child: Container(width: 5, height: 5, decoration: BoxDecoration(color: p.action, shape: BoxShape.circle)),
-                    ),
-                  ),
-              ]),
+        child: Row(
+          children: [
+            OcSurface(
+              kind: OcSurfaceKind.card,
+              radius: 14,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: AnimatedBuilder(
+                animation: _c,
+                builder: (context, _) => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < 3; i++)
+                      Padding(
+                        padding: EdgeInsets.only(left: i == 0 ? 0 : 3),
+                        // each dot bounces a little after the one before
+                        child: Transform.translate(
+                          offset: Offset(0, -3 * math.max(0, math.sin(((_c.value - i * .15) % 1) * 2 * math.pi))),
+                          child: Container(
+                            width: 5,
+                            height: 5,
+                            decoration: BoxDecoration(color: p.action, shape: BoxShape.circle),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          Flexible(child: Text(widget.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(color: p.action, fontWeight: FontWeight.w500))),
-        ]),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                widget.text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: OcType.meta.copyWith(color: p.action, fontWeight: FontWeight.w500),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -233,13 +304,32 @@ class OcReplyQuote extends StatelessWidget {
           borderRadius: OcShapes.r(10),
           border: Border(left: BorderSide(color: mine ? p.myText.withValues(alpha: .7) : p.action, width: 3)),
         ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(fontWeight: FontWeight.w700, color: mine ? ink : p.action)),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            if (icon != null) ...[Icon(icon, size: 15, color: ink.withValues(alpha: .75)), const SizedBox(width: 4)],
-            Flexible(child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(color: ink.withValues(alpha: .8)))),
-          ]),
-        ]),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: OcType.meta.copyWith(fontWeight: FontWeight.w700, color: mine ? ink : p.action),
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[Icon(icon, size: 15, color: ink.withValues(alpha: .75)), const SizedBox(width: 4)],
+                Flexible(
+                  child: Text(
+                    text,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: OcType.meta.copyWith(color: ink.withValues(alpha: .8)),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -268,35 +358,55 @@ class OcReactions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.oc;
-    return Wrap(spacing: 4, runSpacing: 4, children: [
-      for (final r in items)
-        OcPressable(
-          onTap: onTap == null ? null : () => onTap!(r.key),
-          label: labelOf?.call(r),
-          child: Container(
-            height: 28,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            decoration: BoxDecoration(
-              color: r.mine ? p.action.withValues(alpha: .14) : p.card,
-              borderRadius: OcShapes.r(14),
-              border: Border.all(color: r.mine ? p.action : p.line),
-            ),
-            child: ExcludeSemantics(
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(r.emoji, style: const TextStyle(fontSize: 14)),
-                if (r.count > 1) ...[const SizedBox(width: 4), Text('${r.count}', style: OcType.label.copyWith(fontSize: 12.5, color: r.mine ? p.action : p.ink))],
-              ]),
+    return Wrap(
+      spacing: 4,
+      runSpacing: 4,
+      children: [
+        for (final r in items)
+          OcPressable(
+            onTap: onTap == null ? null : () => onTap!(r.key),
+            label: labelOf?.call(r),
+            child: Container(
+              height: 28,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(
+                color: r.mine ? p.action.withValues(alpha: .14) : p.card,
+                borderRadius: OcShapes.r(14),
+                border: Border.all(color: r.mine ? p.action : p.line),
+              ),
+              child: ExcludeSemantics(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(r.emoji, style: const TextStyle(fontSize: 14)),
+                    if (r.count > 1) ...[
+                      const SizedBox(width: 4),
+                      Text('${r.count}', style: OcType.label.copyWith(fontSize: 12.5, color: r.mine ? p.action : p.ink)),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
-        ),
-    ]);
+      ],
+    );
   }
 }
 
 /// A photo in a bubble: the tiny blurred preview first, then the picture; a padlock / "expired" card instead when
 /// it can't be seen.
 class OcPhotoView extends StatelessWidget {
-  const OcPhotoView({super.key, required this.url, this.thumb, required this.width, required this.height, this.onTap, this.label, this.heroTag, this.tapToLoad});
+  const OcPhotoView({
+    super.key,
+    required this.url,
+    this.thumb,
+    required this.width,
+    required this.height,
+    this.onTap,
+    this.label,
+    this.heroTag,
+    this.tapToLoad,
+  });
 
   /// J11: not loaded yet ("Tap to load" over the blurred preview)
   final String? tapToLoad;
@@ -309,6 +419,15 @@ class OcPhotoView extends StatelessWidget {
   final VoidCallback? onTap;
   final String? label;
   final Object? heroTag;
+
+  /// The picture while it flies between the bubble and the viewer: always "cover", so it starts as the bubble shows it
+  /// (cropped) and ends as the whole picture, instead of re-fitting (a jump) on the first frame.
+  static Widget flightOf(String url) {
+    final ImageProvider p = url.startsWith('file:') ? FileImage(File.fromUri(Uri.parse(url))) : NetworkImage(url);
+    return SizedBox.expand(
+      child: Image(image: p, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+    );
+  }
 
   static ImageProvider? thumbImage(String? thumb) {
     if (thumb == null) return null;
@@ -329,20 +448,30 @@ class OcPhotoView extends StatelessWidget {
     final w = maxW, h = (w / ratio).clamp(120.0, 360.0);
     final blur = thumbImage(thumb);
     // (a photo still on its way has no address yet: its thumb is the phone's own copy, shown sharp)
-    final sending = tapToLoad == null && (url.isEmpty || !url.startsWith('http'));
+    final isFile = url.startsWith('file:');
+    final sending = tapToLoad == null && (url.isEmpty || (!url.startsWith('http') && !isFile));
     Widget img = tapToLoad != null
         ? const SizedBox.shrink()
         : sending
         ? (blur != null ? Image(image: blur, width: w, height: h, fit: BoxFit.cover) : const SizedBox.shrink())
+        : isFile
+        ? Image.file(
+            File.fromUri(Uri.parse(url)),
+            width: w,
+            height: h,
+            fit: BoxFit.cover,
+            frameBuilder: (context, child, frame, sync) => sync || frame != null ? child : const SizedBox.shrink(),
+            errorBuilder: (_, _, _) => Center(child: Icon(Icons.broken_image_outlined, color: p.inkSoft)),
+          )
         : Image.network(
-      url,
-      width: w,
-      height: h,
-      fit: BoxFit.cover,
-      frameBuilder: (context, child, frame, sync) => sync || frame != null ? child : const SizedBox.shrink(),
-      errorBuilder: (_, _, _) => Center(child: Icon(Icons.broken_image_outlined, color: p.inkSoft)),
-    );
-    if (heroTag != null && !sending) img = Hero(tag: heroTag!, child: img);
+            url,
+            width: w,
+            height: h,
+            fit: BoxFit.cover,
+            frameBuilder: (context, child, frame, sync) => sync || frame != null ? child : const SizedBox.shrink(),
+            errorBuilder: (_, _, _) => Center(child: Icon(Icons.broken_image_outlined, color: p.inkSoft)),
+          );
+    if (heroTag != null && !sending) img = Hero(tag: heroTag!, flightShuttleBuilder: (_, _, _, _, _) => flightOf(url), child: img);
     return Semantics(
       image: true,
       button: onTap != null,
@@ -352,31 +481,61 @@ class OcPhotoView extends StatelessWidget {
         child: SizedBox(
           width: w,
           height: h,
-          child: Stack(fit: StackFit.expand, children: [
-            if (blur != null) Image(image: blur, fit: BoxFit.cover, errorBuilder: (_, _, _) => ColoredBox(color: p.soft)) else ColoredBox(color: p.soft),
-            img,
-            if (tapToLoad != null)
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(color: Colors.black54, borderRadius: OcShapes.r(18)),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.download_rounded, size: 18, color: Colors.white),
-                    const SizedBox(width: 6),
-                    Text(tapToLoad!, style: OcType.label.copyWith(color: Colors.white)),
-                  ]),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (blur != null)
+                Image(
+                  image: blur,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => ColoredBox(color: p.soft),
+                )
+              else
+                ColoredBox(color: p.soft),
+              img,
+              if (tapToLoad != null)
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(color: Colors.black54, borderRadius: OcShapes.r(18)),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.download_rounded, size: 18, color: Colors.white),
+                        const SizedBox(width: 6),
+                        Text(tapToLoad!, style: OcType.label.copyWith(color: Colors.white)),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-          ]),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// A voice message: play, the waveform of its peaks, the length. [onPlay] null: playing isn't available.
-class OcVoiceView extends StatelessWidget {
-  const OcVoiceView({super.key, required this.peaks, required this.length, this.mine = false, this.onPlay, this.label, this.playing = false});
+/// A voice message: play / pause, the waveform of its peaks, the length. [onPlay] null: playing isn't available.
+/// While it is the one the player holds, [position] drives it: the bars it has played fill in, the time counts up, and
+/// a tap or a drag on the waveform goes there ([onSeek], 0–1).
+class OcVoiceView extends StatefulWidget {
+  const OcVoiceView({
+    super.key,
+    required this.peaks,
+    required this.length,
+    this.mine = false,
+    this.onPlay,
+    this.label,
+    this.playing = false,
+    this.position,
+    this.seconds = 0,
+    this.onSeek,
+    this.width = 220,
+  });
+
+  /// its width: a fixed one in a bubble, `double.infinity` where it fills the bar it is in
+  final double width;
 
   /// this one is playing: a pause button
   final bool playing;
@@ -387,34 +546,234 @@ class OcVoiceView extends StatelessWidget {
   final VoidCallback? onPlay;
   final String? label;
 
+  /// how far it has played (null: not the one in the player), and its whole length in seconds
+  final Stream<Duration>? position;
+  final num seconds;
+  final ValueChanged<double>? onSeek;
+
+  @override
+  State<OcVoiceView> createState() => _OcVoiceViewState();
+}
+
+class _OcVoiceViewState extends State<OcVoiceView> {
+  /// while a finger drags on the waveform: where it is (0–1)
+  double? _scrub;
+
+  static String _clock(num s) => '${s.round() ~/ 60}:${(s.round() % 60).toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.oc;
+    final fg = widget.mine ? p.myText : p.ink;
+    final bars = (widget.peaks.isEmpty ? List.filled(28, 30) : widget.peaks).take(32).toList();
+    final total = widget.seconds <= 0 ? 1.0 : widget.seconds.toDouble();
+    Widget wave(double progress) => LayoutBuilder(
+      builder: (context, box) {
+        double at(double dx) => (dx / box.maxWidth).clamp(0.0, 1.0);
+        return GestureDetector(
+          key: const Key('voice-wave'),
+          behavior: HitTestBehavior.opaque,
+          onTapUp: widget.onSeek == null ? null : (d) => widget.onSeek!(at(d.localPosition.dx)),
+          onHorizontalDragUpdate: widget.onSeek == null ? null : (d) => setState(() => _scrub = at(d.localPosition.dx)),
+          onHorizontalDragEnd: widget.onSeek == null
+              ? null
+              : (_) {
+                  final to = _scrub;
+                  setState(() => _scrub = null);
+                  if (to != null) widget.onSeek!(to);
+                },
+          onHorizontalDragCancel: () => setState(() => _scrub = null),
+          child: SizedBox(
+            height: 28,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                for (var i = 0; i < bars.length; i++)
+                  Expanded(
+                    child: Center(
+                      child: Container(
+                        width: 2.5,
+                        height: 4 + 22 * (bars[i].clamp(0, 100) / 100),
+                        // (the bars already played are full, the rest faint)
+                        decoration: BoxDecoration(
+                          color: fg.withValues(alpha: i / bars.length < progress ? 1 : .55),
+                          borderRadius: OcShapes.r(2),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    Widget body(double progress, String time) => Row(
+      children: [
+        OcPressable(
+          onTap: widget.onPlay,
+          selected: widget.playing,
+          child: Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(color: widget.mine ? p.myText.withValues(alpha: .18) : p.action, shape: BoxShape.circle),
+            child: Icon(widget.playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: widget.mine ? fg : p.onAction),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(child: wave(progress)),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 34,
+          child: Text(
+            time,
+            textAlign: TextAlign.end,
+            style: OcType.meta.copyWith(fontSize: 12, color: fg.withValues(alpha: .75), fontFeatures: const [FontFeature.tabularFigures()]),
+          ),
+        ),
+      ],
+    );
+    return Semantics(
+      label: widget.label,
+      child: SizedBox(
+        width: widget.width,
+        child: widget.position == null
+            ? body(0, widget.length)
+            : StreamBuilder<Duration>(
+                stream: widget.position,
+                initialData: Duration.zero,
+                builder: (context, snap) {
+                  final played = ((snap.data ?? Duration.zero).inMilliseconds / 1000 / total).clamp(0.0, 1.0);
+                  final shown = _scrub ?? played;
+                  return body(shown, _clock(shown * total));
+                },
+              ),
+      ),
+    );
+  }
+}
+
+/// A video in a bubble: its blurred first frame, a play button and the length. [onTap] null: opening isn't available.
+class OcVideoView extends StatelessWidget {
+  const OcVideoView({super.key, required this.thumb, required this.width, required this.height, required this.length, this.size, this.onTap, this.label, this.busy = false});
+
+  /// it is being brought to the phone: a spinner in place of the play button
+  final bool busy;
+
+  /// `data:image/...;base64,…` (from the server)
+  final String? thumb;
+  final int width, height;
+
+  /// "0:12"
+  final String length;
+
+  /// "3.4 MB"
+  final String? size;
+  final VoidCallback? onTap;
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.oc;
+    final w = MediaQuery.sizeOf(context).width * .66;
+    final ratio = width > 0 && height > 0 ? width / height : 16 / 9;
+    final h = (w / ratio).clamp(120.0, 360.0);
+    final blur = OcPhotoView.thumbImage(thumb);
+    return Semantics(
+      button: onTap != null,
+      label: label,
+      child: GestureDetector(
+        onTap: onTap,
+        child: SizedBox(
+          width: w,
+          height: h,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (blur != null) Image(image: blur, fit: BoxFit.cover, errorBuilder: (_, _, _) => ColoredBox(color: p.soft)) else ColoredBox(color: p.soft),
+              Center(
+                child: Container(
+                  width: 52,
+                  height: 52,
+                  decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                  child: busy
+                      ? const Padding(padding: EdgeInsets.all(14), child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                      : const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 32),
+                ),
+              ),
+              Positioned(
+                left: 8,
+                bottom: 8,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(color: Colors.black54, borderRadius: OcShapes.r(10)),
+                  child: Text(size == null ? length : '$length · $size', style: OcType.label.copyWith(color: Colors.white, fontFeatures: const [FontFeature.tabularFigures()])),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A document in a bubble: a file card with its type, name and size. [onTap] null: opening isn't available.
+class OcDocView extends StatelessWidget {
+  const OcDocView({super.key, required this.name, required this.detail, required this.mime, this.mine = false, this.onTap, this.label, this.busy = false});
+
+  /// it is being brought to the phone: a spinner in place of its icon
+  final bool busy;
+
+  final String name;
+
+  /// "PDF · 1.2 MB"
+  final String detail;
+  final String mime;
+  final bool mine;
+  final VoidCallback? onTap;
+  final String? label;
+
+  static IconData iconOf(String mime) => mime.contains('pdf')
+      ? Icons.picture_as_pdf_outlined
+      : mime.contains('sheet') || mime.contains('excel') || mime.contains('csv')
+      ? Icons.table_chart_outlined
+      : mime.contains('presentation') || mime.contains('powerpoint')
+      ? Icons.slideshow_outlined
+      : Icons.description_outlined;
+
   @override
   Widget build(BuildContext context) {
     final p = context.oc;
     final fg = mine ? p.myText : p.ink;
-    final bars = peaks.isEmpty ? List.filled(28, 30) : peaks;
     return Semantics(
+      button: onTap != null,
       label: label,
-      child: SizedBox(
-        width: 220,
-        child: Row(children: [
-          OcPressable(
-            onTap: onPlay,
-            selected: playing,
-            child: Container(width: 38, height: 38, decoration: BoxDecoration(color: mine ? p.myText.withValues(alpha: .18) : p.action, shape: BoxShape.circle), child: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: mine ? fg : p.onAction)),
+      child: OcPressable(
+        onTap: onTap,
+        scale: .98,
+        child: Container(
+          width: 240,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: fg.withValues(alpha: .08), borderRadius: OcShapes.r(14)),
+          child: Row(
+            children: [
+              busy ? SizedBox.square(dimension: 30, child: Padding(padding: const EdgeInsets.all(4), child: CircularProgressIndicator(strokeWidth: 2, color: mine ? fg : p.action))) : Icon(iconOf(mime), size: 30, color: mine ? fg : p.action),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(fontWeight: FontWeight.w600, color: fg)),
+                    const SizedBox(height: 2),
+                    Text(detail, style: OcType.meta.copyWith(color: fg.withValues(alpha: .7))),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: SizedBox(
-              height: 28,
-              child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                for (final b in bars.take(32))
-                  Expanded(child: Center(child: Container(width: 2.5, height: 4 + 22 * (b.clamp(0, 100) / 100), decoration: BoxDecoration(color: fg.withValues(alpha: .55), borderRadius: OcShapes.r(2))))),
-              ]),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(length, style: OcType.meta.copyWith(fontSize: 12, color: fg.withValues(alpha: .75))),
-        ]),
+        ),
       ),
     );
   }
@@ -434,11 +793,18 @@ class OcMediaCard extends StatelessWidget {
       width: 220,
       padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 14),
       decoration: BoxDecoration(color: p.soft, borderRadius: OcShapes.r(16)),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, color: p.inkSoft),
-        const SizedBox(height: 6),
-        Text(text, textAlign: TextAlign.center, style: OcType.meta.copyWith(color: p.inkSoft)),
-      ]),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: p.inkSoft),
+          const SizedBox(height: 6),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: OcType.meta.copyWith(color: p.inkSoft),
+          ),
+        ],
+      ),
     );
   }
 }

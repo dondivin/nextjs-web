@@ -1,4 +1,4 @@
-# OddsClub mobile app — design guide (Flutter)
+# TalkBie mobile app — design guide (Flutter)
 
 **Read this before building or changing any screen of the mobile app.** It explains where the approved mobile design
 is, how its files work, the design system (themes, styles, type, motion), every screen, and which screens the server
@@ -14,7 +14,7 @@ list, 55 screens, written before this design), `https://api.<domain>/docs` (Swag
 | Topic | Decision | Date |
 |---|---|---|
 | Framework | **Flutter** (iOS + Android from one code base). **Not Expo / React Native.** | 2026-12-13 (owner) |
-| Design to build | The claude.ai design artifact **"OddsClub Chat mobile screens"** (slug `05407b30-7718-4014-b747-8f9269888263`, https://claude.ai/artifact/1ecdutKjjsszq25qcRPeFt), version `1797101198-69c7`, downloaded whole into `design/mobile/screens/` | 2026-12-13 |
+| Design to build | The claude.ai design artifact **"TalkBie Chat mobile screens"** (slug `05407b30-7718-4014-b747-8f9269888263`, https://claude.ai/artifact/1ecdutKjjsszq25qcRPeFt), version `1797101198-69c7`, downloaded whole into `design/mobile/screens/` | 2026-12-13 |
 | Version | **V2** (token-based, themable). V1 is the older claret-only draft, kept for reference | — |
 | Themes | The owner wants **all the themes** of the design: the 8 colour themes (each with light and night) **and** the 6 surface styles | 2026-12-13 (owner) |
 | Backend | One API for website, back office and app: `apps/api` (see `docs/ARCHITECTURE.md` §1). The app calls `https://api.<domain>` directly with `Authorization: JWT <token>` | 2026-12-12 |
@@ -42,7 +42,7 @@ design/mobile/
   generate-index.py       regenerates the three generated files: python3 design/mobile/generate-index.py (run in design/mobile)
   screens/
     canvas.json           the design canvas: pages, board positions, sizes, titles (codes), section notes
-    theme.css             the canvas default colours (OddsClub light / night) used when a file opens on its own
+    theme.css             the canvas default colours (TalkBie light / night) used when a file opens on its own
     1-v1-original/        182  V1 · Original           old draft, claret hard-coded
     2-v2-flat/             21  V2 · Flat               20 big boards (one per group) × 5 board palettes + V2-Colours
     3-glass/                8  Glass                   7 boards × 5 board palettes + Glass-Colours
@@ -69,7 +69,7 @@ to check the style rules, not as the layout source.
   cd design/mobile/screens && python3 -m http.server 3102 --bind 127.0.0.1
   # open http://127.0.0.1:3102/8-v2-single-screens/V2-Chat-list.dc.html  (window 390×844)
   ```
-  Checked 2026-12-13: screens render correctly in the **OddsClub light** theme and their links work (tapping "Sign in"
+  Checked 2026-12-13: screens render correctly in the **TalkBie light** theme and their links work (tapping "Sign in"
   opens the chat list…). One console error is expected: `support.js` (the design tool's runtime) is not included; it
   only powers the in-canvas theme switcher.
 - **Other theme locally:** in the browser dev tools, on the root `<div data-st=…>` change `data-st` (`flat`, `glass`,
@@ -142,8 +142,8 @@ Exact values: `design/mobile/tokens.json` → `palettes`. Each light theme has a
 
 | Theme (id) | Subtitle | Action `--a` light / night | Night id |
 |---|---|---|---|
-| OddsClub (`oddsclub`) — **default** | Claret and sky, our own look | `#7B1238` / `#A9DDF7` | `night` |
-| OddsClub night (`night`) | Claret after dark | — | `night` |
+| TalkBie (`oddsclub`) — **default** | Claret and sky, our own look | `#7B1238` / `#A9DDF7` | `night` |
+| TalkBie night (`night`) | Claret after dark | — | `night` |
 | Meadow (`meadow`) | Green on sand | `#1F7A3D` / `#4CC79A` | `meadownight` |
 | Meadow night (`meadownight`) | Meadow after dark | — | `meadownight` |
 | Cloud (`cloud`) | Blue sky, soft edges | `#1D6FA8` / `#7CC8F2` | `cloudnight` |
@@ -159,7 +159,7 @@ exist only as night twins (not separate swatches). A "follow the phone" light/da
 light only — candidates for comparison. They are **not** in the app's picker. Adding them is the owner's call.
 
 **Open question for the owner:** the website's chat colours are set in the back office (`chatTheme`, sent to the app in
-`GET /chat-api/config` → `theme`). Should the "OddsClub" theme in the app follow those values, or stay fixed as in the
+`GET /chat-api/config` → `theme`). Should the "TalkBie" theme in the app follow those values, or stay fixed as in the
 design? Until answered: fixed values from `tokens.json`.
 
 ### 4.3 The 6 surface styles (picker on F5, `data-st`)
@@ -257,7 +257,7 @@ screen existed there; letters after the number are variants/states.
 | M Watch and streaming | M1–M13 | 13 | watch, live stream with chat (+landscape), options, upcoming, go-live setup, you're live, summary, unavailable, picture-in-picture, replay with big moments, cast, weak connection |
 | N Motion guide | N1–N2 | 2 | motion, gestures and haptics |
 
-Chat list (B1): header with the OddsClub mark, Search and My profile; a **stories row**; filter tabs **All · Matches ·
+Chat list (B1): header with the TalkBie mark, Search and My profile; a **stories row**; filter tabs **All · Matches ·
 Live · Groups · Unread**; a live match card; the chats. Bottom dock: **Chats · Calls · Radio · Watch**.
 
 ---
@@ -312,7 +312,7 @@ server needed) · ❌ needs new backend work (not started).
 | J6 permission primer / denied | 📱 | |
 | J7 shared media, J8 search in a chat | ❌ | need server queries (by type, by text — texts are encrypted at rest, see `docs/ENCRYPTION.md`) |
 | J9 translated messages | ❌ | translation service |
-| J10 security (sessions) | 🟡 | sessions exist (Payload `useSessions`); listing / ending other sessions ❌ |
+| J10 security | ✅ | two-step password (on / change / off, stop a pending removal), this phone + earlier devices (one device per account: no sessions to end), blocked, delete account; "Lock the app" of the design not built (needs a fingerprint / face package) |
 | J11 data and storage | 📱 | |
 | J12 update needed | 🟡 | add a minimum app version to `config` |
 | J14 share my profile | 🟡 | needs a public profile link / deep link |
@@ -369,6 +369,20 @@ lib/
     config_service.dart   GET /chat-api/config, cached (InitializableSingleton: loaded before the first view)
     live_service.dart     the one SSE stream; exposes typed event streams; reconnect; closes in background
     chat_service.dart     rooms, messages, unread, presence built from config + stream (reactive)
+    sync_service.dart     the sync engine: send queue (opId per message) first, then `sync` from the cursor
+    db/                   the phone's database (Drift / sqlite): oc_database.dart (tables, schemaVersion,
+                          migrations; .g.dart generated) and oc_repositories.dart (messages, profiles, send
+                          queue, sync position); only services use them, screens read ChatService
+    e2ee_service.dart     end-to-end encryption (Signal protocol): keys, sessions, sealing what the send queue sends,
+                          opening what arrives (kept opened), group sender keys, encrypted attachments, security codes;
+                          ChatService shows messages through it. e2ee/: the key store over the database
+                          (oc_signal_store.dart) and the envelope / attachment crypto (oc_sealed.dart). The phone's
+                          database itself is encrypted (SQLCipher, key in secure storage)
+    device_service.dart   this phone's id (made once, secure storage), name, platform, app version (`auth-start`)
+    security_service.dart a sign-in code asked elsewhere for my account (`authCode` → "It wasn't me" = auth-deny);
+                          J10 state: `security` + `devices`, two-step set / off / reset-cancel (reactive);
+                          signed in on another device (`signedOut`) → signed out here at once, with the reason
+    deep_link_service.dart the sign-in link of the email (https://<site>/signin#…, app_links) → SessionService
     theme_service.dart    chosen theme, night, style, bubbles, wallpaper, font size; persisted (reactive)
     storage_service.dart  preferences + secure storage
     push_service.dart     FCM / APNs token → push-subscribe
@@ -610,7 +624,7 @@ if it ever must react to a specific error, add an `code` field on the server fir
 1. Where the Flutter project lives (proposal: `apps/mobile/` in this repo, outside the pnpm workspace), app id / bundle
    id, minimum iOS / Android versions. *(Owner said they will give the start
    instructions.)*
-2. Should the app's "OddsClub" theme follow the back-office chat colours (`config.theme`)? (4.2)
+2. Should the app's "TalkBie" theme follow the back-office chat colours (`config.theme`)? (4.2)
 3. Should the 5 board palettes become extra themes? (4.2)
 4. Which ❌ features of section 6 are in the first release?
 5. FCM for iOS too, or raw APNs tokens? (both work on the server)

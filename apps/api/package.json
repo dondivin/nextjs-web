@@ -2,7 +2,7 @@
   "name": "@oddsclub/api",
   "version": "1.0.0",
   "private": true,
-  "description": "OddsClub API: Payload (database, /cms), chat, matches, back office (/admin), API docs (/docs)",
+  "description": "TalkBie API: Payload (database, /cms), chat, matches, back office (/admin), API docs (/docs)",
   "license": "MIT",
   "type": "module",
   "scripts": {

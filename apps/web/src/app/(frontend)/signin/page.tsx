@@ -17,7 +17,7 @@ export default async function SignInLink() {
   const codes = languages.map((l) => l.code)
   const accept = (await headers()).get('accept-language') || ''
   const locale = accept.split(',').map((p) => p.split(';')[0].trim().toLowerCase().split('-')[0]).find((c) => codes.includes(c) && ['en', 'fr'].includes(c)) || 'en'
-  const siteName = (await getSite(locale))?.cfg.siteName || 'OddsClub'
+  const siteName = (await getSite(locale))?.cfg.siteName || 'TalkBie'
   const tf = (k: string) => appText(locale, k).replace('{siteName}', siteName)
   return (
     <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24, background: '#0b0d12', color: '#f3f5f9', fontFamily: 'Manrope, system-ui, sans-serif' }}>

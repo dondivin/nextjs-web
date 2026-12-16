@@ -11,7 +11,7 @@ const modOnly = ({ req }: { req: { user?: unknown } }) => hasRole(req.user as ne
 export const Members: CollectionConfig = {
   slug: 'members',
   admin: { useAsTitle: 'displayName', defaultColumns: ['displayName', 'email', 'role', 'status', 'lastSeenAt'], group: 'Chat' },
-  auth: { tokenExpiration: 60 * 60 * 24 * 30, cookies: { sameSite: 'Lax' }, maxLoginAttempts: 8, lockTime: 10 * 60 * 1000 },
+  auth: { tokenExpiration: 60 * 60 * 24 * 3, cookies: { sameSite: 'Lax' }, maxLoginAttempts: 8, lockTime: 10 * 60 * 1000 },
   hooks: {
     beforeChange: [
       ({ data, originalDoc }) => {

@@ -10,8 +10,8 @@ abstract final class OcLimits {
   /// the stream: send `presence` at least this often in the foreground (the server drops a silent one after 150 s)
   static const presenceEvery = Duration(seconds: 60);
 
-  /// renew the sign-in token when it has less than this left (it lasts 30 days)
-  static const refreshBefore = Duration(days: 7);
+  /// renew the sign-in token when it has less than this left (it lasts 3 days; the phone renews it by itself with its key)
+  static const refreshBefore = Duration(days: 1);
 
   static const historyPage = 40;
   static const forwardMax = 5;

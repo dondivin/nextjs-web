@@ -44,7 +44,7 @@ void main() {
     final c = (await member()).chat;
     final rows = c.rows(OcRoomFilter.all);
     expect([for (final r in rows) r.room.kind], [OcRoomKind.support, OcRoomKind.lounge, OcRoomKind.pm]);
-    expect(rows[0].room.title, 'OddsClub team');
+    expect(rows[0].room.title, 'TalkBie team');
     expect(rows[0].preview, t('chat.lastByYou', {'text': 'Hello team, I need help'}));
     expect(rows[0].tick, OcTick.sent);
     expect(rows[2].room.title, 'Ben Test');

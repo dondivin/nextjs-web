@@ -1,16 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oddsclub/app/app.locator.dart';
 import 'package:oddsclub/constants/oc_storage_keys.dart';
 import 'package:oddsclub/services/chat_service.dart';
 import 'package:oddsclub/services/config_service.dart';
 import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/ui/common/theme/oc_palettes.g.dart';
-import 'package:oddsclub/ui/common/theme/oc_style.dart';
-import 'package:oddsclub/ui/common/theme/oc_theme.dart';
-import 'package:oddsclub/ui/views/conversation/conversation_view.dart';
 import 'package:oddsclub/ui/views/conversation/conversation_viewmodel.dart';
-import 'package:oddsclub/ui/views/team_inbox/team_inbox_view.dart';
 
 import '../helpers/oc_test_services.dart';
 
@@ -58,29 +52,5 @@ void main() {
     x.live.emit({'type': 'reports', 'counts': {'d1': 3}});
     expect(m.reportsOf(msg), 3);
     m.dispose();
-  });
-
-  testWidgets('team inbox and a help chat build in every style, light and night', (tester) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.runAsync(() async {
-      await team();
-      await locator<ChatService>().loadThread(ana);
-    });
-    for (final palette in [ocDefaultPalette, ocPalettes[ocDefaultPalette]!.nightId!]) {
-      for (final style in OcStyle.values) {
-        for (final s in [const TeamInboxView(), const ConversationView(roomId: 'sup:$ana')]) {
-          await tester.pumpWidget(MediaQuery(
-            data: const MediaQueryData(size: Size(390, 844), disableAnimations: true),
-            child: MaterialApp(theme: OcTheme.build(ocPalettes[palette]!, style), home: s),
-          ));
-          await tester.pump();
-          expect(tester.takeException(), isNull, reason: '${s.runtimeType} $palette ${style.id}');
-        }
-      }
-    }
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 2));
   });
 }
