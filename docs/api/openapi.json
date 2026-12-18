@@ -10830,6 +10830,7 @@
             "enum": [
               "senderkey",
               "session",
+              "story",
               "other"
             ]
           },
@@ -10838,7 +10839,7 @@
               "string",
               "null"
             ],
-            "description": "g:<id> for a sender key"
+            "description": "g:<id> for a sender key, story:<id> for a story key"
           },
           "body": {
             "type": "string",
@@ -11035,6 +11036,36 @@
               "url": {
                 "type": "string",
                 "description": "Encrypted thumbnail: a full URL, or a path starting with \"/\" (prefix the API base URL)"
+              },
+              "size": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "sha256": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "hex"
+              }
+            },
+            "required": [
+              "url",
+              "size",
+              "sha256"
+            ]
+          },
+          "overlayFile": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "Encrypted drawing on a video (transparent PNG): a full URL, or a path starting with \"/\" (prefix the API base URL)"
               },
               "size": {
                 "type": [
@@ -13593,6 +13624,10 @@
             "type": "string",
             "description": "JSON: {\"id\":\"…\"}"
           },
+          "fwd": {
+            "type": "string",
+            "description": "\"true\": a forwarded copy (shows \"Forwarded\")"
+          },
           "opId": {
             "type": "string",
             "description": "run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running"
@@ -13658,6 +13693,10 @@
           "reply": {
             "type": "string",
             "description": "JSON: {\"id\":\"…\"}"
+          },
+          "fwd": {
+            "type": "string",
+            "description": "\"true\": a forwarded copy (shows \"Forwarded\")"
           },
           "opId": {
             "type": "string",
@@ -15355,6 +15394,10 @@
           "thumbSha256": {
             "type": "string",
             "description": "sealed: of the encrypted thumbnail (≤ 512 KB)"
+          },
+          "overlaySha256": {
+            "type": "string",
+            "description": "sealed: of the encrypted drawing on a video"
           },
           "hours": {
             "type": "string",

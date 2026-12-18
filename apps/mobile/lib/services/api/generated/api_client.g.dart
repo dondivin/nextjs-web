@@ -179,15 +179,15 @@ class OcApi {
   /// Send a video
   /// 
   /// `POST /chat-api/video`
-  Future<ApiVideoResult> video({required OcUpload file, required String duration, String? width, String? height, OcUpload? thumb, String? text, String? sha256, String? room, String? pmTo, String? dmTo, String? clientId, String? reply, String? opId}) async {
-    return ApiVideoResult.fromJson(await _t.postForm('/chat-api/video', {'duration': duration, if (width != null) 'width': width, if (height != null) 'height': height, if (text != null) 'text': text, if (sha256 != null) 'sha256': sha256, if (room != null) 'room': room, if (pmTo != null) 'pmTo': pmTo, if (dmTo != null) 'dmTo': dmTo, if (clientId != null) 'clientId': clientId, if (reply != null) 'reply': reply, if (opId != null) 'opId': opId}, {'file': file, if (thumb != null) 'thumb': thumb}));
+  Future<ApiVideoResult> video({required OcUpload file, required String duration, String? width, String? height, OcUpload? thumb, String? text, String? sha256, String? room, String? pmTo, String? dmTo, String? clientId, String? reply, String? fwd, String? opId}) async {
+    return ApiVideoResult.fromJson(await _t.postForm('/chat-api/video', {'duration': duration, if (width != null) 'width': width, if (height != null) 'height': height, if (text != null) 'text': text, if (sha256 != null) 'sha256': sha256, if (room != null) 'room': room, if (pmTo != null) 'pmTo': pmTo, if (dmTo != null) 'dmTo': dmTo, if (clientId != null) 'clientId': clientId, if (reply != null) 'reply': reply, if (fwd != null) 'fwd': fwd, if (opId != null) 'opId': opId}, {'file': file, if (thumb != null) 'thumb': thumb}));
   }
 
   /// Send a document
   /// 
   /// `POST /chat-api/doc`
-  Future<ApiDocResult> doc({required OcUpload file, String? name, String? text, String? sha256, String? room, String? pmTo, String? dmTo, String? clientId, String? reply, String? opId}) async {
-    return ApiDocResult.fromJson(await _t.postForm('/chat-api/doc', {if (name != null) 'name': name, if (text != null) 'text': text, if (sha256 != null) 'sha256': sha256, if (room != null) 'room': room, if (pmTo != null) 'pmTo': pmTo, if (dmTo != null) 'dmTo': dmTo, if (clientId != null) 'clientId': clientId, if (reply != null) 'reply': reply, if (opId != null) 'opId': opId}, {'file': file}));
+  Future<ApiDocResult> doc({required OcUpload file, String? name, String? text, String? sha256, String? room, String? pmTo, String? dmTo, String? clientId, String? reply, String? fwd, String? opId}) async {
+    return ApiDocResult.fromJson(await _t.postForm('/chat-api/doc', {if (name != null) 'name': name, if (text != null) 'text': text, if (sha256 != null) 'sha256': sha256, if (room != null) 'room': room, if (pmTo != null) 'pmTo': pmTo, if (dmTo != null) 'dmTo': dmTo, if (clientId != null) 'clientId': clientId, if (reply != null) 'reply': reply, if (fwd != null) 'fwd': fwd, if (opId != null) 'opId': opId}, {'file': file}));
   }
 
   /// Send a voice message
@@ -431,8 +431,8 @@ class OcApi {
   /// Post a story
   /// 
   /// `POST /chat-api/story-post`
-  Future<ApiStoryPostResult> storyPost({required String kind, OcUpload? file, OcUpload? thumb, String? text, String? gradient, String? font, OcUpload? overlay, String? duration, String? audience, String? people, String? sealed, String? cipher, String? sha256, String? thumbSha256, String? hours, String? replies, String? opId}) async {
-    return ApiStoryPostResult.fromJson(await _t.postForm('/chat-api/story-post', {'kind': kind, if (text != null) 'text': text, if (gradient != null) 'gradient': gradient, if (font != null) 'font': font, if (duration != null) 'duration': duration, if (audience != null) 'audience': audience, if (people != null) 'people': people, if (sealed != null) 'sealed': sealed, if (cipher != null) 'cipher': cipher, if (sha256 != null) 'sha256': sha256, if (thumbSha256 != null) 'thumbSha256': thumbSha256, if (hours != null) 'hours': hours, if (replies != null) 'replies': replies, if (opId != null) 'opId': opId}, {if (file != null) 'file': file, if (thumb != null) 'thumb': thumb, if (overlay != null) 'overlay': overlay}));
+  Future<ApiStoryPostResult> storyPost({required String kind, OcUpload? file, OcUpload? thumb, String? text, String? gradient, String? font, OcUpload? overlay, String? duration, String? audience, String? people, String? sealed, String? cipher, String? sha256, String? thumbSha256, String? overlaySha256, String? hours, String? replies, String? opId}) async {
+    return ApiStoryPostResult.fromJson(await _t.postForm('/chat-api/story-post', {'kind': kind, if (text != null) 'text': text, if (gradient != null) 'gradient': gradient, if (font != null) 'font': font, if (duration != null) 'duration': duration, if (audience != null) 'audience': audience, if (people != null) 'people': people, if (sealed != null) 'sealed': sealed, if (cipher != null) 'cipher': cipher, if (sha256 != null) 'sha256': sha256, if (thumbSha256 != null) 'thumbSha256': thumbSha256, if (overlaySha256 != null) 'overlaySha256': overlaySha256, if (hours != null) 'hours': hours, if (replies != null) 'replies': replies, if (opId != null) 'opId': opId}, {if (file != null) 'file': file, if (thumb != null) 'thumb': thumb, if (overlay != null) 'overlay': overlay}));
   }
 
   /// I watched it (and maybe reacted)

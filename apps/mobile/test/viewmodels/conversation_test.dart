@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:oddsclub/services/api/generated/api_models.g.dart';
+import 'package:oddsclub/services/toast_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oddsclub/app/app.locator.dart';
 import 'package:oddsclub/constants/oc_storage_keys.dart';
@@ -56,6 +58,22 @@ void fill(FakeLive live) {
 const live_ = live;
 
 void main() {
+  test('tapping a quote lights the message it answers; one no longer there says so', () async {
+    final l = await member();
+    fill(l);
+    final m = ConversationViewModel(roomId: live);
+    final reply = m.chat.messages(live).firstWhere((x) => x.id == 'r1');
+    final opened = m.openQuote(reply);
+    await pumpEventQueue();
+    expect((m.flashId, m.jumps), ('p1', 1));
+    await opened;
+    expect(m.flashId, isNull, reason: 'lit for a moment only');
+    final gone = ApiMessage.fromJson(msg('r2', live, ana, 'And this?', 0, {'reply': {'id': 'nope', 'by': ben, 'text': 'x'}}));
+    await m.openQuote(gone);
+    expect(locator<ToastService>().last, t('chat.quoteGone'));
+    expect(m.jumps, 1);
+  });
+
   test('items: days, a run of messages, the goal, "New messages" where unread starts', () async {
     final l = await member();
     fill(l);

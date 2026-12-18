@@ -254,6 +254,9 @@ class _Menu extends StatelessWidget {
           )
         : w;
     Widget back(Widget w) => lifts ? FadeTransition(opacity: ease, child: w) : w;
+    // (a tap on a card's own padding or title does nothing; anywhere else, the message included, closes)
+    Widget keep(Widget w) => GestureDetector(onTap: () {}, child: w);
+    void close() => Navigator.of(context).pop();
     return Stack(
       children: [
         Positioned.fill(
@@ -271,7 +274,11 @@ class _Menu extends StatelessWidget {
             ),
           ),
         ),
-        SafeArea(
+        // (the scrolling column covers the screen and would swallow taps on the empty space around the menu)
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: close,
+          child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: OcSpace.l, vertical: OcSpace.xl),
@@ -281,7 +288,7 @@ class _Menu extends StatelessWidget {
                 children: [
                   if (reactions.isNotEmpty)
                     around(
-                      OcSurface(
+                      keep(OcSurface(
                         kind: OcSurfaceKind.card,
                         radius: 28,
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -303,7 +310,7 @@ class _Menu extends StatelessWidget {
                               ),
                           ],
                         ),
-                      ),
+                      )),
                       late,
                     ),
                   if (preview != null) ...[
@@ -321,7 +328,7 @@ class _Menu extends StatelessWidget {
                     ConstrainedBox(
                       constraints: BoxConstraints(maxWidth: preview == null ? 320 : 260),
                       child: around(
-                        OcSurface(
+                        keep(OcSurface(
                           kind: OcSurfaceKind.card,
                           radius: 20,
                           padding: const EdgeInsets.symmetric(vertical: 6),
@@ -375,7 +382,7 @@ class _Menu extends StatelessWidget {
                                 ),
                             ],
                           ),
-                        ),
+                        )),
                         late,
                       ),
                     ),
@@ -384,6 +391,7 @@ class _Menu extends StatelessWidget {
               ),
             ),
           ),
+        ),
         ),
       ],
     );

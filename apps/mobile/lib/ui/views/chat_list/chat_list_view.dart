@@ -30,7 +30,6 @@ class ChatListView extends StackedView<ChatListViewModel> {
         padding: const EdgeInsets.fromLTRB(OcSpace.screen, OcSpace.s, OcSpace.m, OcSpace.s),
         child: Row(children: [
           Expanded(child: Align(alignment: Alignment.centerLeft, child: OcLogo(size: 30, bubble: p.action, marks: p.onAction, word: m.siteName, wordColor: p.ink, wordSize: 24, label: m.siteName))),
-          if (m.canCreate) ...[OcIconButton(icon: Icons.add_rounded, label: m.t('rooms.newAria'), onTap: m.newRoom), const SizedBox(width: OcSpace.xs)],
           OcIconButton(icon: Icons.search_rounded, label: m.t('chat.searchRooms'), onTap: m.search),
           const SizedBox(width: OcSpace.xs),
           OcPressable(
@@ -206,6 +205,11 @@ class ChatListView extends StackedView<ChatListViewModel> {
       ),
           },
       ]),
+      // the tab's main action (new chat, story, group, call), above the dock at the right
+      floatingActionButton: m.fab == null
+          ? null
+          // (lined up with the dock's right edge: it is 20 from the side, the button's place 16)
+          : Padding(padding: const EdgeInsets.only(right: 4), child: OcFab(key: const Key('home-fab'), icon: m.fab!.icon, label: m.fab!.label, onTap: m.fab!.onTap)),
       bottomNavigationBar: OcDock(
         index: m.tabIndex,
         onSelect: m.dock,
@@ -483,6 +487,14 @@ class _UpdatesTab extends StatelessWidget {
             onTap: m.newChannel,
           ),
         ),
+      SliverToBoxAdapter(
+        child: OcListRow(
+          key: const Key('channels-find'),
+          leading: SizedBox.square(dimension: 52, child: Icon(Icons.explore_outlined, size: 26, color: context.oc.action)),
+          title: m.t('groups.findChannels'),
+          onTap: m.findChannels,
+        ),
+      ),
       if (channels.isEmpty)
         SliverToBoxAdapter(
           child: Padding(
@@ -516,6 +528,14 @@ class _GroupsTab extends StatelessWidget {
             onTap: m.newRoom,
           ),
         ),
+      SliverToBoxAdapter(
+        child: OcListRow(
+          key: const Key('groups-find'),
+          leading: SizedBox.square(dimension: 52, child: Icon(Icons.explore_outlined, size: 26, color: p.action)),
+          title: m.t('groups.findGroups'),
+          onTap: m.findGroups,
+        ),
+      ),
       if (groups.isEmpty)
         SliverToBoxAdapter(
           child: Padding(

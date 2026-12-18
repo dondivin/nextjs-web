@@ -43,7 +43,11 @@ class SavedViewModel extends ReactiveViewModel with OcTexts {
   String where(OcSaved x) => t('app.savedIn', {'room': x.roomTitle});
   String time(OcSaved x) => OcFormat.timeMs(x.message.ts);
   String text(OcSaved x) => x.message.text.isNotEmpty ? x.message.text : chat.messagePreview(x.message);
-  String? photo(OcSaved x) => x.message.image == null ? null : locator<ApiService>().fileUrl(x.message.image!.url);
+  /// (an encrypted photo not downloaded yet has no picture to show here: its text, or nothing)
+  String? photo(OcSaved x) {
+    final u = x.message.image?.url;
+    return u == null || u.isEmpty || u.startsWith('sealed:') ? null : locator<ApiService>().fileUrl(u);
+  }
   OcRoomPicture who(OcSaved x) => x.message.by == null ? (name: x.author, gradient: null, photo: null, online: false) : chat.personPicture(x.message.by!);
 
   /// the chat is still mine (a group I left, a match no longer on the board: just the copy)

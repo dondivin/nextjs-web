@@ -1657,6 +1657,10 @@ export interface Story {
    */
   thumbFile?: (string | null) | StoryFile;
   /**
+   * What was drawn and written on a video, encrypted (sealed stories)
+   */
+  overlayFile?: (string | null) | StoryFile;
+  /**
    * Small picture of a video (its first frame)
    */
   thumb?: (string | null) | StoryMedia;
@@ -2824,6 +2828,7 @@ export interface StoriesSelect<T extends boolean = true> {
   cipher?: T;
   file?: T;
   thumbFile?: T;
+  overlayFile?: T;
   thumb?: T;
   text?: T;
   gradient?: T;

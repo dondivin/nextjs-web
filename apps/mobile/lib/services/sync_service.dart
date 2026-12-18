@@ -292,6 +292,7 @@ class SyncService {
           dmTo: dmTo,
           clientId: q.clientId,
           reply: replyTo == null ? null : jsonEncode({'id': replyTo}),
+          fwd: p['fwd'] == true ? 'true' : null,
           opId: q.opId,
         ))
             .id;
@@ -305,6 +306,7 @@ class SyncService {
           dmTo: dmTo,
           clientId: q.clientId,
           reply: replyTo == null ? null : jsonEncode({'id': replyTo}),
+          fwd: p['fwd'] == true ? 'true' : null,
           opId: q.opId,
         ))
             .id;

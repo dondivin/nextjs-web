@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:stacked/stacked.dart';
 
 import '../../../app/app.locator.dart';
-import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/call_service.dart';
 import '../../../services/chat_service.dart';
 import '../../common/oc_form_model.dart';
@@ -17,17 +16,10 @@ class NewCallViewModel extends ReactiveViewModel with OcTexts {
   @override
   List<ListenableServiceMixin> get listenableServices => [chat];
 
-  /// my contacts, by name
-  List<String> get _contacts => [for (final r in chat.rels.values) if (r.status == ApiPmRelStatus.accepted) r.uid]
-    ..sort((a, b) => chat.nameOf(a).toLowerCase().compareTo(chat.nameOf(b).toLowerCase()));
+  bool get hasContacts => chat.contacts.isNotEmpty;
 
-  bool get hasContacts => _contacts.isNotEmpty;
-
-  /// the contacts whose name has every typed word
-  List<String> get people {
-    final words = query.text.trim().toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-    return [for (final id in _contacts) if (words.every(chat.nameOf(id).toLowerCase().contains)) id];
-  }
+  /// the contacts whose name or @username has every typed word
+  List<String> get people => chat.contactsMatching(query.text);
 
   void changed(String _) => rebuildUi();
 

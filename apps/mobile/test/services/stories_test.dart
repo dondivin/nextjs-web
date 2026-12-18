@@ -2,6 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:oddsclub/services/api/generated/api_models.g.dart';
+import 'package:oddsclub/services/e2ee/oc_sealed.dart';
+import 'package:oddsclub/services/db/oc_repositories.dart';
 import 'package:oddsclub/app/app.router.dart';
 import 'package:stacked_services/stacked_services.dart';
 import 'package:oddsclub/models/photo_edit.dart' show OcCrop;
@@ -125,12 +128,30 @@ void main() {
     await m.share();
     final call = s.server.calls.lastWhere((c) => c.$1 == '/chat-api/story-post').$2;
     expect(call['kind'], 'text');
-    expect(call['text'], 'Match night!');
     expect(call['audience'], 'contacts');
     expect(call['hours'], '12');
     expect(call['replies'], 'false');
-    expect(call['gradient'], startsWith('linear-gradient('));
-    expect(call['font'], 'condensed', reason: 'the font chosen with "Aa" goes with it');
+    // for contacts: end-to-end encrypted, the words and colours only inside the cipher (opened with the kept keys)
+    expect(call['sealed'], 'true');
+    expect(call.containsKey('text'), isFalse);
+    final keys = jsonDecode((await KeptAnswerRepository().read('storyKeys:new1'))!) as Map;
+    final cipher = jsonDecode(call['cipher'] as String) as Map;
+    final inside = jsonDecode(utf8.decode(OcFileCrypto.decrypt(base64Decode(cipher['b'] as String), keys['c'] as String))) as Map;
+    expect(inside['text'], 'Match night!');
+    expect(inside['gradient'], startsWith('linear-gradient('));
+    expect(inside['font'], 'condensed', reason: 'the font chosen with "Aa" goes with it');
+  });
+
+  test('a story for everyone is not encrypted (like a channel)', () async {
+    final s = await signedIn();
+    s.server
+      ..on('/chat-api/stories', (_) => feed())
+      ..on('/chat-api/story-post', (_) => {'id': 'new2', 'expiresAt': 1});
+    final m = StoryPostViewModel(OcStoryStart.text)..typed('Open to all');
+    m.audience = ApiStoryItemAudience.everyone;
+    await m.share();
+    final call = s.server.calls.lastWhere((c) => c.$1 == '/chat-api/story-post').$2;
+    expect((call['sealed'], call['text']), (null, 'Open to all'));
   });
 
   test('a photo goes as it is, or painted with what was put on it; a video takes what is on it as its overlay', () async {
@@ -146,14 +167,16 @@ void main() {
       return painted;
     }
 
+    // (for everyone: not encrypted, so the files are seen as they are)
     // untouched: the photo itself, nothing painted
-    final plain = StoryPostViewModel(OcStoryStart.photo)..photo = const OcPickedPhoto(upload: original, width: 3, height: 4);
+    final plain = StoryPostViewModel(OcStoryStart.photo)..audience = ApiStoryItemAudience.everyone..photo = const OcPickedPhoto(upload: original, width: 3, height: 4);
     await plain.share(paint: paint);
     expect(asked, 0);
     expect(s.server.uploads.last.$2['file']!.filename, 'p.jpg');
 
     // a sticker on it: painted in
     final stuck = StoryPostViewModel(OcStoryStart.photo)
+      ..audience = ApiStoryItemAudience.everyone
       ..photo = const OcPickedPhoto(upload: original, width: 3, height: 4)
       ..addLayer(OcStoryLayer.emoji('🔥'));
     expect(stuck.edited, isTrue);
@@ -184,7 +207,7 @@ void main() {
     // a video with a line drawn: the video itself, and the drawing as its overlay
     const clip = OcUpload(bytes: [5], filename: 'v.mp4', contentType: 'video/mp4');
     const thumb = OcUpload(bytes: [6], filename: 't.jpg', contentType: 'image/jpeg');
-    final film = StoryPostViewModel(OcStoryStart.video)..video = const OcPickedVideo(upload: clip, thumb: thumb, width: 9, height: 16, seconds: 8);
+    final film = StoryPostViewModel(OcStoryStart.video)..audience = ApiStoryItemAudience.everyone..video = const OcPickedVideo(upload: clip, thumb: thumb, width: 9, height: 16, seconds: 8);
     film.strokes.add(OcStroke(ocStoryColors.first, .01)..points.add(const Offset(.5, .5)));
     await film.share(paint: paint);
     final files = s.server.uploads.last.$2;

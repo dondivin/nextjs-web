@@ -62,6 +62,12 @@ abstract final class OcRoomIds {
 }
 
 /// One conversation in the list.
+/// Whether a group or channel is one of mine: I'm in it, invited, asked to join, or run it (the team runs them all).
+/// The others are only under Find channels / Find groups, not on my lists.
+abstract final class OcJoined {
+  static bool of(ApiGroup g) => g.status != ApiGroupStatus.none || g.isAdmin || g.isOwner;
+}
+
 class OcRoom {
   const OcRoom({required this.id, required this.kind, required this.title, this.uid, this.group, this.match, this.pendingOut = false});
 

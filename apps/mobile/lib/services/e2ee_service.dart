@@ -21,6 +21,7 @@ import 'e2ee/oc_sealed.dart';
 import 'e2ee/oc_signal_store.dart';
 import 'live_service.dart';
 import 'logger_service.dart';
+import 'story_service.dart';
 import 'sync_service.dart';
 
 /// What a queued message became once sealed (kept in its queue row: a retry sends the same bytes).
@@ -320,7 +321,7 @@ class E2eeService {
           peaks: photo || video || doc ? null : [for (final x in (q.payload['peaks'] as List? ?? const [])) (x as num).toDouble()],
           name: doc ? q.payload['name'] as String? : null,
           mime: doc ? q.payload['mime'] as String? : null,
-          size: video || doc ? bytes.length : null,
+          size: bytes.length,
         );
         env = OcEnvelope(text: text, image: photo ? f : null, voice: photo || video || doc ? null : f, video: video ? f : null, doc: doc ? f : null, fwd: fwd);
       case OcOutboxKind.sticker:
@@ -399,7 +400,7 @@ class E2eeService {
       if (!await store.containsSession(ocAddress(u))) continue;   // (no keys: an old app can't read here anyway)
       final box = await _sealTo(u, dist.serialize(), room: room);
       if (box == null) continue;
-      await _api.inboxSend(ApiInboxSendInput(to: u, kind: ApiInboxSendInputKind.senderkey, room: room, body: base64Encode(box)));
+      await _api.inboxSend(ApiInboxSendInput(to: u, kind: ApiInboxItemKind.senderkey, room: room, body: base64Encode(box)));
       await _repo.put('sent', '$room|$u', const [1]);
     }
   }
@@ -449,6 +450,33 @@ class E2eeService {
     if (item.kind == ApiInboxItemKind.senderkey && item.room != null) {
       await GroupSessionBuilder(store).process(SenderKeyName(item.room!, ocAddress(item.from)), SenderKeyDistributionMessageWrapper.fromSerialized(plain));
     }
+    // the keys of an encrypted story, from its author (room "story:<id>")
+    final room = item.room;
+    if (item.kind == ApiInboxItemKind.story && room != null && room.startsWith('story:')) {
+      await locator<StoryService>().keepKeys(room.substring(6), utf8.decode(plain));
+    }
+  }
+
+  // ---- encrypted stories ----
+  /// Encryption is on for me (a member, keys ready).
+  bool get on => _uid != null;
+
+  /// Send the keys of my encrypted story [storyId] to each of its [viewers], sealed for each one (Signal). Someone
+  /// without keys (an old app) gets nothing and won't see it. Answers how many got them.
+  Future<int> sendStoryKeys(String storyId, List<String> viewers, String keys) async {
+    var sent = 0;
+    final plain = Uint8List.fromList(utf8.encode(keys));
+    for (final u in viewers) {
+      try {
+        final box = await _serial(() => _sealTo(u, plain, room: 'story:$storyId'));
+        if (box == null) continue;
+        await _api.inboxSend(ApiInboxSendInput(to: u, kind: ApiInboxItemKind.story, room: 'story:$storyId', body: base64Encode(box)));
+        sent++;
+      } catch (e) {
+        _log.warn('e2ee: story key not sent to $u', e);
+      }
+    }
+    return sent;
   }
 
   // ---- events ----
@@ -628,7 +656,8 @@ class E2eeService {
     if (env.sticker != null) j['sticker'] = env.sticker;
     if (env.fwd) j['fwd'] = true;
     final img = env.image, voice = env.voice, video = env.video, doc = env.doc;
-    if (img != null) j['image'] = {'url': _fileUrl(img), 'w': img.w ?? 0, 'h': img.h ?? 0, if (img.thumb != null) 'thumb': img.thumb};
+    // (a photo is downloaded when the chat shows it, as the data settings say: `sealed:` until it is on the phone)
+    if (img != null) j['image'] = {'url': _lazyUrl(img), 'w': img.w ?? 0, 'h': img.h ?? 0, if (img.thumb != null) 'thumb': img.thumb, if (img.size != null) 'size': img.size};
     if (voice != null) j['voice'] = {'url': _fileUrl(voice), 'dur': voice.dur ?? 0, 'peaks': [for (final p in voice.peaks ?? const <double>[]) p.round()]};
     // (a video or a document is big: it is downloaded when it is opened, not when it arrives)
     if (video != null) j['video'] = {'url': _lazyUrl(video), 'dur': video.dur ?? 0, 'w': video.w ?? 0, 'h': video.h ?? 0, if (video.thumb != null) 'thumb': video.thumb, if (video.size != null) 'size': video.size, 'sha256': video.sha};

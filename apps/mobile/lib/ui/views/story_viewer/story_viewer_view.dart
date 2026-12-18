@@ -8,6 +8,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../utils/gradient.dart';
+import '../../common/oc_media_source.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
@@ -202,9 +203,9 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
     try {
       final url = m.fileUrl(item.url);
       if (item.kind == ApiMessageStoryKind.photo && url != null) {
-        await precacheImage(NetworkImage(url), context);
+        await precacheImage(OcMediaSource.image(url), context);
       } else if (item.kind == ApiMessageStoryKind.video && url != null) {
-        final v = VideoPlayerController.networkUrl(Uri.parse(url));
+        final v = OcMediaSource.video(url);
         _video = v;
         await v.initialize();
         if (v.value.duration > Duration.zero) _timer.duration = v.value.duration;
@@ -225,7 +226,7 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
     final i = _index + 1;
     if (i < _items.length && _items[i].kind == ApiMessageStoryKind.photo) {
       final u = m.fileUrl(_items[i].url);
-      if (u != null) unawaited(precacheImage(NetworkImage(u), context).catchError((_) {}));
+      if (u != null) unawaited(precacheImage(OcMediaSource.image(u), context).catchError((_) {}));
     }
   }
 
@@ -498,7 +499,7 @@ class _Body extends StatelessWidget {
         final v = video;
         if (v == null || !v.value.isInitialized) {
           // its first frame while it loads
-          return thumb == null ? const SizedBox.shrink() : Image.network(thumb!, fit: BoxFit.contain, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox.shrink());
+          return thumb == null ? const SizedBox.shrink() : Image(image: OcMediaSource.image(thumb!), fit: BoxFit.contain, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox.shrink());
         }
         final over = overlay;
         return Center(
@@ -507,13 +508,13 @@ class _Body extends StatelessWidget {
             child: over == null
                 ? VideoPlayer(v)
                 // what its author drew, wrote and stuck on it, over it
-                : Stack(fit: StackFit.expand, children: [VideoPlayer(v), Image.network(over, fit: BoxFit.fill, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox.shrink())]),
+                : Stack(fit: StackFit.expand, children: [VideoPlayer(v), Image(image: OcMediaSource.image(over), fit: BoxFit.fill, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox.shrink())]),
           ),
         );
       case ApiMessageStoryKind.photo:
         if (url == null) return const SizedBox.shrink();
-        return Image.network(
-          url!,
+        return Image(
+          image: OcMediaSource.image(url!),
           fit: BoxFit.contain,
           gaplessPlayback: true,
           errorBuilder: (_, _, _) => const Center(child: Icon(Icons.broken_image_outlined, color: Colors.white54, size: 48)),

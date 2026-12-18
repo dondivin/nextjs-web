@@ -109,6 +109,19 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   final profiles = <String, ApiProfile>{};
   final _msgs = <String, List<ApiMessage>>{};
   final rels = <String, ApiPmRel>{};
+
+  /// My contacts (accepted private chats), by name: New chat and New call list them.
+  List<String> get contacts => [for (final r in rels.values) if (r.status == ApiPmRelStatus.accepted) r.uid]
+    ..sort((a, b) => nameOf(a).toLowerCase().compareTo(nameOf(b).toLowerCase()));
+
+  /// my contacts whose name or @username has every typed word ("@ana" looks at the username)
+  List<String> contactsMatching(String q) {
+    final words = q.trim().toLowerCase().replaceAll('@', ' ').split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    return [
+      for (final id in contacts)
+        if (words.every('${nameOf(id)} ${profiles[id]?.username ?? ''}'.toLowerCase().contains)) id,
+    ];
+  }
   List<ApiGroup> groups = const [];
   List<ApiMatch>? _matches;
   final _peers = <String, ApiPeer>{};
@@ -714,7 +727,9 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   List<OcRoomRow> rows(OcRoomFilter filter) {
     final all = [for (final r in rooms) row(r)];
     final hidden = archived, pins = pinned;
-    final list = [for (var i = 0; i < all.length; i++) if (!hidden.contains(all[i].room.id) && _inTab(all[i].room, filter, all[i].unread)) (all[i], i)];
+    // (public groups and channels I'm not in are under Find channels / Find groups, not on my lists)
+    bool mine(OcRoom r) => r.group == null || OcJoined.of(r.group!);
+    final list = [for (var i = 0; i < all.length; i++) if (!hidden.contains(all[i].room.id) && mine(all[i].room) && _inTab(all[i].room, filter, all[i].unread)) (all[i], i)];
     // my pins first (newest pin on top), then help chat, lounge, live matches, the rest
     int rank(OcRoom r) {
       final pin = pins.indexOf(r.id);
@@ -1763,8 +1778,10 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     }
     final img = m.image, v = m.voice;
     if (img != null || v != null) {
-      // (an attachment not opened on this phone yet can't be sent on)
-      final bytes = await _e2ee.fileBytes((img?.url ?? v?.url)!);
+      // (a photo not downloaded yet is downloaded now; an attachment that can't be opened here can't be sent on)
+      var at = (img?.url ?? v?.url)!;
+      if (at.startsWith('sealed:')) at = await _e2ee.openSealed(at) ?? '';
+      final bytes = at.isEmpty ? null : await _e2ee.fileBytes(at);
       if (bytes == null) throw OcError(status: 403, message: _config.t('fwd.err.media'));
       if (img != null) photo = OcPickedPhoto(upload: OcUpload(bytes: bytes, filename: 'photo.jpg', contentType: 'image/jpeg'), width: img.w, height: img.h);
       if (v != null) voice = OcRecording(upload: OcUpload(bytes: bytes, filename: 'voice.m4a', contentType: 'audio/mp4'), seconds: v.dur.toDouble(), peaks: v.peaks);

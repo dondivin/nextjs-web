@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:oddsclub/models/chat_room.dart';
+import 'package:oddsclub/ui/views/search/search_viewmodel.dart';
+import 'package:oddsclub/ui/views/new_chat/new_chat_viewmodel.dart';
 import 'package:oddsclub/app/app.locator.dart';
 import 'package:oddsclub/constants/oc_storage_keys.dart';
 import 'package:oddsclub/models/oc_error.dart';
@@ -540,4 +543,61 @@ void newCall() {
     expect(find.text(locator<ConfigService>().t('people.noResults')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
+
+  test('New chat: the floating button of each tab, my contacts by name or @username, a tap opens our chat', () async {
+    final s = await signedIn();
+    final home = ChatListViewModel();
+    String? label(OcHomeTab tab) {
+      home.dock(home.homeTabs.indexOf(tab));
+      return home.fab?.label;
+    }
+
+    expect(label(OcHomeTab.chats), locator<ConfigService>().t('chat.newChat'));
+    expect(label(OcHomeTab.calls), locator<ConfigService>().t('calls.new'));
+    expect(label(OcHomeTab.updates), locator<ConfigService>().t('stories.add'));
+    home.dock(home.homeTabs.indexOf(OcHomeTab.chats));
+    home.fab!.onTap();
+    expect(s.nav.last, 'push ${Routes.newChatView}');
+
+    locator<ChatService>().profiles[ben] = ApiProfile.fromJson({...locator<ChatService>().profiles[ben]!.toJson(), 'username': 'benny'});
+    final m = NewChatViewModel();
+    expect(m.people, [ben]);
+    expect(m.handle(ben), '@benny');
+    m.query.text = '@benn';
+    expect(m.people, [ben], reason: 'found by @username');
+    m.query.text = 'cleo';
+    expect(m.people, isEmpty);
+    m.open(ben);
+    expect(s.nav.last, contains(Routes.conversationView));
+    m.query.text = 'zara';
+    m.findPeople();
+    expect(s.nav.last, contains(Routes.searchView));
+  });
+
+  testWidgets('the search page opened from New chat starts on People with what was typed', (tester) async {
+    await tester.runAsync(signedIn);
+    final m = SearchViewModel(people: true, text: 'zara');
+    expect(m.query.text, 'zara');
+    expect(m.filter, m.canFindPeople ? OcSearchFilter.people : OcSearchFilter.everything);
+    m.dispose();
+  });
+
+  test('new people are looked up by @username only; a name finds only my chats and says how', () async {
+    final s = await signedIn();
+    s.server.on('/chat-api/people', (b) => {'people': <Object?>[], 'profiles': <String, Object?>{}});
+    final m = SearchViewModel(people: true);
+    if (!m.canFindPeople) return;   // (the fixture's role can't start private chats)
+    m.query.text = 'Ben Test';
+    m.changed(m.query.text);
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(m.byName, isTrue);
+    expect(s.server.paths, isNot(contains('/chat-api/people')), reason: 'a name is not sent to the server');
+    m.query.text = '@benny';
+    m.changed(m.query.text);
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(m.byName, isFalse);
+    expect(s.server.calls.lastWhere((c) => c.$1 == '/chat-api/people').$2['q'], '@benny');
+    m.dispose();
+  });
 }
+

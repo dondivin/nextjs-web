@@ -19,6 +19,8 @@ import 'package:oddsclub/ui/views/invite_people/invite_people_view.dart';
 import 'package:oddsclub/ui/views/join_link/join_link_view.dart';
 import 'package:oddsclub/models/chat_room.dart';
 import 'package:oddsclub/ui/views/conversation/conversation_viewmodel.dart';
+import 'package:oddsclub/ui/views/chat_list/chat_list_viewmodel.dart';
+import 'package:oddsclub/ui/views/find_groups/find_groups_viewmodel.dart';
 import 'package:oddsclub/ui/views/join_questions/join_questions_view.dart';
 import 'package:oddsclub/ui/views/join_questions/join_questions_viewmodel.dart';
 import 'package:oddsclub/ui/views/remove_room/remove_room_view.dart';
@@ -137,6 +139,20 @@ void main() {
     await info.load();
     expect(info.membersHidden, isTrue);
     expect(info.members, hasLength(1));
+  });
+
+  test('my lists hold only my groups; the others are under Find groups, found by name', () async {
+    await member();
+    final list = ChatListViewModel();
+    expect(list.groupRows.map((r) => r.room.group!.id), isNot(contains(other)), reason: 'not joined: not on my list');
+    expect(list.groupRows.map((r) => r.room.group!.id), contains(gid));
+    final find = FindGroupsViewModel(channels: false);
+    expect(find.found.map((g) => g.id), [other]);
+    find.query.text = 'away';
+    expect(find.found, hasLength(1));
+    find.query.text = 'nothing like it';
+    expect(find.found, isEmpty);
+    expect(FindGroupsViewModel(channels: true).hasAny, isFalse);
   });
 
   test('members can message each other: off unless the creator turns it on; not sent for a channel', () async {

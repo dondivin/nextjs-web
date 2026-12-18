@@ -23,6 +23,15 @@ enum OcSearchFilter { everything, people, groups, matches }
 /// B2 Search (B2h before typing, B2n nothing found): chats whose name matches, then people (`people`, ≥ 2 letters;
 /// people I already chat with are under Chats). Recent searches are kept on the phone.
 class SearchViewModel extends ReactiveViewModel with OcTexts {
+  /// [people]: opened on People (New chat → Find people), with what was typed there ([text])
+  SearchViewModel({bool people = false, String text = ''}) {
+    if (people && canFindPeople) filter = OcSearchFilter.people;
+    if (text.trim().isNotEmpty) {
+      query.text = text.trim();
+      changed(query.text);
+    }
+  }
+
   final chat = locator<ChatService>();
   final _session = locator<SessionService>();
   final _storage = locator<StorageService>();
@@ -84,6 +93,11 @@ class SearchViewModel extends ReactiveViewModel with OcTexts {
   int get _peopleLength => q.replaceFirst(RegExp(r'^@+'), '').trim().length;
 
   bool get tooShort => showPeople && _peopleLength < minPeople;
+
+  /// new people are found by their @username only (letters, digits, _): a name with spaces or accents finds only my
+  /// chats and contacts, and People says how to find someone new
+  static final _handle = RegExp(r'^@*[a-zA-Z0-9_]+$');
+  bool get byName => showPeople && !tooShort && !_handle.hasMatch(q);
   bool get nothing => typing && !searchingPeople && chats.isEmpty && messageHits.isEmpty && (!showPeople || _peopleLength < minPeople || people.isEmpty);
 
   // ---- messages: the phone's own search (its database), like WhatsApp: no server, no wait ----
@@ -122,7 +136,7 @@ class SearchViewModel extends ReactiveViewModel with OcTexts {
   void changed(String _) {
     _debounce?.cancel();
     unawaited(_findMessages());
-    if (!showPeople || _peopleLength < minPeople) {
+    if (!showPeople || _peopleLength < minPeople || byName) {
       _people = const [];
       searchingPeople = false;
       rebuildUi();

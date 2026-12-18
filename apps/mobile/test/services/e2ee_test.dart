@@ -3,6 +3,7 @@
 // app restart, the database (keys, sessions, opened messages) carries over. [_FakeRelay] is the server for all of
 // them: it keeps uploaded keys, hands out bundles (one pre-key each), relays boxes, and records what was sent.
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -21,6 +22,7 @@ import 'package:oddsclub/services/db/oc_repositories.dart';
 import 'package:oddsclub/services/e2ee_service.dart';
 import 'package:oddsclub/services/media_service.dart';
 import 'package:oddsclub/services/session_service.dart';
+import 'package:oddsclub/services/story_service.dart';
 import 'package:oddsclub/services/sync_service.dart';
 
 import '../helpers/oc_test_services.dart';
@@ -333,12 +335,16 @@ void main() {
       benPhone.chat.messages('pm:$ana');
       await Future<void>.delayed(const Duration(milliseconds: 30));
       await pumpEventQueue();
-      benPhone.chat.messages('pm:$ana'); // triggers attachment download
-      // (wait for the download itself, not a fixed time: a loaded machine is slower than 30 ms)
-      for (var i = 0; i < 100 && !(benPhone.chat.messages('pm:$ana').single.image?.url ?? '').startsWith('file:'); i++) {
+      // the photo waits to be downloaded (`sealed:`, its size known) until the chat shows it, as the data settings say
+      for (var i = 0; i < 100 && !(benPhone.chat.messages('pm:$ana').single.image?.url ?? '').startsWith('sealed:'); i++) {
         await Future<void>.delayed(const Duration(milliseconds: 30));
         await pumpEventQueue();
       }
+      final waiting = benPhone.chat.messages('pm:$ana').single.image!;
+      expect(waiting.url, startsWith('sealed:'));
+      expect(waiting.size, rawPhoto.length, reason: 'its own size, shown on its download button');
+      expect(await benPhone.e2ee.openSealed(waiting.url), startsWith('file:'));
+      await pumpEventQueue();
 
       final shown = benPhone.chat.messages('pm:$ana').single;
       expect(shown.text, 'pic');
@@ -363,7 +369,10 @@ void main() {
       camPhone.chat.messages('pm:$ana');
       await Future<void>.delayed(const Duration(milliseconds: 30));
       await pumpEventQueue();
-      expect(camPhone.chat.messages('pm:$ana').single.image?.url ?? '', isEmpty);
+      final tampered = camPhone.chat.messages('pm:$ana').single.image!.url;
+      expect(tampered, startsWith('sealed:'));
+      expect(await camPhone.e2ee.openSealed(tampered), isNull, reason: 'the checksum fails: nothing is written');
+      expect(camPhone.chat.messages('pm:$ana').single.image!.url, startsWith('sealed:'), reason: 'still waiting: the chat offers to try again');
 
       await anaDb.close();
       await benDb.close();
@@ -797,4 +806,82 @@ void main() {
       await db.close();
     });
   });
+
+  group('encrypted stories', () {
+    test('a story for contacts: encrypted on the poster\'s phone, its keys sealed for each viewer, opened on theirs', () async {
+      final relay = _FakeRelay();
+      final anaDb = OcDatabase(NativeDatabase.memory()), benDb = OcDatabase(NativeDatabase.memory());
+      await _asUser(ben, relay: relay, db: benDb);   // (ben's keys are on the server)
+      Map<String, Object?>? posted;
+      final story = <String, Object?>{};
+      final anaPhone = await _asUser(ana, relay: relay, db: anaDb, pms: [pmRel(ben)], configure: (server) {
+        server.on('/chat-api/story-post', (b) {
+          posted = b;
+          final files = server.uploads.last.$2;
+          for (final e in files.entries) {
+            relay.files['https://files.test/${e.key}'] = Uint8List.fromList(e.value.bytes);
+          }
+          story.addAll({
+            'id': 'eeeeeeeeeeeeeeeeeeeeeee5', 'kind': 'photo', 'sealed': true, 'cipher': jsonDecode(b['cipher'] as String),
+            'file': {'url': 'https://files.test/file', 'size': files['file']!.bytes.length, 'sha256': b['sha256']},
+            'url': null, 'thumb': null, 'text': '', 'gradient': null, 'font': null, 'overlay': null, 'duration': null,
+            'at': DateTime.now().millisecondsSinceEpoch, 'expiresAt': DateTime.now().millisecondsSinceEpoch + 3600000,
+            'replies': true, 'seen': false, 'reaction': null,
+          });
+          return {'id': story['id'], 'expiresAt': story['expiresAt'], 'viewers': [ben]};
+        });
+        server.on('/chat-api/stories', (_) => {'feed': <Object?>[], 'profiles': <String, Object?>{}});
+      });
+      final photo = [9, 8, 7, 6, 5, 4, 3, 2, 1];
+      await locator<StoryService>().post(OcStoryDraft.photo(file: OcUpload(bytes: photo, filename: 'p.png', contentType: 'image/png'), text: 'Sunset at the lake'), const OcStoryOptions());
+      // the server got only encrypted bytes and no words
+      expect(posted!['sealed'], 'true');
+      expect(posted!.containsKey('text'), isFalse);
+      expect(relay.files['https://files.test/file'], isNot(photo));
+      expect(jsonEncode(posted), isNot(contains('Sunset')));
+      expect(relay.inbox[ben]!.single['kind'], 'story');
+      expect(relay.inbox[ben]!.single['room'], 'story:${story['id']}');
+      expect(anaPhone.e2ee.on, isTrue);
+
+      // ben's phone: the box, then the feed
+      await _asUser(ben, relay: relay, db: benDb, configure: (server) {
+        server.on('/chat-api/stories', (_) => {
+              'feed': [{'uid': ana, 'items': [story], 'unseen': true, 'last': 1}],
+              'profiles': <String, Object?>{},
+            });
+      });
+      final stories = locator<StoryService>();
+      await stories.refresh();
+      for (var i = 0; i < 20 && stories.of(ana).isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      final shown = stories.of(ana).single;
+      expect(shown.text, 'Sunset at the lake');
+      expect(shown.url, startsWith('file:'));
+      expect(await File.fromUri(Uri.parse(shown.url!)).readAsBytes(), photo);
+      await anaDb.close();
+      await benDb.close();
+    });
+
+    test('without the keys (they never came) the story is not shown', () async {
+      final relay = _FakeRelay();
+      final db = OcDatabase(NativeDatabase.memory());
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await _asUser(ben, relay: relay, db: db, configure: (server) {
+        server.on('/chat-api/stories', (_) => {
+              'feed': [
+                {'uid': ana, 'items': [{'id': 'eeeeeeeeeeeeeeeeeeeeeee6', 'kind': 'text', 'sealed': true, 'cipher': {'v': 1, 'b': 'AAAA'}, 'url': null, 'thumb': null, 'text': '', 'at': now, 'expiresAt': now + 3600000, 'replies': true, 'seen': false}], 'unseen': true, 'last': 1},
+              ],
+              'profiles': <String, Object?>{},
+            });
+      });
+      final stories = locator<StoryService>();
+      await stories.refresh();
+      await pumpEventQueue();
+      expect(stories.of(ana), isEmpty);
+      expect(stories.others, isEmpty);
+      await db.close();
+    });
+  });
 }
+

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:stacked/stacked.dart';
 
@@ -10,6 +11,8 @@ import 'api/generated/api_models.g.dart';
 import 'api_service.dart';
 import 'chat_service.dart';
 import 'db/oc_repositories.dart';
+import 'e2ee/oc_sealed.dart';
+import 'e2ee_service.dart';
 import 'live_service.dart';
 import 'logger_service.dart';
 
@@ -60,7 +63,12 @@ class OcStoryOptions {
 
 /// Stories (API §8.13), database first like the chats: the feed kept on the phone shows at once (also offline), the
 /// server's answer replaces it quietly, and the `stories` event asks again. What I watch or react to shows at once and
-/// is sent behind (sent again later when the phone was offline). Encrypted (sealed) stories are not shown yet.
+/// is sent behind (sent again later when the phone was offline).
+///
+/// End-to-end encrypted stories: a story for anything but "everyone" is encrypted on this phone (photo / video, its
+/// small picture, what was drawn on a video, and the text and colours) with new random keys; the server keeps only
+/// the encrypted files, and this phone sends the keys to each viewer itself, sealed for them (E2eeService). A
+/// viewer's phone keeps the keys, downloads the files, checks and decrypts them, and shows the story from its own copy.
 class StoryService with ListenableServiceMixin {
   StoryService() {
     listenToReactiveValues([_version]);
@@ -114,6 +122,7 @@ class StoryService with ListenableServiceMixin {
           _chat.profiles.putIfAbsent(e.key, () => e.value);
         }
         _feed = r.feed;
+        unawaited(_openSealed());
         final u = await _kept.read('storyUnsent');
         if (u != null) _unsent.addAll((jsonDecode(u) as Map).cast<String, String>());
         _changed();
@@ -138,6 +147,7 @@ class StoryService with ListenableServiceMixin {
       }
       _changed();
       unawaited(_kept.write('stories', jsonEncode(ApiStoriesResult(feed: _feed, profiles: r.profiles).toJson())));
+      unawaited(_dropEnded().then((_) => _openSealed()));
     } on OcError catch (e) {
       if (!e.offline) _log.warn('stories: feed not loaded (${e.message})');
     } catch (e, s) {
@@ -155,8 +165,135 @@ class StoryService with ListenableServiceMixin {
   // ---- reading ----
   String? get _me => _chat.uid;
 
-  /// shown stories only (sealed ones can't be opened on the phone yet)
-  List<ApiStoryItem> _open(List<ApiStoryItem> items) => [for (final i in items) if (i.sealed != true && i.expiresAt > DateTime.now().millisecondsSinceEpoch) i];
+  /// shown stories only: an encrypted one once it is opened on this phone (its keys came and its files are here)
+  List<ApiStoryItem> _open(List<ApiStoryItem> items) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return [
+      for (final i in items)
+        if (i.expiresAt > now)
+          if (i.sealed != true) i else if (_opened[i.id] != null) _opened[i.id]!,
+    ];
+  }
+
+  // ---- encrypted stories ----
+  /// opened encrypted stories: the item with its files on the phone (file: addresses) and its text
+  final _opened = <String, ApiStoryItem>{};
+  final _opening = <String>{};
+
+  static String _keyName(String id) => 'storyKeys:$id';
+
+  /// The keys of an encrypted story arrived (E2eeService opened the box): kept, then the story is opened.
+  Future<void> keepKeys(String id, String keys) async {
+    await _kept.write(_keyName(id), keys);
+    unawaited(_openSealed());
+  }
+
+  /// open every encrypted story of the feed whose keys are here (one at a time; quietly retried after the next feed)
+  Future<void> _openSealed() async {
+    for (final a in [..._feed]) {
+      for (final i in a.items) {
+        if (i.sealed != true || _opened.containsKey(i.id) || !_opening.add(i.id)) continue;
+        try {
+          final o = await _openOne(i);
+          if (o != null) {
+            _opened[i.id] = o;
+            _changed();
+          }
+        } catch (e) {
+          _log.warn('stories: encrypted story ${i.id} not opened', e);
+        } finally {
+          _opening.remove(i.id);
+        }
+      }
+    }
+  }
+
+  Future<ApiStoryItem?> _openOne(ApiStoryItem i) async {
+    final raw = await _kept.read(_keyName(i.id));
+    if (raw == null) return null;   // (its keys haven't come: this phone can't open it)
+    final k = (jsonDecode(raw) as Map).cast<String, Object?>();
+    var inside = const <String, Object?>{};
+    final c = i.cipher, ck = k['c'] as String?;
+    if (c != null && ck != null) inside = (jsonDecode(utf8.decode(OcFileCrypto.decrypt(base64Decode(c.b), ck))) as Map).cast<String, Object?>();
+    final api = locator<ApiService>();
+    Future<String?> file(String? url, String? sha, String? key, String part) async {
+      if (url == null || key == null) return null;
+      final f = await _localFile(i.id, part);
+      if (!await f.exists()) {
+        final data = await api.download(api.fileUrl(url));
+        if (sha != null && sha.isNotEmpty && OcFileCrypto.sha256Hex(data) != sha) throw const FormatException('checksum');
+        await f.writeAsBytes(OcFileCrypto.decrypt(data, key), flush: true);
+      }
+      return f.uri.toString();
+    }
+
+    return ApiStoryItem.fromJson({
+      ...i.toJson(),
+      'url': await file(i.file?.url, i.file?.sha256, k['f'] as String?, i.kind == ApiMessageStoryKind.video ? 'f.mp4' : 'f.img'),
+      'thumb': await file(i.thumbFile?.url, i.thumbFile?.sha256, k['t'] as String?, 't.img'),
+      'overlay': await file(i.overlayFile?.url, i.overlayFile?.sha256, k['o'] as String?, 'o.png'),
+      'text': inside['text'] ?? '',
+      'gradient': inside['gradient'],
+      'font': inside['font'],
+    });
+  }
+
+  /// where an opened story's part is kept on the phone (removed when the story ends)
+  Future<File> _localFile(String id, String part) async {
+    final dir = Directory('${(await E2eeService.mediaDir()).path}/stories');
+    if (!await dir.exists()) await dir.create(recursive: true);
+    return File('${dir.path}/$id-$part');
+  }
+
+  /// the files of stories that ended go
+  Future<void> _dropEnded() async {
+    final live = {for (final a in _feed) for (final i in a.items) i.id};
+    _opened.removeWhere((id, _) => !live.contains(id));
+    try {
+      final dir = Directory('${(await E2eeService.mediaDir()).path}/stories');
+      if (!await dir.exists()) return;
+      await for (final f in dir.list()) {
+        final name = f.uri.pathSegments.last, id = name.split('-').first;
+        if (!live.contains(id)) await f.delete();
+      }
+    } catch (e) {
+      _log.warn('stories: old files not removed', e);
+    }
+  }
+
+  /// Encrypt a new story: the files (each with its own key) and what it says; the keys go to the viewers later.
+  ({OcUpload? file, OcUpload? thumb, OcUpload? overlay, String cipher, String? sha, String? thumbSha, String? overlaySha, String keys, Map<String, List<int>> plain}) _seal(OcStoryDraft d) {
+    final keys = <String, String>{}, shas = <String, String>{}, plain = <String, List<int>>{};
+    OcUpload? up(OcUpload? u, String k, String part) {
+      if (u == null) return null;
+      final e = OcFileCrypto.encrypt(u.bytes);
+      keys[k] = e.key;
+      shas[k] = e.sha;
+      plain[part] = u.bytes;
+      return OcUpload(bytes: e.data, filename: 'story.bin', contentType: 'application/octet-stream');
+    }
+
+    final file = up(d.file, 'f', d.kind == ApiMessageStoryKind.video ? 'f.mp4' : 'f.img');
+    final thumb = up(d.thumb, 't', 't.img');
+    final overlay = up(d.overlay, 'o', 'o.png');
+    final words = OcFileCrypto.encrypt(utf8.encode(jsonEncode({
+      if (d.text.trim().isNotEmpty) 'text': d.text.trim(),
+      'gradient': ?d.gradient,
+      'font': ?d.font,
+    })));
+    keys['c'] = words.key;
+    return (
+      file: file,
+      thumb: thumb,
+      overlay: overlay,
+      cipher: jsonEncode({'v': 1, 'b': base64Encode(words.data)}),
+      sha: shas['f'],
+      thumbSha: shas['t'],
+      overlaySha: shas['o'],
+      keys: jsonEncode(keys),
+      plain: plain,
+    );
+  }
 
   /// my running stories, oldest first
   List<ApiStoryItem> get mine => _open(_feed.where((a) => a.uid == _me).firstOrNull?.items ?? const []);
@@ -246,21 +383,50 @@ class StoryService with ListenableServiceMixin {
     posting = d;
     _changed();
     try {
-      await _api.storyPost(
-        kind: d.kind.wire,
-        file: d.file,
-        thumb: d.thumb,
-        text: d.text.trim().isEmpty ? null : d.text.trim(),
-        gradient: d.gradient,
-        font: d.font,
-        overlay: d.overlay,
-        duration: d.seconds == null ? null : '${d.seconds!.ceil()}',
-        audience: o.audience.wire,
-        people: o.people.isEmpty ? null : jsonEncode(o.people),
-        hours: '${o.hours}',
-        replies: '${o.replies}',
-        opId: 'sp-${DateTime.now().microsecondsSinceEpoch}',
-      );
+      // for my contacts or chosen people: encrypted end to end (a story for everyone stays open, like a channel)
+      final e2ee = locator<E2eeService>();
+      if (o.audience != ApiStoryItemAudience.everyone && e2ee.on) {
+        final s = _seal(d);
+        final r = await _api.storyPost(
+          kind: d.kind.wire,
+          file: s.file,
+          thumb: s.thumb,
+          overlay: s.overlay,
+          sealed: 'true',
+          cipher: s.cipher,
+          sha256: s.sha,
+          thumbSha256: s.thumbSha,
+          overlaySha256: s.overlaySha,
+          duration: d.seconds == null ? null : '${d.seconds!.ceil()}',
+          audience: o.audience.wire,
+          people: o.people.isEmpty ? null : jsonEncode(o.people),
+          hours: '${o.hours}',
+          replies: '${o.replies}',
+          opId: 'sp-${DateTime.now().microsecondsSinceEpoch}',
+        );
+        // my own copy: kept as it is (nothing to download), and its keys for this phone
+        for (final e in s.plain.entries) {
+          await (await _localFile(r.id, e.key)).writeAsBytes(e.value, flush: true);
+        }
+        await _kept.write(_keyName(r.id), s.keys);
+        await e2ee.sendStoryKeys(r.id, r.viewers ?? const [], s.keys);
+      } else {
+        await _api.storyPost(
+          kind: d.kind.wire,
+          file: d.file,
+          thumb: d.thumb,
+          text: d.text.trim().isEmpty ? null : d.text.trim(),
+          gradient: d.gradient,
+          font: d.font,
+          overlay: d.overlay,
+          duration: d.seconds == null ? null : '${d.seconds!.ceil()}',
+          audience: o.audience.wire,
+          people: o.people.isEmpty ? null : jsonEncode(o.people),
+          hours: '${o.hours}',
+          replies: '${o.replies}',
+          opId: 'sp-${DateTime.now().microsecondsSinceEpoch}',
+        );
+      }
     } finally {
       posting = null;
       _changed();

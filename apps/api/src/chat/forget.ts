@@ -46,7 +46,7 @@ export async function forgetMember(payload: Payload, id: string, req?: PayloadRe
   const mine = await payload.find({ collection: 'stories', where: where('author'), pagination: false, depth: 0, overrideAccess: true, req })
   for (const s of mine.docs) {
     for (const f of [s.media, s.thumb]) { const fid = f && typeof f === 'object' ? String(f.id) : f ? String(f) : ''; if (fid) await payload.delete({ collection: 'story-media', id: fid, overrideAccess: true, req }).catch(() => {}) }
-    for (const f of [s.file, s.thumbFile]) { const fid = f && typeof f === 'object' ? String(f.id) : f ? String(f) : ''; if (fid) await payload.delete({ collection: 'story-files', id: fid, overrideAccess: true, req }).catch(() => {}) }
+    for (const f of [s.file, s.thumbFile, s.overlayFile]) { const fid = f && typeof f === 'object' ? String(f.id) : f ? String(f) : ''; if (fid) await payload.delete({ collection: 'story-files', id: fid, overrideAccess: true, req }).catch(() => {}) }
     await payload.delete({ collection: 'story-views', where: { story: { equals: s.id } }, overrideAccess: true, req })
   }
   await payload.delete({ collection: 'stories', where: where('author'), overrideAccess: true, req })

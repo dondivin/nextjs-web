@@ -242,6 +242,16 @@ void main() {
       expect(base64Decode(q.payload['thumbB64'] as String), [1, 2]);
     });
 
+    test('the copy reaches the server marked forwarded (it shows "Forwarded")', () async {
+      final x = await member();
+      locator<ApiService>().download = (url) async => Uint8List.fromList([4, 4, 4, 4]);
+      x.server.on('/chat-api/doc', (_) => {'ok': true, 'id': 'doc9'});
+      final doc = ApiMessage(id: 'd-2', by: ben, text: '', ts: 6, room: pm, reactions: const {}, doc: ApiMessageDoc(url: '/api/chat-attachments/file/b.pdf', name: 'b.pdf', mime: 'application/pdf', size: 4));
+      await x.chat.forward(doc, [pm]);
+      await locator<SyncService>().run();
+      expect(x.server.calls.lastWhere((c) => c.$1 == '/chat-api/doc').$2['fwd'], 'true');
+    });
+
     test('a file whose checksum does not match is not sent on', () async {
       final x = await member();
       locator<ApiService>().download = (url) async => Uint8List.fromList([1, 2, 3]);

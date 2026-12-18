@@ -3050,3 +3050,64 @@ Copied from the way the sister project does it (`bazame-mobile/tool`), adapted t
   - In such a group chat, members can't open other members' profiles (admins and the team excepted).
 - **Checks**: analyze clean, 301 tests pass (new: username/about/taken, ready-made username, sign-up follow/shuffle/bad username, group contact default, members-apart rules), API tsc 0, texts seeded locally (`profile.usernameShuffle` added).
 - **Not verified on a phone**: picking and cropping a real photo, camera permission.
+
+## 2026-12-18 (later): the four leftovers built
+
+- **Tapping a quote jumps to the message it answers** (like WhatsApp):
+  - Older pages load until the message is there (`ConversationViewModel.openQuote`). The list scrolls to it and lights it for a moment.
+  - A message that is gone says so (`chat.quoteGone`).
+- **"Forwarded" on forwarded videos and documents** (unencrypted chats):
+  - The queued upload now sends `fwd=true`, and the server's `video` / `doc` mark the copy as forwarded.
+  - The API description is updated.
+- **Find channels / Find groups**:
+  - New page `FindGroupsView(channels:)`, reached from the Updates and Groups tabs.
+  - It lists the public groups and channels I'm not in, biggest first, searchable by name and description. A tap opens the group info, where I join.
+  - My lists now hold only my own groups and channels: joined, invited, requested, or ones I run (`OcJoined`). Before, every public one I hadn't joined was on them too.
+- **End-to-end encrypted stories** (any audience but "Everyone"):
+  - **Posting:** the phone encrypts the photo or video, its small picture, the drawing on a video (new `overlayFile` on the server) and the text, colours and font, each with its own random key. The keys go to each viewer as a sealed inbox box (kind `story`, room `story:<id>`).
+  - **Viewing:** the viewer's phone keeps the keys, downloads, checks and decrypts the files, and shows the story from its own copy. Files of ended stories are removed.
+  - **Shared helper:** `OcMediaSource` shows a picture or video from the phone or the server; the story viewer and the chat use it.
+  - **Limits:**
+    - A story for "Everyone" stays unencrypted, like a channel.
+    - A person on an old app, or one who becomes a contact after the story was posted, doesn't get the keys and doesn't see that story.
+- **Checks**:
+  - Analyze clean, 306 tests pass, API tsc 0, texts seeded locally.
+  - New tests: quote jump, Find groups and my lists, forwarded document, encrypted story posted by one phone and opened by another, no keys = not shown, "Everyone" stays open. The story tests were updated for the encrypted form.
+- **Not verified on a phone**: all of the above.
+
+## 2026-12-18 (later): floating button on the home screen
+
+- **Floating button** (`OcFab`, like WhatsApp's): brand colour, above the dock at the right, lined up with the dock's edge. Its icon turns when the tab changes. It does the tab's main action:
+  - **Chats:** New chat.
+  - **Updates:** a story from the camera.
+  - **Groups:** New group (only for roles that may create).
+  - **Calls:** New call.
+- **New chat page** (`NewChatView`):
+  - A search of my contacts by name or @username.
+  - "New group" and "Find people by name or @username". The second opens the search page on People, with what was typed.
+  - My contacts with their @username; a tap opens our chat.
+- **Shared code:** the contact list moved to `ChatService.contacts` / `contactsMatching`, and New call uses it too. `SearchView(people:, text:)` can open on People.
+- **Checks:** analyze clean, all tests pass (new: the button of each tab, New chat search and open, search opened on People). Home and New chat were drawn and checked.
+- **Open question for the owner:** the "+" in the Chats header (new group) now duplicates the button.
+
+## 2026-12-18 (later): new people by @username only
+
+- **Server:** `people` matches usernames only ("@ana" or "ana", letters, digits and _), never names.
+- **App search:**
+  - A name finds only my chats and contacts, on the phone. A name with spaces or accents is not sent to the server; People says "To find someone new, type their @username…".
+  - "No one with that @username" when a username finds nobody.
+- **Texts:** "Find people by @username" and "Search chats, messages or @username", in English and French, seeded.
+- **Themes:** every new screen takes its colours from the theme; only the button's shadow is a fixed soft black.
+- **Checks:** analyze clean, all tests pass (new test: a name isn't sent, a username is).
+
+## 2026-12-18 — "+" removed, photo download pill, message menu closes on any outside tap
+- Home Chats header: the "+" (New group) is gone; the floating button's New chat page already offers New group.
+- Photos in chats: an encrypted photo is no longer fetched in the background. Until opened it shows the thumbnail with a
+  download pill (↓ + size, e.g. "1.2 MB"); tapping downloads it with a spinner, a failure shows "Couldn’t download it.
+  Tap to try again." (`media.err.download`). Sealed photos now carry their size. Forward and Saved handle sealed photos.
+- Long-press menu (`oc_message_menu.dart`): the scrolling column covered the screen and swallowed taps, so tapping
+  outside did nothing. Now any tap outside the reaction and action cards closes it, the lifted message included; a tap
+  on a card's own padding does nothing. Same for the chat-row menu. Test added in `test/widgets/message_menu_test.dart`.
+- Gestures checked: long-press menu, double-tap fire reaction, swipe right to reply, tap photo / video / document,
+  tap quote to jump. Tests: 310 pass, analyzer clean. Not tried on a device yet.
+

@@ -263,6 +263,19 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
   bool get canCreate => (chat.canEdit || (chat.perms?.createGroups ?? false) || (chat.perms?.createChannels ?? false));
   void newRoom() => _nav.navigateToRoomFormView();
 
+  /// Chats: new chat (my contacts, new group, find people)
+  void newChat() => _nav.navigateToNewChatView();
+
+  /// The floating button of the tab on screen (WhatsApp's): Chats → new chat, Updates → a story from the camera,
+  /// Groups → new group, Calls → new call. None on the other tabs, or for what my role can't do.
+  ({IconData icon, String label, VoidCallback onTap})? get fab => switch (homeTab) {
+        OcHomeTab.chats => (icon: Icons.add_comment_outlined, label: t('chat.newChat'), onTap: newChat),
+        OcHomeTab.updates when showStories => (icon: Icons.photo_camera_outlined, label: t('stories.add'), onTap: () => newStory(OcStoryStart.camera)),
+        OcHomeTab.groups when canCreate => (icon: Icons.group_add_outlined, label: t('groups.new'), onTap: newRoom),
+        OcHomeTab.calls => (icon: Icons.add_call, label: t('calls.new'), onTap: newCall),
+        _ => null,
+      };
+
   /// "New channel" in Updates: the same form, starting as a channel
   bool get canCreateChannel => chat.canEdit || (chat.perms?.createChannels ?? false);
   void newChannel() => _nav.navigateToRoomFormView(channel: true);
@@ -382,6 +395,10 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
   // ---- Groups and Updates tabs: the same rows as the chat list ----
   /// my groups (not channels), as the chat list orders them
   List<OcRoomRow> get groupRows => [for (final r in chat.rows(OcRoomFilter.groups)) if (!r.room.channel) r];
+
+  /// Find channels / Find groups
+  void findChannels() => _nav.navigateToFindGroupsView(channels: true);
+  void findGroups() => _nav.navigateToFindGroupsView(channels: false);
 
   /// the channels I follow (the Updates tab)
   List<OcRoomRow> get channelRows => [for (final r in chat.rows(OcRoomFilter.groups)) if (r.room.channel) r];

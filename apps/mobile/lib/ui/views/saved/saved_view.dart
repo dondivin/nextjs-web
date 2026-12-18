@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:stacked/stacked.dart';
 
 import '../../../models/chat_room.dart';
+import '../../common/oc_media_source.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
@@ -41,7 +42,7 @@ class SavedView extends StackedView<SavedViewModel> {
                 padding: const EdgeInsets.only(top: OcSpace.xs, right: OcSpace.m),
                 child: ClipRRect(
                   borderRadius: OcShapes.r(OcShapes.softRadius),
-                  child: AspectRatio(aspectRatio: 16 / 9, child: Image.network(photo, fit: BoxFit.cover, errorBuilder: (_, _, _) => ColoredBox(color: p.soft))),
+                  child: AspectRatio(aspectRatio: 16 / 9, child: Image(image: OcMediaSource.image(photo), fit: BoxFit.cover, errorBuilder: (_, _, _) => ColoredBox(color: p.soft))),
                 ),
               ),
             if (x.message.text.isNotEmpty || photo == null)

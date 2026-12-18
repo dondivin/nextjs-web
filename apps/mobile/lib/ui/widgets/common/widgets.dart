@@ -9,6 +9,7 @@ export 'oc_button.dart';
 export 'oc_checkbox.dart';
 export 'oc_chip.dart';
 export 'oc_dock.dart';
+export 'oc_fab.dart';
 export 'oc_swipe_pages.dart';
 export 'oc_header.dart';
 export 'oc_info_card.dart';

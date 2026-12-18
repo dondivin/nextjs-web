@@ -515,6 +515,37 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     if (mt != null) _nav.navigateToMatchStatsView(matchId: mt.id, match: mt, fromRoom: true);
   }
 
+  // ---- tapping a quote: to the message it answers ----
+  /// the message being shown after a tap on its quote (lit for a moment), and a count the list watches to scroll
+  String? flashId;
+  int jumps = 0;
+
+  /// Scroll to the message [msg] answers, loading older ones (phone first, then the server) until it is there.
+  Future<void> openQuote(ApiMessage msg) async {
+    final id = msg.reply?.id;
+    if (id == null) return;
+    bool here() => chat.messages(roomId).any((x) => x.id == id);
+    try {
+      for (var page = 0; !here() && page < 25; page++) {
+        if (!await chat.loadOlder(roomId)) break;
+      }
+    } on OcError {
+      // (offline: only what is on the phone)
+    }
+    if (!here()) {
+      locator<ToastService>().show(t('chat.quoteGone'));
+      return;
+    }
+    flashId = id;
+    jumps++;
+    rebuildUi();
+    await Future<void>.delayed(const Duration(milliseconds: 1800));
+    if (flashId == id) {
+      flashId = null;
+      rebuildUi();
+    }
+  }
+
   // ---- the messages ----
   bool loadingOlder = false;
 
@@ -691,8 +722,48 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   final _data = locator<DataService>();
   final _loaded = <String>{};
   bool photoLoads(ApiMessage m) => _data.autoLoadPhotos || mine(m) || _loaded.contains(m.id);
+
+  /// encrypted photos being downloaded, and the ones whose download failed (a tap tries again)
+  final _fetchingPhoto = <String>{}, _failedPhoto = <String>{};
+  bool photoBusy(ApiMessage m) => _fetchingPhoto.contains(m.id);
+
+  /// the photo is on screen in full (not a preview waiting for a tap or a download)
+  bool photoReady(ApiMessage m) => photoLoads(m) && !m.image!.url.startsWith('sealed:');
+
+  /// The photo's address. An encrypted one not on the phone yet (`sealed:`) starts downloading here when photos load
+  /// by themselves (or after a tap); it shows once it is decrypted.
+  String photoUrl(ApiMessage m) {
+    final u = m.image!.url;
+    if (!u.startsWith('sealed:')) return fileUrl(u);
+    if (photoLoads(m) && !_fetchingPhoto.contains(m.id) && !_failedPhoto.contains(m.id)) {
+      _fetchingPhoto.add(m.id);
+      unawaited(_openPhoto(m, u));
+    }
+    return u;
+  }
+
+  Future<void> _openPhoto(ApiMessage m, String sealed) async {
+    String? at;
+    try {
+      at = await _e2ee.openSealed(sealed);
+    } catch (_) {
+      at = null;
+    }
+    _fetchingPhoto.remove(m.id);
+    if (at == null) {
+      _failedPhoto.add(m.id);
+      if (_loaded.contains(m.id)) locator<ToastService>().show(t('media.err.download'), kind: OcToastKind.bad);
+    }
+    rebuildUi();
+  }
+
+  /// "↓ 1.2 MB" on a photo waiting for a tap or its download
+  String photoPill(ApiMessage m) => m.image!.size == null ? t('app.data.tapToLoad') : OcFormat.size(m.image!.size!);
+
+  /// a tap on a photo waiting: load it (again, after a failed download)
   void loadPhoto(ApiMessage m) {
     _loaded.add(m.id);
+    _failedPhoto.remove(m.id);
     rebuildUi();
   }
 

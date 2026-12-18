@@ -315,6 +315,7 @@ enum ApiAuthStepNext {
 enum ApiInboxItemKind {
   senderkey('senderkey'),
   session('session'),
+  story('story'),
   other('other'),
   /// A value this app doesn't know yet (sent by a newer server).
   unknown('');
@@ -554,19 +555,6 @@ enum ApiAuthPasswordResultNext {
   const ApiAuthPasswordResultNext(this.wire);
   final String wire;
   static ApiAuthPasswordResultNext fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
-}
-
-enum ApiInboxSendInputKind {
-  senderkey('senderkey'),
-  session('session'),
-  story('story'),
-  other('other'),
-  /// A value this app doesn't know yet (sent by a newer server).
-  unknown('');
-
-  const ApiInboxSendInputKind(this.wire);
-  final String wire;
-  static ApiInboxSendInputKind fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
 }
 
 enum ApiCallStartResultStatus {
@@ -2041,7 +2029,7 @@ class ApiInboxItem {
   /// member id
   final String from;
   final ApiInboxItemKind kind;
-  /// g:<id> for a sender key
+  /// g:<id> for a sender key, story:<id> for a story key
   final String? room;
   /// sealed, base64
   final String body;
@@ -2121,8 +2109,30 @@ class ApiStoryItemThumbFile {
       };
 }
 
+class ApiStoryItemOverlayFile {
+  const ApiStoryItemOverlayFile({required this.url, this.size, this.sha256});
+
+  factory ApiStoryItemOverlayFile.fromJson(Map<String, Object?> json) => ApiStoryItemOverlayFile(
+      url: _req(json, 'url', 'ApiStoryItemOverlayFile') as String,
+      size: json['size'] == null ? null : (json['size'] as num).toInt(),
+      sha256: json['sha256'] == null ? null : json['sha256'] as String,
+      );
+
+  /// Encrypted drawing on a video (transparent PNG): a full URL, or a path starting with "/" (prefix the API base URL)
+  final String url;
+  final int? size;
+  /// hex
+  final String? sha256;
+
+  Map<String, Object?> toJson() => {
+        'url': url,
+        'size': size,
+        'sha256': sha256,
+      };
+}
+
 class ApiStoryItem {
-  const ApiStoryItem({required this.id, required this.kind, this.url, this.thumb, required this.text, this.gradient, this.font, this.overlay, this.duration, required this.at, required this.expiresAt, required this.replies, required this.seen, this.reaction, this.audience, this.people, this.views, this.muted, this.sealed, this.cipher, this.file, this.thumbFile});
+  const ApiStoryItem({required this.id, required this.kind, this.url, this.thumb, required this.text, this.gradient, this.font, this.overlay, this.duration, required this.at, required this.expiresAt, required this.replies, required this.seen, this.reaction, this.audience, this.people, this.views, this.muted, this.sealed, this.cipher, this.file, this.thumbFile, this.overlayFile});
 
   factory ApiStoryItem.fromJson(Map<String, Object?> json) => ApiStoryItem(
       id: _req(json, 'id', 'ApiStoryItem') as String,
@@ -2147,6 +2157,7 @@ class ApiStoryItem {
       cipher: json['cipher'] == null ? null : ApiStoryItemCipher.fromJson(json['cipher'] as Map<String, Object?>),
       file: json['file'] == null ? null : ApiStoryItemFile.fromJson(json['file'] as Map<String, Object?>),
       thumbFile: json['thumbFile'] == null ? null : ApiStoryItemThumbFile.fromJson(json['thumbFile'] as Map<String, Object?>),
+      overlayFile: json['overlayFile'] == null ? null : ApiStoryItemOverlayFile.fromJson(json['overlayFile'] as Map<String, Object?>),
       );
 
   final String id;
@@ -2189,6 +2200,7 @@ class ApiStoryItem {
   final ApiStoryItemCipher? cipher;
   final ApiStoryItemFile? file;
   final ApiStoryItemThumbFile? thumbFile;
+  final ApiStoryItemOverlayFile? overlayFile;
 
   Map<String, Object?> toJson() => {
         'id': id,
@@ -2213,6 +2225,7 @@ class ApiStoryItem {
         if (cipher != null) 'cipher': cipher!.toJson(),
         if (file != null) 'file': file!.toJson(),
         if (thumbFile != null) 'thumbFile': thumbFile!.toJson(),
+        if (overlayFile != null) 'overlayFile': overlayFile!.toJson(),
       };
 }
 
@@ -5641,14 +5654,14 @@ class ApiInboxSendInput {
 
   factory ApiInboxSendInput.fromJson(Map<String, Object?> json) => ApiInboxSendInput(
       to: _req(json, 'to', 'ApiInboxSendInput') as String,
-      kind: ApiInboxSendInputKind.fromJson(_req(json, 'kind', 'ApiInboxSendInput') as String),
+      kind: ApiInboxItemKind.fromJson(_req(json, 'kind', 'ApiInboxSendInput') as String),
       room: json['room'] == null ? null : json['room'] as String,
       body: _req(json, 'body', 'ApiInboxSendInput') as String,
       opId: json['opId'] == null ? null : json['opId'] as String,
       );
 
   final String to;
-  final ApiInboxSendInputKind kind;
+  final ApiInboxItemKind kind;
   /// g:<id>: required for senderkey; story:<storyId>: required for story (the key of my encrypted story, to someone in its audience, contacts or not)
   final String? room;
   /// sealed, base64, ≤ 64 KB

@@ -410,6 +410,27 @@ class _MessagesState extends State<_Messages> {
 
   static String _keyOf(ApiMessage m) => m.clientId ?? m.id;
 
+  /// the rows on screen, by message id (a quote tap scrolls to one)
+  final _rows = <String, BuildContext>{};
+  int _jumps = 0;
+
+  /// Scroll until the row of [id] is built, then bring it to the middle. Older messages are further up the list.
+  Future<void> _jumpTo(String id) async {
+    for (var step = 0; step < 60 && mounted; step++) {
+      final row = _rows[id];
+      if (row != null && row.mounted) {
+        final still = row.reduceMotion;
+        await Scrollable.ensureVisible(row, alignment: .4, duration: still ? Duration.zero : OcMotion.sheet, curve: OcMotion.curve);
+        return;
+      }
+      if (!_scroll.hasClients) return;
+      final p = _scroll.position, next = (p.pixels + p.viewportDimension * .8).clamp(p.minScrollExtent, p.maxScrollExtent);
+      if (next == p.pixels) return;
+      _scroll.jumpTo(next);
+      await WidgetsBinding.instance.endOfFrame;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -441,6 +462,12 @@ class _MessagesState extends State<_Messages> {
     final travel = m.readingDown; // (J13 a minute of the match, J8 a search result: read from there down)
     final showTyping = !travel && typers.isNotEmpty && !(m.room?.isPerson ?? true);
     final newCount = _away ? (items.length - _countAway).clamp(0, 999) : 0;
+    // a quote was tapped: to the message it answers
+    if (m.jumps != _jumps) {
+      _jumps = m.jumps;
+      final id = m.flashId;
+      if (id != null) WidgetsBinding.instance.addPostFrameCallback((_) => _jumpTo(id));
+    }
     // I just sent something: show it, even if I had scrolled up
     if (m.sends != _sends) {
       _sends = m.sends;
@@ -552,6 +579,21 @@ class _MessageRowState extends State<_MessageRow> {
   final _msgKey = GlobalKey();
   bool _lifted = false;
 
+  _MessagesState? _list;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _list = context.findAncestorStateOfType<_MessagesState>();
+    _list?._rows[widget.item.m.id] = context;
+  }
+
+  @override
+  void dispose() {
+    if (_list?._rows[widget.item.m.id] == context) _list?._rows.remove(widget.item.m.id);
+    super.dispose();
+  }
+
   Widget _bubble(BuildContext context, {bool inMenu = false}) {
     final m = widget.m, msg = widget.item.m, mine = m.mine(msg);
     final locked = m.lockedText(msg);
@@ -562,10 +604,11 @@ class _MessageRowState extends State<_MessageRow> {
         child: OcMediaCard(text: locked, icon: msg.expired != null ? Icons.visibility_off_outlined : Icons.lock_outline_rounded),
       );
     } else if (msg.image != null) {
-      final loads = m.photoLoads(msg);
+      final url = m.photoUrl(msg), loads = m.photoReady(msg);
       media = OcPhotoView(
-        url: loads ? m.fileUrl(msg.image!.url) : '',
-        tapToLoad: loads ? null : m.t('app.data.tapToLoad'),
+        url: loads ? url : '',
+        tapToLoad: loads ? null : m.photoPill(msg),
+        loading: m.photoBusy(msg),
         thumb: msg.image!.thumb,
         width: msg.image!.w,
         height: msg.image!.h,
@@ -643,6 +686,7 @@ class _MessageRowState extends State<_MessageRow> {
               name: m.quoteName(msg)!,
               text: m.quoteText(msg),
               mine: mine,
+              onTap: inMenu ? null : () => m.openQuote(msg),
               icon: msg.reply!.kind == ApiReplyRefKind.photo
                   ? Icons.photo_outlined
                   : msg.reply!.kind == ApiReplyRefKind.voice
@@ -780,9 +824,15 @@ class _MessageRowState extends State<_MessageRow> {
         ),
       );
     }
+    // the message a quote was tapped for: lit for a moment
+    final lit = m.flashId == msg.id;
     return Padding(
       padding: EdgeInsets.only(top: widget.item.first ? 6 : 2),
-      child: _arrives ? OcPop(mine: mine, child: row) : row,
+      child: AnimatedContainer(
+        duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 450),
+        decoration: BoxDecoration(color: lit ? context.oc.action.withValues(alpha: .14) : Colors.transparent, borderRadius: OcShapes.r(12)),
+        child: _arrives ? OcPop(mine: mine, child: row) : row,
+      ),
     );
   }
 }

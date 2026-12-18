@@ -13,7 +13,10 @@ import 'search_viewmodel.dart';
 
 /// B2 Search · B2h before typing · B2n no results.
 class SearchView extends StackedView<SearchViewModel> {
-  const SearchView({super.key});
+  const SearchView({super.key, this.people = false, this.text = ''});
+
+  final bool people;
+  final String text;
 
   @override
   Widget builder(BuildContext context, SearchViewModel m, Widget? child) {
@@ -61,7 +64,7 @@ class SearchView extends StackedView<SearchViewModel> {
         child: Column(children: [
           const OcStatusIcon(icon: Icons.search_rounded),
           const SizedBox(height: OcSpace.l),
-          OcScreenTitle(center: true, title: m.t('app.search.none', {'q': m.q}), intro: m.t('app.search.noneBody')),
+          OcScreenTitle(center: true, title: m.t('app.search.none', {'q': m.q}), intro: m.t(m.showPeople ? 'people.byUsername' : 'app.search.noneBody')),
           const SizedBox(height: OcSpace.xl),
           OcButton(label: m.t('app.search.clear'), onTap: m.clear),
         ]),
@@ -87,10 +90,12 @@ class SearchView extends StackedView<SearchViewModel> {
         children.add(section(m.t('people.title')));
         if (m.tooShort) {
           children.add(OcInset(Text(m.t('app.search.twoLetters'), style: OcType.meta.copyWith(color: p.inkSoft))));
+        } else if (m.byName) {
+          children.add(OcInset(Text(m.t('people.byUsername'), key: const Key('people-by-username'), style: OcType.meta.copyWith(color: p.inkSoft))));
         } else if (m.searchingPeople) {
           children.add(const OcSkeleton(child: Column(children: [OcSkeletonRow(), OcSkeletonRow()])));
         } else if (m.people.isEmpty) {
-          children.add(OcInset(Text(m.t('people.noResults'), style: OcType.meta.copyWith(color: p.inkSoft))));
+          children.add(OcInset(Text(m.t('people.noUsername'), style: OcType.meta.copyWith(color: p.inkSoft))));
         } else {
           for (final x in m.people) {
             final rel = m.relation(x.uid);
@@ -145,7 +150,7 @@ class SearchView extends StackedView<SearchViewModel> {
   }
 
   @override
-  SearchViewModel viewModelBuilder(BuildContext context) => SearchViewModel();
+  SearchViewModel viewModelBuilder(BuildContext context) => SearchViewModel(people: people, text: text);
 }
 
 class _RoomResult extends StatelessWidget {

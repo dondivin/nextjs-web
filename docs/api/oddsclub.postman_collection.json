@@ -973,6 +973,12 @@
                   "description": "JSON: {\"id\":\"…\"}"
                 },
                 {
+                  "key": "fwd",
+                  "type": "text",
+                  "value": "",
+                  "description": "\"true\": a forwarded copy (shows \"Forwarded\")"
+                },
+                {
                   "key": "opId",
                   "type": "text",
                   "value": "",
@@ -1056,6 +1062,12 @@
                   "type": "text",
                   "value": "",
                   "description": "JSON: {\"id\":\"…\"}"
+                },
+                {
+                  "key": "fwd",
+                  "type": "text",
+                  "value": "",
+                  "description": "\"true\": a forwarded copy (shows \"Forwarded\")"
                 },
                 {
                   "key": "opId",
@@ -2570,6 +2582,12 @@
                   "type": "text",
                   "value": "",
                   "description": "sealed: of the encrypted thumbnail (≤ 512 KB)"
+                },
+                {
+                  "key": "overlaySha256",
+                  "type": "text",
+                  "value": "",
+                  "description": "sealed: of the encrypted drawing on a video"
                 },
                 {
                   "key": "hours",

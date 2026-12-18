@@ -56,4 +56,27 @@ void main() {
     expect(find.byKey(const Key('bubble')), findsOneWidget);
     expect(find.text('Reply'), findsOneWidget);
   });
+
+  testWidgets('a tap outside the menu, beside it or on the message closes it; a tap on a card edge does not', (t) async {
+    for (final where in ['corner', 'beside', 'message']) {
+      await open(t, from: const Rect.fromLTWH(30, 300, 160, 40));
+      await t.pumpAndSettle();
+      expect(find.text('Reply'), findsOneWidget);
+      final bubbleAt = t.getCenter(find.byKey(const Key('bubble')));
+      final spot = switch (where) {
+        'corner' => const Offset(6, 6),
+        'beside' => Offset(6, bubbleAt.dy),
+        _ => bubbleAt,
+      };
+      await t.tapAt(spot);
+      await t.pumpAndSettle();
+      expect(find.text('Reply'), findsNothing, reason: 'a tap on the $where closes it');
+    }
+    await open(t);
+    await t.pumpAndSettle();
+    // (the card's own padding, just above the action)
+    await t.tapAt(t.getTopLeft(find.text('Reply')) - const Offset(0, 14));
+    await t.pumpAndSettle();
+    expect(find.text('Reply'), findsOneWidget);
+  });
 }

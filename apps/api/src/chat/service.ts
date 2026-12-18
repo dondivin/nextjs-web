@@ -795,8 +795,10 @@ const PM_RETRY_MS = 7 * 86400e3 // after a decline, wait a week before asking th
 /** Find members by username (signed-in viewers only). */
 export async function people(ctx: Ctx, b: Body) {
   if (!ctx.viewer.uid) throw new ChatError(ctx.t('chat.signInToJoin'), 401)
-  const q = str(b.q, 40).trim().toLowerCase()
-  if (q.replace(/^@/, '').length < 2) return { people: [] }
+  // new people are found by their @username only ("@ana" or "ana"), never by their name: a name finds only the chats
+  // and contacts the phone already has (it searches those itself)
+  const q = str(b.q, 40).trim().toLowerCase().replace(/^@+/, '')
+  if (q.length < 2 || !/^[a-z0-9_]+$/.test(q)) return { people: [] }
   // a member whose role can't start private chats can't look people up — except an admin of a room, to invite them to it
   if (ctx.viewer.kind === 'member' && !ctx.perms.privateChats) {
     const acc = b.room ? await roomAccess(ctx.payload, ctx.viewer, str(b.room, 40)) : null
@@ -804,9 +806,8 @@ export async function people(ctx: Ctx, b: Body) {
   }
   const res = await ctx.payload.find({
     collection: 'members',
-    // "@ana": by username (its start); otherwise by name or username
     where: { and: [
-      q.startsWith('@') ? { username: { like: q.slice(1) } } : { or: [{ nameKey: { like: q } }, { username: { like: q } }] },
+      { username: { like: q } },
       { status: { not_equals: 'banned' } }, { id: { not_equals: ctx.viewer.uid } },
     ] },
     limit: 20,

@@ -111,7 +111,7 @@ function view(s: Story, seen: Map<string, string | null>, mine: boolean, muted =
   return {
     id: String(s.id), kind: s.kind,
     ...(sealed
-      ? { sealed: true, cipher: s.cipher ?? null, file: fileOf(s.file as SealedFile), thumbFile: fileOf(s.thumbFile as SealedFile), url: null, thumb: null, text: '', gradient: null, font: null, overlay: null }
+      ? { sealed: true, cipher: s.cipher ?? null, file: fileOf(s.file as SealedFile), thumbFile: fileOf(s.thumbFile as SealedFile), overlayFile: fileOf(s.overlayFile as SealedFile), url: null, thumb: null, text: '', gradient: null, font: null, overlay: null }
       : { url: urlOf(s.media as Media), thumb: urlOf(s.thumb as Media), text: s.text || '', gradient: s.gradient || null, font: s.font || null, overlay: urlOf(s.overlay as Media) }),
     duration: s.duration || null, at: Date.parse(s.createdAt), expiresAt: Date.parse(s.expiresAt), replies: s.replies !== false,
     seen: seen.has(String(s.id)), reaction: seen.get(String(s.id)) || null,
@@ -211,7 +211,7 @@ export async function storyPost(ctx: Ctx, form: FormData) {
     cipher = { v: 1, b: cb }
   }
   const hours = HOURS.includes(Number(b.hours)) ? Number(b.hours) : 24
-  let media: string | undefined, thumb: string | undefined, file: string | undefined, thumbFile: string | undefined, overlay: string | undefined, duration: number | undefined
+  let media: string | undefined, thumb: string | undefined, file: string | undefined, thumbFile: string | undefined, overlayFile: string | undefined, overlay: string | undefined, duration: number | undefined
   const store = async (data: Buffer, mimetype: string, ext: string) => String((await p.create({ collection: 'story-media', overrideAccess: true, data: { owner: me }, file: { data, mimetype, name: `s-${randomBytes(12).toString('hex')}.${ext}`, size: data.length } })).id)
   /** an encrypted file, checked against its SHA-256 when the phone gives one */
   const storeSealed = async (f: FormDataEntryValue | null, max: number, claimed: unknown) => {
@@ -240,6 +240,7 @@ export async function storyPost(ctx: Ctx, form: FormData) {
     else if (kind === 'video') {
       file = await storeSealed(form.get('file'), VIDEO_MAX + SEALED_MARGIN, b.sha256)
       if (form.get('thumb') instanceof File) thumbFile = await storeSealed(form.get('thumb'), SEALED_THUMB_MAX, b.thumbSha256)
+      if (form.get('overlay') instanceof File) overlayFile = await storeSealed(form.get('overlay'), PHOTO_MAX + SEALED_MARGIN, b.overlaySha256)
     }
   } else if (kind === 'photo') media = await photo(form.get('file'))
   else if (kind === 'video') {
@@ -254,7 +255,7 @@ export async function storyPost(ctx: Ctx, form: FormData) {
   const story = await p.create({
     collection: 'stories', overrideAccess: true,
     data: {
-      author: me, kind, media, thumb, file, thumbFile, sealed, cipher, text: text || undefined, duration,
+      author: me, kind, media, thumb, file, thumbFile, overlayFile, sealed, cipher, text: text || undefined, duration,
       gradient: !sealed && kind === 'text' && isGradient(b.gradient) ? b.gradient : undefined,
       font: !sealed && kind === 'text' && (b.font === 'sans' || b.font === 'condensed' || b.font === 'plex') ? b.font : undefined,
       overlay,
@@ -408,7 +409,7 @@ export async function storyDelete(ctx: Ctx, b: Body) {
 
 export async function forgetStory(payload: Payload, s: Story) {
   for (const m of [s.media, s.thumb]) { const id = relId(m); if (id) await payload.delete({ collection: 'story-media', id, overrideAccess: true }).catch(() => {}) }
-  for (const m of [s.file, s.thumbFile]) { const id = relId(m); if (id) await payload.delete({ collection: 'story-files', id, overrideAccess: true }).catch(() => {}) }
+  for (const m of [s.file, s.thumbFile, s.overlayFile]) { const id = relId(m); if (id) await payload.delete({ collection: 'story-files', id, overrideAccess: true }).catch(() => {}) }
   await payload.delete({ collection: 'story-views', where: { story: { equals: s.id } }, overrideAccess: true })
   await payload.delete({ collection: 'stories', id: s.id, overrideAccess: true })
 }

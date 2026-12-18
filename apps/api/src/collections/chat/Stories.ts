@@ -24,6 +24,7 @@ export const Stories: CollectionConfig = {
     { name: 'cipher', type: 'json', admin: { readOnly: true, description: 'Encrypted text / caption { v, b } (sealed stories)' } },
     { name: 'file', type: 'upload', relationTo: 'story-files', admin: { description: 'The encrypted photo / video (sealed stories)' } },
     { name: 'thumbFile', type: 'upload', relationTo: 'story-files', admin: { description: 'The encrypted small picture of a video (sealed stories)' } },
+    { name: 'overlayFile', type: 'upload', relationTo: 'story-files', admin: { description: 'What was drawn and written on a video, encrypted (sealed stories)' } },
     { name: 'thumb', type: 'upload', relationTo: 'story-media', admin: { description: 'Small picture of a video (its first frame)' } },
     { name: 'text', type: 'textarea', maxLength: 700, admin: { description: 'The caption, or the text of a text story' } },
     { name: 'gradient', type: 'text', admin: { description: 'Background of a text story' } },

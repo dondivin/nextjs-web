@@ -111,7 +111,7 @@ export async function sendVideo(ctx: Ctx, form: FormData) {
     data: { room: p.room, kind: 'video', duration: Math.round(dur * 10) / 10, width: dim(b.width), height: dim(b.height), thumb: (await thumbOf(form)) || undefined, sha256: sum },
     file: { data, mimetype: type, name: `video-${randomBytes(12).toString('hex')}.${EXT[type] || 'mp4'}`, size: data.length },
   })
-  return createMessage(ctx, b, p, text, undefined, undefined, { attachment: String(att.id), kind: 'video' })
+  return createMessage(ctx, b, p, text, undefined, undefined, { attachment: String(att.id), kind: 'video', ...(form.get('fwd') === 'true' ? { forwarded: true } : {}) })
 }
 
 export async function sendDoc(ctx: Ctx, form: FormData) {
@@ -126,5 +126,5 @@ export async function sendDoc(ctx: Ctx, form: FormData) {
     data: { room: p.room, kind: 'doc', name, sha256: sum },
     file: { data, mimetype: type, name: `doc-${randomBytes(12).toString('hex')}.${EXT[type] || 'bin'}`, size: data.length },
   })
-  return createMessage(ctx, b, p, text, undefined, undefined, { attachment: String(att.id), kind: 'doc' })
+  return createMessage(ctx, b, p, text, undefined, undefined, { attachment: String(att.id), kind: 'doc', ...(form.get('fwd') === 'true' ? { forwarded: true } : {}) })
 }

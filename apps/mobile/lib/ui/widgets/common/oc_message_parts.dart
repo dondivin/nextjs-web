@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../models/chat_room.dart';
+import '../../common/oc_media_source.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
@@ -404,10 +405,14 @@ class OcPhotoView extends StatelessWidget {
     this.label,
     this.heroTag,
     this.tapToLoad,
+    this.loading = false,
   });
 
-  /// J11: not loaded yet ("Tap to load" over the blurred preview)
+  /// J11: not loaded yet: "↓ 1.2 MB" (or "Tap to load") over the blurred preview
   final String? tapToLoad;
+
+  /// its download is on its way: a spinner in place of the arrow
+  final bool loading;
 
   final String url;
 
@@ -421,7 +426,7 @@ class OcPhotoView extends StatelessWidget {
   /// The picture while it flies between the bubble and the viewer: always "cover", so it starts as the bubble shows it
   /// (cropped) and ends as the whole picture, instead of re-fitting (a jump) on the first frame.
   static Widget flightOf(String url) {
-    final ImageProvider p = url.startsWith('file:') ? FileImage(File.fromUri(Uri.parse(url))) : NetworkImage(url);
+    final p = OcMediaSource.image(url);
     return SizedBox.expand(
       child: Image(image: p, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox.shrink()),
     );
@@ -466,7 +471,8 @@ class OcPhotoView extends StatelessWidget {
             width: w,
             height: h,
             fit: BoxFit.cover,
-            frameBuilder: (context, child, frame, sync) => sync || frame != null ? child : const SizedBox.shrink(),
+            // (while it comes: a spinner over the blurred preview)
+            frameBuilder: (context, child, frame, sync) => sync || frame != null ? child : const Center(child: SizedBox.square(dimension: 28, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))),
             errorBuilder: (_, _, _) => Center(child: Icon(Icons.broken_image_outlined, color: p.inkSoft)),
           );
     if (heroTag != null && !sending) img = Hero(tag: heroTag!, flightShuttleBuilder: (_, _, _, _, _) => flightOf(url), child: img);
@@ -499,7 +505,10 @@ class OcPhotoView extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.download_rounded, size: 18, color: Colors.white),
+                        if (loading)
+                          const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        else
+                          const Icon(Icons.download_rounded, size: 18, color: Colors.white),
                         const SizedBox(width: 6),
                         Text(tapToLoad!, style: OcType.label.copyWith(color: Colors.white)),
                       ],
