@@ -3,8 +3,8 @@ import 'package:stacked_services/stacked_services.dart';
 
 import '../ui/widgets/common/oc_message_menu.dart';
 
-/// Opens the app's one pop-up menu from a view model (no bottom sheets: the owner's choice, as in the usual chat
-/// apps). The picked action's id comes back; null when closed. Tests replace it with their own answers.
+/// Opens the app's one menu from a view model: a bottom sheet, or the lifted preview when one is given (see
+/// [showOcMenu]). The picked action's id comes back; null when closed. Tests replace it with their own answers.
 class MenuService {
   Future<String?> show({
     String? title,

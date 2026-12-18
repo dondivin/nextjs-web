@@ -35,6 +35,9 @@ import 'package:oddsclub/services/logger_service.dart';
 import 'package:oddsclub/services/session_service.dart';
 import 'package:oddsclub/services/start_service.dart';
 import 'package:oddsclub/services/storage_service.dart';
+import 'package:oddsclub/services/call_service.dart';
+import 'package:oddsclub/services/push_service.dart';
+import 'package:oddsclub/services/story_service.dart';
 import 'package:oddsclub/services/theme_service.dart';
 import 'package:oddsclub/services/toast_service.dart';
 import 'package:oddsclub/ui/common/theme/oc_type.dart';
@@ -353,6 +356,9 @@ Future<({FakeServer server, FakeNavigation nav, FakeLive live})> setUpServices({
     ..registerLazySingleton(() => RoomService())
     ..registerLazySingleton(() => MatchService())
     ..registerLazySingleton(() => BreakService())
+    ..registerLazySingleton(() => StoryService())
+    ..registerLazySingleton(() => CallService())
+    ..registerLazySingleton(() => PushService())
     ..registerLazySingleton<MenuService>(() => FakeMenus())
     ..registerLazySingleton<PermissionService>(() => FakePermissions())
     ..registerLazySingleton<MediaService>(() => FakeMedia())

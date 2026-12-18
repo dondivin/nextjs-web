@@ -50,7 +50,7 @@ export type ChatVideo = { url: string; dur: number; w: number; h: number; thumb?
 export type ChatDoc = { url: string; name: string; mime: string; size?: number; sha256?: string }
 export type LinkPreview = { url: string; title?: string; desc?: string; site?: string; image?: string }
 export type ChatVoiceInfo = { url: string; dur: number; peaks: number[]; size?: number }
-export type Profile = { name: string; color?: string; gradient?: string; avatarUrl?: string; staff?: boolean; badge?: { label: string; color: string }; pm?: 'everyone' | 'nobody' }   // pm: who may start a private chat with them (absent = ask first)
+export type Profile = { name: string; username?: string; about?: string; color?: string; gradient?: string; avatarUrl?: string; staff?: boolean; badge?: { label: string; color: string }; pm?: 'everyone' | 'nobody' }   // pm: who may start a private chat with them (absent = ask first)
 
 const relId = (x: unknown): string | null =>
   x && typeof x === 'object' && 'id' in x ? String((x as { id: unknown }).id) : x ? String(x) : null
@@ -165,7 +165,7 @@ export function chatConfig(payload: Payload): Promise<ChatConfig> {
       agentName: site.agentName || '',
       loungeTeamOnly: chat.lounge?.postBy === 'team',
       // private chats between members (Chat settings → Private chats)
-      pmPictures: chat.privateChats?.pictures === true,
+      pmPictures: chat.privateChats?.pictures !== false,
       pmVoice: chat.privateChats?.voice !== false,
       pmForward: chat.privateChats?.forward !== false,
     }
@@ -185,7 +185,7 @@ export async function profilesFor(payload: Payload, ids: (string | null | undefi
   for (const m of members.docs) {
     const av = m.avatar && typeof m.avatar === 'object' ? m.avatar.url : null
     const pr = await permsOf(payload, m.memberRole)
-    out[String(m.id)] = { name: m.displayName, color: m.color || undefined, gradient: m.avatarGradient || undefined, avatarUrl: av || undefined, ...(m.pmPolicy === 'everyone' || m.pmPolicy === 'nobody' ? { pm: m.pmPolicy } : {}), ...(pr.showBadge ? { badge: { label: pr.role, color: pr.color } } : {}) }
+    out[String(m.id)] = { name: m.displayName, ...(m.username ? { username: m.username } : {}), ...(m.about ? { about: m.about } : {}), color: m.color || undefined, gradient: m.avatarGradient || undefined, avatarUrl: av || undefined, ...(m.pmPolicy === 'everyone' || m.pmPolicy === 'nobody' ? { pm: m.pmPolicy } : {}), ...(pr.showBadge ? { badge: { label: pr.role, color: pr.color } } : {}) }
   }
   for (const u of staff.docs) {
     const av = u.chatAvatar && typeof u.chatAvatar === 'object' ? u.chatAvatar.url : null

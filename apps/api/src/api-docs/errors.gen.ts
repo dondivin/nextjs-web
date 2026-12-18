@@ -205,7 +205,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rooms.err.blockedWord",
-      "text": "This room doesn’t allow one of the words in your message."
+      "text": "This group doesn’t allow one of the words in your message."
     },
     {
       "status": 400,
@@ -324,7 +324,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rooms.err.blockedWord",
-      "text": "This room doesn’t allow one of the words in your message."
+      "text": "This group doesn’t allow one of the words in your message."
     },
     {
       "status": 400,
@@ -384,7 +384,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 403,
       "key": "chat.err.mediaOff",
-      "text": "Pictures and voice messages are turned off in this room."
+      "text": "Pictures and voice messages are turned off in this group."
     },
     {
       "status": 403,
@@ -404,7 +404,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 403,
       "key": "chat.err.voiceNotHere",
-      "text": "You can’t send voice messages in this room."
+      "text": "You can’t send voice messages in this group."
     },
     {
       "status": 403,
@@ -444,7 +444,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 403,
       "key": "groups.err.join",
-      "text": "Join this room to post."
+      "text": "Join this group to post."
     },
     {
       "status": 403,
@@ -578,7 +578,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 403,
       "key": "groups.err.inviteOnly",
-      "text": "This room is invite only."
+      "text": "This group is invite only."
     },
     {
       "status": 404,
@@ -640,7 +640,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rooms.err.blockedWord",
-      "text": "This room doesn’t allow one of the words in your message."
+      "text": "This group doesn’t allow one of the words in your message."
     },
     {
       "status": 400,
@@ -700,7 +700,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 403,
       "key": "chat.err.mediaOff",
-      "text": "Pictures and voice messages are turned off in this room."
+      "text": "Pictures and voice messages are turned off in this group."
     },
     {
       "status": 403,
@@ -735,7 +735,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 403,
       "key": "groups.err.join",
-      "text": "Join this room to post."
+      "text": "Join this group to post."
     },
     {
       "status": 403,
@@ -840,13 +840,68 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     },
     {
       "status": 400,
+      "key": "auth.err.handle",
+      "text": "A username has 3 to 20 letters, numbers or _ and starts with a letter."
+    },
+    {
+      "status": 400,
       "key": "auth.err.nameNotAllowed",
       "text": "That name isn’t allowed. Pick another one."
     },
     {
       "status": 400,
       "key": "auth.err.username",
-      "text": "Pick a username of 2 to 24 letters or numbers (spaces, dots, dashes and _ allowed inside)."
+      "text": "Pick a name of 2 to 24 letters or numbers (spaces, dots, dashes and _ allowed inside)."
+    },
+    {
+      "status": 400,
+      "key": "auth.err.usernameTaken",
+      "text": "Someone already has this username. Try another one."
+    },
+    {
+      "status": 400,
+      "key": "chat.err.tooLong",
+      "text": "Messages can be up to {n} characters."
+    },
+    {
+      "status": 400,
+      "key": "rule.caps",
+      "text": "Please don’t write in ALL CAPS."
+    },
+    {
+      "status": 400,
+      "key": "rule.codes",
+      "text": "Only the official promo code can be shared here."
+    },
+    {
+      "status": 400,
+      "key": "rule.emails",
+      "text": "Email addresses aren’t allowed in the chat."
+    },
+    {
+      "status": 400,
+      "key": "rule.language",
+      "text": "Keep it respectful. That language isn’t allowed."
+    },
+    {
+      "status": 400,
+      "key": "rule.links",
+      "text": "Links aren’t allowed in the chat."
+    },
+    {
+      "status": 400,
+      "key": "rule.phones",
+      "text": "Phone numbers aren’t allowed in the chat."
+    },
+    {
+      "status": 400,
+      "key": "rule.scams",
+      "text": "Paid tips, fixed matches and money requests aren’t allowed."
+    },
+    {
+      "status": 400,
+      "key": "rule.spam",
+      "text": "That looks like spam."
     },
     {
       "status": 401,
@@ -1009,7 +1064,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rooms.err.name",
-      "text": "Give the room a name of 2 to 60 characters."
+      "text": "Give the group a name of 2 to 60 characters."
     },
     {
       "status": 400,
@@ -1104,7 +1159,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 403,
       "key": "rooms.err.kind",
-      "text": "Your role can’t make this kind of room."
+      "text": "Your role can’t make this kind of group."
     },
     {
       "status": 403,
@@ -1140,7 +1195,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rooms.err.notMember",
-      "text": "Only members of the room can be co-admins."
+      "text": "Only members of the group can be co-admins."
     },
     {
       "status": 403,
@@ -1208,7 +1263,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rooms.err.name",
-      "text": "Give the room a name of 2 to 60 characters."
+      "text": "Give the group a name of 2 to 60 characters."
     },
     {
       "status": 400,
@@ -1293,7 +1348,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 403,
       "key": "rooms.err.kind",
-      "text": "Your role can’t make this kind of room."
+      "text": "Your role can’t make this kind of group."
     }
   ],
   "rules": [],
@@ -1322,7 +1377,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rooms.err.blockedWord",
-      "text": "This room doesn’t allow one of the words in your message."
+      "text": "This group doesn’t allow one of the words in your message."
     },
     {
       "status": 400,
@@ -1402,7 +1457,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 403,
       "key": "groups.err.join",
-      "text": "Join this room to post."
+      "text": "Join this group to post."
     },
     {
       "status": 403,
@@ -1444,7 +1499,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "auth.err.username",
-      "text": "Pick a username of 2 to 24 letters or numbers (spaces, dots, dashes and _ allowed inside)."
+      "text": "Pick a name of 2 to 24 letters or numbers (spaces, dots, dashes and _ allowed inside)."
     },
     {
       "status": 401,
@@ -1530,7 +1585,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rooms.err.blockedWord",
-      "text": "This room doesn’t allow one of the words in your message."
+      "text": "This group doesn’t allow one of the words in your message."
     },
     {
       "status": 400,
@@ -1610,7 +1665,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 403,
       "key": "groups.err.join",
-      "text": "Join this room to post."
+      "text": "Join this group to post."
     },
     {
       "status": 403,
@@ -1691,7 +1746,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rooms.err.blockedWord",
-      "text": "This room doesn’t allow one of the words in your message."
+      "text": "This group doesn’t allow one of the words in your message."
     },
     {
       "status": 400,
@@ -1746,7 +1801,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 403,
       "key": "chat.err.mediaOff",
-      "text": "Pictures and voice messages are turned off in this room."
+      "text": "Pictures and voice messages are turned off in this group."
     },
     {
       "status": 403,
@@ -1761,7 +1816,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 403,
       "key": "chat.err.voiceNotHere",
-      "text": "You can’t send voice messages in this room."
+      "text": "You can’t send voice messages in this group."
     },
     {
       "status": 403,
@@ -1786,7 +1841,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 403,
       "key": "groups.err.join",
-      "text": "Join this room to post."
+      "text": "Join this group to post."
     },
     {
       "status": 403,

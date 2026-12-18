@@ -677,6 +677,9 @@ plain text; it only stores public keys and sealed bytes.
 `story-post` (multipart: `kind` photo · video · text, `file`, `thumb` (video), `text` ≤ 700, `gradient`, `duration`
 ≤ 60 s, `audience` contacts · everyone · selected + `people`, `hours` 6 · 12 · 24 · 48, `replies`) → `{ id, expiresAt }`.
 Photos ≤ 10 MB (re-encoded, metadata stripped), videos ≤ 50 MB (compressed by the phone). At most 30 running.
+`font` (text stories: sans · condensed · plex) and `overlay` (videos: a transparent PNG of the video's shape with the
+drawings, text and stickers put on it) come back on each item (`font`, `overlay`). The app paints what was put on a
+photo into the photo itself, and shows a video's `overlay` stretched over the video.
 `stories` → `{ feed: [{ uid, items, unseen, last }], profiles }` (mine first, then contacts with unseen ones);
 `stories-of { uid }` (from a profile: only what I may see); `story-view { id, reaction? }`; `story-viewers { id }`
 (author); `story-reply { id, text }` (a message in our private chat with `story` set); `story-delete { id }`.
@@ -716,6 +719,43 @@ WebRTC between the two phones (encrypted by them); the server rings and relays. 
 45 s unanswered → `missed`. A call leaves a line in the private chat (message with `call`, `by` = caller). History:
 `calls { before? }` (the callee sees a cancelled call as missed), `calls-delete { ids }` (mine only). `ice` → STUN/TURN
 (TURN with 12-hour credentials when the server has `TURN_URLS` + `TURN_SECRET`).
+
+#### Calls on the phone
+
+- **Where:** the Calls tab (history, call back) and the video / voice buttons in a private chat's header. One call at
+  a time: a second call coming in gets `call-end { reason: busy }`.
+- **Placing:** microphone (and camera for video) permission → `ice` → the WebRTC offer → `call-start` → the call
+  screen ("Calling…", then "Ringing…" on `callState`). `callAnswer` sets their answer ("Connecting…"); the timer starts
+  when the two phones connect. Network candidates go out in batches with `call-ice`; theirs (`callIce`) are kept until
+  the offer / answer is set.
+- **Ringing here:** `call` opens the call screen with Decline / Accept and sends `call-ring`. Accept → `call-get` (offer,
+  candidates, ICE servers) → answer → `call-answer`. Decline → `call-end { reason: decline }`.
+- **During:** mute, speaker (a video call starts on the speaker, a voice call on the earpiece), camera on / off, flip.
+  A `callSdp` offer during the call is answered with `call-update`.
+- **Ending:** End → `call-end { reason: hangup }`; `callEnd` from the server (the other side, 45 s unanswered) ends it
+  here. The screen says why ("Call ended", "Busy on another call", "No answer", "Call declined") for 1.2 s, then closes;
+  the history refreshes.
+- **Keeping the call up:** WebRTC adapts the bitrate, resolution and frame rate to the network by itself; video
+  senders keep the frame rate and lower the sharpness first (`MAINTAIN_FRAMERATE`). When the link drops, the screen says
+  "Reconnecting…" (`calls.reconnecting`) and, after 2 s (at once when the phone moved to another network:
+  `DataService.networkChanged`), the **caller** sends a new offer that looks for a new path (ICE restart) with
+  `call-update { sdpType: offer }`; the other phone answers with `call-update { sdpType: answer }`. Only the caller
+  offers, so the two never offer at once. No path within 20 s → `call-end { reason: failed }`. Every 2 s the link's
+  round trip and lost sound packets are read (`getStats`): two bad looks in a row (round trip > 450 ms, > 8 % lost, or
+  no sound arriving) show "Poor connection" (`calls.poor`), two good ones hide it.
+- **Code:** `CallService` (flow + history), `OcCallEngine` / `WebrtcCallEngine` (`flutter_webrtc`; tests use a fake),
+  `CallView`. iPhone: background audio so a call goes on with the screen locked. Not yet: ringing when the app is
+  closed (needs CallKit / VoIP push and the Android full-screen call notification), a ringtone.
+
+
+**Ringing when the app is closed.** After sign-in the app registers the phone (`push-subscribe`): Android with its FCM
+token, an iPhone with its Apple token and `voip` (PushKit token). A call push (`data.kind = call`, `id`, `from`, `name`,
+`video`, `accept`, `decline`, `missed`) rings on the phone's own call screen: Android's full-screen call notification
+(background push handler), CallKit on iPhones (VoIP push, AppDelegate). Answer reads the call (`call-get`) and answers
+it as usual; Decline sends `call-end decline`. While that screen rings, the app checks `call-get` every 4 s and stops
+the ring when the call is no longer ringing (a `missedCall` push does the same on Android). With the app open, the
+app's own call screen rings instead. Needs `google-services.json` / `GoogleService-Info.plist`, the server's FCM and
+APNs keys, and `APNS_VOIP=on`.
 
 ### 8.15 Encrypted backup
 

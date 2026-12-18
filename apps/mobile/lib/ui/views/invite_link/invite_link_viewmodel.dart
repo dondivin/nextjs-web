@@ -38,7 +38,23 @@ class InviteLinkViewModel extends BaseViewModel with OcTexts {
     rebuildUi();
   }
 
-  Future<void> load() => _run(ApiRoomInviteInputAction.peek);
+  /// the link the phone kept shows at once; the server's answer replaces it, without a busy button
+  /// (offline: the kept one stays, quietly)
+  Future<void> load() async {
+    final (known, kept) = await _rooms.keptInviteToken(groupId);
+    if (known) {
+      token = kept;
+      loaded = true;
+      rebuildUi();
+    }
+    try {
+      token = await _rooms.inviteToken(groupId, ApiRoomInviteInputAction.peek);
+    } on OcError catch (e) {
+      if (!known || !e.offline) _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+    }
+    loaded = true;
+    rebuildUi();
+  }
   Future<void> create() => _run(ApiRoomInviteInputAction.get, done: t('rooms.inviteLinkCreated'));
 
   Future<void> copy() async {

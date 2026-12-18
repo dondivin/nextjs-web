@@ -72,17 +72,57 @@ class SearchViewModel extends ReactiveViewModel with OcTexts {
   bool get showPeople => typing && canFindPeople && (filter == OcSearchFilter.everything || filter == OcSearchFilter.people);
 
   /// people found, without those already in my chats
+  /// "@ana_bello", under the name of a person found
+  String? handleOf(ApiPerson x) => (x.username ?? '').isEmpty ? null : '@${x.username}';
+
   List<ApiPerson> get people {
     final inChats = {for (final r in chat.rooms) if (r.isPerson) r.uid};
     return _people.where((x) => x.uid != chat.uid && !inChats.contains(x.uid)).toList();
   }
 
-  bool get tooShort => showPeople && q.length < minPeople;
-  bool get nothing => typing && !searchingPeople && chats.isEmpty && (!showPeople || q.length < minPeople || people.isEmpty);
+  /// the letters searched for people ("@ana" counts as "ana": the server looks up @usernames then)
+  int get _peopleLength => q.replaceFirst(RegExp(r'^@+'), '').trim().length;
+
+  bool get tooShort => showPeople && _peopleLength < minPeople;
+  bool get nothing => typing && !searchingPeople && chats.isEmpty && messageHits.isEmpty && (!showPeople || _peopleLength < minPeople || people.isEmpty);
+
+  // ---- messages: the phone's own search (its database), like WhatsApp: no server, no wait ----
+  List<({String room, ApiMessage m})> _hits = const [];
+  int _hitSeq = 0;
+
+  /// messages holding the words (Everything only), newest first
+  List<({String room, ApiMessage m})> get messageHits => typing && q.length >= 2 && filter == OcSearchFilter.everything ? _hits : const [];
+
+  Future<void> _findMessages() async {
+    final mine = ++_hitSeq, needle = q;
+    final found = needle.length < 2 ? const <({String room, ApiMessage m})>[] : await chat.searchMessages(needle, limit: 50);
+    if (mine != _hitSeq) return;   // a newer search is on its way
+    _hits = found;
+    rebuildUi();
+  }
+
+  /// the chat a message was found in, and its name
+  OcRoom? roomOf(String id) => chat.rooms.where((r) => r.id == id).firstOrNull;
+  String hitTitle(({String room, ApiMessage m}) h) => roomOf(h.room)?.title ?? '';
+
+  /// "Ben: see you at 8" in a group, the text alone in a one-to-one chat
+  String hitPreview(({String room, ApiMessage m}) h) {
+    final r = roomOf(h.room);
+    final who = h.m.by == chat.uid ? t('chat.you') : chat.nameOf(h.m.by);
+    return r == null || r.isPerson ? h.m.text : '$who: ${h.m.text}';
+  }
+
+  String hitTime(({String room, ApiMessage m}) h) => chat.listTime(h.m.ts);
+
+  Future<void> openMessage(({String room, ApiMessage m}) h) async {
+    await _remember();
+    await locator<NavigationService>().replaceWithConversationView(roomId: h.room, searchFor: q, atMessage: h.m.id);
+  }
 
   void changed(String _) {
     _debounce?.cancel();
-    if (!showPeople || q.length < minPeople) {
+    unawaited(_findMessages());
+    if (!showPeople || _peopleLength < minPeople) {
       _people = const [];
       searchingPeople = false;
       rebuildUi();

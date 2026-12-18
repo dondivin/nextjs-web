@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -47,6 +48,19 @@ class OcPhotoCanvas extends StatelessWidget {
     final odd = crop.turns.isOdd;
     final tw = (odd ? image.height : image.width).toDouble(), th = (odd ? image.width : image.height).toDouble();
     return Size(crop.rect.width * tw, crop.rect.height * th);
+  }
+
+  /// The cropped (and turned) picture as a PNG, its longest side at most [max] pixels (a profile photo).
+  static Future<Uint8List?> encode(ui.Image image, OcCrop crop, {int max = 640}) async {
+    final px = pixelsOf(image, crop);
+    final k = math.min(1.0, max / math.max(px.width, px.height));
+    final size = Size((px.width * k).roundToDouble(), (px.height * k).roundToDouble());
+    final rec = ui.PictureRecorder();
+    _PhotoPainter(image, crop, const []).paint(Canvas(rec), size);
+    final out = await rec.endRecording().toImage(size.width.toInt(), size.height.toInt());
+    final data = await out.toByteData(format: ui.ImageByteFormat.png);
+    out.dispose();
+    return data?.buffer.asUint8List();
   }
 
   @override
@@ -110,6 +124,17 @@ class OcPhotoCanvas extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Only the picture, cropped and turned (no lines or items): fills its box, which should have
+/// [OcPhotoCanvas.aspectOf] as its shape.
+class OcCroppedPhoto extends StatelessWidget {
+  const OcCroppedPhoto({super.key, required this.image, required this.crop});
+  final ui.Image image;
+  final OcCrop crop;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(painter: _PhotoPainter(image, crop, const []), size: Size.infinite);
 }
 
 class _PhotoPainter extends CustomPainter {

@@ -1,5 +1,10 @@
+import 'dart:async';
+import 'dart:convert';
+
 import '../app/app.locator.dart';
 import 'api/generated/api_models.g.dart';
+import 'db/oc_repositories.dart';
+import 'logger_service.dart';
 import 'api_service.dart';
 import 'chat_service.dart';
 import 'config_service.dart';
@@ -11,10 +16,55 @@ class RoomService {
   ApiService get _api => locator<ApiService>();
   ChatService get _chat => locator<ChatService>();
 
+  // ---- the last answers, kept on the phone: a screen shows them at once, then the fresh ones ----
+  KeptAnswerRepository get _kept => KeptAnswerRepository();
+
+  Future<Map<String, Object?>?> _keptJson(String key) async {
+    try {
+      final raw = await _kept.read(key);
+      return raw == null ? null : jsonDecode(raw) as Map<String, Object?>;
+    } catch (e) {
+      locator<LoggerService>().warn('rooms: kept $key unreadable', e);
+      return null;
+    }
+  }
+
+  void _keep(String key, Object? json) => unawaited(_kept.write(key, json == null ? null : jsonEncode(json)).catchError((Object e) {
+        locator<LoggerService>().warn('rooms: $key not kept', e);
+      }));
+
+  /// people from a kept answer: only those not known yet (what came since is newer)
+  void _keptPeople(Map<String, ApiProfile> p) => p.forEach((k, v) => _chat.profiles.putIfAbsent(k, () => v));
+
+  /// E1, from the phone (null: never opened here)
+  Future<ApiRoomInfoResult?> keptInfo(String id) async {
+    final j = await _keptJson('info:$id');
+    if (j == null) return null;
+    final r = ApiRoomInfoResult.fromJson(j);
+    _keptPeople(r.profiles);
+    return r;
+  }
+
+  /// E5, from the phone (null: never opened here)
+  Future<ApiRoomMembersResult?> keptMembers(String id) async {
+    final j = await _keptJson('members:$id');
+    if (j == null) return null;
+    final r = ApiRoomMembersResult.fromJson(j);
+    _keptPeople(r.profiles);
+    return r;
+  }
+
+  /// E7, from the phone: (known, the token or null when there is no link)
+  Future<(bool, String?)> keptInviteToken(String id) async {
+    final j = await _keptJson('invite:$id');
+    return j == null ? (false, null) : (true, j['token'] as String?);
+  }
+
   /// E1: about a room, its members and their roles (anyone who can see it)
   Future<ApiRoomInfoResult> info(String id) async {
     final r = await _api.api.roomInfo(ApiRoomInfoInput(id: id));
     _chat.profiles.addAll(r.profiles);
+    _keep('info:$id', r.toJson());
     return r;
   }
 
@@ -54,6 +104,7 @@ class RoomService {
   Future<ApiRoomMembersResult> members(String id) async {
     final r = await _api.api.roomMembers(ApiRoomMembersInput(id: id));
     _chat.profiles.addAll(r.profiles);
+    _keep('members:$id', r.toJson());
     return r;
   }
 
@@ -71,7 +122,11 @@ class RoomService {
   }
 
   /// E7: the invite link's token (peek: don't make one) — null when there is none
-  Future<String?> inviteToken(String id, ApiRoomInviteInputAction action) async => (await _api.api.roomInvite(ApiRoomInviteInput(id: id, action: action))).token;
+  Future<String?> inviteToken(String id, ApiRoomInviteInputAction action) async {
+    final token = (await _api.api.roomInvite(ApiRoomInviteInput(id: id, action: action))).token;
+    _keep('invite:$id', {'token': token});
+    return token;
+  }
 
   /// the full link people open (needs the website's address from the configuration)
   String? inviteUrl(String token) {

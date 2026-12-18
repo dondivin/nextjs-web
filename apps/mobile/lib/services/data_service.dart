@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/painting.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:stacked/stacked.dart';
@@ -41,7 +42,20 @@ class DataService with ListenableServiceMixin {
   /// the phone has a network again (after none): the send queue goes, the chat syncs
   Stream<void> get backOnline => _back.stream;
 
+  final _switched = StreamController<void>.broadcast();
+  Set<ConnectivityResult>? _kinds;
+
+  /// the phone moved to another network (Wi-Fi → mobile data, or back): a call reconnects on the new one
+  Stream<void> get networkChanged => _switched.stream;
+
+  /// what the phone's network is now (from the system; tests call it themselves)
+  @visibleForTesting
+  void seen(List<ConnectivityResult> r) => _seen(r);
+
   void _seen(List<ConnectivityResult> r) {
+    final kinds = r.toSet();
+    if (_kinds != null && (kinds.length != _kinds!.length || !kinds.containsAll(_kinds!))) _switched.add(null);
+    _kinds = kinds;
     _wifi.value = r.contains(ConnectivityResult.wifi) || r.contains(ConnectivityResult.ethernet);
     final none = r.isEmpty || r.every((x) => x == ConnectivityResult.none);
     if (_offline && !none) _back.add(null);

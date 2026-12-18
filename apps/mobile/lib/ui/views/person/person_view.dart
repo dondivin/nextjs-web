@@ -42,14 +42,25 @@ class PersonView extends StackedView<PersonViewModel> {
       gap: OcSpace.l,
       children: [
         Center(
-          child: OcPressable(
-            onTap: m.photo == null ? null : m.openPhoto,
-            label: m.photo == null ? null : m.t('chat.viewImage'),
-            child: OcAvatar(name: m.name, gradient: m.gradient, photo: m.photo, size: 100, online: m.online && m.relation != OcRelation.me),
-          ),
+          // (no photo: the picture is not a button, so it is not faded like one)
+          child: m.photo == null
+              ? OcAvatar(name: m.name, gradient: m.gradient, size: 100, online: m.online && m.relation != OcRelation.me)
+              : OcPressable(
+                  onTap: m.openPhoto,
+                  label: m.t('chat.viewImage'),
+                  child: OcAvatar(name: m.name, gradient: m.gradient, photo: m.photo, size: 100, online: m.online && m.relation != OcRelation.me),
+                ),
         ),
         Column(children: [
           Semantics(header: true, child: Text(m.name, textAlign: TextAlign.center, style: OcType.title.copyWith(fontSize: 26, color: p.ink))),
+          if (m.handle != null) ...[const SizedBox(height: 2), SelectableText(m.handle!, key: const Key('person-handle'), style: OcType.meta.copyWith(color: p.action))],
+          if (m.about != null) ...[
+            const SizedBox(height: OcSpace.s),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: OcSpace.xl),
+              child: Text(m.about!, key: const Key('person-about'), textAlign: TextAlign.center, style: OcType.body.copyWith(fontWeight: FontWeight.w400, color: p.ink)),
+            ),
+          ],
           if (m.presence.isNotEmpty) ...[const SizedBox(height: 4), Text(m.presence, style: OcType.meta.copyWith(color: m.online ? p.ok : p.inkSoft))],
           if (tag != null || m.badge != null) ...[
             const SizedBox(height: OcSpace.s),

@@ -39,6 +39,9 @@ export const Members: CollectionConfig = {
   },
   fields: [
     { name: 'displayName', type: 'text', required: true, maxLength: 40 },
+    // @username people search for (src/chat/username.ts: unique, lowercase, kept without the @)
+    { name: 'username', type: 'text', index: true, maxLength: 20, admin: { description: '@username people find this member by (lowercase letters, numbers, _)' } },
+    { name: 'about', type: 'textarea', maxLength: 140, admin: { description: 'About: a short line shown on their profile' } },
     { name: 'nameKey', type: 'text', unique: true, index: true, admin: { hidden: true }, access: { read: modOnly } },
     { name: 'avatar', type: 'upload', relationTo: 'media', admin: { description: 'Profile photo. When empty, the gradient is used.' } },
     { name: 'avatarGradient', type: 'text', admin: { description: 'CSS gradient used when there is no photo, e.g. linear-gradient(135deg, #FF7A18, #AF002D). Picked at random on sign-up.' } },

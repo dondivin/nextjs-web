@@ -12,10 +12,13 @@ import '../../widgets/common/widgets.dart';
 /// C7c Crop: Cancel · Crop · Done; the whole picture with the frame (drag it, or a corner); Free · Square · 4:5 · 16:9;
 /// turn left / right. Gives back the new OcCrop (Navigator result), or nothing on Cancel.
 class PhotoCropView extends StatefulWidget {
-  const PhotoCropView({super.key, required this.image, required this.crop});
+  const PhotoCropView({super.key, required this.image, required this.crop, this.square = false});
 
   final ui.Image image;
   final OcCrop crop;
+
+  /// a profile photo: the frame stays square and the shape buttons are hidden
+  final bool square;
 
   @override
   State<PhotoCropView> createState() => _PhotoCropViewState();
@@ -27,6 +30,12 @@ class _PhotoCropViewState extends State<PhotoCropView> {
 
   /// width / height in pixels; null = free
   double? _aspect;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.square) _fit(1);
+  }
 
   static const _min = .08;
   String t(String k) => locator<ConfigService>().t(k);
@@ -40,8 +49,10 @@ class _PhotoCropViewState extends State<PhotoCropView> {
   /// the frame's width / height in 0–1 units for a pixel aspect
   double _norm(double aspect) => aspect * _px.height / _px.width;
 
-  void _setAspect(double? a) {
-    setState(() {
+  void _setAspect(double? a) => setState(() => _fit(a));
+
+  void _fit(double? a) {
+    {
       _aspect = a;
       if (a == null) return;
       // the biggest frame of that shape, centred on the current one
@@ -54,7 +65,7 @@ class _PhotoCropViewState extends State<PhotoCropView> {
       final c = _rect.center;
       _rect = Rect.fromCenter(center: c, width: w, height: h);
       _rect = _rect.shift(Offset(-(_rect.left.clamp(-1, 0)) - (_rect.right - 1).clamp(0, 1), -(_rect.top.clamp(-1, 0)) - (_rect.bottom - 1).clamp(0, 1)));
-    });
+    }
   }
 
   void _turn(int by) => setState(() {
@@ -206,7 +217,8 @@ class _PhotoCropViewState extends State<PhotoCropView> {
                 ),
               ),
             ),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [chip(t('app.edit.free'), null), chip(t('app.edit.square'), 1), chip('4:5', 4 / 5), chip('16:9', 16 / 9)]),
+            if (!widget.square)
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [chip(t('app.edit.free'), null), chip(t('app.edit.square'), 1), chip('4:5', 4 / 5), chip('16:9', 16 / 9)]),
             const SizedBox(height: OcSpace.l),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,

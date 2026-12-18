@@ -26,7 +26,7 @@ import { isObjectId } from './data'
 import { groupIdOf, memberUids } from './groups'
 import { peersList } from './hub'
 import { pmMembers } from './pm'
-import { nativeKinds, send as sendNative, type NativeKind } from './push-native'
+import { nativeKinds, send as sendNative, voipOn, type NativeKind } from './push-native'
 
 export type PushKind = 'member' | 'staff'
 type Target = { kind: PushKind; uid: string; room: string; reply?: boolean }   // room: the conversation as that person's chat names it
@@ -189,10 +189,15 @@ export async function pushToMember(payload: Payload, uid: string, note0: { title
     const subs = await payload.find({ collection: 'push-subscriptions', where: { and: [{ kind: { equals: 'member' } }, { uid: { equals: uid } }] }, pagination: false, depth: 0, overrideAccess: true })
     await Promise.all(subs.docs.map(async (s) => {
       // i18n: the body in this device's language (body is the fallback)
-      const note = note0.i18n ? { ...note0, body: fill((await dict(s.locale || 'en'))[note0.i18n.key] || note0.body, note0.i18n.vars) } : note0
+      let note = note0.i18n ? { ...note0, body: fill((await dict(s.locale || 'en'))[note0.i18n.key] || note0.body, note0.i18n.vars) } : note0
+      // a ringing phone shows its own Accept / Decline buttons (the app may be closed): their words in this phone's language
+      if (note.call) { const d = await dict(s.locale || 'en'); note = { ...note, data: { ...note.data, accept: d['calls.accept'] || 'Accept', decline: d['calls.decline'] || 'Decline', missed: d[note.data.video === '1' ? 'calls.push.missedVideo' : 'calls.push.missedVoice'] || 'Missed call' } } }
       const channel = s.channel || 'web'
       if (channel !== 'web') {
-        const r = await sendNative(channel as NativeKind, String(s.token || ''), note)
+        // an iPhone call rings through its VoIP token (CallKit) when it has one and the server sends VoIP pushes
+        const voip = !!note.call && channel === 'apns' && !!s.voip && voipOn()
+        const r = await sendNative(channel as NativeKind, voip ? String(s.voip) : String(s.token || ''), { ...note, voip })
+        if (r === 'gone' && voip) { await payload.update({ collection: 'push-subscriptions', id: s.id, data: { voip: null }, overrideAccess: true }).catch(() => {}); return }
         if (r === 'gone') await payload.delete({ collection: 'push-subscriptions', id: s.id, overrideAccess: true }).catch(() => {})
         return
       }

@@ -1,0 +1,60 @@
+<en-US>
+TalkBie is the chat app for your people. Talk one to one, in groups or in channels, keep up with live football scores, and feel at home in a fast, simple app.
+
+CHAT YOUR WAY
+- Private chats with people you know: ask to chat, and they say yes.
+- Groups and channels for friends, family, clubs and communities.
+- Reply to a message, react with an emoji, edit it, forward it or save it for later.
+- Search your chats to find what you need.
+
+SHARE MORE THAN TEXT
+- Voice messages: hold the microphone to record, slide to cancel or lock, and listen before you send.
+- Photos, videos and documents, with previews right in the chat.
+
+PRIVATE AND SECURE
+- End-to-end encrypted chats, marked with a lock: only the people in the chat can read them.
+- No password to remember: sign in with a code sent to your email. Add a two-step password for extra protection.
+- You see which devices are signed in to your account.
+
+LIVE FOOTBALL, BESIDE YOUR CHATS
+- Live scores, minutes and upcoming matches in one tab.
+- Join a match room to chat about the game with other fans while you watch.
+- TalkBie is not a betting service and does not take bets.
+
+BUILT TO FEEL FAST
+- Your chats are kept on your phone, so they open at once, even with a weak connection.
+- A message you write offline is sent as soon as you are back online.
+- Available in English and French.
+
+Create your account in a minute and start talking. Questions or ideas? Write to the TalkBie team from inside the app.
+</en-US>
+<fr-FR>
+TalkBie est l'application de discussion pour vos proches. Discutez en tête-à-tête, en groupe ou dans des canaux, suivez les scores de football en direct et profitez d'une application rapide et simple.
+
+DISCUTEZ À VOTRE FAÇON
+- Discussions privées avec les personnes que vous connaissez : vous demandez à discuter, elles acceptent.
+- Groupes et canaux pour les amis, la famille, les clubs et les communautés.
+- Répondez à un message, réagissez avec un emoji, modifiez-le, transférez-le ou gardez-le pour plus tard.
+- Recherchez dans vos discussions pour retrouver ce dont vous avez besoin.
+
+PARTAGEZ PLUS QUE DU TEXTE
+- Messages vocaux : maintenez le micro pour enregistrer, glissez pour annuler ou verrouiller, et réécoutez avant d'envoyer.
+- Photos, vidéos et documents, avec aperçu directement dans la discussion.
+
+PRIVÉ ET SÉCURISÉ
+- Discussions chiffrées de bout en bout, repérées par un cadenas : seules les personnes de la discussion peuvent les lire.
+- Aucun mot de passe à retenir : connectez-vous avec un code envoyé par e-mail. Ajoutez un mot de passe en deux étapes pour plus de protection.
+- Vous voyez quels appareils sont connectés à votre compte.
+
+LE FOOTBALL EN DIRECT, À CÔTÉ DE VOS DISCUSSIONS
+- Scores en direct, minutes et prochains matchs dans un seul onglet.
+- Rejoignez un salon de match pour parler du jeu avec d'autres fans pendant que vous regardez.
+- TalkBie n'est pas un service de paris et ne prend aucun pari.
+
+CONÇU POUR ÊTRE RAPIDE
+- Vos discussions sont conservées sur votre téléphone : elles s'ouvrent aussitôt, même avec une connexion faible.
+- Un message écrit hors ligne part dès que vous êtes de nouveau connecté.
+- Disponible en français et en anglais.
+
+Créez votre compte en une minute et commencez à discuter. Des questions ou des idées ? Écrivez à l'équipe TalkBie depuis l'application.
+</fr-FR>

@@ -105,7 +105,7 @@ export async function loadSite(locale: string) {
       rules: (chat.rules || []).map((r) => ({ icon: r.icon, title: pickLocalized(r.title, locale, def), body: pickLocalized(r.body, locale, def) })),
       loungeTeamOnly: chat.lounge?.postBy === 'team',
       loungeMedia: { view: chat.lounge?.mediaView || 'everyone', save: chat.lounge?.mediaSave !== false },
-      pmPictures: chat.privateChats?.pictures === true,   // private chats between members (Chat settings → Private chats)
+      pmPictures: chat.privateChats?.pictures !== false,   // private chats between members (Chat settings → Private chats)
       pmVoice: chat.privateChats?.voice !== false,
       pmForward: chat.privateChats?.forward !== false,
       // notifications of new messages (src/chat/push.ts): the public VAPID key

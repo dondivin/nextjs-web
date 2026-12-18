@@ -27,6 +27,7 @@ class OcTextField extends StatefulWidget {
     this.maxLength,
     this.maxLines = 1,
     this.suffix,
+    this.prefix,
     this.autofocus = false,
     this.enabled = true,
     this.showLabel = 'Show',
@@ -53,6 +54,9 @@ class OcTextField extends StatefulWidget {
   final int? maxLength;
   final int? maxLines;
   final Widget? suffix;
+
+  /// a fixed text before what is typed (the @ of a username)
+  final String? prefix;
   final bool autofocus;
   final bool enabled;
 
@@ -116,6 +120,8 @@ class _OcTextFieldState extends State<OcTextField> with SingleTickerProviderStat
         counterText: '',
         border: InputBorder.none,
         hintText: widget.hint,
+        prefixText: widget.prefix,
+        prefixStyle: OcType.message.copyWith(fontSize: 17, color: p.inkSoft),
         hintStyle: OcType.message.copyWith(fontSize: 17, color: p.inkSoft.withValues(alpha: .7)),
         contentPadding: const EdgeInsets.symmetric(vertical: 3),
       ),

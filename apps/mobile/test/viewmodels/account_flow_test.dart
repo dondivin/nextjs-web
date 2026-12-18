@@ -237,6 +237,43 @@ void main() {
       x.code.dispose();
     });
 
+    test('the @username follows the name until it is typed over; shuffle gives another; about is sent', () async {
+      final x = await newEmail();
+      x.server.on('/chat-api/auth-name', (_) => {'ok': true, 'next': 'done', 'isNew': true, ...session('Dan K')});
+      x.server.on('/chat-api/rules', (_) => {'ok': true});
+      final m = SignUpViewModel()..field('name').text = 'Dan';
+      final first = m.value('username');
+      expect(first, matches(RegExp(r'^dan_[0-9]{3}$')));
+      m.field('name').text = 'Dan Kay';
+      expect(m.value('username'), 'dan_kay_${first.split('_').last}', reason: 'same digits while typing');
+      m.suggest();
+      expect(m.value('username'), startsWith('dan_kay_'));
+      m.field('username').text = 'dk';
+      m.field('name').text = 'Dan Kayode';
+      expect(m.value('username'), 'dk', reason: 'typed by the person: left alone');
+      m
+        ..field('username').text = 'dan_k'
+        ..field('about').text = ' Hi '
+        ..setAgreed(true);
+      await m.create();
+      final body = x.server.calls.firstWhere((c) => c.$1 == '/chat-api/auth-name').$2;
+      expect(body['username'], 'dan_k');
+      expect(body['about'], 'Hi');
+      x.code.dispose();
+    });
+
+    test('a badly typed @username is said under its field before anything is sent', () async {
+      final x = await newEmail();
+      final m = SignUpViewModel()
+        ..field('name').text = 'Dan'
+        ..field('username').text = 'd!'
+        ..setAgreed(true);
+      await m.create();
+      expect(m.errors['username'], locator<ConfigService>().t('auth.err.handle'));
+      expect(x.server.paths, isNot(contains('/chat-api/auth-name')));
+      x.code.dispose();
+    });
+
     test('success: the name and colours, rules accepted, home', () async {
       final x = await newEmail();
       x.server.on('/chat-api/auth-name', (_) => {'ok': true, 'next': 'done', 'isNew': true, ...session('Dan K')});
@@ -246,7 +283,8 @@ void main() {
         ..setAgreed(true);
       await m.create();
       final body = x.server.calls.firstWhere((c) => c.$1 == '/chat-api/auth-name').$2;
-      expect(body, {'id': 'ch1', 'token': 'sec1', 'name': 'Dan K', 'gradient': m.gradient});
+      expect(body, {'id': 'ch1', 'token': 'sec1', 'name': 'Dan K', 'username': m.value('username'), 'gradient': m.gradient});
+      expect(m.value('username'), matches(RegExp(r'^dan_k_[0-9]{3}$')), reason: 'a ready-made @username from the name');
       expect(x.server.paths, containsAllInOrder(['/chat-api/auth-name', '/chat-api/rules']));
       expect(locator<SessionService>().name, 'Dan K');
       expect(x.nav.last, 'clear ${Routes.chatListView}');

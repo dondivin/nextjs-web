@@ -22,7 +22,9 @@ export const NATIVE_KINDS: NativeKind[] = ['expo', 'fcm', 'apns', 'test']
 /** call: an incoming call — high priority, short-lived, data only on Android (the app rings), a VoIP push on iPhones when
  *  APNS_VOIP=on (the app's VoIP certificate topic "<bundle>.voip", for CallKit) */
 /** silent: nothing shown, the app wakes in the background to sync (data only, normal priority; iPhones: a background push) */
-export type NativeNote = { title: string; body: string; tag: string; data: Record<string, string>; call?: boolean; silent?: boolean }
+export type NativeNote = { title: string; body: string; tag: string; data: Record<string, string>; call?: boolean; silent?: boolean; voip?: boolean }
+/** iPhone calls go out as VoIP pushes (they wake the app and ring through CallKit) when the server is set up for it */
+export const voipOn = () => /^(1|true|on|yes)$/i.test(env('APNS_VOIP'))
 export type SendResult = 'ok' | 'gone' | 'failed'
 
 const env = (k: string) => (process.env[k] || '').trim()
@@ -201,7 +203,8 @@ function apnsSession(a: Apns) {
 }
 function sendApns(token: string, n: NativeNote): Promise<SendResult> {
   const a = apnsSetup(); if (!a) return Promise.resolve('failed')
-  const voip = !!n.call && /^(1|true|on|yes)$/i.test(env('APNS_VOIP'))
+  // a VoIP push only to the phone's VoIP token (push.ts picks it); a call to a phone without one is a normal alert
+  const voip = !!n.voip
   const body = JSON.stringify(n.silent ? { aps: { 'content-available': 1 }, ...n.data } : voip ? { aps: {}, ...n.data, title: n.title, body: n.body } : { aps: { alert: { title: n.title, body: n.body }, sound: 'default', 'thread-id': n.tag, 'mutable-content': 1 }, ...n.data })
   return new Promise((resolve) => {
     let status = 0, text = ''

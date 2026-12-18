@@ -38,11 +38,14 @@ class RoomMembersViewModel extends BaseViewModel with OcTexts {
   ApiGroup? get group => chat.groupOf(OcRoomIds.group(groupId));
   bool get canAdmin => (group?.isOwner ?? false) || chat.canEdit;
 
+  /// what the phone kept from last time shows at once; the fresh answer replaces it (offline: the kept one stays, quietly)
   Future<void> load() async {
+    data ??= await _rooms.keptMembers(groupId);
+    if (data != null) rebuildUi();
     try {
       data = await _rooms.members(groupId);
     } on OcError catch (e) {
-      _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      if (data == null || !e.offline) _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
     }
     rebuildUi();
   }

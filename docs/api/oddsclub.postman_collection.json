@@ -220,7 +220,7 @@
           }
         },
         {
-          "name": "Change my name / colours, or remove my photo (profile)",
+          "name": "Change my name / @username / about / colours, or remove my photo (profile)",
           "request": {
             "method": "POST",
             "header": [
@@ -2516,6 +2516,18 @@
                   "type": "text",
                   "value": "",
                   "description": "text story background"
+                },
+                {
+                  "key": "font",
+                  "type": "text",
+                  "value": "",
+                  "description": "text story font: sans (default) · condensed · plex"
+                },
+                {
+                  "key": "overlay",
+                  "type": "file",
+                  "src": [],
+                  "description": "video: the drawings, text and stickers put on it, a transparent PNG of the video's shape (≤ 10 MB)"
                 },
                 {
                   "key": "duration",

@@ -51,6 +51,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      if (_rememberTimer?.isActive ?? false) unawaited(rememberNow());   // (a change still waiting to be saved goes now)
       final now = DateTime.now();
       if (awayAt == null || awayAt!.isBefore(now.subtract(const Duration(seconds: 5)))) {
         unawaited(_storage.write(OcStorageKeys.awayAt, now.toIso8601String()));
@@ -236,7 +237,39 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       _log.error('chat: event ${e.runtimeType} not applied', err, s);
       return;
     }
+    // (who is online, the board and plain messages change all the time; the rest is saved to the phone at once)
+    if (e is! ApiPeersDeltaEvent && e is! ApiMatchesEvent && e is! ApiHelloEvent && (e is! ApiMsgEvent || e.profiles != null)) _rememberSoon();
     _changed();
+  }
+
+  Timer? _rememberTimer;
+
+  /// Save the lists the stream changed (my chats, groups, receipts, threads, people) to the phone's database: a short
+  /// wait first, so a burst of events is one write.
+  void _rememberSoon() {
+    if (!_keeps || fromKept || !ready) return;
+    _rememberTimer?.cancel();
+    _rememberTimer = Timer(const Duration(milliseconds: 500), () => unawaited(rememberNow()));
+  }
+
+  Future<void> rememberNow() async {
+    _rememberTimer?.cancel();
+    if (!_keeps || fromKept || !ready) return;
+    try {
+      await _sync.remember({
+        'pms': [for (final r in rels.values) r.toJson()],
+        'groups': [for (final g in groups) g.toJson()],
+        'threads': {for (final t in threads.entries) t.key: t.value.toJson()},
+        'agent': agent?.toJson(),
+        'muted': _modMuted,
+        'reports': reports,
+        'myReports': myReports.toList(),
+        'canPost': _canPost,
+        'receipts': [for (final m in _receipts.values) for (final r in m.values) r.toJson()],
+      }, Map.of(profiles));
+    } catch (e) {
+      _log.warn('chat: lists not kept', e);
+    }
   }
 
   void _applyHello(ApiHelloEvent h, {required bool kept, DateTime? at}) {
@@ -501,6 +534,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       // rooms I can't read any more: forget their messages
       final readable = {for (final g in r.groups) if (g.canRead) OcRoomIds.group(g.id)};
       _msgs.removeWhere((k, _) => OcRoomIds.groupId(k) != null && !readable.contains(k));
+      _rememberSoon();
       _changed();
     } catch (e) {
       _log.warn('chat: groups not refreshed', e);
@@ -1133,6 +1167,26 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     await _setting('profile', body, before);
   }
 
+  /// My @username and about: sent at once (not queued), so a taken username is said under its field.
+  Future<void> saveHandle({String? username, String? about}) async {
+    final me = uid;
+    if (me == null) return;
+    await locator<ApiService>().api.profile(ApiProfileInput(username: username, about: about));
+    final p = profiles[me];
+    profiles[me] = ApiProfile.fromJson({...?p?.toJson(), 'name': p?.name ?? '', if (username != null) 'username': username.replaceFirst(RegExp(r'^@+'), '').toLowerCase(), 'about': ?about});
+    _changed();
+  }
+
+  /// My profile photo (already cropped): uploaded, then shown everywhere.
+  Future<void> uploadPhoto(OcUpload file) async {
+    final me = uid;
+    if (me == null) return;
+    final r = await locator<ApiService>().api.avatar(file: file);
+    final p = profiles[me];
+    profiles[me] = ApiProfile.fromJson({...?p?.toJson(), 'name': p?.name ?? '', 'avatarUrl': r.avatarUrl});
+    _changed();
+  }
+
   void _applyProfile(Map<String, Object?> b) {
     final me = uid;
     if (me == null) return;
@@ -1732,13 +1786,83 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     return ApiForwardResult(sent: sent, failed: failed);
   }
 
+  /// Messages holding [q] (2 letters or more), searched on the phone (its database, and what is only in memory: mine
+  /// on their way), newest first. [room]: in that chat only. Sealed ones are found by the text opened here.
+  Future<List<({String room, ApiMessage m})>> searchMessages(String q, {String? room, int limit = 200}) async {
+    final needle = q.trim().toLowerCase();
+    if (needle.length < 2) return const [];
+    final out = <({String room, ApiMessage m})>[];
+    final seen = <String>{};
+    void add(String appRoom, ApiMessage raw) {
+      if (room != null && appRoom != room) return;
+      if (raw.ev != null || raw.deleted == true || _deletedForMe.contains(raw.id) || !seen.add(raw.id)) return;
+      final m = _e2ee.show(raw);
+      if (!m.text.toLowerCase().contains(needle) || hidden(appRoom, m) || hidesAuthor(appRoom, m.by)) return;
+      out.add((room: appRoom, m: m));
+    }
+
+    // what is on screen now first (it may be newer than the stored copy)
+    for (final e in _msgs.entries) {
+      for (final m in e.value) {
+        add(e.key, m);
+      }
+    }
+    if (_keeps) {
+      try {
+        for (final m in await _sync.messages.search(needle, limit: limit)) {
+          final r = OcRoomIds.app(m.room, uid: uid, staff: staff);
+          if (r != null) add(r, m);
+        }
+      } catch (e) {
+        _log.warn('chat: phone search failed', e);
+      }
+    }
+    out.sort((a, b) => b.m.ts.compareTo(a.m.ts));
+    return out.length > limit ? out.sublist(0, limit) : out;
+  }
+
+  /// Bring the messages of [room] back to [ts] into the conversation (from the phone first; the server only for
+  /// what is not stored): so a search result far back can be shown in place.
+  Future<void> reach(String room, int ts) async {
+    for (var i = 0; i < 60; i++) {
+      final kept = messages(room).where((m) => !m.id.startsWith('local-'));
+      if (kept.isEmpty || kept.first.ts <= ts || !hasOlder(room)) return;
+      if (!await loadOlder(room)) return;
+    }
+  }
+
+  /// [reach], and a page above it from the phone (to read the message in its place; never the server for that)
+  Future<void> reachWithContext(String room, int ts) async {
+    await reach(room, ts);
+    final kept = messages(room).where((m) => !m.id.startsWith('local-'));
+    if (kept.isNotEmpty && kept.first.ts >= ts) await loadOlder(room, phoneOnly: true);
+  }
+
   /// older messages exist (until `history` says there are none)
   bool hasOlder(String room) => !_complete.contains(room) && messages(room).where((m) => !m.id.startsWith('local-')).isNotEmpty;
 
-  /// load 40 older messages; false = none left
-  Future<bool> loadOlder(String room) async {
+  /// load 40 older messages; false = none left. [phoneOnly]: only what is stored on the phone (no server)
+  Future<bool> loadOlder(String room, {bool phoneOnly = false}) async {
     final list = messages(room).where((m) => !m.id.startsWith('local-')).toList();
     if (list.isEmpty || _complete.contains(room)) return false;
+    // the phone's own database first: older messages kept there show at once, with no wait for the server
+    if (_keeps) {
+      try {
+        final stored = await _sync.messages.older(list.first.room, list.first.ts);
+        if (stored.isNotEmpty) {
+          final have = {for (final m in messages(room)) m.id};
+          final fresh = stored.where((m) => !have.contains(m.id)).toList();
+          if (fresh.isNotEmpty) {
+            _msgs[room] = [...fresh, ...messages(room)];
+            _changed();
+            return true;
+          }
+        }
+      } catch (e) {
+        _log.warn('chat: older messages not read from the phone', e);
+      }
+    }
+    if (phoneOnly) return false;
     final ApiHistoryResult r;
     try {
       r = await locator<ApiService>().api.history(ApiHistoryInput(room: room, before: list.first.ts));

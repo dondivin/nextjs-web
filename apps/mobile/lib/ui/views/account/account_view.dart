@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:stacked/stacked.dart';
 
+import '../../../constants/oc_features.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
@@ -10,7 +11,10 @@ import 'account_viewmodel.dart';
 
 /// F1 Account.
 class AccountView extends StackedView<AccountViewModel> {
-  const AccountView({super.key});
+  const AccountView({super.key, this.embedded = false});
+
+  /// shown as the Settings tab of the home screen: no back button, and room left for the bottom menu
+  final bool embedded;
 
   @override
   Widget builder(BuildContext context, AccountViewModel m, Widget? child) {
@@ -55,14 +59,14 @@ class AccountView extends StackedView<AccountViewModel> {
       onTap: onTap,
     );
     return OcPage(
-      back: () => Navigator.of(context).maybePop(),
+      back: embedded ? null : () => Navigator.of(context).maybePop(),
       backLabel: m.t('app.back'),
       gap: 0,
       children: [
         OcInset(
           Semantics(
             header: true,
-            child: Text(m.t('app.account'), style: OcType.title.copyWith(fontSize: 28, color: p.ink)),
+            child: Text(m.t('app.dock.settings'), style: OcType.title.copyWith(fontSize: 28, color: p.ink)),
           ),
         ),
         const SizedBox(height: OcSpace.m),
@@ -87,13 +91,16 @@ class AccountView extends StackedView<AccountViewModel> {
         ]),
         group(m.t('app.privacy'), [
           row(Icons.lock_outline_rounded, m.t('app.whoCanMessage'), m.whoCanMessage, value: m.policy),
+          row(Icons.donut_large_rounded, m.t('stories.privacy'), m.storyPrivacy),
           row(Icons.inbox_outlined, m.t('people.requests'), m.requestsScreen, value: m.requests > 0 ? '${m.requests}' : null),
           row(Icons.person_off_outlined, m.t('app.blockedTitle'), m.blockedScreen, value: m.blocked > 0 ? '${m.blocked}' : null),
           row(Icons.verified_user_outlined, m.t('app.security.title'), m.securityScreen),
         ]),
         group(m.t('app.more'), [
-          row(Icons.shield_outlined, m.t('app.myTeams'), m.teamsScreen, value: m.teamsValue),
-          row(Icons.bar_chart_rounded, m.t('app.myPredictions'), m.predictionsScreen),
+          if (OcFeatures.matches) ...[
+            row(Icons.shield_outlined, m.t('app.myTeams'), m.teamsScreen, value: m.teamsValue),
+            row(Icons.bar_chart_rounded, m.t('app.myPredictions'), m.predictionsScreen),
+          ],
           row(Icons.bookmark_border_rounded, m.t('app.savedTitle'), m.savedScreen, value: m.savedCount > 0 ? '${m.savedCount}' : null),
           row(Icons.notifications_none_rounded, m.t('app.notifications'), m.notifications),
           row(Icons.data_usage_rounded, m.t('app.data.title'), m.dataScreen),
@@ -109,7 +116,7 @@ class AccountView extends StackedView<AccountViewModel> {
         Center(
           child: OcButton(key: const Key('account-delete'), label: m.t('app.deleteAccount'), kind: OcButtonKind.plain, onTap: m.deleteAccount),
         ),
-        const SizedBox(height: OcSpace.xl),
+        SizedBox(height: embedded ? OcDock.space : OcSpace.xl),
       ],
     );
   }

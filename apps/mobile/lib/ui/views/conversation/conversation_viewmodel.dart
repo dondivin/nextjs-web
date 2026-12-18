@@ -15,6 +15,8 @@ import '../../../models/chat_room.dart';
 import '../../../models/oc_error.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/api_service.dart';
+import '../../../constants/oc_features.dart';
+import '../../../services/call_service.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/match_service.dart';
 import '../../../services/permission_service.dart';
@@ -42,9 +44,12 @@ import 'conversation_items.dart';
 
 /// C1 Conversation (every kind of chat), with C2 message menu, C3 reply, C4 composer, C11 match header, C13 gates.
 class ConversationViewModel extends ReactiveViewModel with OcTexts {
-  ConversationViewModel({required this.roomId, int? fromMinute}) : travelMin = fromMinute;
+  ConversationViewModel({required this.roomId, int? fromMinute, this.searchFor, this.atMessage}) : travelMin = fromMinute;
 
   final String roomId;
+
+  /// opened from a message found by the search: the search open with these words, on that message
+  final String? searchFor, atMessage;
   final chat = locator<ChatService>();
   final _e2ee = locator<E2eeService>();
   final _live = locator<LiveService>();
@@ -71,6 +76,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
 
   // ---- open / close ----
   Future<void> open() async {
+    if (searchFor case final q? when q.trim().length >= 2) unawaited(_openOnResult(q));
     final list = chat.messages(roomId);
     _countAtOpen = chat.unread(roomId);
     _seenAtOpen = _countAtOpen > 0 && list.length > _countAtOpen ? list[list.length - _countAtOpen - 1].ts : 0;
@@ -236,7 +242,6 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   final searchText = TextEditingController();
   List<ApiMessage> results = const [];
   int resultAt = 0;
-  bool _searchedOlder = false;
 
   /// the list reads top-down from a point (a minute of the match, or a search result)
   bool get readingDown => travelMin != null || searchHit != null;
@@ -265,33 +270,47 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
       rebuildUi();
       return;
     }
-    if (!_searchedOlder) {
-      _searchedOlder = true;
-      for (var i = 0; i < 3 && chat.hasOlder(roomId); i++) {
-        try {
-          if (!await chat.loadOlder(roomId)) break;
-        } on OcError {
-          break;
-        }
-      }
-    }
-    results = [
-      for (final m in chat.messages(roomId))
-        if (m.text.toLowerCase().contains(q) && !chat.hidesAuthor(roomId, m.by) && !chat.hidden(roomId, m)) m,
-    ];
+    // the phone's own search (its database): no server, no wait
+    final found = await chat.searchMessages(q, room: roomId);
+    if (searchQuery.toLowerCase() != q) return;   // (typed on meanwhile: a newer search answers)
+    results = [for (final x in found.reversed) x.m];
     resultAt = results.isEmpty ? 0 : results.length - 1;
+    await _showHit();
+  }
+
+  Future<void> _openOnResult(String q) async {
+    searching = true;
+    searchText.text = q;
+    await search(q);
+    final i = atMessage == null ? -1 : results.indexWhere((m) => m.id == atMessage);
+    if (i >= 0 && i != resultAt) {
+      resultAt = i;
+      await _showHit();
+    }
+  }
+
+  /// the result shown is in the conversation (older ones come from the phone first)
+  Future<void> _showHit() async {
+    final hit = searchHit;
+    rebuildUi();
+    if (hit == null) return;
+    try {
+      await chat.reachWithContext(roomId, hit.ts);   // (and what is stored just above it: read in its place)
+    } on OcError {
+      // (offline and not stored: the results still list it)
+    }
     rebuildUi();
   }
 
   /// up: an older result; down: a newer one
-  void searchOlder() {
+  Future<void> searchOlder() async {
     if (resultAt > 0) resultAt--;
-    rebuildUi();
+    await _showHit();
   }
 
-  void searchNewer() {
+  Future<void> searchNewer() async {
     if (resultAt < results.length - 1) resultAt++;
-    rebuildUi();
+    await _showHit();
   }
 
   /// "2 of 3"
@@ -448,7 +467,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
       );
     }
     if (r.pendingOut) return (text: t('pm.waitingShort'), accent: false);
-    if (searching && results.isNotEmpty) return (text: t('app.resultsFor', {'n': results.length, 'q': searchQuery}), accent: false);
+    if (searching && results.isNotEmpty) return (text: results.length == 1 ? t('app.resultFor', {'q': searchQuery}) : t('app.resultsFor', {'n': results.length, 'q': searchQuery}), accent: false);
     if (shield) return (text: t('app.shieldOn'), accent: false);
     final g = r.group;
     if (g != null) {
@@ -556,6 +575,9 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     final r = room;
     if (r?.kind == OcRoomKind.support) return (title: t('chat.emptyTitle'), body: t('chat.agentHint'));
     if (r?.kind == OcRoomKind.lounge) return (title: t('chat.emptyTitle'), body: t('chat.loungeHint'));
+    if (r?.channel == true) {
+      return (title: t('chat.channelEmptyTitle'), body: t(r!.group!.canPost ? 'chat.channelEmptyOwner' : 'chat.channelEmptyBody'));
+    }
     return (title: t('chat.emptyTitle'), body: t('chat.emptyBody'));
   }
 
@@ -615,6 +637,15 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
       r.mine ? t('chat.reactionsAriaMine', {'n': r.count, 'name': r.key}) : t('chat.reactionsAria', {'n': r.count, 'name': r.key});
 
   String? quoteName(ApiMessage m) => m.reply == null ? null : chat.nameOf(m.reply!.by);
+
+  /// an answer to a story: whose story it was ("Your story" / "Ana’s story") and what it was
+  String storyQuoteName(ApiMessage m) =>
+      m.by == chat.uid ? t('stories.theirStory', {'name': chat.nameOf(personId).split(' ').first}) : t('stories.yourStory');
+  String storyQuoteText(ApiMessage m) => switch (m.story?.kind) {
+        ApiMessageStoryKind.photo => t('stories.photo'),
+        ApiMessageStoryKind.video => t('stories.video'),
+        _ => t('stories.text'),
+      };
   String quoteText(ApiMessage m) {
     final q = m.reply!;
     if (q.text.isNotEmpty) return q.text;
@@ -1384,6 +1415,20 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
 
   /// the person behind this one-to-one chat (header tap → D1); null in shared rooms and the help chat
   String? get personId => room != null && (room!.kind == OcRoomKind.pm || room!.kind == OcRoomKind.sup) ? room!.uid : null;
+
+  /// a private chat with a member: voice and video calls from the header (the server checks we're contacts)
+  bool get canCall => OcFeatures.calls && room?.kind == OcRoomKind.pm && room?.uid != null;
+  void voiceCall() => locator<CallService>().start(room!.uid!);
+  void videoCall() => locator<CallService>().start(room!.uid!, video: true);
+
+  /// Whether a message's author can be opened from here. A group that keeps its members apart (`contact` off, the
+  /// default) lets members open only the team and themselves; its admins open everyone.
+  bool canOpenAuthor(String? uid) {
+    if (uid == null) return false;
+    final g = room?.group;
+    if (g == null || g.contact == true || g.isAdmin || chat.canEdit || uid == chat.uid) return true;
+    return chat.profiles[uid]?.staff == true;
+  }
 
   Future<void> openPerson(String? uid) async {
     if (uid != null) await _nav.navigateToPersonView(uid: uid);

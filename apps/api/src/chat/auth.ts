@@ -36,7 +36,8 @@ import { isGradient, randomGradient } from '@oddsclub/shared/gradient'
 import { mailReady, sendMail } from './mail'
 import { pushToMember } from './push'
 import { dropIdentity } from './e2ee'
-import { autoJoin, ChatError, checkName, EMAIL_RE, type Ctx } from './service'
+import { autoJoin, ChatError, checkAbout, checkName, checkUsername, EMAIL_RE, type Ctx } from './service'
+import { suggestUsername } from './username'
 import { siteUrl } from '@oddsclub/shared/brand'
 
 type Body = Record<string, unknown>
@@ -340,13 +341,16 @@ export async function authName(ctx: Ctx, b: Body) {
   const ch = await loadChallenge(ctx, b)
   if (ch.stage !== 'name') throw new ChatError(ctx.t('auth.err.challenge'), 409)
   const displayName = await checkName(ctx, b.name)
+  // the @username: the one chosen, or one made from the name (it can be changed later in the profile)
+  const username = b.username !== undefined && String(b.username).trim() ? await checkUsername(ctx, b.username) : await suggestUsername(ctx.payload, displayName)
+  const about = b.about !== undefined ? await checkAbout(ctx, b.about) : ''
   const taken = await ctx.payload.count({ collection: 'members', where: { email: { equals: ch.email } }, overrideAccess: true })
   if (taken.totalDocs) throw new ChatError(ctx.t('auth.err.startAgain'), 409)
   const created = await ctx.payload.create({
     collection: 'members',
     overrideAccess: false,   // as the public sign-up: role / status keep their defaults
     // no password to know: this account signs in with codes (a random one fills Payload's required field)
-    data: { displayName, email: ch.email, password: randomBytes(32).toString('base64url'), avatarGradient: isGradient(b.gradient) ? b.gradient : randomGradient() },
+    data: { displayName, username, ...(about ? { about } : {}), email: ch.email, password: randomBytes(32).toString('base64url'), avatarGradient: isGradient(b.gradient) ? b.gradient : randomGradient() },
   })
   await autoJoin(ctx.payload, String(created.id))
   return finish(ctx, ch, String(created.id), true)

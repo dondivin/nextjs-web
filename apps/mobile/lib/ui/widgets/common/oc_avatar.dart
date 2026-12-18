@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../utils/format.dart';
@@ -5,7 +7,8 @@ import '../../../utils/gradient.dart';
 import '../../common/theme/oc_theme.dart';
 
 /// A person's or room's picture: the photo, else the initials on their colour (a `linear-gradient(…)` from the API).
-/// [online] adds the green dot; [story] draws the ring (action colour when unseen, a line when seen).
+/// [online] adds the green dot; [story] draws the ring: unseen, a colour sweep that turns slowly (design V2
+/// "Story rings": once every 6 s, still with reduce motion); seen, a hairline.
 class OcAvatar extends StatelessWidget {
   const OcAvatar({super.key, required this.name, this.photo, this.gradient, this.size = 52, this.online = false, this.story});
 
@@ -41,11 +44,14 @@ class OcAvatar extends StatelessWidget {
     }
     if (story != null) {
       final ring = size * .055;
-      face = Container(
-        padding: EdgeInsets.all(ring),
-        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: story! ? p.action : p.line, width: ring)),
-        child: face,
-      );
+      face = story!
+          ? _TurningRing(width: ring, child: face)
+          : Container(
+              // seen: a hairline where the ring was (the same size, so nothing moves)
+              padding: EdgeInsets.all(ring * 2 - 1.5),
+              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: p.line, width: 1.5)),
+              child: face,
+            );
     }
     final total = size + (story != null ? size * .22 : 0);
     return Semantics(
@@ -69,5 +75,68 @@ class OcAvatar extends StatelessWidget {
         ]),
       ),
     );
+  }
+}
+
+/// An unseen story's ring: brand colour → pink → light blue → brand colour, turning once every 6 s, with a gap in
+/// the page colour between it and the face.
+class _TurningRing extends StatefulWidget {
+  const _TurningRing({required this.width, required this.child});
+  final double width;
+  final Widget child;
+
+  @override
+  State<_TurningRing> createState() => _TurningRingState();
+}
+
+class _TurningRingState extends State<_TurningRing> with SingleTickerProviderStateMixin {
+  late final _turn = AnimationController(vsync: this, duration: const Duration(seconds: 6));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (context.reduceMotion) {
+      _turn.stop();
+    } else if (!_turn.isAnimating) {
+      _turn.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _turn.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.oc;
+    return Stack(alignment: Alignment.center, children: [
+      Positioned.fill(
+        child: RepaintBoundary(
+          child: RotationTransition(
+            turns: _turn,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: SweepGradient(
+                  // conic-gradient(from 200deg, accent, #C2557D, #A9DDF7, accent)
+                  transform: const GradientRotation(200 * math.pi / 180 - math.pi / 2),
+                  colors: [p.action, const Color(0xFFC2557D), const Color(0xFFA9DDF7), p.action],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      Padding(
+        padding: EdgeInsets.all(widget.width),
+        child: Container(
+          padding: EdgeInsets.all(widget.width),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: p.ground),
+          child: widget.child,
+        ),
+      ),
+    ]);
   }
 }

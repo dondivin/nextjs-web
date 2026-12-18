@@ -414,6 +414,13 @@ class SyncService {
     }
   }
 
+  /// What changed on the live stream (my lists, receipts, people): saved at once into the kept `hello`, so the next
+  /// start shows what the screen showed, with no wait for the server.
+  Future<void> remember(Map<String, Object?> lists, Map<String, ApiProfile> people) => _db.transaction(() async {
+        await _profiles.put(people);
+        await _state.patchKept(lists);
+      });
+
   /// signed out: forget it all
   Future<void> forget() async {
     stop();

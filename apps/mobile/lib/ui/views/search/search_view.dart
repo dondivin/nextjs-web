@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:stacked/stacked.dart';
 
+import '../../../constants/oc_features.dart';
 import '../../../models/chat_room.dart';
+import '../../../services/api/generated/api_models.g.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
@@ -68,19 +70,18 @@ class SearchView extends StackedView<SearchViewModel> {
       final chats = m.chats;
       if (chats.isNotEmpty) {
         children.add(section(m.t('app.search.chats')));
-        children.add(OcInset(
-          OcSurface(
-            kind: OcSurfaceKind.card,
-            radius: 22,
-            child: Column(children: [
-              for (var i = 0; i < chats.length; i++) ...[
-                if (i > 0) Divider(height: 1, indent: 76, color: p.line),
-                _RoomResult(room: chats[i], m: m),
-              ],
-            ]),
-          ),
-          margin: OcSpace.m,
-        ));
+        // flat rows, like the chat list and the people below (no card around them)
+        for (var i = 0; i < chats.length; i++) {
+          children.add(_RoomResult(room: chats[i], m: m));
+        }
+      }
+      final hits = m.messageHits;
+      if (hits.isNotEmpty) {
+        children.add(section(m.t('app.search.messages')));
+        // flat rows, like the chat list and the people below (no card around them)
+        for (var i = 0; i < hits.length; i++) {
+          children.add(_MessageResult(hit: hits[i], m: m));
+        }
       }
       if (m.showPeople) {
         children.add(section(m.t('people.title')));
@@ -98,7 +99,7 @@ class SearchView extends StackedView<SearchViewModel> {
               title: x.name,
               highlight: m.q,
               tags: [if (x.staff == true) OcTag(m.t('chat.partnerTag'))],
-              preview: rel ?? '',
+              preview: rel ?? m.handleOf(x) ?? '',
               accentPreview: rel != null,
               onTap: () => m.openPerson(x.uid),
             ));
@@ -124,7 +125,7 @@ class SearchView extends StackedView<SearchViewModel> {
               Padding(
                 padding: const EdgeInsets.only(bottom: OcSpace.s),
                 child: OcFilterTabs<OcSearchFilter>(
-                  items: [OcSearchFilter.everything, if (m.canFindPeople) OcSearchFilter.people, OcSearchFilter.groups, OcSearchFilter.matches],
+                  items: [OcSearchFilter.everything, if (m.canFindPeople) OcSearchFilter.people, OcSearchFilter.groups, if (OcFeatures.matches) OcSearchFilter.matches],
                   selected: m.filter,
                   onSelect: m.setFilter,
                   labelOf: label,
@@ -166,6 +167,28 @@ class _RoomResult extends StatelessWidget {
       preview: row.preview,
       unread: row.unread,
       onTap: () => m.openRoom(room),
+    );
+  }
+}
+
+/// a message the phone's search found: the chat, the words, when; opens the chat on it
+class _MessageResult extends StatelessWidget {
+  const _MessageResult({required this.hit, required this.m});
+  final ({String room, ApiMessage m}) hit;
+  final SearchViewModel m;
+
+  @override
+  Widget build(BuildContext context) {
+    final room = m.roomOf(hit.room);
+    final g = room?.group;
+    final pic = room != null && room.isPerson ? m.chat.profiles[room.uid] : null;
+    final title = m.hitTitle(hit);
+    return OcChatRow(
+      avatar: OcAvatar(name: title, gradient: g?.gradient ?? pic?.gradient, photo: m.photoOf(g?.photo ?? pic?.avatarUrl), size: 44),
+      title: title,
+      preview: m.hitPreview(hit),
+      time: m.hitTime(hit),
+      onTap: () => m.openMessage(hit),
     );
   }
 }

@@ -57,7 +57,7 @@ class OcApi {
     await _t.postJson('/chat-api/logout', const {});
   }
 
-  /// Change my name / colours, or remove my photo
+  /// Change my name / @username / about / colours, or remove my photo
   /// 
   /// `POST /chat-api/profile`
   Future<ApiProfileResult> profile(ApiProfileInput input) async {
@@ -431,8 +431,8 @@ class OcApi {
   /// Post a story
   /// 
   /// `POST /chat-api/story-post`
-  Future<ApiStoryPostResult> storyPost({required String kind, OcUpload? file, OcUpload? thumb, String? text, String? gradient, String? duration, String? audience, String? people, String? sealed, String? cipher, String? sha256, String? thumbSha256, String? hours, String? replies, String? opId}) async {
-    return ApiStoryPostResult.fromJson(await _t.postForm('/chat-api/story-post', {'kind': kind, if (text != null) 'text': text, if (gradient != null) 'gradient': gradient, if (duration != null) 'duration': duration, if (audience != null) 'audience': audience, if (people != null) 'people': people, if (sealed != null) 'sealed': sealed, if (cipher != null) 'cipher': cipher, if (sha256 != null) 'sha256': sha256, if (thumbSha256 != null) 'thumbSha256': thumbSha256, if (hours != null) 'hours': hours, if (replies != null) 'replies': replies, if (opId != null) 'opId': opId}, {if (file != null) 'file': file, if (thumb != null) 'thumb': thumb}));
+  Future<ApiStoryPostResult> storyPost({required String kind, OcUpload? file, OcUpload? thumb, String? text, String? gradient, String? font, OcUpload? overlay, String? duration, String? audience, String? people, String? sealed, String? cipher, String? sha256, String? thumbSha256, String? hours, String? replies, String? opId}) async {
+    return ApiStoryPostResult.fromJson(await _t.postForm('/chat-api/story-post', {'kind': kind, if (text != null) 'text': text, if (gradient != null) 'gradient': gradient, if (font != null) 'font': font, if (duration != null) 'duration': duration, if (audience != null) 'audience': audience, if (people != null) 'people': people, if (sealed != null) 'sealed': sealed, if (cipher != null) 'cipher': cipher, if (sha256 != null) 'sha256': sha256, if (thumbSha256 != null) 'thumbSha256': thumbSha256, if (hours != null) 'hours': hours, if (replies != null) 'replies': replies, if (opId != null) 'opId': opId}, {if (file != null) 'file': file, if (thumb != null) 'thumb': thumb, if (overlay != null) 'overlay': overlay}));
   }
 
   /// I watched it (and maybe reacted)

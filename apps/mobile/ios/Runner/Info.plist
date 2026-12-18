@@ -42,9 +42,15 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>To take a photo and send it in a chat.</string>
+	<string>To take a photo and send it in a chat, and for video calls.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>To record voice messages.</string>
+	<string>To record voice messages and for calls.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+		<string>voip</string>
+		<string>remote-notification</string>
+	</array>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>To send photos from your library in a chat.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

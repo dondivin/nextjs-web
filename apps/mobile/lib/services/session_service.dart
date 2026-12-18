@@ -173,10 +173,10 @@ class SessionService with ListenableServiceMixin {
     return at;
   }
 
-  /// a new account: its name and colours
-  Future<void> finishName({required String name, String? gradient}) async {
+  /// a new account: its name, @username (left out: the server makes one), about and colours
+  Future<void> finishName({required String name, String? username, String? about, String? gradient}) async {
     final f = _f;
-    final r = await _api.authName(ApiAuthNameInput(id: f.id, token: f.token, name: name, gradient: gradient));
+    final r = await _api.authName(ApiAuthNameInput(id: f.id, token: f.token, name: name, username: username, about: about, gradient: gradient));
     await _signedInByCode(r.token, r.exp, r.name);
   }
 
@@ -211,7 +211,7 @@ class SessionService with ListenableServiceMixin {
   /// record the Terms and agreements as accepted (sign-up ticks it)
   Future<void> acceptRules() => _api.rules();
 
-  /// sign out here and on the server (the token stops working). Notifications must be turned off before (PushService).
+  /// sign out here and on the server (the token stops working). StartService.signedOut then turns notifications off (PushService).
   Future<void> signOut() async {
     try {
       if (signedIn) await _api.logout();

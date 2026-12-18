@@ -27,6 +27,11 @@ export const Stories: CollectionConfig = {
     { name: 'thumb', type: 'upload', relationTo: 'story-media', admin: { description: 'Small picture of a video (its first frame)' } },
     { name: 'text', type: 'textarea', maxLength: 700, admin: { description: 'The caption, or the text of a text story' } },
     { name: 'gradient', type: 'text', admin: { description: 'Background of a text story' } },
+    {
+      name: 'font', type: 'select', options: [{ label: 'Sans', value: 'sans' }, { label: 'Condensed', value: 'condensed' }, { label: 'Plex', value: 'plex' }],
+      admin: { description: 'Font of a text story' },
+    },
+    { name: 'overlay', type: 'upload', relationTo: 'story-media', admin: { description: 'Drawings, text and stickers the author put on a video (a transparent picture shown over it)' } },
     { name: 'duration', type: 'number', admin: { description: 'Seconds (videos)' } },
     {
       name: 'audience', type: 'select', required: true, defaultValue: 'contacts',

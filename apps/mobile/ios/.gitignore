@@ -32,3 +32,6 @@ Runner/GeneratedPluginRegistrant.*
 !default.mode2v3
 !default.pbxuser
 !default.perspectivev3
+
+# the WebRTC library downloaded once for slow networks (655 MB), see Podfile
+.webrtc/

@@ -14,6 +14,7 @@ import 'package:stacked_shared/stacked_shared.dart';
 
 import '../services/api_service.dart';
 import '../services/break_service.dart';
+import '../services/call_service.dart';
 import '../services/chat_service.dart';
 import '../services/config_service.dart';
 import '../services/data_service.dart';
@@ -28,11 +29,13 @@ import '../services/match_service.dart';
 import '../services/media_service.dart';
 import '../services/menu_service.dart';
 import '../services/permission_service.dart';
+import '../services/push_service.dart';
 import '../services/room_service.dart';
 import '../services/security_service.dart';
 import '../services/session_service.dart';
 import '../services/start_service.dart';
 import '../services/storage_service.dart';
+import '../services/story_service.dart';
 import '../services/sync_service.dart';
 import '../services/theme_service.dart';
 import '../services/toast_service.dart';
@@ -81,4 +84,7 @@ Future<void> setupLocator({
   locator.registerLazySingleton(() => PermissionFlow());
   locator.registerLazySingleton(() => MediaService());
   locator.registerLazySingleton(() => DataService());
+  locator.registerLazySingleton(() => StoryService());
+  locator.registerLazySingleton(() => CallService());
+  locator.registerLazySingleton(() => PushService());
 }

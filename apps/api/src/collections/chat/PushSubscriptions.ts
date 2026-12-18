@@ -19,6 +19,8 @@ export const PushSubscriptions: CollectionConfig = {
     { name: 'p256dh', type: 'text' },   // browsers only
     { name: 'auth', type: 'text' },     // browsers only
     { name: 'token', type: 'text' },    // phones only: the device token from Expo / Firebase / Apple
+    // iPhones only: the PushKit (VoIP) token that rings the phone for a call when the app is closed (CallKit); separate from `token`
+    { name: 'voip', type: 'text' },
     { name: 'platform', type: 'select', options: [{ label: 'iOS', value: 'ios' }, { label: 'Android', value: 'android' }] },
     { name: 'locale', type: 'text' },
   ],

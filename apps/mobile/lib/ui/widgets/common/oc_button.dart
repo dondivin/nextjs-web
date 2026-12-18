@@ -61,7 +61,7 @@ class OcButton extends StatelessWidget {
 
 /// The round icon button (44, a card with a line; design "Search" button). [filled] uses the action colour.
 class OcIconButton extends StatelessWidget {
-  const OcIconButton({super.key, required this.icon, required this.label, this.onTap, this.filled = false, this.size = OcShapes.tap, this.badge});
+  const OcIconButton({super.key, required this.icon, required this.label, this.onTap, this.filled = false, this.bare = false, this.size = OcShapes.tap, this.badge});
 
   final IconData icon;
 
@@ -69,6 +69,9 @@ class OcIconButton extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
   final bool filled;
+
+  /// just the icon, no card behind it (a row of actions in a header, WhatsApp's way)
+  final bool bare;
   final double size;
 
   /// a small count or dot on the corner
@@ -77,11 +80,13 @@ class OcIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.oc;
-    Widget b = OcSurface(
-      kind: filled ? OcSurfaceKind.action : OcSurfaceKind.card,
-      radius: size / 2,
-      child: SizedBox.square(dimension: size, child: Icon(icon, size: 21, color: filled ? p.onAction : p.ink)),
-    );
+    Widget b = bare
+        ? SizedBox.square(dimension: size, child: Icon(icon, size: 24, color: p.ink))
+        : OcSurface(
+            kind: filled ? OcSurfaceKind.action : OcSurfaceKind.card,
+            radius: size / 2,
+            child: SizedBox.square(dimension: size, child: Icon(icon, size: 21, color: filled ? p.onAction : p.ink)),
+          );
     // (the badge is drawn only: say its meaning in [label])
     if (badge != null) b = Stack(clipBehavior: Clip.none, children: [b, Positioned(top: -4, right: -4, child: ExcludeSemantics(child: badge!))]);
     return OcPressable(onTap: onTap, label: label, child: b);

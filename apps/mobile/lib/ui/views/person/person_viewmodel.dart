@@ -38,6 +38,11 @@ class PersonViewModel extends ReactiveViewModel with OcTexts {
 
   ApiProfile? get profile => chat.profiles[uid];
   String get name => chat.nameOf(uid);
+
+  /// "@ana_bello" (none for an old account the seed has not reached yet)
+  String? get handle => (profile?.username ?? '').isEmpty ? null : '@${profile!.username}';
+
+  String? get about => (profile?.about ?? '').trim().isEmpty ? null : profile!.about!.trim();
   String? get gradient => profile?.gradient ?? profile?.color;
   String? get photo => profile?.avatarUrl == null || profile!.avatarUrl!.isEmpty ? null : locator<ApiService>().fileUrl(profile!.avatarUrl!);
   bool get online => chat.isOnline(uid);

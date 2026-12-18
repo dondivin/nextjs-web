@@ -324,6 +324,19 @@ enum ApiInboxItemKind {
   static ApiInboxItemKind fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
 }
 
+/// text story font
+enum ApiStoryItemFont {
+  sans('sans'),
+  condensed('condensed'),
+  plex('plex'),
+  /// A value this app doesn't know yet (sent by a newer server).
+  unknown('');
+
+  const ApiStoryItemFont(this.wire);
+  final String wire;
+  static ApiStoryItemFont fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
+}
+
 /// mine only
 enum ApiStoryItemAudience {
   contacts('contacts'),
@@ -1226,10 +1239,12 @@ class ApiRoleBadge {
 }
 
 class ApiProfile {
-  const ApiProfile({required this.name, this.color, this.gradient, this.avatarUrl, this.staff, this.badge, this.pm});
+  const ApiProfile({required this.name, this.username, this.about, this.color, this.gradient, this.avatarUrl, this.staff, this.badge, this.pm});
 
   factory ApiProfile.fromJson(Map<String, Object?> json) => ApiProfile(
       name: _req(json, 'name', 'ApiProfile') as String,
+      username: json['username'] == null ? null : json['username'] as String,
+      about: json['about'] == null ? null : json['about'] as String,
       color: json['color'] == null ? null : json['color'] as String,
       gradient: json['gradient'] == null ? null : json['gradient'] as String,
       avatarUrl: json['avatarUrl'] == null ? null : json['avatarUrl'] as String,
@@ -1239,6 +1254,10 @@ class ApiProfile {
       );
 
   final String name;
+  /// @username without the @ (lowercase)
+  final String? username;
+  /// About: a short line (≤ 140)
+  final String? about;
   /// name colour #RRGGBB
   final String? color;
   /// CSS gradient "linear-gradient(135deg, #RRGGBB, #RRGGBB)"
@@ -1253,6 +1272,8 @@ class ApiProfile {
 
   Map<String, Object?> toJson() => {
         'name': name,
+        if (username != null) 'username': username,
+        if (about != null) 'about': about,
         if (color != null) 'color': color,
         if (gradient != null) 'gradient': gradient,
         if (avatarUrl != null) 'avatarUrl': avatarUrl,
@@ -1264,11 +1285,13 @@ class ApiProfile {
 
 /// A search result: the profile plus its id.
 class ApiPerson {
-  const ApiPerson({required this.uid, required this.name, this.color, this.gradient, this.avatarUrl, this.staff, this.badge, this.pm});
+  const ApiPerson({required this.uid, required this.name, this.username, this.about, this.color, this.gradient, this.avatarUrl, this.staff, this.badge, this.pm});
 
   factory ApiPerson.fromJson(Map<String, Object?> json) => ApiPerson(
       uid: _req(json, 'uid', 'ApiPerson') as String,
       name: _req(json, 'name', 'ApiPerson') as String,
+      username: json['username'] == null ? null : json['username'] as String,
+      about: json['about'] == null ? null : json['about'] as String,
       color: json['color'] == null ? null : json['color'] as String,
       gradient: json['gradient'] == null ? null : json['gradient'] as String,
       avatarUrl: json['avatarUrl'] == null ? null : json['avatarUrl'] as String,
@@ -1280,6 +1303,8 @@ class ApiPerson {
   /// member id (MongoDB ObjectId, 24 hex characters)
   final String uid;
   final String name;
+  final String? username;
+  final String? about;
   final String? color;
   /// CSS gradient "linear-gradient(135deg, #RRGGBB, #RRGGBB)"
   final String? gradient;
@@ -1292,6 +1317,8 @@ class ApiPerson {
   Map<String, Object?> toJson() => {
         'uid': uid,
         'name': name,
+        if (username != null) 'username': username,
+        if (about != null) 'about': about,
         if (color != null) 'color': color,
         if (gradient != null) 'gradient': gradient,
         if (avatarUrl != null) 'avatarUrl': avatarUrl,
@@ -1705,7 +1732,7 @@ class ApiRoomMedia {
 
 /// A group or channel as this viewer sees it.
 class ApiGroup {
-  const ApiGroup({required this.id, required this.name, required this.description, required this.rules, required this.kind, required this.join, this.gradient, this.photo, required this.members, this.requests, required this.status, required this.canRead, required this.canPost, required this.isAdmin, required this.isOwner, required this.owned, required this.media, required this.vis, required this.preview, required this.forward, required this.questions, required this.answered, this.myAnswers, this.badges, this.bannedWords, this.e2ee});
+  const ApiGroup({required this.id, required this.name, required this.description, required this.rules, required this.kind, required this.join, this.gradient, this.photo, required this.members, this.requests, required this.status, required this.canRead, required this.canPost, required this.isAdmin, required this.isOwner, required this.owned, required this.media, required this.vis, required this.preview, required this.forward, this.contact, required this.questions, required this.answered, this.myAnswers, this.badges, this.bannedWords, this.e2ee});
 
   factory ApiGroup.fromJson(Map<String, Object?> json) => ApiGroup(
       id: _req(json, 'id', 'ApiGroup') as String,
@@ -1728,6 +1755,7 @@ class ApiGroup {
       vis: ApiGroupVis.fromJson(_req(json, 'vis', 'ApiGroup') as String),
       preview: _req(json, 'preview', 'ApiGroup') as bool,
       forward: _req(json, 'forward', 'ApiGroup') as bool,
+      contact: json['contact'] == null ? null : json['contact'] as bool,
       questions: (_req(json, 'questions', 'ApiGroup') as List<Object?>).map((e) => ApiQuestion.fromJson(e as Map<String, Object?>)).toList(),
       answered: _req(json, 'answered', 'ApiGroup') as bool,
       myAnswers: json['myAnswers'] == null ? null : (json['myAnswers'] as Map<String, Object?>).map((k, v) => MapEntry(k, v as String)),
@@ -1764,6 +1792,8 @@ class ApiGroup {
   final bool preview;
   /// its messages can be forwarded
   final bool forward;
+  /// members can open each other's profile and message each other from the group (off by default)
+  final bool? contact;
   final List<ApiQuestion> questions;
   /// false only for a member who still has to answer the required questions
   final bool answered;
@@ -1797,6 +1827,7 @@ class ApiGroup {
         'vis': vis.wire,
         'preview': preview,
         'forward': forward,
+        if (contact != null) 'contact': contact,
         'questions': questions.map((e) => e.toJson()).toList(),
         'answered': answered,
         if (myAnswers != null) 'myAnswers': myAnswers,
@@ -2091,7 +2122,7 @@ class ApiStoryItemThumbFile {
 }
 
 class ApiStoryItem {
-  const ApiStoryItem({required this.id, required this.kind, this.url, this.thumb, required this.text, this.gradient, this.duration, required this.at, required this.expiresAt, required this.replies, required this.seen, this.reaction, this.audience, this.people, this.views, this.muted, this.sealed, this.cipher, this.file, this.thumbFile});
+  const ApiStoryItem({required this.id, required this.kind, this.url, this.thumb, required this.text, this.gradient, this.font, this.overlay, this.duration, required this.at, required this.expiresAt, required this.replies, required this.seen, this.reaction, this.audience, this.people, this.views, this.muted, this.sealed, this.cipher, this.file, this.thumbFile});
 
   factory ApiStoryItem.fromJson(Map<String, Object?> json) => ApiStoryItem(
       id: _req(json, 'id', 'ApiStoryItem') as String,
@@ -2100,6 +2131,8 @@ class ApiStoryItem {
       thumb: json['thumb'] == null ? null : json['thumb'] as String,
       text: _req(json, 'text', 'ApiStoryItem') as String,
       gradient: json['gradient'] == null ? null : json['gradient'] as String,
+      font: json['font'] == null ? null : ApiStoryItemFont.fromJson(json['font'] as String),
+      overlay: json['overlay'] == null ? null : json['overlay'] as String,
       duration: json['duration'] == null ? null : (json['duration'] as num).toInt(),
       at: (_req(json, 'at', 'ApiStoryItem') as num).toInt(),
       expiresAt: (_req(json, 'expiresAt', 'ApiStoryItem') as num).toInt(),
@@ -2126,6 +2159,10 @@ class ApiStoryItem {
   final String text;
   /// CSS gradient "linear-gradient(135deg, #RRGGBB, #RRGGBB)"
   final String? gradient;
+  /// text story font
+  final ApiStoryItemFont? font;
+  /// Video: transparent picture shown over it (drawings, text, stickers): a full URL, or a path starting with "/" (prefix the API base URL)
+  final String? overlay;
   /// seconds (videos)
   final int? duration;
   ///  (milliseconds since 1970)
@@ -2160,6 +2197,8 @@ class ApiStoryItem {
         'thumb': thumb,
         'text': text,
         'gradient': gradient,
+        'font': font?.wire,
+        'overlay': overlay,
         'duration': duration,
         'at': at,
         'expiresAt': expiresAt,
@@ -3624,16 +3663,22 @@ class ApiLogoutResult {
 }
 
 class ApiProfileInput {
-  const ApiProfileInput({this.name, this.gradient, this.removePhoto, this.opId});
+  const ApiProfileInput({this.name, this.username, this.about, this.gradient, this.removePhoto, this.opId});
 
   factory ApiProfileInput.fromJson(Map<String, Object?> json) => ApiProfileInput(
       name: json['name'] == null ? null : json['name'] as String,
+      username: json['username'] == null ? null : json['username'] as String,
+      about: json['about'] == null ? null : json['about'] as String,
       gradient: json['gradient'] == null ? null : json['gradient'] as String,
       removePhoto: json['removePhoto'] == null ? null : json['removePhoto'] as bool,
       opId: json['opId'] == null ? null : json['opId'] as String,
       );
 
   final String? name;
+  /// 3–20: a–z, 0–9, _; starts with a letter; unique (an @ in front is ignored)
+  final String? username;
+  /// ≤ 140
+  final String? about;
   final String? gradient;
   final bool? removePhoto;
   /// run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running
@@ -3641,6 +3686,8 @@ class ApiProfileInput {
 
   Map<String, Object?> toJson() => {
         if (name != null) 'name': name,
+        if (username != null) 'username': username,
+        if (about != null) 'about': about,
         if (gradient != null) 'gradient': gradient,
         if (removePhoto != null) 'removePhoto': removePhoto,
         if (opId != null) 'opId': opId,
@@ -5023,12 +5070,14 @@ class ApiAuthPasswordForgotResult {
 }
 
 class ApiAuthNameInput {
-  const ApiAuthNameInput({required this.id, required this.token, required this.name, this.gradient});
+  const ApiAuthNameInput({required this.id, required this.token, required this.name, this.username, this.about, this.gradient});
 
   factory ApiAuthNameInput.fromJson(Map<String, Object?> json) => ApiAuthNameInput(
       id: _req(json, 'id', 'ApiAuthNameInput') as String,
       token: _req(json, 'token', 'ApiAuthNameInput') as String,
       name: _req(json, 'name', 'ApiAuthNameInput') as String,
+      username: json['username'] == null ? null : json['username'] as String,
+      about: json['about'] == null ? null : json['about'] as String,
       gradient: json['gradient'] == null ? null : json['gradient'] as String,
       );
 
@@ -5036,12 +5085,18 @@ class ApiAuthNameInput {
   final String token;
   /// 2–24 characters, unique
   final String name;
+  /// @username; when left out one is made from the name
+  final String? username;
+  /// ≤ 140
+  final String? about;
   final String? gradient;
 
   Map<String, Object?> toJson() => {
         'id': id,
         'token': token,
         'name': name,
+        if (username != null) 'username': username,
+        if (about != null) 'about': about,
         if (gradient != null) 'gradient': gradient,
       };
 }
@@ -7057,7 +7112,7 @@ class ApiRoomInfoResultMembersItem {
 }
 
 class ApiRoomInfoResult {
-  const ApiRoomInfoResult({required this.id, required this.name, required this.description, required this.rules, required this.kind, required this.join, required this.createdAt, required this.members, required this.profiles});
+  const ApiRoomInfoResult({required this.id, required this.name, required this.description, required this.rules, required this.kind, required this.join, required this.createdAt, this.count, this.contact, required this.members, required this.profiles});
 
   factory ApiRoomInfoResult.fromJson(Map<String, Object?> json) => ApiRoomInfoResult(
       id: _req(json, 'id', 'ApiRoomInfoResult') as String,
@@ -7067,6 +7122,8 @@ class ApiRoomInfoResult {
       kind: ApiGroupKind.fromJson(_req(json, 'kind', 'ApiRoomInfoResult') as String),
       join: ApiGroupJoin.fromJson(_req(json, 'join', 'ApiRoomInfoResult') as String),
       createdAt: _req(json, 'createdAt', 'ApiRoomInfoResult') as String,
+      count: json['count'] == null ? null : (json['count'] as num).toInt(),
+      contact: json['contact'] == null ? null : json['contact'] as bool,
       members: (_req(json, 'members', 'ApiRoomInfoResult') as List<Object?>).map((e) => ApiRoomInfoResultMembersItem.fromJson(e as Map<String, Object?>)).toList(),
       profiles: (_req(json, 'profiles', 'ApiRoomInfoResult') as Map<String, Object?>).map((k, v) => MapEntry(k, ApiProfile.fromJson(v as Map<String, Object?>))),
       );
@@ -7079,6 +7136,10 @@ class ApiRoomInfoResult {
   final ApiGroupJoin join;
   /// ISO date
   final String createdAt;
+  /// how many members (a member of a closed group sees only the admins in members)
+  final int? count;
+  /// members can reach each other
+  final bool? contact;
   final List<ApiRoomInfoResultMembersItem> members;
   final Map<String, ApiProfile> profiles;
 
@@ -7091,6 +7152,8 @@ class ApiRoomInfoResult {
         'kind': kind.wire,
         'join': join.wire,
         'createdAt': createdAt,
+        if (count != null) 'count': count,
+        if (contact != null) 'contact': contact,
         'members': members.map((e) => e.toJson()).toList(),
         'profiles': profiles.map((k, e) => MapEntry(k, e.toJson())),
       };
@@ -7129,7 +7192,7 @@ class ApiJoinLinkResult {
 }
 
 class ApiRoomCreateInput {
-  const ApiRoomCreateInput({required this.name, this.description, this.rules, this.kind, this.join, this.visibility, this.preview, this.forward, this.gradient, this.questions, this.bannedWords, this.e2ee});
+  const ApiRoomCreateInput({required this.name, this.description, this.rules, this.kind, this.join, this.visibility, this.preview, this.forward, this.contact, this.gradient, this.questions, this.bannedWords, this.e2ee});
 
   factory ApiRoomCreateInput.fromJson(Map<String, Object?> json) => ApiRoomCreateInput(
       name: _req(json, 'name', 'ApiRoomCreateInput') as String,
@@ -7140,6 +7203,7 @@ class ApiRoomCreateInput {
       visibility: json['visibility'] == null ? null : ApiGroupVis.fromJson(json['visibility'] as String),
       preview: json['preview'] == null ? null : json['preview'] as bool,
       forward: json['forward'] == null ? null : json['forward'] as bool,
+      contact: json['contact'] == null ? null : json['contact'] as bool,
       gradient: json['gradient'] == null ? null : json['gradient'] as String,
       questions: json['questions'] == null ? null : (json['questions'] as List<Object?>).map((e) => ApiQuestionInput.fromJson(e as Map<String, Object?>)).toList(),
       bannedWords: json['bannedWords'] == null ? null : (json['bannedWords'] as List<Object?>).map((e) => e as String).toList(),
@@ -7157,6 +7221,8 @@ class ApiRoomCreateInput {
   final bool? preview;
   /// messages can be forwarded
   final bool? forward;
+  /// members can reach each other (off by default)
+  final bool? contact;
   /// linear-gradient(135deg, #RRGGBB, #RRGGBB)
   final String? gradient;
   final List<ApiQuestionInput>? questions;
@@ -7173,6 +7239,7 @@ class ApiRoomCreateInput {
         if (visibility != null) 'visibility': visibility!.wire,
         if (preview != null) 'preview': preview,
         if (forward != null) 'forward': forward,
+        if (contact != null) 'contact': contact,
         if (gradient != null) 'gradient': gradient,
         if (questions != null) 'questions': questions!.map((e) => e.toJson()).toList(),
         if (bannedWords != null) 'bannedWords': bannedWords,
@@ -7196,7 +7263,7 @@ class ApiRoomCreateResult {
 }
 
 class ApiRoomUpdateInput {
-  const ApiRoomUpdateInput({required this.id, required this.name, this.description, this.rules, this.kind, this.join, this.visibility, this.preview, this.forward, this.gradient, this.questions, this.bannedWords});
+  const ApiRoomUpdateInput({required this.id, required this.name, this.description, this.rules, this.kind, this.join, this.visibility, this.preview, this.forward, this.contact, this.gradient, this.questions, this.bannedWords});
 
   factory ApiRoomUpdateInput.fromJson(Map<String, Object?> json) => ApiRoomUpdateInput(
       id: _req(json, 'id', 'ApiRoomUpdateInput') as String,
@@ -7208,6 +7275,7 @@ class ApiRoomUpdateInput {
       visibility: json['visibility'] == null ? null : ApiGroupVis.fromJson(json['visibility'] as String),
       preview: json['preview'] == null ? null : json['preview'] as bool,
       forward: json['forward'] == null ? null : json['forward'] as bool,
+      contact: json['contact'] == null ? null : json['contact'] as bool,
       gradient: json['gradient'] == null ? null : json['gradient'] as String,
       questions: json['questions'] == null ? null : (json['questions'] as List<Object?>).map((e) => ApiQuestionInput.fromJson(e as Map<String, Object?>)).toList(),
       bannedWords: json['bannedWords'] == null ? null : (json['bannedWords'] as List<Object?>).map((e) => e as String).toList(),
@@ -7225,6 +7293,8 @@ class ApiRoomUpdateInput {
   final bool? preview;
   /// messages can be forwarded
   final bool? forward;
+  /// members can reach each other (off by default)
+  final bool? contact;
   /// linear-gradient(135deg, #RRGGBB, #RRGGBB)
   final String? gradient;
   final List<ApiQuestionInput>? questions;
@@ -7240,6 +7310,7 @@ class ApiRoomUpdateInput {
         if (visibility != null) 'visibility': visibility!.wire,
         if (preview != null) 'preview': preview,
         if (forward != null) 'forward': forward,
+        if (contact != null) 'contact': contact,
         if (gradient != null) 'gradient': gradient,
         if (questions != null) 'questions': questions!.map((e) => e.toJson()).toList(),
         if (bannedWords != null) 'bannedWords': bannedWords,
@@ -7438,23 +7509,27 @@ class ApiRoomColorResult {
 }
 
 class ApiPushSubscribeInputNative {
-  const ApiPushSubscribeInputNative({required this.kind, required this.token, this.platform});
+  const ApiPushSubscribeInputNative({required this.kind, required this.token, this.platform, this.voip});
 
   factory ApiPushSubscribeInputNative.fromJson(Map<String, Object?> json) => ApiPushSubscribeInputNative(
       kind: ApiPushInfoNativeItem.fromJson(_req(json, 'kind', 'ApiPushSubscribeInputNative') as String),
       token: _req(json, 'token', 'ApiPushSubscribeInputNative') as String,
       platform: json['platform'] == null ? null : ApiPushSubscribeInputNativePlatform.fromJson(json['platform'] as String),
+      voip: json['voip'] == null ? null : json['voip'] as String,
       );
 
   final ApiPushInfoNativeItem kind;
   /// device token from Firebase / Apple / Expo (test: "test-<anything>")
   final String token;
   final ApiPushSubscribeInputNativePlatform? platform;
+  /// iPhones with kind apns: the PushKit (VoIP) token; incoming calls then ring through CallKit even when the app is closed (server: APNS_VOIP=on)
+  final String? voip;
 
   Map<String, Object?> toJson() => {
         'kind': kind.wire,
         'token': token,
         if (platform != null) 'platform': platform!.wire,
+        if (voip != null) 'voip': voip,
       };
 }
 

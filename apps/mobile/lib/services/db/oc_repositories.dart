@@ -70,6 +70,25 @@ class MessageRepository {
 
   Future<int> count() => _db.messages.count().getSingle();
 
+  /// Messages whose text holds [needle] (any case, for plain letters), newest first: plain ones by their own text,
+  /// sealed ones by the text opened on this phone (they carry none on the server's copy). The phone's own search,
+  /// like WhatsApp's: no server, no wait.
+  Future<List<ApiMessage>> search(String needle, {int limit = 200}) async {
+    final like = '%${_likeEscape(needle)}%';
+    final rows = await _db.customSelect(
+      r"SELECT json, ts FROM ("
+      r"SELECT m.json AS json, m.ts AS ts FROM messages m WHERE json_extract(m.json, '$.text') LIKE ?1 ESCAPE '!' "
+      r"UNION SELECT m.json, m.ts FROM messages m JOIN e2ee_plain p ON p.id = m.id "
+      r"WHERE p.state = 'ok' AND json_extract(p.json, '$.text') LIKE ?1 ESCAPE '!'"
+      r") ORDER BY ts DESC LIMIT ?2",
+      variables: [Variable.withString(like), Variable.withInt(limit)],
+      readsFrom: {_db.messages, _db.e2eePlain},
+    ).get();
+    return [for (final r in rows) ?_decode(r.read<String>('json'))];
+  }
+
+  static String _likeEscape(String s) => s.replaceAll('!', '!!').replaceAll('%', '!%').replaceAll('_', '!_');
+
   static ApiMessage? _decode(String json) {
     try {
       return ApiMessage.fromJson(jsonDecode(json) as Map<String, Object?>);
@@ -155,6 +174,21 @@ class SyncStateRepository {
   /// the account the kept chat belongs to
   Future<String?> owner() => _read(_owner);
   Future<void> setOwner(String uid) => _write(_owner, uid);
+}
+
+/// The last answer of a screen's server call, kept on the phone (a group's info, its members, its invite link): the
+/// screen shows it at once next time while the fresh answer comes, like WhatsApp. Rows `kept:<what>` of KeyValues
+/// (wiped with the rest at sign-out).
+class KeptAnswerRepository {
+  KeptAnswerRepository([OcDatabase? db]) : _db = db ?? locator<OcDatabase>();
+  final OcDatabase _db;
+
+  Future<String?> read(String key) async => (await (_db.select(_db.keyValues)..where((t) => t.key.equals('kept:$key'))).getSingleOrNull())?.value;
+
+  /// [value] null: forget it
+  Future<void> write(String key, String? value) => value == null
+      ? (_db.delete(_db.keyValues)..where((t) => t.key.equals('kept:$key'))).go()
+      : _db.into(_db.keyValues).insertOnConflictUpdate(KeyValuesCompanion.insert(key: 'kept:$key', value: value));
 }
 
 /// What waits in the send queue: a message of mine (text, photo, voice, sticker), a change to a message already

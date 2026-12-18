@@ -21,6 +21,7 @@ export type GroupView = {
   vis: 'public' | 'members' | 'hidden'; preview: boolean   // who sees it · non-members read before joining
   photo: string | null   // the room's picture (else its colours)
   forward: boolean   // its messages can be forwarded
+  contact: boolean   // members can open each other's profile and message each other from the group
   e2ee: boolean   // end-to-end encrypted: send only sealed messages (src/chat/e2ee.ts)
   questions: Question[]   // asked when joining (src/chat/questions.ts)
   answered: boolean   // the viewer answered the required ones (false only for a member who still has to: can't post yet)
@@ -101,6 +102,7 @@ export async function roomsFor(payload: Payload, viewer: Viewer, req?: PayloadRe
       ...roomVisibility(r),
       photo: photos[relId(r.photo)] || null,
       forward: r.allowForward !== false,
+      contact: r.memberContact === true,
       e2ee: !!r.e2ee,
       questions: qs, answered: status !== 'member' || !!adm[id] || answered,   // (admins never have to answer)
       ...(status === 'member' || status === 'requested' ? { myAnswers: myAns[id] || {} } : {}),

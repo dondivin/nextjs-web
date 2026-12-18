@@ -37,7 +37,7 @@ class AccountViewModel extends ReactiveViewModel with OcTexts {
     return u == null || u.isEmpty ? null : locator<ApiService>().fileUrl(u);
   }
 
-  String get themeName => '${_theme.palette.label} · ${_theme.style.label}';
+  String get themeName => _theme.palette.label;   // (the style's name is a design word; the theme page shows it)
   String get language => _config.config?.languages.where((l) => l.code == _config.locale).firstOrNull?.nativeName ?? _config.locale;
   String get policy => switch (chat.pmPolicy) {
         ApiMePmPolicy.everyone => t('pm.policy.everyone'),
@@ -81,6 +81,9 @@ class AccountViewModel extends ReactiveViewModel with OcTexts {
   String? get teamsValue => chat.myTeams.isEmpty ? null : chat.myTeams.length == 1 ? chat.myTeams.first : '${chat.myTeams.length}';
   void teamsScreen() => _nav.navigateToPickTeamsView();
   void predictionsScreen() => _nav.navigateToPredictionsView();
+
+  /// who sees my stories, and whose stories I muted (also from the + on My story)
+  void storyPrivacy() => _nav.navigateToStoryPrivacyView();
 
   // I5 saved messages
   int get savedCount => chat.saved.length;

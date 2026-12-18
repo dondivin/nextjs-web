@@ -35,6 +35,7 @@ export const ChatRooms: CollectionConfig = {
     // pictures & voice messages in this room (see src/chat/media-policy.ts)
     { name: 'mediaView', type: 'select', defaultValue: 'everyone', options: [{ label: 'Everyone', value: 'everyone' }, { label: 'Members only', value: 'members' }, { label: 'The team only', value: 'team' }, { label: 'Nobody (text only)', value: 'none' }], admin: { description: 'Who can see pictures and voice messages (members = people who joined). The team always can.' } },
     { name: 'allowForward', type: 'checkbox', defaultValue: true, admin: { description: 'Its messages can be forwarded to other chats' } },
+    { name: 'memberContact', type: 'checkbox', defaultValue: false, admin: { description: 'Members can open each other\'s profile and start a private chat from the group (off: they see only the admins)' } },
     { name: 'mediaSave', type: 'checkbox', defaultValue: true, admin: { description: 'Allow saving them (screenshots can never be prevented)' } },
     { name: 'name', type: 'text', required: true, maxLength: 60 },
     { name: 'description', type: 'textarea', maxLength: 300 },

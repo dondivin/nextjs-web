@@ -70,7 +70,7 @@ OcSurfaceLook ocSurfaceLook(OcPalette p, OcStyle style, OcSurfaceKind kind) {
           return OcSurfaceLook(
             color: p.dock,
             blur: 18,
-            shadows: const [BoxShadow(offset: Offset(0, 10), blurRadius: 30, color: Color(0x24000000))],
+            shadows: const [BoxShadow(offset: Offset(0, 4), blurRadius: 20, color: Color(0x14000000))],   // (a soft lift, not a slab under it)
             insets: [BoxShadow(spreadRadius: 1, color: p.line)],
           );
         default:

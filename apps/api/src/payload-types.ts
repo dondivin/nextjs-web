@@ -570,6 +570,14 @@ export interface Translation {
 export interface Member {
   id: string;
   displayName: string;
+  /**
+   * @username people find this member by (lowercase letters, numbers, _)
+   */
+  username?: string | null;
+  /**
+   * About: a short line shown on their profile
+   */
+  about?: string | null;
   nameKey?: string | null;
   /**
    * Profile photo. When empty, the gradient is used.
@@ -1142,6 +1150,10 @@ export interface ChatRoom {
    */
   allowForward?: boolean | null;
   /**
+   * Members can open each other's profile and start a private chat from the group (off: they see only the admins)
+   */
+  memberContact?: boolean | null;
+  /**
    * Allow saving them (screenshots can never be prevented)
    */
   mediaSave?: boolean | null;
@@ -1396,6 +1408,7 @@ export interface PushSubscription {
   p256dh?: string | null;
   auth?: string | null;
   token?: string | null;
+  voip?: string | null;
   platform?: ('ios' | 'android') | null;
   locale?: string | null;
   updatedAt: string;
@@ -1655,6 +1668,14 @@ export interface Story {
    * Background of a text story
    */
   gradient?: string | null;
+  /**
+   * Font of a text story
+   */
+  font?: ('sans' | 'condensed' | 'plex') | null;
+  /**
+   * Drawings, text and stickers the author put on a video (a transparent picture shown over it)
+   */
+  overlay?: (string | null) | StoryMedia;
   /**
    * Seconds (videos)
    */
@@ -2247,6 +2268,8 @@ export interface TranslationsSelect<T extends boolean = true> {
  */
 export interface MembersSelect<T extends boolean = true> {
   displayName?: T;
+  username?: T;
+  about?: T;
   nameKey?: T;
   avatar?: T;
   avatarGradient?: T;
@@ -2413,6 +2436,7 @@ export interface ChatRoomsSelect<T extends boolean = true> {
   inviteToken?: T;
   mediaView?: T;
   allowForward?: T;
+  memberContact?: T;
   mediaSave?: T;
   name?: T;
   description?: T;
@@ -2622,6 +2646,7 @@ export interface PushSubscriptionsSelect<T extends boolean = true> {
   p256dh?: T;
   auth?: T;
   token?: T;
+  voip?: T;
   platform?: T;
   locale?: T;
   updatedAt?: T;
@@ -2802,6 +2827,8 @@ export interface StoriesSelect<T extends boolean = true> {
   thumb?: T;
   text?: T;
   gradient?: T;
+  font?: T;
+  overlay?: T;
   duration?: T;
   audience?: T;
   people?: T;
@@ -3074,7 +3101,7 @@ export interface ChatSetting {
    */
   privateChats?: {
     /**
-     * Members can send pictures in private chats
+     * Members can send pictures, videos and documents in private chats
      */
     pictures?: boolean | null;
     /**

@@ -37,8 +37,9 @@ class OcMenuReaction {
   final String label;
 }
 
-/// The one pop-up menu of the app, instead of bottom sheets (as in the usual chat apps): [preview] (a message, a chat
-/// row) lifts over a blurred screen, [reactions] above it, the actions below; or only a [title] and the actions.
+/// The one menu of the app. With a [preview] (a message, a chat row) it lifts over a blurred screen with [reactions]
+/// above and the actions below, as WhatsApp and Telegram do on a long press. Without one, it is a bottom sheet that
+/// slides up: a grab handle, the [title], the actions; drag it down or tap outside to close.
 /// Returns the chosen reaction or action id; null when closed.
 Future<String?> showOcMenu(
   BuildContext context, {
@@ -54,6 +55,19 @@ Future<String?> showOcMenu(
   Rect? from,
 }) {
   final still = context.reduceMotion;
+  if (preview == null && reactions.isEmpty) {
+    return showModalBottomSheet<String>(
+      context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: .38),
+      barrierLabel: closeLabel,
+      sheetAnimationStyle: still ? AnimationStyle.noAnimation : null,
+      builder: (context) => _Sheet(title: title, description: description, actions: actions),
+    );
+  }
   // (a short buzz when something lifts: a message, a chat row)
   if (preview != null && !still) HapticFeedback.mediumImpact();
   final lifts = from != null && preview != null;
@@ -111,6 +125,90 @@ Future<String?> showOcMessageMenu(
   closeLabel: closeLabel,
   from: from,
 );
+
+/// The sheet form of the menu: rounded top, a grab handle, the title and the actions, above the home bar.
+class _Sheet extends StatelessWidget {
+  const _Sheet({required this.title, required this.description, required this.actions});
+
+  final String? title, description;
+  final List<OcMenuAction> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.oc;
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return Material(
+      color: p.card,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .85),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.only(bottom: bottom + OcSpace.s),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  key: const Key('oc-sheet-handle'),
+                  margin: const EdgeInsets.only(top: 10, bottom: 6),
+                  width: 38,
+                  height: 5,
+                  decoration: BoxDecoration(color: p.line, borderRadius: BorderRadius.circular(3)),
+                ),
+              ),
+              if (title != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          title!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: OcType.body.copyWith(fontSize: 18, fontWeight: FontWeight.w700, color: p.ink),
+                        ),
+                      ),
+                      if (description != null && description!.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(description!, style: OcType.meta.copyWith(color: p.inkSoft)),
+                      ],
+                    ],
+                  ),
+                ),
+              for (final a in actions)
+                OcPressable(
+                  onTap: () => Navigator.of(context).pop(a.id),
+                  scale: .98,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+                    child: Row(
+                      children: [
+                        if (a.icon != null) ...[Icon(a.icon, size: 24, color: a.danger ? p.bad : p.action), const SizedBox(width: 18)],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(a.label, style: OcType.body.copyWith(fontSize: 16.5, color: a.danger ? p.bad : p.ink)),
+                              if (a.hint != null) Text(a.hint!, style: OcType.meta.copyWith(fontSize: 12.5, color: p.inkSoft)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _Menu extends StatelessWidget {
   const _Menu({

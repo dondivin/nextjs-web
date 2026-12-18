@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:stacked/stacked.dart';
 
@@ -21,9 +23,28 @@ class SignUpView extends StackedView<SignUpViewModel> {
           children: [
             OcScreenTitle(hero: true, title: m.t('auth.newAccountTitle'), soft: m.t('auth.newAccountTitle.soft'), intro: m.t('auth.newAccountIntro', {'email': m.email})),
             OcArrive(index: 3, child: OcInset(Row(children: [
-              ListenableBuilder(listenable: m.field('name'), builder: (_, _) => OcAvatar(name: m.name, gradient: m.gradient, size: 64)),
+              ListenableBuilder(
+                listenable: m.field('name'),
+                builder: (_, _) => m.photo == null
+                    ? OcAvatar(name: m.name, gradient: m.gradient, size: 64)
+                    : ClipOval(child: Image.memory(Uint8List.fromList(m.photo!.bytes), width: 64, height: 64, fit: BoxFit.cover)),
+              ),
               const SizedBox(width: OcSpace.l),
-              Flexible(child: OcButton(label: m.t('auth.avatar.shuffle'), icon: Icons.shuffle_rounded, kind: OcButtonKind.soft, onTap: m.shuffle)),
+              Flexible(
+                child: Wrap(spacing: OcSpace.s, runSpacing: OcSpace.s, children: [
+                  OcButton(
+                    key: const Key('signup-photo'),
+                    label: m.t(m.photo == null ? 'profile.addPhoto' : 'profile.changePhoto'),
+                    icon: Icons.photo_camera_outlined,
+                    kind: OcButtonKind.soft,
+                    onTap: m.pickPhoto,
+                  ),
+                  if (m.photo == null)
+                    OcButton(label: m.t('auth.avatar.shuffle'), icon: Icons.shuffle_rounded, kind: OcButtonKind.plain, onTap: m.shuffle)
+                  else
+                    OcButton(label: m.t('app.removePhoto'), kind: OcButtonKind.plain, onTap: m.dropPhoto),
+                ]),
+              ),
             ]))),
             OcArrive(index: 4, child: OcInset(Column(children: [
               OcTextField(
@@ -32,7 +53,25 @@ class SignUpView extends StackedView<SignUpViewModel> {
                 error: m.errors['name'],
                 maxLength: 24,
                 action: TextInputAction.done,
-                autofill: const [AutofillHints.newUsername],
+                autofill: const [AutofillHints.name],
+              ),
+              const SizedBox(height: OcSpace.m),
+              OcUsernameField(
+                controller: m.field('username'),
+                label: m.t('profile.username'),
+                help: m.t('profile.usernameHint'),
+                error: m.errors['username'],
+                shuffleLabel: m.t('profile.usernameShuffle'),
+                onShuffle: m.suggest,
+              ),
+              const SizedBox(height: OcSpace.m),
+              OcTextField(
+                key: const Key('about'),
+                controller: m.field('about'),
+                label: m.t('profile.about'),
+                hint: m.t('profile.aboutHint'),
+                maxLength: 140,
+                maxLines: 3,
               ),
             ]))),
             OcArrive(index: 5, child: OcInset(OcCheckbox(

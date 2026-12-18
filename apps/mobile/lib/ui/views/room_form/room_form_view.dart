@@ -12,9 +12,12 @@ import 'room_form_viewmodel.dart';
 
 /// E3 New group or channel · E4 Room settings.
 class RoomFormView extends StackedView<RoomFormViewModel> {
-  const RoomFormView({super.key, this.groupId});
+  const RoomFormView({super.key, this.groupId, this.channel = false});
 
   final String? groupId;
+
+  /// a new one starts as a channel ("New channel" in Updates)
+  final bool channel;
 
   @override
   Widget builder(BuildContext context, RoomFormViewModel m, Widget? child) {
@@ -104,6 +107,16 @@ class RoomFormView extends StackedView<RoomFormViewModel> {
               Divider(height: 1, color: p.line),
             ],
             OcSwitchRow(title: m.t('rooms.forward'), hint: m.t('rooms.forwardHint'), value: m.forward, onChanged: (v) => m.set(() => m.forward = v)),
+            if (m.kind == ApiGroupKind.group) ...[
+              Divider(height: 1, color: p.line),
+              OcSwitchRow(
+                key: const ValueKey('room.contact'),
+                title: m.t('rooms.contact'),
+                hint: m.t('rooms.contactHint'),
+                value: m.contact,
+                onChanged: (v) => m.set(() => m.contact = v),
+              ),
+            ],
           ]),
         ), margin: OcSpace.l),
         section(m.t('app.questions')),
@@ -127,7 +140,7 @@ class RoomFormView extends StackedView<RoomFormViewModel> {
   }
 
   @override
-  RoomFormViewModel viewModelBuilder(BuildContext context) => RoomFormViewModel(groupId: groupId);
+  RoomFormViewModel viewModelBuilder(BuildContext context) => RoomFormViewModel(groupId: groupId, channel: channel);
 }
 
 class _QuestionEditor extends StatelessWidget {

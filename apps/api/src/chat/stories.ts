@@ -111,8 +111,8 @@ function view(s: Story, seen: Map<string, string | null>, mine: boolean, muted =
   return {
     id: String(s.id), kind: s.kind,
     ...(sealed
-      ? { sealed: true, cipher: s.cipher ?? null, file: fileOf(s.file as SealedFile), thumbFile: fileOf(s.thumbFile as SealedFile), url: null, thumb: null, text: '', gradient: null }
-      : { url: urlOf(s.media as Media), thumb: urlOf(s.thumb as Media), text: s.text || '', gradient: s.gradient || null }),
+      ? { sealed: true, cipher: s.cipher ?? null, file: fileOf(s.file as SealedFile), thumbFile: fileOf(s.thumbFile as SealedFile), url: null, thumb: null, text: '', gradient: null, font: null, overlay: null }
+      : { url: urlOf(s.media as Media), thumb: urlOf(s.thumb as Media), text: s.text || '', gradient: s.gradient || null, font: s.font || null, overlay: urlOf(s.overlay as Media) }),
     duration: s.duration || null, at: Date.parse(s.createdAt), expiresAt: Date.parse(s.expiresAt), replies: s.replies !== false,
     seen: seen.has(String(s.id)), reaction: seen.get(String(s.id)) || null,
     ...(mine ? { audience: s.audience, views: s.views || 0, ...(s.audience === 'selected' || s.audience === 'except' ? { people: idList(s.people) } : {}) } : {}),
@@ -211,7 +211,7 @@ export async function storyPost(ctx: Ctx, form: FormData) {
     cipher = { v: 1, b: cb }
   }
   const hours = HOURS.includes(Number(b.hours)) ? Number(b.hours) : 24
-  let media: string | undefined, thumb: string | undefined, file: string | undefined, thumbFile: string | undefined, duration: number | undefined
+  let media: string | undefined, thumb: string | undefined, file: string | undefined, thumbFile: string | undefined, overlay: string | undefined, duration: number | undefined
   const store = async (data: Buffer, mimetype: string, ext: string) => String((await p.create({ collection: 'story-media', overrideAccess: true, data: { owner: me }, file: { data, mimetype, name: `s-${randomBytes(12).toString('hex')}.${ext}`, size: data.length } })).id)
   /** an encrypted file, checked against its SHA-256 when the phone gives one */
   const storeSealed = async (f: FormDataEntryValue | null, max: number, claimed: unknown) => {
@@ -226,7 +226,7 @@ export async function storyPost(ctx: Ctx, form: FormData) {
     if (!(f instanceof File) || !f.size) throw new ChatError(ctx.t('stories.err.file'))
     if (f.size > PHOTO_MAX || (f.type && !PHOTO_TYPES.includes(f.type))) throw new ChatError(ctx.t('stories.err.file'))
     try {
-      // re-encoded (strips location and other metadata), at most 1440 × 2560
+      // re-encoded (strips location and other metadata), at most 1440 × 2560 (webp keeps the transparency of an overlay)
       const data = await sharp(Buffer.from(await f.arrayBuffer()), { limitInputPixels: 60_000_000 }).rotate().resize(1440, 2560, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer()
       return store(data, 'image/webp', 'webp')
     } catch { throw new ChatError(ctx.t('stories.err.file')) }
@@ -249,12 +249,15 @@ export async function storyPost(ctx: Ctx, form: FormData) {
     if (f.size > VIDEO_MAX) throw new ChatError(ctx.t('stories.err.videoBig'))
     media = await store(Buffer.from(await f.arrayBuffer()), type, VIDEO_TYPES[type])   // (the phone compresses it before)
     if (form.get('thumb') instanceof File) thumb = await photo(form.get('thumb'))
+    if (form.get('overlay') instanceof File) overlay = await photo(form.get('overlay'))
   } else if (!text) throw new ChatError(ctx.t('stories.err.text'))
   const story = await p.create({
     collection: 'stories', overrideAccess: true,
     data: {
       author: me, kind, media, thumb, file, thumbFile, sealed, cipher, text: text || undefined, duration,
       gradient: !sealed && kind === 'text' && isGradient(b.gradient) ? b.gradient : undefined,
+      font: !sealed && kind === 'text' && (b.font === 'sans' || b.font === 'condensed' || b.font === 'plex') ? b.font : undefined,
+      overlay,
       audience, people, replies: !(b.replies === 'false' || b.replies === false), views: 0,
       expiresAt: new Date(Date.now() + hours * 3600e3).toISOString(),
     },

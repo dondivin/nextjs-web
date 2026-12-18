@@ -8,6 +8,7 @@ import type { Payload } from 'payload'
 import { en, fr, contextFor } from '../i18n/strings'
 import { databaseIsEmpty, restoreSnapshot, snapshotExists } from './snapshot'
 import { seedBiography } from './biography'
+import { suggestUsername } from '../chat/username'
 
 const PARTNERS = [
   { name: '1xBet', slug: '1xbet', order: 1, colors: { night: '#264165', navy: '#2F5480', navy2: '#3A69A1', panel: '#2F5480', blue: '#3A69A1', sky: '#D6DEE7', cta: '#88AB45', ink: '#FFFFFF', odds: '#264165', oddBg: '#E9EDF1', tint: '#D6DEE7', deep: '#1E3452', mute: '#B9CBE0', nav: '#2F5480' } },
@@ -108,6 +109,14 @@ export async function seed(payload: Payload, opts: { forceStrings?: boolean } = 
     await payload.updateGlobal({ slug: 'site-settings', data: { siteName: site.siteName || 'TalkBie', defaultPartner: partnerIds['1xbet'] as string, agentName: site.agentName || 'TalkBie team' } })
     log('site settings')
   }
+
+  // every member has an @username (people search for it): members from before get one made from their name
+  const noHandle = await payload.find({ collection: 'members', where: { or: [{ username: { exists: false } }, { username: { equals: '' } }, { username: { equals: null } }] }, pagination: false, depth: 0, overrideAccess: true, select: { displayName: true } })
+  for (const m of noHandle.docs) {
+    const username = await suggestUsername(payload, String(m.displayName || ''), String(m.id))
+    await payload.update({ collection: 'members', id: m.id, data: { username }, overrideAccess: true })
+  }
+  if (noHandle.docs.length) log(`usernames given to ${noHandle.docs.length} members`)
 
   // chat settings
   const chat = await payload.findGlobal({ slug: 'chat-settings' })

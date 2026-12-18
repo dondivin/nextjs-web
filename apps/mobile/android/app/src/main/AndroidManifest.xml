@@ -2,8 +2,16 @@
     <!-- the API (release builds need it; debug builds get it from the debug manifest) -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
-    <!-- voice messages -->
+    <!-- voice messages and calls -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- video calls -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <!-- calls: the speaker / earpiece / headset switch, and Bluetooth headsets -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
     <!-- save a photo to the phone on Android 9 and older (newer ones need no permission) -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
     <!-- notifications (Android 13+) -->

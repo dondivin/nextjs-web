@@ -294,10 +294,7 @@ class OcReplyQuote extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.oc;
     final ink = mine ? p.myText : p.ink;
-    return OcPressable(
-      onTap: onTap,
-      scale: .98,
-      child: Container(
+    final box = Container(
         padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
         decoration: BoxDecoration(
           color: (mine ? p.myText : p.ink).withValues(alpha: .08),
@@ -330,8 +327,9 @@ class OcReplyQuote extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
+      );
+    // (without a tap it is plain text, not a switched-off button: no fading)
+    return onTap == null ? box : OcPressable(onTap: onTap, scale: .98, child: box);
   }
 }
 

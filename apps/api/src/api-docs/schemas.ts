@@ -98,12 +98,12 @@ export const SCHEMAS: Record<string, Schema> = {
   // ---- people
   RoleBadge: obj({ label: str(), color: str('#RRGGBB') }),
   Profile: obj({
-    name: str(), 'color?': str('name colour #RRGGBB'), 'gradient?': gradient(), 'avatarUrl?': url('Profile photo'),
+    name: str(), 'username?': str('@username without the @ (lowercase)'), 'about?': str('About: a short line (≤ 140)'), 'color?': str('name colour #RRGGBB'), 'gradient?': gradient(), 'avatarUrl?': url('Profile photo'),
     'staff?': bool('the team'), 'badge?': ref('RoleBadge'),
     'pm?': oneOfStr(['everyone', 'nobody'], 'who may start a private chat with them (absent = ask first)'),
   }),
   Profiles: map(ref('Profile'), 'person id → profile (everyone referenced by the answer)'),
-  Person: obj({ uid: id('member id'), name: str(), 'color?': str(), 'gradient?': gradient(), 'avatarUrl?': url('Profile photo'), 'staff?': bool(), 'badge?': ref('RoleBadge'), 'pm?': oneOfStr(['everyone', 'nobody']) }, 'A search result: the profile plus its id.'),
+  Person: obj({ uid: id('member id'), name: str(), 'username?': str(), 'about?': str(), 'color?': str(), 'gradient?': gradient(), 'avatarUrl?': url('Profile photo'), 'staff?': bool(), 'badge?': ref('RoleBadge'), 'pm?': oneOfStr(['everyone', 'nobody']) }, 'A search result: the profile plus its id.'),
   PmRel: obj({
     uid: id('the other member'),
     status: oneOfStr(['none', 'pending-out', 'pending-in', 'accepted', 'blocked']),
@@ -141,6 +141,7 @@ export const SCHEMAS: Record<string, Schema> = {
     media: ref('RoomMedia'),
     vis: oneOfStr(['public', 'members', 'hidden']), preview: bool('non-members can read before joining'),
     forward: bool('its messages can be forwarded'),
+    'contact?': bool('members can open each other\'s profile and message each other from the group (off by default)'),
     questions: arr(ref('Question')), answered: bool('false only for a member who still has to answer the required questions'),
     'myAnswers?': map(str(), 'question id → my answer'),
     'badges?': map(arr(str()), 'member id → badges this viewer sees'),
@@ -153,7 +154,7 @@ export const SCHEMAS: Record<string, Schema> = {
   AuthStep: obj({ next: oneOfStr(['done', 'password', 'name'], 'done = signed in (token below) · password = ask the two-step password (auth-password) · name = new account, ask a username (auth-name)'), 'hint?': nul(str('two-step password hint')), 'resetAt?': nul(ms('a forgotten two-step password will be removed then')), 'token?': str('signed in (app only: send x-oc-client: app)'), 'exp?': int('token expiry, seconds since 1970'), 'name?': str('my username'), 'isNew?': bool('the account was just made') }, 'Where the sign-in is.'),
   KeyBundle: obj({ uid: str(), deviceId: str(), registrationId: int(), identityKey: str('base64'), signedPreKey: obj({ keyId: int(), publicKey: str(), signature: str() }), preKey: nul(obj({ keyId: int(), publicKey: str() }, 'one-time pre-key (used up; null when none left)')), changedAt: nul(ms('identity last changed')) }, 'What is needed to start an encrypted session with a member (X3DH).'),
   InboxItem: obj({ id: str(), from: str('member id'), kind: oneOfStr(['senderkey', 'session', 'other']), room: nul(str('g:<id> for a sender key')), body: str('sealed, base64'), at: ms('') }),
-  StoryItem: obj({ id: str(), kind: oneOfStr(['photo', 'video', 'text']), url: nul(url('Story file')), thumb: nul(url('Video thumbnail')), text: str('caption, or the text of a text story'), gradient: nul(gradient()), duration: nul(int('seconds (videos)')), at: ms(''), expiresAt: ms(''), replies: bool('answers allowed'), seen: bool('I watched it'), reaction: nul(str('my reaction')), 'audience?': oneOfStr(['contacts', 'except', 'everyone', 'selected'], 'mine only'), 'people?': arr(str(), 'mine only: chosen / excepted people'), 'views?': int('mine only'), 'muted?': bool('I muted its author'),
+  StoryItem: obj({ id: str(), kind: oneOfStr(['photo', 'video', 'text']), url: nul(url('Story file')), thumb: nul(url('Video thumbnail')), text: str('caption, or the text of a text story'), gradient: nul(gradient()), font: nul(oneOfStr(['sans', 'condensed', 'plex'], 'text story font')), overlay: nul(url('Video: transparent picture shown over it (drawings, text, stickers)')), duration: nul(int('seconds (videos)')), at: ms(''), expiresAt: ms(''), replies: bool('answers allowed'), seen: bool('I watched it'), reaction: nul(str('my reaction')), 'audience?': oneOfStr(['contacts', 'except', 'everyone', 'selected'], 'mine only'), 'people?': arr(str(), 'mine only: chosen / excepted people'), 'views?': int('mine only'), 'muted?': bool('I muted its author'),
     'sealed?': bool('end-to-end encrypted: url / thumb / text / gradient are empty; decrypt `file`, `thumbFile` and `cipher` with the story key from the inbox (kind story, room story:<id>)'),
     'cipher?': nul(obj({ v: int(), b: str('base64') }, 'sealed: the text, caption and colours')),
     'file?': nul(obj({ url: url('Encrypted story file'), size: nul(int()), sha256: nul(str('hex')) })), 'thumbFile?': nul(obj({ url: url('Encrypted thumbnail'), size: nul(int()), sha256: nul(str('hex')) })) }),

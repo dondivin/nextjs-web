@@ -40,10 +40,11 @@ void main() {
     expect(m.requestsWho, t('app.requestsWhoMore', {'names': 'Cleo, Hari', 'n': 1}));
   });
 
-  test('tabs: counts on Matches (unread) and Live; Groups only with groups; no Unread for guests', () async {
+  test('tabs: matches are switched off (no Matches, Live, Upcoming); the counts still work for when they come back', () async {
     final live = await member();
     final m = ChatListViewModel();
-    expect(m.tabs, [OcRoomFilter.all, OcRoomFilter.matches, OcRoomFilter.live, OcRoomFilter.upcoming, OcRoomFilter.unread]);
+    expect(m.tabs, [OcRoomFilter.all, OcRoomFilter.unread]);
+    expect(m.homeTabs, [OcHomeTab.chats, OcHomeTab.updates, OcHomeTab.groups, OcHomeTab.calls]);
     live.emit({'type': 'matches', 'matches': [
       {'id': 'aaaaaaaaaaaaaaaaaaaaaaaa', 'sport': 'football', 'home': 'A', 'away': 'B', 'status': 'live', 'minute': 12},
     ]});

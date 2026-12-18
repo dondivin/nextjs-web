@@ -10,12 +10,16 @@ import '../../../models/chat_room.dart';
 import '../../../models/oc_error.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/break_service.dart';
+import '../../../services/call_service.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/menu_service.dart';
 import '../../../services/config_service.dart';
 import '../../../services/e2ee_service.dart';
+import '../../../constants/oc_features.dart';
 import '../../../services/live_service.dart';
 import '../../../services/session_service.dart';
+import '../../../services/story_service.dart';
+import '../story_post/story_post_viewmodel.dart';
 import '../../../services/toast_service.dart';
 import '../../../utils/format.dart';
 import '../../widgets/common/oc_message_menu.dart';
@@ -37,7 +41,37 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
   final _toast = locator<ToastService>();
 
   @override
-  List<ListenableServiceMixin> get listenableServices => [chat, _live, _session, _config, _break];
+  List<ListenableServiceMixin> get listenableServices => [chat, _live, _session, _config, _break, stories, calls];
+
+  // ---- stories (the Updates tab: mine first, then people with new ones, then the rest) ----
+  final stories = locator<StoryService>();
+  bool get showStories => !onBreak;
+  String get myUid => chat.uid ?? '';
+  List<String> get storyPeople => [for (final a in stories.others) a.uid];
+
+  /// my ring: none when I have no story (a +), seen-style when I have some
+  bool get hasMyStory => stories.mine.isNotEmpty;
+  bool get postingStory => stories.posting != null;
+
+  /// open someone's stories; the viewer goes on through the row
+  void openStories(String uid) {
+    final people = storyPeople;
+    final i = people.indexOf(uid);
+    if (i < 0) return;
+    _nav.navigateToStoryViewerView(people: people, start: i);
+  }
+
+  /// my story: watch mine when I have some, else make one
+  Future<void> openMyStory() async {
+    if (hasMyStory) {
+      await _nav.navigateToStoryViewerView(people: [myUid], start: 0);
+    } else {
+      await newStory(OcStoryStart.text);
+    }
+  }
+
+  Future<void> newStory(OcStoryStart start) async => _nav.navigateToStoryPostView(start: start);
+  Future<void> openStoryPrivacy() async => _nav.navigateToStoryPrivacyView();
 
   OcRoomFilter filter = OcRoomFilter.all;
 
@@ -69,7 +103,8 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
   String? get myGradient => chat.uid == null ? null : chat.profiles[chat.uid]?.gradient;
   String? get myPhoto => chat.uid == null ? null : chat.personPicture(chat.uid!).photo;
 
-  List<OcRoomRow> get rows => selectedTab is String ? chat.folderRows(folder!) : chat.rows(filter);
+  /// the Chats tab: channels live in Updates (WhatsApp's way), so they are not listed here
+  List<OcRoomRow> get rows => [for (final r in selectedTab is String ? chat.folderRows(folder!) : chat.rows(filter)) if (!r.room.channel) r];
 
   /// match tabs show cards
   bool get matchTab => selectedTab is OcRoomFilter && (filter == OcRoomFilter.matches || filter == OcRoomFilter.live || filter == OcRoomFilter.upcoming);
@@ -93,13 +128,10 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
         OcRoomFilter.unread => t('app.tab.unread'),
       };
 
-  /// tabs worth showing: groups only when there are groups
+  /// the filters above the chats (groups have their own tab in the bottom menu)
   List<Object> get tabs => [
         OcRoomFilter.all,
-        OcRoomFilter.matches,
-        OcRoomFilter.live,
-        OcRoomFilter.upcoming,
-        if (chat.groups.isNotEmpty) OcRoomFilter.groups,
+        if (OcFeatures.matches) ...[OcRoomFilter.matches, OcRoomFilter.live, OcRoomFilter.upcoming],
         OcRoomFilter.unread,
         for (final f in chat.folders) f.id,
       ];
@@ -162,11 +194,6 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
   bool get offline => !onBreak && chat.ready && (chat.fromKept || _live.state == OcLiveState.unavailable);
   String get offlineText => t('app.offlineSince', {'time': chat.dataAt == null ? '' : OcFormat.time(chat.dataAt!)});
   void retry() => _live.restart();
-  Future<void> refresh() async {
-    _live.restart();
-    await Future<void>.delayed(const Duration(milliseconds: 600));
-  }
-
   // ---- B3 online now ----
   List<String> get online {
     final ids = chat.onlineIds.toList();
@@ -204,11 +231,8 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
 
   String time(OcRoomRow row) => chat.listTime(row.ts);
 
-  /// "Partner", "Channel"
-  List<String> tags(OcRoom r) => [
-        if (r.kind == OcRoomKind.support) t('chat.partnerTag'),
-        if (r.channel) t('groups.channelTag'),
-      ];
+  /// tags by a chat's name: none for now (channels sit under their own heading, the team chat's name says who it is)
+  List<String> tags(OcRoom r) => const [];
 
   String rowLabel(OcRoomRow row) {
     final base = row.unread > 0 ? t('chat.roomUnreadAria', {'title': row.room.title, 'n': row.unread}) : row.room.title;
@@ -239,8 +263,35 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
   bool get canCreate => (chat.canEdit || (chat.perms?.createGroups ?? false) || (chat.perms?.createChannels ?? false));
   void newRoom() => _nav.navigateToRoomFormView();
 
+  /// "New channel" in Updates: the same form, starting as a channel
+  bool get canCreateChannel => chat.canEdit || (chat.perms?.createChannels ?? false);
+  void newChannel() => _nav.navigateToRoomFormView(channel: true);
+
+  /// the bottom menu, left to right (WhatsApp's way): Chats, Updates, Groups, what is switched on in `OcFeatures`,
+  /// Calls. Settings are behind my picture at the top.
+  List<OcHomeTab> get homeTabs => [
+        OcHomeTab.chats,
+        OcHomeTab.updates,
+        OcHomeTab.groups,
+        if (OcFeatures.matches) OcHomeTab.matches,
+        if (OcFeatures.streaming) ...[OcHomeTab.watch, OcHomeTab.radio],
+        if (OcFeatures.calls) OcHomeTab.calls,
+      ];
+
+  /// the tab on screen (an index of [homeTabs])
+  int tabIndex = 0;
+  OcHomeTab get homeTab => homeTabs[tabIndex];
+
+  static const _built = {OcHomeTab.chats, OcHomeTab.updates, OcHomeTab.groups, OcHomeTab.calls};
+
   void dock(int i) {
-    if (i != 0) _toast.show(t('app.soon'));
+    final tab = homeTabs[i];
+    if (_built.contains(tab)) {
+      tabIndex = i;
+      rebuildUi();
+    } else {
+      _toast.show(t('app.soon'));   // switched on in OcFeatures but not built yet
+    }
   }
 
   /// B6: what can be done with a row (long-press)
@@ -297,7 +348,7 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
   }
 
   // ---- J2 while you were away ----
-  bool get catchUp => !onBreak && chat.catchUpReady;
+  bool get catchUp => OcFeatures.matches && !onBreak && chat.catchUpReady;
 
   /// "1 match · 3 chats since 17:30"
   String get catchUpLine {
@@ -327,4 +378,41 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
 
   // ---- account: F1 ----
   Future<void> account() => _nav.navigateToAccountView();
+
+  // ---- Groups and Updates tabs: the same rows as the chat list ----
+  /// my groups (not channels), as the chat list orders them
+  List<OcRoomRow> get groupRows => [for (final r in chat.rows(OcRoomFilter.groups)) if (!r.room.channel) r];
+
+  /// the channels I follow (the Updates tab)
+  List<OcRoomRow> get channelRows => [for (final r in chat.rows(OcRoomFilter.groups)) if (r.room.channel) r];
+
+  // ---- Calls tab ----
+  final calls = locator<CallService>();
+  List<ApiCallInfo> get callHistory => calls.history;
+  bool missedCall(ApiCallInfo c) => CallService.missed(c);
+
+  /// "Today, 14:05" / "Yesterday" / a date, as in the chat list
+  String callTime(ApiCallInfo c) => chat.listTime(c.at);
+
+  /// "Incoming · 2:31", "Outgoing", "Missed"
+  String callLine(ApiCallInfo c) {
+    final dir = missedCall(c) ? t('calls.missed') : c.out ? t('calls.outgoing') : t('calls.incoming');
+    return c.duration > 0 ? '$dir · ${OcFormat.duration(c.duration)}' : dir;
+  }
+
+  /// New call: my contacts, to call one
+  void newCall() => _nav.navigateToNewCallView();
+
+  /// call this person back (the same kind of call)
+  void callBack(ApiCallInfo c) => calls.start(c.withValue, video: c.kind == ApiMessageCallKind.video);
+
+  /// a call row held down: remove it from my history
+  Future<void> callActions(ApiCallInfo c) async {
+    final id = await _menus.show(
+      title: person(c.withValue).name,
+      actions: [OcMenuAction(id: 'remove', label: t('calls.remove'), icon: Icons.delete_outline_rounded, danger: true)],
+      closeLabel: t('md.close'),
+    );
+    if (id == 'remove') await calls.remove([c.id]);
+  }
 }

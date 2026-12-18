@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oddsclub/app/app.locator.dart';
 import 'package:oddsclub/constants/oc_storage_keys.dart';
+import 'package:oddsclub/services/api/generated/api_models.g.dart';
 import 'package:oddsclub/services/chat_service.dart';
 import 'package:oddsclub/services/config_service.dart';
 import 'package:oddsclub/services/session_service.dart';
+import 'package:oddsclub/services/sync_service.dart';
 import 'package:oddsclub/ui/common/theme/oc_palettes.g.dart';
 import 'package:oddsclub/ui/common/theme/oc_style.dart';
 import 'package:oddsclub/ui/common/theme/oc_theme.dart';
@@ -25,11 +27,11 @@ Future<FakeServer> member() async {
   s.live.emit(fixture('hello_member.json'));
   s.server.on('/chat-api/receipt', (_) => {'ok': true});
   s.server.on('/chat-api/presence', (_) => {'ok': true});
-  // one older page holds the first "coach"
+  // an older message, kept on the phone (not in the conversation yet) holds the first "coach"
   final base = DateTime.now().millisecondsSinceEpoch - 3600000;
-  s.server.on('/chat-api/history', (_) => {'list': [
-        {'id': 'o1', 'by': ben, 'text': 'Which coach are you on?', 'ts': base - 1000, 'room': 'lounge', 'reply': null, 'reactions': <String, Object?>{}},
-      ], 'more': false, 'profiles': <String, Object?>{}});
+  await locator<SyncService>().messages.put([
+    ApiMessage.fromJson({'id': 'o1', 'by': ben, 'text': 'Which coach are you on?', 'ts': base - 1000, 'room': 'lounge', 'reply': null, 'reactions': <String, Object?>{}}),
+  ]);
   var n = 0;
   for (final text in ['Coach leaves at 9 from the back gate', 'Saving the back seats', 'The COACH is here']) {
     s.live.emit({'type': 'msg', 'm': {'id': 'm${n++}', 'by': ben, 'text': text, 'ts': base + n * 1000, 'room': 'lounge', 'reply': null, 'reactions': <String, Object?>{}}});
@@ -38,21 +40,21 @@ Future<FakeServer> member() async {
 }
 
 void main() {
-  test('search: any case, older pages too, newest first; up and down; the list reads from the result', () async {
+  test('search: on the phone (older stored ones too, no server), any case, newest first; up and down; the list reads from the result', () async {
     final server = await member();
     final m = ConversationViewModel(roomId: 'lounge');
     m.startSearch();
     m.searchText.text = 'coach';
     await m.search('coach');
-    expect(server.paths, contains('/chat-api/history'));
+    expect(server.paths, isNot(contains('/chat-api/history')), reason: 'the phone answers: no wait for the server');
     expect(m.results.map((x) => x.id), ['o1', 'm0', 'm2']);
     expect(m.searchHit!.id, 'm2');
     expect(m.searchCount, '3 of 3');
-    m.searchOlder();
+    await m.searchOlder();
     expect(m.searchHit!.id, 'm0');
     expect(m.readingDown, isTrue);
     final shown = [for (final i in m.items) if (i is OcMessageItem) i.m.id];
-    expect(shown.first, 'o1', reason: 'two messages of context above the result');
+    expect(shown.indexOf('m0'), greaterThan(0), reason: 'context above the result');
     expect(shown, contains('m0'));
     expect(m.items.whereType<OcStartItem>(), isEmpty);
     m.searchText.text = 'zzz';

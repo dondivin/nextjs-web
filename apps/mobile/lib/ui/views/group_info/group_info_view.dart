@@ -52,11 +52,10 @@ class GroupInfoView extends StackedView<GroupInfoViewModel> {
       ],
       children: [
         Center(
-          child: OcPressable(
-            onTap: m.photo == null ? null : m.openPhoto,
-            label: m.photo == null ? null : m.t('rooms.photoView'),
-            child: OcAvatar(name: m.name, gradient: m.gradient, photo: m.photo, size: 100),
-          ),
+          // (a tap opens the photo; without one the picture is not a button, so it is not faded like one)
+          child: m.photo == null
+              ? OcAvatar(name: m.name, gradient: m.gradient, size: 100)
+              : OcPressable(onTap: m.openPhoto, label: m.t('rooms.photoView'), child: OcAvatar(name: m.name, gradient: m.gradient, photo: m.photo, size: 100)),
         ),
         Column(children: [
           Semantics(header: true, child: Text(m.name, textAlign: TextAlign.center, style: OcType.title.copyWith(fontSize: 24, color: p.ink))),
@@ -107,6 +106,8 @@ class GroupInfoView extends StackedView<GroupInfoViewModel> {
               ),
             ],
           ])),
+          if (m.membersHidden)
+            OcInset(Text(m.t('groups.membersHidden'), key: const Key('members-hidden'), style: OcType.meta.copyWith(color: p.inkSoft))),
         ],
         if (m.member && !m.owner && !m.chat.canEdit)
           card(OcListRow(leading: Icon(Icons.logout_rounded, color: p.bad), title: m.t('groups.leave'), danger: true, onTap: m.isBusy ? null : m.leave)),

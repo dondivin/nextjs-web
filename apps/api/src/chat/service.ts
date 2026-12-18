@@ -19,6 +19,7 @@ import { pushForMessage, pushPublicKey } from './push'
 import { previewForSend } from './preview'
 import { nativeKinds, validToken, type NativeKind } from './push-native'
 import { albumOf, broadcast, lastPostAt, noteAlbumPhoto, notePost, peersList, setPresence, type Viewer } from './hub'
+import { cleanUsername, usernameTaken } from './username'
 import {
   agentInfo, cached, chatConfig, imagesFor, isObjectId, mutedMap, ON_BOARD, onBoard, permsOf, STAFF_PERMS, type Perms, myReports, profilesFor, reportCounts, threadsFor, toWire, type ChatConfig,
 } from './data'
@@ -622,11 +623,31 @@ export async function signUp(ctx: Ctx, b: Body) {
   return logIn(ctx, { email, password })
 }
 
-/** A member edits their own name / gradient (the photo goes through uploadAvatar). */
+/** A @username as typed → the stored form; refused when malformed or someone else has it. */
+export async function checkUsername(ctx: Ctx, raw: unknown, me?: string): Promise<string> {
+  const name = cleanUsername(raw)
+  if (!name) throw new ChatError(ctx.t('auth.err.handle'))
+  if (await usernameTaken(ctx.payload, name, me)) throw new ChatError(ctx.t('auth.err.usernameTaken'))
+  return name
+}
+
+/** "About": one short line (140), the site's banned words refused like in a message */
+export async function checkAbout(ctx: Ctx, raw: unknown): Promise<string> {
+  const about = str(raw, 140).replace(/\s+/g, ' ').trim()
+  if (about) {
+    const problem = checkText(ctx, await chatConfig(ctx.payload), about)
+    if (problem) throw new ChatError(problem)
+  }
+  return about
+}
+
+/** A member edits their own name / @username / about / gradient (the photo goes through uploadAvatar). */
 export async function updateProfile(ctx: Ctx, b: Body) {
   if (!ctx.member) throw new ChatError(ctx.t('chat.signInToJoin'), 401)
   const data: Partial<Member> = {}
   if (b.name !== undefined) data.displayName = await checkName(ctx, b.name, String(ctx.member.id))
+  if (b.username !== undefined) data.username = await checkUsername(ctx, b.username, String(ctx.member.id))
+  if (b.about !== undefined) data.about = await checkAbout(ctx, b.about)
   if (b.gradient !== undefined) {
     if (!isGradient(b.gradient)) throw new ChatError(ctx.t('auth.err.generic'))
     data.avatarGradient = b.gradient
@@ -775,7 +796,7 @@ const PM_RETRY_MS = 7 * 86400e3 // after a decline, wait a week before asking th
 export async function people(ctx: Ctx, b: Body) {
   if (!ctx.viewer.uid) throw new ChatError(ctx.t('chat.signInToJoin'), 401)
   const q = str(b.q, 40).trim().toLowerCase()
-  if (q.length < 2) return { people: [] }
+  if (q.replace(/^@/, '').length < 2) return { people: [] }
   // a member whose role can't start private chats can't look people up — except an admin of a room, to invite them to it
   if (ctx.viewer.kind === 'member' && !ctx.perms.privateChats) {
     const acc = b.room ? await roomAccess(ctx.payload, ctx.viewer, str(b.room, 40)) : null
@@ -783,7 +804,11 @@ export async function people(ctx: Ctx, b: Body) {
   }
   const res = await ctx.payload.find({
     collection: 'members',
-    where: { and: [{ nameKey: { like: q } }, { status: { not_equals: 'banned' } }, { id: { not_equals: ctx.viewer.uid } }] },
+    // "@ana": by username (its start); otherwise by name or username
+    where: { and: [
+      q.startsWith('@') ? { username: { like: q.slice(1) } } : { or: [{ nameKey: { like: q } }, { username: { like: q } }] },
+      { status: { not_equals: 'banned' } }, { id: { not_equals: ctx.viewer.uid } },
+    ] },
     limit: 20,
     depth: 0,
     overrideAccess: true,
@@ -960,7 +985,7 @@ async function roomFields(ctx: Ctx, b: Body, kindAllowed: (k: string) => boolean
   // its own blocked words: only when sent (one per line / comma-separated, or a list)
   const words = b.bannedWords !== undefined ? { bannedWords: cleanWords(b.bannedWords) } : {}
   if (Array.isArray(b.questions)) { try { questions = { questions: cleanQuestions(b.questions, (t) => checkText(ctx, cfg, t)) } } catch (e) { questionError(ctx, e) } }
-  return { ...questions, ...words, name, description: str(b.description, 300).trim(), rules: str(b.rules, 1000).trim(), kind: kind as 'group' | 'channel', join: join as 'open' | 'request' | 'invite', visibility: visibility as 'public' | 'members' | 'hidden', preview: b.preview === true || b.preview === 'true', allowForward: !(b.forward === false || b.forward === 'false'), ...gradient }   // (forwarding: on unless turned off)
+  return { ...questions, ...words, name, description: str(b.description, 300).trim(), rules: str(b.rules, 1000).trim(), kind: kind as 'group' | 'channel', join: join as 'open' | 'request' | 'invite', visibility: visibility as 'public' | 'members' | 'hidden', preview: b.preview === true || b.preview === 'true', allowForward: !(b.forward === false || b.forward === 'false'), ...(b.contact === undefined || b.contact === null ? {} : { memberContact: b.contact === true || b.contact === 'true' }), ...gradient }   // (forwarding: on unless turned off; members reaching each other: off unless turned on)
 }
 
 export async function roomCreate(ctx: Ctx, b: Body) {
@@ -1035,14 +1060,18 @@ export async function roomInfo(ctx: Ctx, b: Body) {
   const owner = r.owner ? String(typeof r.owner === 'object' ? r.owner.id : r.owner) : null, creator = teamCreatorOf(r)
   const res = await ctx.payload.find({ collection: 'chat-room-members', where: { and: [{ room: { equals: id } }, { status: { equals: 'member' } }] }, sort: 'createdAt', pagination: false, depth: 0, overrideAccess: true })
   type Row = { uid: string; role: 'owner' | 'admin' | 'member'; team?: boolean }
-  const list: Row[] = res.docs.map((d) => { const uid = String(d.member); return { uid, role: uid === owner ? 'owner' : d.admin ? 'admin' : 'member' } })
+  const all: Row[] = res.docs.map((d) => { const uid = String(d.member); return { uid, role: uid === owner ? 'owner' : d.admin ? 'admin' : 'member' } })
+  // members may not reach each other here (the group's choice, off by default): a member sees the admins and themself,
+  // not the other members (their admins see everyone)
+  const open = r.memberContact === true || acc.isAdmin
+  const list = open ? all : all.filter((x) => x.role !== 'member' || x.uid === ctx.viewer.uid)
   const profiles = await profilesFor(ctx.payload, [...list.map((x) => x.uid), ...(creator ? [creator] : [])])
   if (creator && profiles[creator]) list.unshift({ uid: creator, role: 'owner', team: true })
   const rank = { owner: 0, admin: 1, member: 2 }
   list.sort((a, c) => rank[a.role] - rank[c.role])
   return {
     id, name: r.name, description: r.description || '', rules: r.rules || '', kind: r.kind || 'group', join: r.join || 'open',
-    createdAt: r.createdAt, members: list.filter((x) => profiles[x.uid]), profiles,
+    createdAt: r.createdAt, members: list.filter((x) => profiles[x.uid]), profiles, count: all.length + (creator ? 1 : 0), contact: open,
   }
 }
 
@@ -1258,13 +1287,16 @@ function pushOwner(ctx: Ctx) {
 }
 /** the mobile app's device: { native: { kind: 'expo' | 'fcm' | 'apns', token, platform: 'ios' | 'android' } } */
 function nativeDevice(ctx: Ctx, b: Body) {
-  const n = (b.native || null) as { kind?: unknown; token?: unknown; platform?: unknown } | null
+  const n = (b.native || null) as { kind?: unknown; token?: unknown; platform?: unknown; voip?: unknown } | null
   if (!n || typeof n !== 'object') return null
   const kind = str(n.kind, 10) as NativeKind, token = str(n.token, 4096).trim()
   if (!nativeKinds().includes(kind)) throw new ChatError(ctx.t('push.err.off'), 503)
   if (!validToken(kind, token)) throw new ChatError(ctx.t('push.err.device'))
   const platform: 'ios' | 'android' | undefined = n.platform === 'ios' || n.platform === 'android' ? n.platform : kind === 'apns' ? 'ios' : undefined
-  return { kind, token, platform, endpoint: kind + ':' + token }
+  // iPhones: the PushKit token for ringing calls (only with Apple's own service, where the server talks to Apple)
+  const voip = str(n.voip, 300).trim()
+  if (voip && (kind !== 'apns' || !validToken('apns', voip))) throw new ChatError(ctx.t('push.err.device'))
+  return { kind, token, platform, voip: voip || null, endpoint: kind + ':' + token }
 }
 /** This device wants notifications: keep its subscription (one row per device; a device that changed account moves over).
  *  A browser sends { sub: <its PushSubscription> }, the mobile app { native: { kind, token, platform } }. */
@@ -1274,7 +1306,7 @@ export async function pushSubscribe(ctx: Ctx, b: Body) {
   if (dev) {
     const locale = str(b.locale, 10) || 'en'
     const found = await ctx.payload.find({ collection: 'push-subscriptions', where: { endpoint: { equals: dev.endpoint } }, limit: 1, depth: 0, overrideAccess: true })
-    const data = { kind: o.kind, uid: o.uid, channel: dev.kind, endpoint: dev.endpoint, token: dev.token, platform: dev.platform, locale }
+    const data = { kind: o.kind, uid: o.uid, channel: dev.kind, endpoint: dev.endpoint, token: dev.token, voip: dev.voip, platform: dev.platform, locale }
     if (found.docs[0]) await ctx.payload.update({ collection: 'push-subscriptions', id: found.docs[0].id, data, overrideAccess: true })
     else await ctx.payload.create({ collection: 'push-subscriptions', data, overrideAccess: true })
     return {}

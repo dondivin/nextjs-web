@@ -134,7 +134,7 @@
             }
           },
           "400": {
-            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `auth.err.email` — Enter a valid email address.\n- `auth.err.nameNotAllowed` — That name isn’t allowed. Pick another one.\n- `auth.err.password` — Use at least 8 characters for your password.\n- `auth.err.username` — Pick a username of 2 to 24 letters or numbers (spaces, dots, dashes and _ allowed inside).\n- `Bad request` — the body is not valid JSON",
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `auth.err.email` — Enter a valid email address.\n- `auth.err.nameNotAllowed` — That name isn’t allowed. Pick another one.\n- `auth.err.password` — Use at least 8 characters for your password.\n- `auth.err.username` — Pick a name of 2 to 24 letters or numbers (spaces, dots, dashes and _ allowed inside).\n- `Bad request` — the body is not valid JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -465,7 +465,7 @@
         "tags": [
           "Account and sign-in"
         ],
-        "summary": "Change my name / colours, or remove my photo",
+        "summary": "Change my name / @username / about / colours, or remove my photo",
         "operationId": "profile",
         "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
         "parameters": [
@@ -500,7 +500,7 @@
             }
           },
           "400": {
-            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `auth.err.generic` — Something went wrong. Try again.\n- `auth.err.nameNotAllowed` — That name isn’t allowed. Pick another one.\n- `auth.err.username` — Pick a username of 2 to 24 letters or numbers (spaces, dots, dashes and _ allowed inside).\n- `Bad request` — the body is not valid JSON",
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `auth.err.generic` — Something went wrong. Try again.\n- `auth.err.handle` — A username has 3 to 20 letters, numbers or _ and starts with a letter.\n- `auth.err.nameNotAllowed` — That name isn’t allowed. Pick another one.\n- `auth.err.username` — Pick a name of 2 to 24 letters or numbers (spaces, dots, dashes and _ allowed inside).\n- `auth.err.usernameTaken` — Someone already has this username. Try another one.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -1730,7 +1730,7 @@
             }
           },
           "400": {
-            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `chat.sendFailed` — Message not sent. Check your connection.\n- `e2ee.err.sealedOnly` — This group is end-to-end encrypted: update the app to write here.\n- `rooms.err.blockedWord` — This room doesn’t allow one of the words in your message.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `chat.sendFailed` — Message not sent. Check your connection.\n- `e2ee.err.sealedOnly` — This group is end-to-end encrypted: update the app to write here.\n- `rooms.err.blockedWord` — This group doesn’t allow one of the words in your message.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -1750,7 +1750,7 @@
             }
           },
           "403": {
-            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.loungeTeam` — Only the team posts in the lounge.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `groups.err.channel` — Only the team posts in this channel.\n- `groups.err.channelOwned` — Only the admins of this channel post here.\n- `groups.err.join` — Join this room to post.\n- `pm.err.notAccepted` — You can only message this person after they accept your chat request.",
+            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.loungeTeam` — Only the team posts in the lounge.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `groups.err.channel` — Only the team posts in this channel.\n- `groups.err.channelOwned` — Only the admins of this channel post here.\n- `groups.err.join` — Join this group to post.\n- `pm.err.notAccepted` — You can only message this person after they accept your chat request.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1837,7 +1837,7 @@
             }
           },
           "400": {
-            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `auth.err.photoType` — That file can’t be used as a photo. Try a JPG or PNG.\n- `chat.err.imageTooBig` — That picture is too big. Pick one under 10 MB.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `e2ee.err.sealedOnly` — This group is end-to-end encrypted: update the app to write here.\n- `rooms.err.blockedWord` — This room doesn’t allow one of the words in your message.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.",
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `auth.err.photoType` — That file can’t be used as a photo. Try a JPG or PNG.\n- `chat.err.imageTooBig` — That picture is too big. Pick one under 10 MB.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `e2ee.err.sealedOnly` — This group is end-to-end encrypted: update the app to write here.\n- `rooms.err.blockedWord` — This group doesn’t allow one of the words in your message.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1857,7 +1857,7 @@
             }
           },
           "403": {
-            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.imagesDmOnly` — Pictures can only be sent in your chat with the partner team.\n- `chat.err.loungeTeam` — Only the team posts in the lounge.\n- `chat.err.mediaOff` — Pictures and voice messages are turned off in this room.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.pmPicturesOff` — Pictures can’t be sent in private chats.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `groups.err.channel` — Only the team posts in this channel.\n- `groups.err.channelOwned` — Only the admins of this channel post here.\n- `groups.err.join` — Join this room to post.\n- `pm.err.notAccepted` — You can only message this person after they accept your chat request.\n- `Forbidden` — an upload from another website (Origin header)",
+            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.imagesDmOnly` — Pictures can only be sent in your chat with the partner team.\n- `chat.err.loungeTeam` — Only the team posts in the lounge.\n- `chat.err.mediaOff` — Pictures and voice messages are turned off in this group.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.pmPicturesOff` — Pictures can’t be sent in private chats.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `groups.err.channel` — Only the team posts in this channel.\n- `groups.err.channelOwned` — Only the admins of this channel post here.\n- `groups.err.join` — Join this group to post.\n- `pm.err.notAccepted` — You can only message this person after they accept your chat request.\n- `Forbidden` — an upload from another website (Origin header)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2048,7 +2048,7 @@
             }
           },
           "400": {
-            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `chat.err.voiceShort` — That voice message is too short.\n- `chat.err.voiceTooLong` — That voice message is too long.\n- `chat.err.voiceType` — That recording can’t be used. Try again.\n- `e2ee.err.sealedOnly` — This group is end-to-end encrypted: update the app to write here.\n- `rooms.err.blockedWord` — This room doesn’t allow one of the words in your message.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.",
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `chat.err.voiceShort` — That voice message is too short.\n- `chat.err.voiceTooLong` — That voice message is too long.\n- `chat.err.voiceType` — That recording can’t be used. Try again.\n- `e2ee.err.sealedOnly` — This group is end-to-end encrypted: update the app to write here.\n- `rooms.err.blockedWord` — This group doesn’t allow one of the words in your message.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2068,7 +2068,7 @@
             }
           },
           "403": {
-            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.loungeTeam` — Only the team posts in the lounge.\n- `chat.err.mediaOff` — Pictures and voice messages are turned off in this room.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.pmVoiceOff` — Voice messages can’t be sent in private chats.\n- `chat.err.voiceNotHere` — You can’t send voice messages in this room.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `groups.err.channel` — Only the team posts in this channel.\n- `groups.err.channelOwned` — Only the admins of this channel post here.\n- `groups.err.join` — Join this room to post.\n- `pm.err.notAccepted` — You can only message this person after they accept your chat request.\n- `Forbidden` — an upload from another website (Origin header)",
+            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.loungeTeam` — Only the team posts in the lounge.\n- `chat.err.mediaOff` — Pictures and voice messages are turned off in this group.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.pmVoiceOff` — Voice messages can’t be sent in private chats.\n- `chat.err.voiceNotHere` — You can’t send voice messages in this group.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `groups.err.channel` — Only the team posts in this channel.\n- `groups.err.channelOwned` — Only the admins of this channel post here.\n- `groups.err.join` — Join this group to post.\n- `pm.err.notAccepted` — You can only message this person after they accept your chat request.\n- `Forbidden` — an upload from another website (Origin header)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2150,7 +2150,7 @@
             }
           },
           "400": {
-            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.sticker` — That sticker isn’t available.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `e2ee.err.sealedOnly` — This group is end-to-end encrypted: update the app to write here.\n- `rooms.err.blockedWord` — This room doesn’t allow one of the words in your message.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.sticker` — That sticker isn’t available.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `e2ee.err.sealedOnly` — This group is end-to-end encrypted: update the app to write here.\n- `rooms.err.blockedWord` — This group doesn’t allow one of the words in your message.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -2170,7 +2170,7 @@
             }
           },
           "403": {
-            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.loungeTeam` — Only the team posts in the lounge.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `groups.err.channel` — Only the team posts in this channel.\n- `groups.err.channelOwned` — Only the admins of this channel post here.\n- `groups.err.join` — Join this room to post.\n- `pm.err.notAccepted` — You can only message this person after they accept your chat request.",
+            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.loungeTeam` — Only the team posts in the lounge.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `groups.err.channel` — Only the team posts in this channel.\n- `groups.err.channelOwned` — Only the admins of this channel post here.\n- `groups.err.join` — Join this group to post.\n- `pm.err.notAccepted` — You can only message this person after they accept your chat request.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2363,7 +2363,7 @@
             }
           },
           "400": {
-            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `chat.sendFailed` — Message not sent. Check your connection.\n- `rooms.err.blockedWord` — This room doesn’t allow one of the words in your message.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `chat.sendFailed` — Message not sent. Check your connection.\n- `rooms.err.blockedWord` — This group doesn’t allow one of the words in your message.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -2798,7 +2798,7 @@
             }
           },
           "400": {
-            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `e2ee.err.forward` — Encrypted messages are forwarded from the phone.\n- `e2ee.err.sealedOnly` — This group is end-to-end encrypted: update the app to write here.\n- `fwd.err.media` — This picture or voice message can’t be forwarded.\n- `fwd.err.none` — Pick at least one chat.\n- `rooms.err.blockedWord` — This room doesn’t allow one of the words in your message.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `e2ee.err.forward` — Encrypted messages are forwarded from the phone.\n- `e2ee.err.sealedOnly` — This group is end-to-end encrypted: update the app to write here.\n- `fwd.err.media` — This picture or voice message can’t be forwarded.\n- `fwd.err.none` — Pick at least one chat.\n- `rooms.err.blockedWord` — This group doesn’t allow one of the words in your message.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -2818,7 +2818,7 @@
             }
           },
           "403": {
-            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.imagesDmOnly` — Pictures can only be sent in your chat with the partner team.\n- `chat.err.loungeTeam` — Only the team posts in the lounge.\n- `chat.err.mediaOff` — Pictures and voice messages are turned off in this room.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.pmPicturesOff` — Pictures can’t be sent in private chats.\n- `chat.err.pmVoiceOff` — Voice messages can’t be sent in private chats.\n- `chat.err.voiceNotHere` — You can’t send voice messages in this room.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `fwd.err.media` — This picture or voice message can’t be forwarded.\n- `fwd.err.noSave` — Pictures and voice messages from this chat can’t be forwarded.\n- `fwd.err.notAllowed` — Messages from this chat can’t be forwarded.\n- `groups.err.channel` — Only the team posts in this channel.\n- `groups.err.channelOwned` — Only the admins of this channel post here.\n- `groups.err.join` — Join this room to post.\n- `pm.err.notAccepted` — You can only message this person after they accept your chat request.",
+            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.imagesDmOnly` — Pictures can only be sent in your chat with the partner team.\n- `chat.err.loungeTeam` — Only the team posts in the lounge.\n- `chat.err.mediaOff` — Pictures and voice messages are turned off in this group.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.pmPicturesOff` — Pictures can’t be sent in private chats.\n- `chat.err.pmVoiceOff` — Voice messages can’t be sent in private chats.\n- `chat.err.voiceNotHere` — You can’t send voice messages in this group.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `fwd.err.media` — This picture or voice message can’t be forwarded.\n- `fwd.err.noSave` — Pictures and voice messages from this chat can’t be forwarded.\n- `fwd.err.notAllowed` — Messages from this chat can’t be forwarded.\n- `groups.err.channel` — Only the team posts in this channel.\n- `groups.err.channelOwned` — Only the admins of this channel post here.\n- `groups.err.join` — Join this group to post.\n- `pm.err.notAccepted` — You can only message this person after they accept your chat request.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6949,7 +6949,7 @@
             }
           },
           "403": {
-            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `groups.err.inviteOnly` — This room is invite only.",
+            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `groups.err.inviteOnly` — This group is invite only.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7413,7 +7413,7 @@
             }
           },
           "400": {
-            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `e2ee.err.groupKind` — Only a private group (join by request or invite, not public) can be encrypted.\n- `rooms.err.name` — Give the room a name of 2 to 60 characters.\n- `rooms.err.q.choice` — Pick one of the choices.\n- `rooms.err.q.long` — Answers can be up to {n} characters.\n- `rooms.err.q.max` — A group can have up to {n} questions.\n- `rooms.err.q.options` — Question {n} needs 2 to 12 different choices.\n- `rooms.err.q.required` — Answer the required questions.\n- `rooms.err.q.text` — Question {n} needs a text of 2 to 120 characters.\n- `rooms.err.q.words` — Question {n} contains a word that isn’t allowed.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `e2ee.err.groupKind` — Only a private group (join by request or invite, not public) can be encrypted.\n- `rooms.err.name` — Give the group a name of 2 to 60 characters.\n- `rooms.err.q.choice` — Pick one of the choices.\n- `rooms.err.q.long` — Answers can be up to {n} characters.\n- `rooms.err.q.max` — A group can have up to {n} questions.\n- `rooms.err.q.options` — Question {n} needs 2 to 12 different choices.\n- `rooms.err.q.required` — Answer the required questions.\n- `rooms.err.q.text` — Question {n} needs a text of 2 to 120 characters.\n- `rooms.err.q.words` — Question {n} contains a word that isn’t allowed.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -7433,7 +7433,7 @@
             }
           },
           "403": {
-            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `rooms.err.kind` — Your role can’t make this kind of room.\n- `rooms.err.noRight` — Your role can’t create rooms.",
+            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `rooms.err.kind` — Your role can’t make this kind of group.\n- `rooms.err.noRight` — Your role can’t create rooms.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7521,7 +7521,7 @@
             }
           },
           "400": {
-            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `e2ee.err.groupKind` — Only a private group (join by request or invite, not public) can be encrypted.\n- `rooms.err.name` — Give the room a name of 2 to 60 characters.\n- `rooms.err.q.choice` — Pick one of the choices.\n- `rooms.err.q.long` — Answers can be up to {n} characters.\n- `rooms.err.q.max` — A group can have up to {n} questions.\n- `rooms.err.q.options` — Question {n} needs 2 to 12 different choices.\n- `rooms.err.q.required` — Answer the required questions.\n- `rooms.err.q.text` — Question {n} needs a text of 2 to 120 characters.\n- `rooms.err.q.words` — Question {n} contains a word that isn’t allowed.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `e2ee.err.groupKind` — Only a private group (join by request or invite, not public) can be encrypted.\n- `rooms.err.name` — Give the group a name of 2 to 60 characters.\n- `rooms.err.q.choice` — Pick one of the choices.\n- `rooms.err.q.long` — Answers can be up to {n} characters.\n- `rooms.err.q.max` — A group can have up to {n} questions.\n- `rooms.err.q.options` — Question {n} needs 2 to 12 different choices.\n- `rooms.err.q.required` — Answer the required questions.\n- `rooms.err.q.text` — Question {n} needs a text of 2 to 120 characters.\n- `rooms.err.q.words` — Question {n} contains a word that isn’t allowed.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -7531,7 +7531,7 @@
             }
           },
           "403": {
-            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.notAllowed` — You can’t do that here.\n- `rooms.err.kind` — Your role can’t make this kind of room.",
+            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.notAllowed` — You can’t do that here.\n- `rooms.err.kind` — Your role can’t make this kind of group.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7764,7 +7764,7 @@
             }
           },
           "400": {
-            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.notAllowed` — You can’t do that here.\n- `rooms.err.notMember` — Only members of the room can be co-admins.\n- `Bad request` — the body is not valid JSON",
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.notAllowed` — You can’t do that here.\n- `rooms.err.notMember` — Only members of the group can be co-admins.\n- `Bad request` — the body is not valid JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -9770,6 +9770,14 @@
           "name": {
             "type": "string"
           },
+          "username": {
+            "type": "string",
+            "description": "@username without the @ (lowercase)"
+          },
+          "about": {
+            "type": "string",
+            "description": "About: a short line (≤ 140)"
+          },
           "color": {
             "type": "string",
             "description": "name colour #RRGGBB"
@@ -9818,6 +9826,12 @@
             "description": "member id (MongoDB ObjectId, 24 hex characters)"
           },
           "name": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "about": {
             "type": "string"
           },
           "color": {
@@ -10469,6 +10483,10 @@
             "type": "boolean",
             "description": "its messages can be forwarded"
           },
+          "contact": {
+            "type": "boolean",
+            "description": "members can open each other's profile and message each other from the group (off by default)"
+          },
           "questions": {
             "type": "array",
             "items": {
@@ -10880,6 +10898,25 @@
             "description": "CSS gradient \"linear-gradient(135deg, #RRGGBB, #RRGGBB)\"",
             "pattern": "^linear-gradient\\(\\d{1,3}deg, #[0-9a-fA-F]{6}, #[0-9a-fA-F]{6}\\)$"
           },
+          "font": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "sans",
+              "condensed",
+              "plex"
+            ],
+            "description": "text story font"
+          },
+          "overlay": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Video: transparent picture shown over it (drawings, text, stickers): a full URL, or a path starting with \"/\" (prefix the API base URL)"
+          },
           "duration": {
             "type": [
               "integer",
@@ -11027,6 +11064,8 @@
           "thumb",
           "text",
           "gradient",
+          "font",
+          "overlay",
           "duration",
           "at",
           "expiresAt",
@@ -12808,6 +12847,14 @@
           "name": {
             "type": "string"
           },
+          "username": {
+            "type": "string",
+            "description": "3–20: a–z, 0–9, _; starts with a letter; unique (an @ in front is ignored)"
+          },
+          "about": {
+            "type": "string",
+            "description": "≤ 140"
+          },
           "gradient": {
             "type": "string"
           },
@@ -14453,6 +14500,14 @@
             "type": "string",
             "description": "2–24 characters, unique"
           },
+          "username": {
+            "type": "string",
+            "description": "@username; when left out one is made from the name"
+          },
+          "about": {
+            "type": "string",
+            "description": "≤ 140"
+          },
           "gradient": {
             "type": "string"
           }
@@ -15263,6 +15318,15 @@
           "gradient": {
             "type": "string",
             "description": "text story background"
+          },
+          "font": {
+            "type": "string",
+            "description": "text story font: sans (default) · condensed · plex"
+          },
+          "overlay": {
+            "type": "string",
+            "format": "binary",
+            "description": "video: the drawings, text and stickers put on it, a transparent PNG of the video's shape (≤ 10 MB)"
           },
           "duration": {
             "type": "string",
@@ -16689,6 +16753,14 @@
             "type": "string",
             "description": "ISO date"
           },
+          "count": {
+            "type": "integer",
+            "description": "how many members (a member of a closed group sees only the admins in members)"
+          },
+          "contact": {
+            "type": "boolean",
+            "description": "members can reach each other"
+          },
           "members": {
             "type": "array",
             "items": {
@@ -16807,6 +16879,10 @@
             "type": "boolean",
             "description": "messages can be forwarded"
           },
+          "contact": {
+            "type": "boolean",
+            "description": "members can reach each other (off by default)"
+          },
           "gradient": {
             "type": "string",
             "description": "linear-gradient(135deg, #RRGGBB, #RRGGBB)"
@@ -16894,6 +16970,10 @@
           "forward": {
             "type": "boolean",
             "description": "messages can be forwarded"
+          },
+          "contact": {
+            "type": "boolean",
+            "description": "members can reach each other (off by default)"
           },
           "gradient": {
             "type": "string",
@@ -17176,6 +17256,10 @@
                   "ios",
                   "android"
                 ]
+              },
+              "voip": {
+                "type": "string",
+                "description": "iPhones with kind apns: the PushKit (VoIP) token; incoming calls then ring through CallKit even when the app is closed (server: APNS_VOIP=on)"
               }
             },
             "required": [

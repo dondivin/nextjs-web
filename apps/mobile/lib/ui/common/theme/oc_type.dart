@@ -44,6 +44,20 @@ abstract final class OcType {
   /// 12 / 600 — badges, small labels
   static TextStyle get label => _text(12, FontWeight.w600, spacing: .2).copyWith(fontFeatures: _tabular);
 
+  /// The fonts a story's text can have (text stories and text put on a photo or video): `sans` Sofia Sans bold
+  /// (default), `condensed` Sofia Sans Extra Condensed, `plex` IBM Plex Sans bold.
+  static const storyFonts = ['sans', 'condensed', 'plex'];
+
+  static TextStyle story(String? font, double size) => switch (font) {
+        'condensed' => useGoogleFonts
+            ? GoogleFonts.sofiaSansExtraCondensed(fontSize: size * 1.15, fontWeight: FontWeight.w800, height: 1.1)
+            : TextStyle(fontFamily: 'Sofia Sans Extra Condensed', fontSize: size * 1.15, fontWeight: FontWeight.w800, height: 1.1),
+        'plex' => useGoogleFonts
+            ? GoogleFonts.ibmPlexSans(fontSize: size, fontWeight: FontWeight.w700, height: 1.2, letterSpacing: -.4)
+            : TextStyle(fontFamily: 'IBM Plex Sans', fontSize: size, fontWeight: FontWeight.w700, height: 1.2, letterSpacing: -.4),
+        _ => _text(size, FontWeight.w700, height: 1.25),
+      };
+
   /// big numbers: scores, minutes
   static TextStyle score([double size = 28]) => (useGoogleFonts
           ? GoogleFonts.sofiaSansExtraCondensed(fontSize: size, fontWeight: FontWeight.w800, height: 1)

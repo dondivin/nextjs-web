@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:stacked/stacked.dart';
 
+import '../../../constants/oc_features.dart';
 import '../../../models/chat_room.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../utils/format.dart';
@@ -14,9 +15,12 @@ import 'conversation_viewmodel.dart';
 
 /// C1 Conversation: one screen for every kind of chat.
 class ConversationView extends StackedView<ConversationViewModel> {
-  const ConversationView({super.key, required this.roomId, this.fromMinute});
+  const ConversationView({super.key, required this.roomId, this.fromMinute, this.searchFor, this.atMessage});
 
   final String roomId;
+
+  /// opened from a message the search found: its words, and the message
+  final String? searchFor, atMessage;
 
   /// J13: open the match room read back from this minute (catch-up "Jump to 58'")
   final int? fromMinute;
@@ -60,8 +64,6 @@ class ConversationView extends StackedView<ConversationViewModel> {
                                   style: OcType.heading.copyWith(fontSize: 17, color: p.ink),
                                 ),
                               ),
-                              if (r?.kind == OcRoomKind.support) ...[const SizedBox(width: 6), OcTag(m.t('chat.partnerTag'))],
-                              if (r?.channel ?? false) ...[const SizedBox(width: 6), OcTag(m.t('groups.channelTag'))],
                             ],
                           ),
                           if (sub.text.isNotEmpty)
@@ -79,12 +81,18 @@ class ConversationView extends StackedView<ConversationViewModel> {
               ),
             ),
           ),
+          if (!m.searching && m.canCall) ...[
+            OcIconButton(key: const Key('call-video'), bare: true, icon: Icons.videocam_outlined, label: m.t('calls.videoCall'), onTap: m.videoCall),
+            OcIconButton(key: const Key('call-voice'), bare: true, icon: Icons.call_outlined, label: m.t('calls.voiceCall'), onTap: m.voiceCall),
+          ],
           if (!m.searching && r != null && m.gate != OcGate.signIn)
-            OcIconButton(key: const Key('search-start'), icon: Icons.search_rounded, label: m.t('app.searchChat'), onTap: m.startSearch),
-          if (m.canTravel) OcIconButton(key: const Key('travel-start'), icon: Icons.history_rounded, label: m.t('app.travel'), onTap: m.startTravel),
-          if (m.canShield)
+            OcIconButton(key: const Key('search-start'), bare: true, icon: Icons.search_rounded, label: m.t('app.searchChat'), onTap: m.startSearch),
+          if (m.canTravel) OcIconButton(key: const Key('travel-start'), bare: true, icon: Icons.history_rounded, label: m.t('app.travel'), onTap: m.startTravel),
+          // (the spoiler shield hides match scores: its button only while the matches are switched on)
+          if (m.canShield && OcFeatures.matches)
             OcIconButton(
               key: const Key('spoiler-shield'),
+              bare: true,
               icon: m.shield ? Icons.visibility_off_outlined : Icons.shield_outlined,
               label: m.shield ? m.t('app.shieldTurnOff') : m.t('app.shieldTurnOn'),
               onTap: m.toggleShield,
@@ -105,7 +113,7 @@ class ConversationView extends StackedView<ConversationViewModel> {
       );
     } else if (m.empty) {
       body = Center(
-        child: OcEmptyState(icon: Icons.waving_hand_outlined, title: m.emptyText.title, text: m.emptyText.body),
+        child: OcEmptyState(icon: m.room?.channel == true ? Icons.campaign_outlined : Icons.waving_hand_outlined, title: m.emptyText.title, text: m.emptyText.body),
       );
     } else {
       body = _Messages(m: m, items: items);
@@ -372,7 +380,7 @@ class ConversationView extends StackedView<ConversationViewModel> {
   }
 
   @override
-  ConversationViewModel viewModelBuilder(BuildContext context) => ConversationViewModel(roomId: roomId, fromMinute: fromMinute);
+  ConversationViewModel viewModelBuilder(BuildContext context) => ConversationViewModel(roomId: roomId, fromMinute: fromMinute, searchFor: searchFor, atMessage: atMessage);
 
   @override
   void onViewModelReady(ConversationViewModel viewModel) => viewModel.open();
@@ -414,7 +422,7 @@ class _MessagesState extends State<_Messages> {
           _countAway = widget.items.length;
         });
       }
-      if (!widget.m.readingDown && _scroll.position.extentAfter < 300) widget.m.loadOlder();
+      if (!widget.m.readingDown && _scroll.position.extentAfter < 1500) widget.m.loadOlder();
     });
   }
 
@@ -474,12 +482,7 @@ class _MessagesState extends State<_Messages> {
               OcDayItem(:final text) => OcDayChip(text),
               OcNewItem() => OcNewDivider(m.newMessages),
               OcStartItem(:final loading) =>
-                loading
-                    ? const Padding(
-                        padding: EdgeInsets.all(OcSpace.m),
-                        child: Center(child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2))),
-                      )
-                    : OcSystemNote(m.startText),
+                loading ? const SizedBox(height: OcSpace.m) : OcSystemNote(m.startText),
               OcNoteItem(:final text, :final icon) => OcSystemNote(text, icon: icon),
               OcEventItem(m: final msg) when m.hidden(msg) => Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
@@ -624,7 +627,18 @@ class _MessageRowState extends State<_MessageRow> {
       badge: m.staffBadge(msg) ? OcTag(m.t('chat.partnerTag')) : null,
       forwarded: msg.fwd == true ? m.t('fwd.label') : null,
       quote: msg.reply == null
-          ? null
+          ? (msg.story == null
+              ? null
+              : OcReplyQuote(
+                  name: m.storyQuoteName(msg),
+                  text: m.storyQuoteText(msg),
+                  mine: mine,
+                  icon: msg.story!.kind == ApiMessageStoryKind.photo
+                      ? Icons.photo_outlined
+                      : msg.story!.kind == ApiMessageStoryKind.video
+                      ? Icons.videocam_outlined
+                      : Icons.text_fields_rounded,
+                ))
           : OcReplyQuote(
               name: m.quoteName(msg)!,
               text: m.quoteText(msg),
@@ -694,6 +708,13 @@ class _MessageRowState extends State<_MessageRow> {
     if (picked != null) await m.act(msg, picked);
   }
 
+  Widget _authorAvatar(ConversationViewModel m, ApiMessage msg) => OcAvatar(
+        name: m.author(msg),
+        gradient: m.chat.profiles[msg.by]?.gradient,
+        photo: m.chat.profiles[msg.by]?.avatarUrl == null ? null : m.fileUrl(m.chat.profiles[msg.by]!.avatarUrl!),
+        size: 30,
+      );
+
   @override
   Widget build(BuildContext context) {
     final m = widget.m, msg = widget.item.m, mine = m.mine(msg);
@@ -704,18 +725,13 @@ class _MessageRowState extends State<_MessageRow> {
       mainAxisAlignment: mine ? MainAxisAlignment.end : MainAxisAlignment.start,
       children: [
         if (showAvatar) ...[
-          widget.item.last
-              ? OcPressable(
-                  onTap: msg.by == null ? null : () => m.openPerson(msg.by),
-                  label: m.author(msg),
-                  child: OcAvatar(
-                    name: m.author(msg),
-                    gradient: m.chat.profiles[msg.by]?.gradient,
-                    photo: m.chat.profiles[msg.by]?.avatarUrl == null ? null : m.fileUrl(m.chat.profiles[msg.by]!.avatarUrl!),
-                    size: 30,
-                  ),
-                )
-              : const SizedBox(width: 30),
+          if (!widget.item.last)
+            const SizedBox(width: 30)
+          else if (m.canOpenAuthor(msg.by))
+            OcPressable(onTap: () => m.openPerson(msg.by), label: m.author(msg), child: _authorAvatar(m, msg))
+          else
+            // (a group that keeps its members apart: just the picture, nothing to open)
+            _authorAvatar(m, msg),
           const SizedBox(width: 8),
         ],
         Flexible(

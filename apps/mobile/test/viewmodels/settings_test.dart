@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oddsclub/app/app.locator.dart';
+import 'package:stacked_services/stacked_services.dart';
 import 'package:oddsclub/constants/oc_storage_keys.dart';
 import 'package:oddsclub/services/api/generated/api_models.g.dart';
 import 'package:oddsclub/services/chat_service.dart';
@@ -19,6 +20,7 @@ import 'package:oddsclub/ui/views/edit_profile/edit_profile_viewmodel.dart';
 import 'package:oddsclub/ui/views/language/language_view.dart';
 import 'package:oddsclub/ui/views/notification_settings/notification_settings_view.dart';
 import 'package:oddsclub/ui/views/who_can_message/who_can_message_view.dart';
+import 'package:oddsclub/utils/validators.dart';
 
 import '../helpers/oc_test_services.dart';
 
@@ -70,6 +72,58 @@ void main() {
     final m = EditProfileViewModel()..field('name').text = 'Ben Test';
     await m.save();
     expect(m.errors['name'], t('auth.err.nameTaken'));
+  });
+
+  test('@username and about are sent at once; a taken @username goes under its field', () async {
+    final server = await member();
+    server.on('/chat-api/profile', (_) => {'ok': true});
+    final chat = locator<ChatService>();
+    final m = EditProfileViewModel()
+      ..field('username').text = '@Ana_Two'
+      ..field('about').text = ' Football and coffee ';
+    await m.save();
+    final sent = server.calls.where((c) => c.$1 == '/chat-api/profile').map((c) => c.$2).toList();
+    expect(sent.first, {'username': 'ana_two', 'about': 'Football and coffee'});
+    expect(chat.profiles[ana]!.username, 'ana_two');
+    expect(chat.profiles[ana]!.about, 'Football and coffee');
+
+    server.fail('/chat-api/profile', 400, t('auth.err.usernameTaken'));
+    final again = EditProfileViewModel()..field('username').text = 'ben_k';
+    await again.save();
+    expect(again.errors['username'], t('auth.err.usernameTaken'));
+
+    final bad = EditProfileViewModel()..field('username').text = '1x';
+    await bad.save();
+    expect(bad.errors['username'], t('auth.err.handle'), reason: 'checked on the phone first');
+  });
+
+  test('a ready-made @username: letters of the name, no accents, three digits', () {
+    expect(OcValidators.suggestUsername('Ana Bélo', digits: 482), 'ana_belo_482');
+    expect(OcValidators.suggestUsername('  Jo ', digits: 100), 'talkbie_100', reason: 'too short: the app name');
+    expect(OcValidators.username(OcValidators.suggestUsername('Zoë-Marie Okonkwo-Adeyemi')), isNull);
+    expect(OcValidators.username('@Ben_K'), isNull);
+    expect(OcValidators.username('ab'), 'auth.err.handle');
+    expect(OcValidators.username('9lives'), 'auth.err.handle');
+  });
+
+  testWidgets('Settings has Story privacy under Privacy; tapping it opens the story privacy page', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() async {
+      await member();
+    });
+    await tester.pumpWidget(MediaQuery(
+      data: const MediaQueryData(size: Size(390, 844), disableAnimations: true),
+      child: MaterialApp(theme: OcTheme.build(ocPalettes[ocDefaultPalette]!, OcStyle.values.first), home: const AccountView()),
+    ));
+    await tester.pump();
+    final row = find.text(locator<ConfigService>().t('stories.privacy'));
+    await tester.scrollUntilVisible(row, 120, scrollable: find.byType(Scrollable).first);
+    await tester.tap(row);
+    await tester.pump();
+    expect((locator<NavigationService>() as FakeNavigation).last, contains('/story-privacy-view'));
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('every settings screen builds in every style, light and night', (tester) async {

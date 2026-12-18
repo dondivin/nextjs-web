@@ -47,7 +47,7 @@ class RoomMembersView extends StackedView<RoomMembersViewModel> {
           onSelect: m.setTab,
         )),
         if (m.data == null)
-          const OcSkeleton(child: Column(children: [OcSkeletonRow(), OcSkeletonRow(), OcSkeletonRow()]))
+          const SizedBox.shrink()   // (first time only, a moment: no skeleton)
         else if (list.isEmpty)
           Padding(padding: const EdgeInsets.only(top: OcSpace.xl), child: OcEmptyState(icon: Icons.group_outlined, title: m.t('rooms.noMembers')))
         else

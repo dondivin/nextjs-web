@@ -57,7 +57,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('member: rows, online strip, tabs; the Matches tab shows cards', (tester) async {
+  testWidgets('member: rows and online strip; matches are switched off: no match tabs, no match cards', (tester) async {
     await ready(tester);
     await tester.pumpWidget(app(const ChatListView(), ocDefaultPalette, OcStyle.flat));
     await tester.pump();
@@ -66,12 +66,40 @@ void main() {
     expect(find.text(t('chat.lounge')), findsOneWidget);
     expect(find.text('Ben Test'), findsWidgets);   // row + online strip
     expect(find.byType(OcPeopleStrip), findsOneWidget);
+    expect(find.text(t('chat.filter.matches')), findsNothing);
+    expect(find.text(t('chat.filter.upcoming')), findsNothing);
     expect(find.byType(OcMatchCard), findsNothing);
-    await tester.tap(find.text(t('chat.filter.matches')).first);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the bottom menu (WhatsApp\'s way): Chats, Updates, Groups, Calls; matches, watch and radio stay off', (tester) async {
+    await ready(tester);
+    await tester.pumpWidget(app(const ChatListView(), ocDefaultPalette, OcStyle.flat));
     await tester.pump();
-    expect(find.byType(OcMatchCard), findsOneWidget);
-    expect(find.text('Harbour City'), findsOneWidget);
-    expect(find.text("67'"), findsOneWidget);
+    String t(String k) => locator<ConfigService>().t(k);
+    final dock = find.byType(OcDock);
+    // (the dock names only the tab you are on; the others are icons)
+    expect(find.descendant(of: dock, matching: find.text(t('app.dock.chats'))), findsOneWidget);
+    for (final icon in [Icons.donut_large_rounded, Icons.groups_outlined, Icons.call_outlined]) {
+      expect(find.descendant(of: dock, matching: find.byIcon(icon)), findsOneWidget, reason: '$icon');
+    }
+    for (final icon in [Icons.sports_soccer_rounded, Icons.live_tv_outlined, Icons.podcasts_rounded, Icons.settings_outlined]) {
+      expect(find.descendant(of: dock, matching: find.byIcon(icon)), findsNothing, reason: '$icon');
+    }
+    // Groups: start one, then my groups (the channels are in Updates)
+    await tester.tap(find.descendant(of: dock, matching: find.byIcon(Icons.groups_outlined)));
+    await tester.pump();
+    expect(find.descendant(of: dock, matching: find.text(t('app.dock.groups'))), findsOneWidget);
+    expect(find.text(t('updates.channels')), findsNothing);
+    // Updates: the stories, then the channels
+    await tester.tap(find.descendant(of: dock, matching: find.byIcon(Icons.donut_large_rounded)));
+    await tester.pump();
+    expect(find.text(t('updates.channels')), findsOneWidget);
+    // Calls: the history (none here)
+    await tester.tap(find.descendant(of: dock, matching: find.byIcon(Icons.call_outlined)));
+    await tester.pump();
+    expect(find.text(t('calls.none')), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
 

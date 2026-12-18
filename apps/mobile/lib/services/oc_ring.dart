@@ -1,0 +1,101 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_callkit_incoming/entities/entities.dart';
+import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
+
+import '../constants/oc_brand.dart';
+
+/// The phone's own ringing screen for a call (CallKit on iPhones, a full-screen call notification on Android), shown
+/// from a push when the app is closed or in the background. Plain static code: it also runs in the background
+/// isolate Android starts for a push, where the app's services don't exist.
+///
+/// The ring's id is the call id made into a UUID (CallKit needs one), and the call id travels in `extra`.
+class OcRing {
+  OcRing._();
+
+  /// a call id (24 hex) as the UUID the system ringing screen needs; the same call always gives the same UUID
+  static String uuidOf(String callId) {
+    final h = callId.toLowerCase().padRight(32, '0').substring(0, 32);
+    return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
+  }
+
+  /// what a ring or a ring event carries: the call id, who calls, video or not
+  static ({String id, String from, String name, bool video})? callOf(Map<dynamic, dynamic>? extra) {
+    final id = extra?['callId'], from = extra?['from'];
+    if (id is! String || from is! String || id.isEmpty) return null;
+    return (id: id, from: from, name: '${extra?['name'] ?? ''}', video: extra?['video'] == true || extra?['video'] == '1');
+  }
+
+  /// Ring for a call. [texts]: the button words in the phone's language (the push brings them).
+  static Future<void> show({required String id, required String from, required String name, required bool video, Map<String, String> texts = const {}}) =>
+      FlutterCallkitIncoming.showCallkitIncoming(CallKitParams(
+        id: uuidOf(id),
+        nameCaller: name,
+        appName: OcBrand.name,
+        handle: name,
+        type: video ? 1 : 0,
+        duration: 45000, // the server gives up after 45 s: missed
+        extra: {'callId': id, 'from': from, 'name': name, 'video': video},
+        missedCallNotification: NotificationParams(showNotification: true, isShowCallback: false, subtitle: texts['missed']),
+        callingNotification: const NotificationParams(showNotification: false),
+        android: AndroidParams(
+          isCustomNotification: true,
+          isShowLogo: false,
+          ringtonePath: 'system_ringtone_default',
+          backgroundColor: '#0E1512',
+          actionColor: '#25D366',
+          textColor: '#FFFFFF',
+          isShowFullLockedScreen: true,
+          isImportant: true,
+          textAccept: texts['accept'],
+          textDecline: texts['decline'],
+        ),
+        ios: IOSParams(handleType: 'generic', supportsVideo: true, supportsDTMF: false, supportsHolding: false, supportsGrouping: false, supportsUngrouping: false, maximumCallGroups: 1, maximumCallsPerCallGroup: 1, includesCallsInRecents: true, ringtonePath: 'system_ringtone_default'),
+      ));
+
+  /// The ring (or the system's call) for this call goes away.
+  static Future<void> end(String callId) async {
+    try {
+      await FlutterCallkitIncoming.endCall(uuidOf(callId));
+    } catch (_) {}
+  }
+
+  /// The call is talking: the system screen counts time (iPhones).
+  static Future<void> connected(String callId) async {
+    try {
+      await FlutterCallkitIncoming.setCallConnected(uuidOf(callId));
+    } catch (_) {}
+  }
+
+  /// A push data message: ring for a call, stop ringing for one that ended (missed / caller hung up).
+  static Future<void> fromPush(Map<String, dynamic> data) async {
+    final kind = data['kind'], id = data['id'];
+    if (id is! String || id.isEmpty) return;
+    if (kind == 'call') {
+      await show(
+        id: id,
+        from: '${data['from'] ?? ''}',
+        name: '${data['name'] ?? data['title'] ?? ''}',
+        video: data['video'] == '1',
+        texts: {for (final k in ['accept', 'decline', 'missed']) if (data[k] is String) k: data[k] as String},
+      );
+    } else if (kind == 'missedCall') {
+      await end(id);
+    }
+  }
+}
+
+/// Android: a push that arrives while the app is closed or in the background (its own isolate). Only calls are handled
+/// here; message notifications are shown by the system from the push itself.
+@pragma('vm:entry-point')
+Future<void> ocPushInBackground(RemoteMessage m) async {
+  try {
+    await Firebase.initializeApp();
+  } catch (_) {}
+  try {
+    await OcRing.fromPush(m.data);
+  } catch (e) {
+    debugPrint('push: the ring could not be shown ($e)');
+  }
+}

@@ -37,13 +37,18 @@ class GroupInfoViewModel extends ReactiveViewModel with OcTexts {
   ApiRoomInfoResult? info;
   bool failed = false;
 
+  /// what the phone kept from last time shows at once; the fresh answer replaces it (offline: the kept one stays, quietly)
   Future<void> load() async {
+    info ??= await _rooms.keptInfo(groupId);
+    if (info != null) rebuildUi();
     try {
       info = await _rooms.info(groupId);
       failed = false;
     } on OcError catch (e) {
-      failed = true;
-      _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      if (info == null || !e.offline) {
+        failed = info == null;
+        _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      }
     }
     rebuildUi();
   }
@@ -56,7 +61,7 @@ class GroupInfoViewModel extends ReactiveViewModel with OcTexts {
   ApiGroupKind get kind => group?.kind ?? info?.kind ?? ApiGroupKind.group;
 
   String get subtitle {
-    final n = group?.members ?? info?.members.length ?? 0;
+    final n = group?.members ?? info?.count ?? info?.members.length ?? 0;
     return t(n == 1 ? 'groups.sub1' : 'groups.sub', {'kind': t('groups.kind.${kind.wire}'), 'n': OcFormat.count(n)});
   }
 
@@ -73,6 +78,10 @@ class GroupInfoViewModel extends ReactiveViewModel with OcTexts {
   String get joinLabel => group?.status == ApiGroupStatus.invited || group?.join == ApiGroupJoin.open ? t('groups.join') : t('groups.requestJoin');
 
   bool get hasQuestions => (group?.questions ?? const []).isNotEmpty;
+
+  /// the group keeps its members apart (its choice, off by default): only the admins are listed, and the other
+  /// members can't be opened (the server leaves them out; admins still see everyone)
+  bool get membersHidden => info != null && info!.contact == false;
 
   /// owner first, then admins, then members, A→Z
   List<ApiRoomInfoResultMembersItem> get members {

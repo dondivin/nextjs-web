@@ -12,6 +12,9 @@ import '../services/session_service.dart';
 import '../services/break_service.dart';
 import '../services/match_service.dart';
 import '../services/data_service.dart';
+import '../services/call_service.dart';
+import '../services/push_service.dart';
+import '../services/story_service.dart';
 import '../services/deep_link_service.dart';
 import '../services/device_key_service.dart';
 import '../services/device_service.dart';
@@ -53,6 +56,13 @@ import '../ui/views/message_info/message_info_view.dart';
 import '../ui/views/person/person_view.dart';
 import '../ui/views/picture_viewer/picture_viewer_view.dart';
 import '../ui/views/video_player/video_player_view.dart';
+import '../ui/views/story_viewer/story_viewer_view.dart';
+import '../ui/views/story_post/story_post_view.dart';
+import '../ui/views/story_viewers/story_viewers_view.dart';
+import '../ui/views/new_call/new_call_view.dart';
+import '../ui/views/story_people/story_people_view.dart';
+import '../ui/views/call/call_view.dart';
+import '../ui/views/story_privacy/story_privacy_view.dart';
 import '../ui/views/security_code/security_code_view.dart';
 import '../ui/views/requests/requests_view.dart';
 import '../ui/views/search/search_view.dart';
@@ -116,6 +126,15 @@ import '../ui/views/welcome/welcome_view.dart';
     MaterialRoute(page: PhotoCropView),
     CustomRoute(page: PictureViewerView, opaque: false, transitionsBuilder: TransitionsBuilders.fadeIn),
     CustomRoute(page: VideoPlayerView, transitionsBuilder: TransitionsBuilders.fadeIn),
+    // stories
+    // a sheet over the whole screen: it slides up, and the chats show behind it while it is swiped down
+    CustomRoute(page: StoryViewerView, transitionsBuilder: TransitionsBuilders.slideBottom, durationInMilliseconds: 320, reverseDurationInMilliseconds: 260, opaque: false),
+    CustomRoute(page: StoryPostView, transitionsBuilder: TransitionsBuilders.slideBottom),
+    MaterialRoute(page: StoryViewersView),
+    MaterialRoute(page: StoryPeopleView),
+    MaterialRoute(page: StoryPrivacyView),
+    MaterialRoute(page: NewCallView),
+    CustomRoute(page: CallView, transitionsBuilder: TransitionsBuilders.slideBottom, durationInMilliseconds: 300, reverseDurationInMilliseconds: 240),
     // D. People
     MaterialRoute(page: PersonView),
     MaterialRoute(page: SecurityCodeView),
@@ -177,6 +196,9 @@ import '../ui/views/welcome/welcome_view.dart';
     LazySingleton(classType: PermissionFlow),
     LazySingleton(classType: MediaService),
     LazySingleton(classType: DataService),
+    LazySingleton(classType: StoryService),
+    LazySingleton(classType: CallService),
+    LazySingleton(classType: PushService),
   ],
   dialogs: [StackedDialog(classType: ConfirmDialog), StackedDialog(classType: SendRequestDialog), StackedDialog(classType: NameDialog)],
 )

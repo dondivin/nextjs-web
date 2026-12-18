@@ -24,9 +24,12 @@ class OcQuestionDraft {
 
 /// E3 Create a group / channel ([groupId] null) and E4 Room settings: every field the server keeps.
 class RoomFormViewModel extends OcFormModel {
-  RoomFormViewModel({this.groupId}) {
+  RoomFormViewModel({this.groupId, bool channel = false}) {
     final g = group;
-    if (g == null) return;
+    if (g == null) {
+      if (channel) kind = ApiGroupKind.channel;
+      return;
+    }
     field('name').text = g.name;
     field('description').text = g.description;
     field('rules').text = g.rules;
@@ -36,6 +39,7 @@ class RoomFormViewModel extends OcFormModel {
     visibility = g.vis;
     preview = g.preview;
     forward = g.forward;
+    contact = g.contact == true;
     gradient = g.gradient;
     e2ee = g.e2ee == true;
     for (final q in g.questions) {
@@ -61,6 +65,9 @@ class RoomFormViewModel extends OcFormModel {
   ApiGroupVis visibility = ApiGroupVis.public;
   bool preview = true;
   bool forward = true;
+
+  /// members can open each other's profile and write privately; off by default (members only see the admins)
+  bool contact = false;
   String? gradient = OcGradient.roomColors.first;
   final questions = <OcQuestionDraft>[];
 
@@ -148,6 +155,7 @@ class RoomFormViewModel extends OcFormModel {
           visibility: visibility,
           preview: preview,
           forward: forward,
+          contact: kind == ApiGroupKind.group ? contact : null,
           gradient: gradient,
           questions: _questions,
           bannedWords: _words,
@@ -164,6 +172,7 @@ class RoomFormViewModel extends OcFormModel {
           visibility: visibility,
           preview: preview,
           forward: forward,
+          contact: kind == ApiGroupKind.group ? contact : null,
           questions: _questions,
           bannedWords: _words,
         ));

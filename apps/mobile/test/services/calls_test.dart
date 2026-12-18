@@ -1,0 +1,543 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:oddsclub/app/app.locator.dart';
+import 'package:oddsclub/constants/oc_storage_keys.dart';
+import 'package:oddsclub/models/oc_error.dart';
+import 'package:oddsclub/services/api/generated/api_models.g.dart';
+import 'package:oddsclub/services/call_engine.dart';
+import 'package:oddsclub/services/call_service.dart';
+import 'package:oddsclub/services/call_tones.dart';
+import 'package:oddsclub/services/oc_ring.dart';
+import 'package:oddsclub/services/permission_service.dart';
+import 'package:oddsclub/services/chat_service.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:oddsclub/services/config_service.dart';
+import 'package:oddsclub/services/data_service.dart';
+import 'package:oddsclub/services/session_service.dart';
+import 'package:oddsclub/ui/common/theme/oc_palettes.g.dart';
+import 'package:oddsclub/ui/common/theme/oc_style.dart';
+import 'package:oddsclub/ui/common/theme/oc_theme.dart';
+import 'package:oddsclub/ui/views/call/call_view.dart';
+import 'package:oddsclub/ui/views/chat_list/chat_list_viewmodel.dart';
+import 'package:oddsclub/ui/views/new_call/new_call_view.dart';
+import 'package:oddsclub/ui/views/new_call/new_call_viewmodel.dart';
+import 'package:oddsclub/app/app.router.dart';
+
+import '../helpers/oc_test_services.dart';
+
+const ben = '6b1e9be452f3730f6bbe9bf2', cleo = '6b1e9be452f3730f6bbe9c00';
+
+Map<String, Object?> history() {
+  final now = DateTime.now().millisecondsSinceEpoch;
+  return {
+    'calls': [
+      {'id': 'c2', 'with': cleo, 'out': false, 'kind': 'video', 'status': 'missed', 'at': now - 60000, 'duration': 0},
+      {'id': 'c1', 'with': ben, 'out': true, 'kind': 'voice', 'status': 'ended', 'at': now - 3600000, 'duration': 151},
+    ],
+    'more': false,
+    'profiles': {
+      cleo: {'name': 'Cleo Test', 'gradient': 'linear-gradient(135deg, #7db342, #2e7d32)', 'avatarUrl': null},
+    },
+  };
+}
+
+void main() {
+  callFlow();
+  callScreen();
+  keepingUp();
+  rungOnThePhone();
+  tones();
+  newCall();
+  test('the calls history: kept on the phone (a new start offline shows it), missed calls marked, removed at once', () async {
+    final s = await setUpServices(secrets: {OcStorageKeys.token: 't', OcStorageKeys.name: 'Ana Test'});
+    await locator<ConfigService>().load();
+    await locator<SessionService>().restore();
+    locator<ChatService>().attach();
+    s.live.emit(fixture('hello_member.json'));
+    await pumpEventQueue();
+    String t(String k) => locator<ConfigService>().t(k);
+
+    s.server.on('/chat-api/calls', (_) => history());
+    final calls = locator<CallService>();
+    await calls.refresh();
+    final m = ChatListViewModel();
+    expect(m.callHistory.map((c) => c.id), ['c2', 'c1']);
+    expect(m.missedCall(m.callHistory[0]), isTrue);
+    expect(m.callLine(m.callHistory[0]), t('calls.missed'));
+    expect(m.callLine(m.callHistory[1]), '${t('calls.outgoing')} · 2:31');
+    expect(m.person(cleo).name, 'Cleo Test');
+
+    // a new start, the server out of reach: the kept history shows
+    s.server.on('/chat-api/calls', (_) => throw const OcError(status: 0, message: 'offline', path: '/chat-api/calls'));
+    final again = CallService()..attach();
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await pumpEventQueue();
+    expect(again.history.map((c) => c.id), ['c2', 'c1']);
+
+    // removing: gone at once, then the server is told
+    final asked = <Object?>[];
+    s.server.on('/chat-api/calls-delete', (b) {
+      asked.add(b);
+      return {'removed': 1};
+    });
+    await calls.remove(['c1']);
+    expect(calls.history.map((c) => c.id), ['c2']);
+    expect(asked, hasLength(1));
+  });
+}
+
+/// The media without a phone: records what the call asked of it.
+class FakeEngine extends OcCallEngine {
+  bool opened = false, closed = false, video = false, muted = false;
+  String? acceptedAnswer, answeredOffer;
+  final added = <ApiIceCandidate>[];
+
+  @override
+  Future<void> open({required List<ApiIceServer> ice, required bool video}) async {
+    opened = true;
+    this.video = video;
+  }
+
+  @override
+  Future<String> offer() async => 'v=0 offer';
+
+  @override
+  Future<String> answer(String offer) async {
+    answeredOffer = offer;
+    return 'v=0 answer';
+  }
+
+  @override
+  Future<void> accept(String answer) async => acceptedAnswer = answer;
+
+  @override
+  Future<void> addCandidates(List<ApiIceCandidate> candidates) async => added.addAll(candidates);
+
+  int restarts = 0;
+  @override
+  Future<String> restart() async {
+    restarts++;
+    return 'v=0 restart';
+  }
+
+  OcCallQuality now = const OcCallQuality(rtt: .05, loss: 0);
+  @override
+  Future<OcCallQuality> quality() async => now;
+
+  @override
+  void setMuted(bool muted) => this.muted = muted;
+  @override
+  void setCamera(bool on) {}
+  @override
+  Future<void> flip() async {}
+  @override
+  Future<void> setSpeaker(bool on) async {}
+  @override
+  Widget remoteView() => const SizedBox();
+  @override
+  Widget localView() => const SizedBox();
+  @override
+  bool get remoteHasVideo => false;
+
+  @override
+  Future<void> close() async => closed = true;
+}
+
+Future<({FakeServer server, FakeNavigation nav, FakeLive live})> signedIn() async {
+  final s = await setUpServices(secrets: {OcStorageKeys.token: 't', OcStorageKeys.name: 'Ana Test'});
+  await locator<ConfigService>().load();
+  await locator<SessionService>().restore();
+  locator<ChatService>().attach();
+  s.live.emit(fixture('hello_member.json'));
+  await pumpEventQueue();
+  s.server
+    ..on('/chat-api/calls', (_) => {'calls': [], 'more': false, 'profiles': <String, Object?>{}})
+    ..on('/chat-api/ice', (_) => {'iceServers': [{'urls': ['stun:stun.example.org']}]})
+    ..on('/chat-api/call-ice', (_) => {})
+    ..on('/chat-api/call-ring', (_) => {})
+    ..on('/chat-api/call-end', (_) => {'status': 'ended', 'duration': 0});
+  return s;
+}
+
+void callFlow() {
+  test('I call: offer sent, ringing, their answer used, connected (the timer starts), my candidates sent; hanging up ends it', () async {
+    final s = await signedIn();
+    s.server.on('/chat-api/call-start', (_) => {'id': 'k1', 'status': 'ringing', 'iceServers': []});
+    late FakeEngine e;
+    final calls = CallService(engine: () => e = FakeEngine())..attach();
+    await calls.start(ben, video: true);
+    expect(e.opened && e.video, isTrue);
+    final start = s.server.calls.firstWhere((c) => c.$1 == '/chat-api/call-start').$2;
+    expect(start['to'], ben);
+    expect(start['kind'], 'video');
+    expect(start['sdp'], 'v=0 offer');
+    expect(calls.current!.phase, OcCallPhase.ringing);
+    expect(s.nav.log.last, contains('/call-view'));
+
+    // my candidates go out in a batch
+    e.onCandidate!(const ApiIceCandidate(candidate: 'candidate:1', sdpMid: '0', sdpMLineIndex: 0));
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(s.server.paths, contains('/chat-api/call-ice'));
+
+    // they answer, then the phones connect
+    s.live.emit({'type': 'callAnswer', 'id': 'k1', 'sdp': 'v=0 their answer'});
+    await pumpEventQueue();
+    expect(e.acceptedAnswer, 'v=0 their answer');
+    expect(calls.current!.phase, OcCallPhase.connecting);
+    e.onLink!(OcCallLink.connected);
+    expect(calls.current!.phase, OcCallPhase.active);
+    expect(calls.current!.startedAt, isNotNull);
+
+    calls.toggleMute();
+    expect(e.muted, isTrue);
+
+    await calls.hangUp();
+    expect(calls.current!.phase, OcCallPhase.ended);
+    expect(e.closed, isTrue);
+    expect(s.server.calls.firstWhere((c) => c.$1 == '/chat-api/call-end').$2['reason'], 'hangup');
+    await Future<void>.delayed(const Duration(milliseconds: 1300));
+    expect(calls.current, isNull, reason: 'the screen shows "Call ended" a moment, then the call is gone');
+  });
+
+  test('a call comes: it rings here; answering uses their offer; a second call meanwhile gets "busy"', () async {
+    final s = await signedIn();
+    s.server
+      ..on('/chat-api/call-get', (_) => {
+            'call': {'id': 'k2', 'with': cleo, 'out': false, 'kind': 'voice', 'status': 'ringing', 'at': 1, 'duration': 0},
+            'sdp': 'v=0 their offer',
+            'candidates': [{'candidate': 'candidate:9', 'sdpMid': '0', 'sdpMLineIndex': 0}],
+            'iceServers': [],
+            'profiles': <String, Object?>{},
+          })
+      ..on('/chat-api/call-answer', (_) => {'iceServers': []});
+    late FakeEngine e;
+    final calls = CallService(engine: () => e = FakeEngine())..attach();
+    s.live.emit({'type': 'call', 'id': 'k2', 'from': cleo, 'kind': 'voice', 'sdp': 'v=0 their offer', 'at': 1});
+    await pumpEventQueue();
+    expect(calls.current!.phase, OcCallPhase.incoming);
+    expect(calls.current!.peer, cleo);
+    expect(s.server.paths, contains('/chat-api/call-ring'));
+
+    // a second call while this one rings: busy
+    s.live.emit({'type': 'call', 'id': 'k3', 'from': ben, 'kind': 'voice', 'sdp': 'x', 'at': 2});
+    await pumpEventQueue();
+    final busy = s.server.calls.where((c) => c.$1 == '/chat-api/call-end').single.$2;
+    expect(busy['id'], 'k3');
+    expect(busy['reason'], 'busy');
+    expect(calls.current!.id, 'k2');
+
+    await calls.accept();
+    expect(e.answeredOffer, 'v=0 their offer');
+    expect(e.added.map((c) => c.candidate), ['candidate:9']);
+    expect(s.server.calls.firstWhere((c) => c.$1 == '/chat-api/call-answer').$2['sdp'], 'v=0 answer');
+    expect(calls.current!.phase, OcCallPhase.connecting);
+
+    // they hang up
+    s.live.emit({'type': 'callEnd', 'id': 'k2', 'status': 'ended', 'duration': 12, 'by': cleo});
+    await pumpEventQueue();
+    expect(calls.current!.phase, OcCallPhase.ended);
+    expect(e.closed, isTrue);
+  });
+
+  test('declining: the server is told "decline"; no microphone: no call and a message', () async {
+    final s = await signedIn();
+    final calls = CallService(engine: FakeEngine.new)..attach();
+    s.live.emit({'type': 'call', 'id': 'k4', 'from': cleo, 'kind': 'video', 'sdp': 'o', 'at': 1});
+    await pumpEventQueue();
+    await calls.decline();
+    expect(s.server.calls.firstWhere((c) => c.$1 == '/chat-api/call-end').$2['reason'], 'decline');
+    await Future<void>.delayed(const Duration(milliseconds: 1300));
+
+    (locator<PermissionService>() as FakePermissions).states[OcPermission.microphone] = OcPermissionState.blocked;
+    await calls.start(ben);
+    expect(calls.current, isNull);
+    expect(s.server.paths, isNot(contains('/chat-api/call-start')));
+  });
+}
+
+void callScreen() {
+  testWidgets('the call screen: a call ringing here shows Decline / Accept; answered, mute and end', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    late FakeServer server;
+    late FakeLive live;
+    await tester.runAsync(() async {
+      final s = await signedIn();
+      server = s.server;
+      live = s.live;
+      server
+        ..on('/chat-api/call-get', (_) => {
+              'call': {'id': 'k5', 'with': cleo, 'out': false, 'kind': 'voice', 'status': 'ringing', 'at': 1, 'duration': 0},
+              'sdp': 'o',
+              'iceServers': [],
+              'profiles': <String, Object?>{},
+            })
+        ..on('/chat-api/call-answer', (_) => {'iceServers': []});
+      locator.unregister<CallService>();
+      locator.registerSingleton<CallService>(CallService(engine: FakeEngine.new)..attach());
+      live.emit({'type': 'call', 'id': 'k5', 'from': cleo, 'kind': 'voice', 'sdp': 'o', 'at': 1});
+      await pumpEventQueue();
+    });
+    String t(String k) => locator<ConfigService>().t(k);
+    await tester.pumpWidget(MediaQuery(
+      data: const MediaQueryData(size: Size(390, 844), disableAnimations: true),
+      child: MaterialApp(theme: OcTheme.build(ocPalettes[ocDefaultPalette]!, OcStyle.values.first), home: const CallView()),
+    ));
+    await tester.pump();
+    expect(find.byKey(const Key('call-accept')), findsOneWidget);
+    expect(find.byKey(const Key('call-decline')), findsOneWidget);
+    expect(find.text(t('calls.push.voice')), findsOneWidget);
+    expect(find.byKey(const Key('call-end')), findsNothing);
+
+    await tester.runAsync(() => locator<CallService>().accept());
+    await tester.pump();
+    expect(find.byKey(const Key('call-mute')), findsOneWidget);
+    expect(find.byKey(const Key('call-end')), findsOneWidget);
+    expect(find.text(t('calls.connecting')), findsOneWidget);
+    expect(server.paths, contains('/chat-api/call-answer'));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
+  });
+}
+
+/// A call in progress (mine): answered and connected.
+Future<(CallService, FakeEngine, FakeServer, FakeLive)> talking() async {
+  final s = await signedIn();
+  s.server
+    ..on('/chat-api/call-start', (_) => {'id': 'k9', 'status': 'ringing', 'iceServers': []})
+    ..on('/chat-api/call-update', (_) => {});
+  late FakeEngine e;
+  final calls = CallService(engine: () => e = FakeEngine())..attach();
+  await calls.start(ben);
+  s.live.emit({'type': 'callAnswer', 'id': 'k9', 'sdp': 'a'});
+  await pumpEventQueue();
+  e.onLink!(OcCallLink.connected);
+  return (calls, e, s.server, s.live);
+}
+
+void keepingUp() {
+  test('the link drops: "Reconnecting…", a new offer after 2 s (call-update), their answer used, back to the call', () async {
+    final (calls, e, server, live) = await talking();
+    e.onLink!(OcCallLink.lost);
+    expect(calls.current!.reconnecting, isTrue);
+    expect(e.restarts, 0, reason: 'a short drop often comes back by itself');
+    await Future<void>.delayed(const Duration(milliseconds: 2300));
+    expect(e.restarts, 1);
+    final update = server.calls.lastWhere((c) => c.$1 == '/chat-api/call-update').$2;
+    expect(update['sdpType'], 'offer');
+    expect(update['sdp'], 'v=0 restart');
+    // their answer, then the link is back: the call goes on, the timer kept
+    final started = calls.current!.startedAt;
+    live.emit({'type': 'callSdp', 'id': 'k9', 'sdp': 'v=0 new answer', 'sdpType': 'answer'});
+    await pumpEventQueue();
+    expect(e.acceptedAnswer, 'v=0 new answer');
+    e.onLink!(OcCallLink.connected);
+    expect(calls.current!.reconnecting, isFalse);
+    expect(calls.current!.startedAt, started);
+    await calls.hangUp();
+  });
+
+  test('the phone moves to another network during the call: it reconnects on the new one at once', () async {
+    final (calls, e, _, _) = await talking();
+    final net = locator<DataService>();
+    net.seen([ConnectivityResult.wifi]);
+    net.seen([ConnectivityResult.mobile]);
+    await pumpEventQueue();
+    expect(calls.current!.reconnecting, isTrue);
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+    expect(e.restarts, 1);
+    await calls.hangUp();
+  });
+
+  test('a weak link: "Poor connection" after two bad looks, gone after two good ones', () async {
+    final (calls, e, _, _) = await talking();
+    e.now = const OcCallQuality(rtt: .9, loss: .2);
+    await Future<void>.delayed(const Duration(milliseconds: 4300));
+    expect(calls.current!.poor, isTrue);
+    e.now = const OcCallQuality(rtt: .05, loss: 0);
+    await Future<void>.delayed(const Duration(milliseconds: 4300));
+    expect(calls.current!.poor, isFalse);
+    await calls.hangUp();
+  });
+}
+
+/// A call rung on the phone's own call screen from a push (the app was closed): answer, decline, or the caller gave up.
+void rungOnThePhone() {
+  Map<String, Object?> got(String status) => {
+        'call': {'id': 'p1', 'with': cleo, 'out': false, 'kind': 'video', 'status': status, 'at': 1, 'duration': 0},
+        'sdp': 'v=0 their offer',
+        'candidates': <Object?>[],
+        'iceServers': <Object?>[],
+        'profiles': <String, Object?>{},
+      };
+
+  test('answered on the phone\'s call screen: the call is read from the server, answered, and the call screen opens', () async {
+    final s = await signedIn();
+    s.server
+      ..on('/chat-api/call-get', (_) => got('ringing'))
+      ..on('/chat-api/call-answer', (_) => {'iceServers': []});
+    late FakeEngine e;
+    final calls = CallService(engine: () => e = FakeEngine())..attach();
+    await calls.acceptRung(id: 'p1', from: cleo, video: true);
+    expect(calls.current!.id, 'p1');
+    expect(calls.current!.system, isTrue);
+    expect(calls.current!.video, isTrue);
+    expect(e.answeredOffer, 'v=0 their offer');
+    expect(s.server.paths, containsAll(['/chat-api/call-ring', '/chat-api/call-answer']));
+    expect(s.nav.log.last, contains('/call-view'));
+
+    // the stream later says the same call: still one call, not a second ring
+    s.live.emit({'type': 'call', 'id': 'p1', 'from': cleo, 'kind': 'video', 'sdp': 'v=0 their offer', 'at': 1});
+    await pumpEventQueue();
+    expect(calls.current!.id, 'p1');
+    expect(s.server.calls.where((c) => c.$1 == '/chat-api/call-end'), isEmpty, reason: 'not "busy" for its own call');
+
+    // answered twice (the event and the start-up check both say it): answered once
+    await calls.acceptRung(id: 'p1', from: cleo, video: true);
+    expect(s.server.calls.where((c) => c.$1 == '/chat-api/call-answer'), hasLength(1));
+    await calls.hangUp();
+  });
+
+  test('declined on the phone\'s call screen, before the app knew the call: the server is told "decline"', () async {
+    final s = await signedIn();
+    final calls = CallService(engine: FakeEngine.new)..attach();
+    await calls.declineRung('p2');
+    final end = s.server.calls.firstWhere((c) => c.$1 == '/chat-api/call-end').$2;
+    expect(end['id'], 'p2');
+    expect(end['reason'], 'decline');
+    expect(calls.current, isNull);
+  });
+
+  test('a ring for a call that is over already: nothing rings here', () async {
+    final s = await signedIn();
+    s.server.on('/chat-api/call-get', (_) => got('cancelled'));
+    final calls = CallService(engine: FakeEngine.new)..attach();
+    expect(await calls.rungFromPush(id: 'p1', from: cleo, video: false), isFalse);
+    expect(calls.current, isNull);
+  });
+
+  test('the caller hangs up while the phone screen rings and no stream is there: the ring stops within 4 s', () async {
+    final s = await signedIn();
+    var status = 'ringing';
+    s.server.on('/chat-api/call-get', (_) => got(status));
+    final calls = CallService(engine: FakeEngine.new)..attach();
+    expect(await calls.rungFromPush(id: 'p1', from: cleo, video: false), isTrue);
+    expect(calls.current!.phase, OcCallPhase.incoming);
+    status = 'cancelled';
+    await Future<void>.delayed(const Duration(milliseconds: 4300));
+    expect(calls.current!.phase, OcCallPhase.ended);
+    expect(calls.current!.end, 'missed');
+  });
+
+  test('hung up on the phone\'s call screen during the call: the call ends here and on the server', () async {
+    final s = await signedIn();
+    s.server
+      ..on('/chat-api/call-get', (_) => got('ringing'))
+      ..on('/chat-api/call-answer', (_) => {'iceServers': []});
+    late FakeEngine e;
+    final calls = CallService(engine: () => e = FakeEngine())..attach();
+    await calls.acceptRung(id: 'p1', from: cleo, video: false);
+    e.onLink!(OcCallLink.connected);
+    expect(calls.current!.phase, OcCallPhase.active);
+    await calls.endedOnPhone('p1');
+    expect(calls.current!.phase, OcCallPhase.ended);
+    expect(s.server.calls.firstWhere((c) => c.$1 == '/chat-api/call-end').$2['reason'], 'hangup');
+  });
+
+  test('the ring id: a call id makes the same UUID every time, and the ring carries the call back', () {
+    expect(OcRing.uuidOf('64b7f0c2a1d3e4f5a6b7c8d9'), '64b7f0c2-a1d3-e4f5-a6b7-c8d900000000');
+    expect(OcRing.uuidOf('64b7f0c2a1d3e4f5a6b7c8d9'), OcRing.uuidOf('64b7f0c2a1d3e4f5a6b7c8d9'));
+    final call = OcRing.callOf({'callId': 'p1', 'from': cleo, 'name': 'Cleo', 'video': true});
+    expect(call?.id, 'p1');
+    expect(call?.video, isTrue);
+    expect(OcRing.callOf({'from': cleo}), isNull);
+  });
+}
+
+/// The ringtone while a call rings here, the ringback tone while mine rings there, silence once answered or over.
+void tones() {
+  test('tones: ringback while their phone rings, silence when they answer; ringtone for a call here, silence when I answer', () async {
+    final s = await signedIn();
+    s.server
+      ..on('/chat-api/call-start', (_) => {'id': 't1', 'status': 'ringing', 'iceServers': []})
+      ..on('/chat-api/call-get', (_) => {
+            'call': {'id': 't2', 'with': cleo, 'out': false, 'kind': 'voice', 'status': 'ringing', 'at': 1, 'duration': 0},
+            'sdp': 'v=0 their offer',
+            'candidates': <Object?>[],
+            'iceServers': <Object?>[],
+            'profiles': <String, Object?>{},
+          })
+      ..on('/chat-api/call-answer', (_) => {'iceServers': []});
+    final sound = SilentCallTones();
+    final calls = CallService(engine: FakeEngine.new, tones: sound)..attach();
+
+    await calls.start(ben);
+    expect(sound.now, OcTone.ringback);
+    s.live.emit({'type': 'callAnswer', 'id': 't1', 'sdp': 'v=0 their answer'});
+    await pumpEventQueue();
+    expect(sound.now, OcTone.none, reason: 'answered: the tone stops');
+    await calls.hangUp();
+    await Future<void>.delayed(const Duration(milliseconds: 1300));
+
+    s.live.emit({'type': 'call', 'id': 't2', 'from': cleo, 'kind': 'voice', 'sdp': 'v=0 their offer', 'at': 1});
+    await pumpEventQueue();
+    expect(sound.now, OcTone.ringtone);
+    await calls.accept();
+    expect(sound.now, OcTone.none);
+    await calls.hangUp();
+
+    // rung on the phone's own screen (it plays its own ringtone): none from the app, until the app takes the ring
+    await Future<void>.delayed(const Duration(milliseconds: 1300));
+    await calls.rungFromPush(id: 't2', from: cleo, video: false);
+    expect(sound.now, OcTone.none);
+    calls.ringHere();
+    expect(sound.now, OcTone.ringtone);
+    await calls.decline();
+    expect(sound.now, OcTone.none);
+  });
+}
+
+void newCall() {
+  test('New call: my contacts by name, found by typing; a button starts a voice or video call', () async {
+    final s = await signedIn();
+    s.server.on('/chat-api/call-start', (_) => {'id': 'k9', 'status': 'ringing', 'iceServers': []});
+    locator.unregister<CallService>();
+    late FakeEngine e;
+    locator.registerSingleton<CallService>(CallService(engine: () => e = FakeEngine())..attach());
+
+    ChatListViewModel().newCall();
+    expect(s.nav.last, 'push ${Routes.newCallView}');
+
+    final m = NewCallViewModel();
+    expect(m.hasContacts, isTrue);
+    expect(m.people, [ben]);
+    m.query.text = 'cleo';
+    expect(m.people, isEmpty);
+    m.query.text = 'BEN t';
+    expect(m.people, [ben]);
+
+    m.video(ben);
+    await pumpEventQueue();
+    final start = s.server.calls.firstWhere((c) => c.$1 == '/chat-api/call-start').$2;
+    expect(start['to'], ben);
+    expect(start['kind'], 'video');
+    expect(e.video, isTrue);
+    await locator<CallService>().hangUp();
+  });
+
+  testWidgets('New call builds: a row per contact with its two buttons, or the empty text', (tester) async {
+    await tester.runAsync(signedIn);
+    await tester.pumpWidget(MaterialApp(theme: OcTheme.build(ocPalettes[ocDefaultPalette]!, OcStyle.fromId(ocDefaultStyle)), home: const NewCallView()));
+    await tester.pump();
+    expect(find.byKey(const Key('new-call-voice-$ben')), findsOneWidget);
+    expect(find.byKey(const Key('new-call-video-$ben')), findsOneWidget);
+    expect(find.text('Ben Test'), findsOneWidget);
+    await tester.enterText(find.byType(EditableText), 'zz');
+    await tester.pump();
+    expect(find.byKey(const Key('new-call-voice-$ben')), findsNothing);
+    expect(find.text(locator<ConfigService>().t('people.noResults')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+}

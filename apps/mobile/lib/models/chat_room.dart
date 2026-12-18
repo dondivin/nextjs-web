@@ -150,6 +150,9 @@ enum OcRoomFilter {
   unread,
 }
 
+/// The tabs of the bottom menu (WhatsApp's way): only the ones switched on in `OcFeatures` are shown.
+enum OcHomeTab { chats, updates, groups, matches, watch, radio, calls }
+
 /// A message of mine that isn't on the server yet.
 enum OcSendState {
   /// on its way (clock)

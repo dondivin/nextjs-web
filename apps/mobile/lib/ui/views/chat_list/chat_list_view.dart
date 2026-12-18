@@ -7,6 +7,8 @@ import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
 import '../../widgets/common/widgets.dart';
+import '../../../services/api/generated/api_models.g.dart';
+import '../story_post/story_post_viewmodel.dart';
 import 'chat_list_viewmodel.dart';
 
 /// B1 Chat list, the app's home.
@@ -16,7 +18,7 @@ class ChatListView extends StackedView<ChatListViewModel> {
   @override
   Widget builder(BuildContext context, ChatListViewModel m, Widget? child) {
     final p = context.oc;
-    final rows = m.loading ? const <OcRoomRow>[] : m.rows;
+    final rows = m.rows;
     Widget avatar(OcRoom r, {double size = 52}) {
       final pic = m.picture(r);
       return OcAvatar(name: pic.name, gradient: pic.gradient, photo: pic.photo, online: pic.online, size: size);
@@ -76,16 +78,50 @@ class ChatListView extends StackedView<ChatListViewModel> {
           ),
         ),
       if (!m.onBreak && m.requests.isNotEmpty && m.selectedTab == OcRoomFilter.all) Padding(padding: const EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.m), child: _RequestsCard(m)),
-      if (!m.loading)
-        Padding(
+      Padding(
           padding: const EdgeInsets.only(bottom: OcSpace.s),
           child: OcFilterTabs<Object>(items: m.tabs, selected: m.selectedTab, onSelect: m.setFilter, labelOf: m.tabLabel, onLongPress: m.folderActions),
         ),
     ];
 
+    /// one chat as a row: the chat list, the Groups tab and the channels of the Updates tab draw it the same way
+    Widget roomRow(OcRoomRow row) {
+      final r = row.room;
+      if (m.onBreak) {
+        return Opacity(
+          opacity: .55,
+          child: OcChatRow(key: ValueKey(r.id), avatar: avatar(r), title: r.title, preview: m.t('app.paused'), semanticsLabel: '${r.title}, ${m.t('app.paused')}', onTap: () => m.open(r)),
+        );
+      }
+      OcChatRow chatRow({bool lifted = false}) => OcChatRow(
+            key: lifted ? null : ValueKey(r.id),
+            avatar: avatar(r),
+            title: r.title,
+            tags: [for (final t in m.tags(r)) OcTag(t)],
+            preview: row.preview,
+            accentPreview: row.previewKind == OcPreviewKind.typing || row.previewKind == OcPreviewKind.invite,
+            time: m.time(row),
+            unread: row.unread,
+            ticks: row.tick,
+            muted: row.muted,
+            pinned: m.chat.isPinned(r.id),
+            locked: m.isLocked(r),
+            semanticsLabel: m.rowLabel(row),
+            onTap: lifted ? null : () => m.open(r),
+            onLongPress: lifted ? null : () => m.rowActions(row, preview: OcSurface(kind: OcSurfaceKind.card, radius: 24, child: chatRow(lifted: true))),
+          );
+      return chatRow();
+    }
+
     Widget body;
-    if (m.loading) {
-      body = SliverList.list(children: [const OcSkeleton(child: Column(children: [OcSkeletonRow(), OcSkeletonRow(), OcSkeletonRow(), OcSkeletonRow(), OcSkeletonRow()]))]);
+    if (rows.isEmpty && m.loading) {
+      // nothing stored yet and the first answer not here: no spinner, no skeleton, only a quiet line (like WhatsApp)
+      body = SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.only(top: OcSpace.xxl),
+          child: Center(child: Text(m.t('app.connectingList'), style: OcType.meta.copyWith(color: p.inkSoft))),
+        ),
+      );
     } else if (rows.isEmpty) {
       body = SliverToBoxAdapter(
         child: Padding(
@@ -122,44 +158,36 @@ class ChatListView extends StackedView<ChatListViewModel> {
               onLongPress: () => m.rowActions(row),   // (the card is big already: the menu says which match)
             );
           }
-          if (m.onBreak) {
-            return Opacity(
-              opacity: .55,
-              child: OcChatRow(key: ValueKey(r.id), avatar: avatar(r), title: r.title, preview: m.t('app.paused'), semanticsLabel: '${r.title}, ${m.t('app.paused')}', onTap: () => m.open(r)),
-            );
-          }
-          OcChatRow chatRow({bool lifted = false}) => OcChatRow(
-                key: lifted ? null : ValueKey(r.id),
-                avatar: avatar(r),
-                title: r.title,
-                tags: [for (final t in m.tags(r)) OcTag(t)],
-                preview: row.preview,
-                accentPreview: row.previewKind == OcPreviewKind.typing || row.previewKind == OcPreviewKind.invite,
-                time: m.time(row),
-                unread: row.unread,
-                ticks: row.tick,
-                muted: row.muted,
-                pinned: m.chat.isPinned(r.id),
-                locked: m.isLocked(r),
-                semanticsLabel: m.rowLabel(row),
-                onTap: lifted ? null : () => m.open(r),
-                onLongPress: lifted ? null : () => m.rowActions(row, preview: OcSurface(kind: OcSurfaceKind.card, radius: 24, child: chatRow(lifted: true))),
-              );
-          return chatRow();
+          return roomRow(row);
         },
       );
     }
 
+    IconData tabIcon(OcHomeTab tab) => switch (tab) {
+          OcHomeTab.chats => Icons.chat_bubble_outline_rounded,
+          OcHomeTab.updates => Icons.donut_large_rounded,
+          OcHomeTab.groups => Icons.groups_outlined,
+          OcHomeTab.matches => Icons.sports_soccer_rounded,
+          OcHomeTab.watch => Icons.live_tv_outlined,
+          OcHomeTab.radio => Icons.podcasts_rounded,
+          OcHomeTab.calls => Icons.call_outlined,
+        };
     return Scaffold(
       backgroundColor: Colors.transparent,
       extendBody: true,
-      body: OcBackground(
+      // the tabs side by side: swipe between them, or tap the dock and the pages slide there; each keeps its place
+      body: OcSwipePages(index: m.tabIndex, onChanged: m.dock, children: [
+        for (final tab in m.homeTabs)
+          switch (tab) {
+            OcHomeTab.updates => _UpdatesTab(m, roomRow: roomRow),
+            OcHomeTab.groups => _GroupsTab(m, roomRow: roomRow),
+            OcHomeTab.calls => _CallsTab(m),
+            OcHomeTab.chats || OcHomeTab.matches || OcHomeTab.watch || OcHomeTab.radio =>
+        OcBackground(
         child: SafeArea(
           bottom: false,
-          child: RefreshIndicator(
-            color: p.action,
-            onRefresh: m.refresh,
-            child: CustomScrollView(slivers: [
+          // (no pull-to-refresh: the list is the phone's own copy, kept up to date by the stream and the sync)
+          child: CustomScrollView(slivers: [
               SliverList.list(children: top),
               body,
               if (m.selectedTab == OcRoomFilter.all && m.archivedCount > 0 && !m.onBreak)
@@ -174,19 +202,14 @@ class ChatListView extends StackedView<ChatListViewModel> {
                 ),
               const SliverToBoxAdapter(child: SizedBox(height: OcDock.space)),
             ]),
-          ),
         ),
       ),
+          },
+      ]),
       bottomNavigationBar: OcDock(
-        index: 0,
+        index: m.tabIndex,
         onSelect: m.dock,
-        items: [
-          OcDockItem(icon: Icons.chat_bubble_outline_rounded, label: m.t('app.dock.chats')),
-          OcDockItem(icon: Icons.sports_soccer_rounded, label: m.t('app.dock.matches')),
-          OcDockItem(icon: Icons.live_tv_outlined, label: m.t('app.dock.watch')),
-          OcDockItem(icon: Icons.podcasts_rounded, label: m.t('app.dock.radio')),
-          OcDockItem(icon: Icons.call_outlined, label: m.t('app.dock.calls')),
-        ],
+        items: [for (final tab in m.homeTabs) OcDockItem(icon: tabIcon(tab), label: m.t('app.dock.${tab.name}'))],
       ),
     );
   }
@@ -269,5 +292,310 @@ class _BreakCard extends StatelessWidget {
         OcButton(key: const Key('break-end'), label: m.t('app.breakEnd'), kind: OcButtonKind.soft, onTap: m.endBreak, expand: true),
       ]),
     );
+  }
+}
+
+/// The stories row (V2 chat list): my story first (a + when I have none), then people with new stories (the ring),
+/// then the ones I watched (a thin line), muted people last and faded. All from the phone's copy.
+class _StoriesRow extends StatelessWidget {
+  const _StoriesRow(this.m);
+  final ChatListViewModel m;
+
+  Future<void> _add(BuildContext context) async {
+    final id = await showOcMenu(
+      context,
+      title: m.t('stories.newTitle'),
+      closeLabel: m.t('stories.close'),
+      actions: [
+        OcMenuAction(id: 'text', label: m.t('stories.text'), icon: Icons.text_fields_rounded),
+        OcMenuAction(id: 'photo', label: m.t('stories.photo'), icon: Icons.photo_outlined),
+        OcMenuAction(id: 'video', label: m.t('stories.video'), icon: Icons.videocam_outlined),
+        OcMenuAction(id: 'camera', label: m.t('stories.camera'), icon: Icons.photo_camera_outlined),
+        OcMenuAction(id: 'privacy', label: m.t('stories.privacy'), icon: Icons.lock_outline_rounded),
+      ],
+    );
+    switch (id) {
+      case 'privacy':
+        await m.openStoryPrivacy();
+      case 'text' || 'photo' || 'video' || 'camera':
+        await m.newStory(OcStoryStart.values.byName(id!));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.oc;
+    final people = m.stories.others;
+    Widget item({required Key key, required String label, required Widget avatar, required VoidCallback onTap, VoidCallback? onLongPress, bool faded = false}) => OcPressable(
+          key: key,
+          onTap: onTap,
+          onLongPress: onLongPress,
+          label: label,
+          child: Opacity(
+            opacity: faded ? .55 : 1,
+            child: SizedBox(
+              width: 68,
+              child: Column(children: [
+                avatar,
+                const SizedBox(height: 6),
+                ExcludeSemantics(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(fontSize: 13, color: p.ink))),
+              ]),
+            ),
+          ),
+        );
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      _Section(m.t('stories.title'), first: true),
+      SizedBox(
+        height: 100,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: OcSpace.screen),
+          itemCount: people.length + 1,
+          separatorBuilder: (_, _) => const SizedBox(width: OcSpace.s),
+          itemBuilder: (_, i) {
+            if (i == 0) {
+              return item(
+                key: const Key('story-mine'),
+                label: m.postingStory ? m.t('stories.sending') : m.t('stories.mine'),
+                onTap: m.openMyStory,
+                onLongPress: () => _add(context),
+                // the same room as the others' avatars with their ring, so the row lines up
+                avatar: SizedBox.square(
+                  dimension: 56 * 1.22,
+                  child: Center(
+                    child: Stack(clipBehavior: Clip.none, children: [
+                  OcAvatar(name: m.myName, gradient: m.myGradient, photo: m.myPhoto, size: 56, story: m.hasMyStory ? false : null),
+                  // the + : a new story (a tap on it, or a long press anywhere)
+                  Positioned(
+                    right: -2,
+                    bottom: -2,
+                    child: Semantics(
+                      button: true,
+                      label: m.t('stories.add'),
+                      child: GestureDetector(
+                        key: const Key('story-add'),
+                        onTap: () => _add(context),
+                        child: Container(
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(color: p.action, shape: BoxShape.circle, border: Border.all(color: p.ground, width: 2)),
+                          child: Icon(Icons.add_rounded, size: 16, color: p.onAction),
+                        ),
+                      ),
+                    ),
+                  ),
+                ]),
+                  ),
+                ),
+              );
+            }
+            final a = people[i - 1];
+            final pic = m.person(a.uid);
+            return item(
+              key: Key('story-${a.uid}'),
+              label: pic.name.split(' ').first,
+              faded: a.muted == true,
+              onTap: () => m.openStories(a.uid),
+              avatar: OcAvatar(name: pic.name, gradient: pic.gradient, photo: pic.photo, size: 56, story: m.stories.unseen(a.uid)),
+            );
+          },
+        ),
+      ),
+    ]);
+  }
+}
+
+/// One tab of the home (Updates, Groups, Calls): its title with search and my picture, then its content, with room
+/// for the dock at the bottom.
+class _TabPage extends StatelessWidget {
+  const _TabPage(this.m, {required this.title, required this.slivers});
+  final ChatListViewModel m;
+  final String title;
+  final List<Widget> slivers;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.oc;
+    return OcBackground(
+      child: SafeArea(
+        bottom: false,
+        child: CustomScrollView(slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(OcSpace.screen, OcSpace.s, OcSpace.m, OcSpace.m),
+              child: Row(children: [
+                Expanded(child: Semantics(header: true, child: Text(title, style: OcType.title.copyWith(color: p.ink)))),
+                OcIconButton(icon: Icons.search_rounded, label: m.t('chat.searchRooms'), onTap: m.search),
+                const SizedBox(width: OcSpace.xs),
+                OcPressable(
+                  label: m.t('auth.accountAria'),
+                  onTap: m.account,
+                  child: SizedBox.square(
+                    dimension: OcShapes.tap,
+                    child: ExcludeSemantics(child: Center(child: OcAvatar(name: m.myName, gradient: m.myGradient, photo: m.myPhoto, size: 40))),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+          ...slivers,
+          const SliverToBoxAdapter(child: SizedBox(height: OcDock.space)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// A small section title inside a tab ("Channels").
+class _Section extends StatelessWidget {
+  const _Section(this.text, {this.first = false});
+  final String text;
+
+  /// the first heading of a page sits closer to the title
+  final bool first;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.fromLTRB(OcSpace.screen, first ? OcSpace.xs : OcSpace.l, OcSpace.screen, OcSpace.s),
+        child: Semantics(header: true, child: Text(text, style: OcType.heading.copyWith(color: context.oc.ink))),
+      );
+}
+
+/// Updates (WhatsApp's way): the stories, then the channels I follow.
+class _UpdatesTab extends StatelessWidget {
+  const _UpdatesTab(this.m, {required this.roomRow});
+  final ChatListViewModel m;
+  final Widget Function(OcRoomRow) roomRow;
+
+  @override
+  Widget build(BuildContext context) {
+    final channels = m.channelRows;
+    return _TabPage(m, title: m.t('app.dock.updates'), slivers: [
+      if (m.showStories) SliverToBoxAdapter(child: _StoriesRow(m)),
+      SliverToBoxAdapter(child: _Section(m.t('updates.channels'))),
+      if (m.canCreateChannel)
+        SliverToBoxAdapter(
+          child: OcListRow(
+            key: const Key('channels-new'),
+            leading: SizedBox.square(dimension: 52, child: Icon(Icons.campaign_outlined, size: 26, color: context.oc.action)),
+            title: m.t('groups.newChannel'),
+            onTap: m.newChannel,
+          ),
+        ),
+      if (channels.isEmpty)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(OcSpace.screen, OcSpace.xs, OcSpace.screen, 0),
+            child: Text(m.t('updates.noChannels'), style: OcType.meta.copyWith(color: context.oc.inkSoft)),
+          ),
+        )
+      else
+        SliverList.list(children: [for (final r in channels) roomRow(r)]),
+    ]);
+  }
+}
+
+/// Groups: start one, then the groups I'm in (channels are in Updates).
+class _GroupsTab extends StatelessWidget {
+  const _GroupsTab(this.m, {required this.roomRow});
+  final ChatListViewModel m;
+  final Widget Function(OcRoomRow) roomRow;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.oc;
+    final groups = m.groupRows;
+    return _TabPage(m, title: m.t('app.dock.groups'), slivers: [
+      if (m.canCreate)
+        SliverToBoxAdapter(
+          child: OcListRow(
+            key: const Key('groups-new'),
+            leading: SizedBox.square(dimension: 52, child: Icon(Icons.group_add_outlined, size: 26, color: p.action)),
+            title: m.t('groups.new'),
+            onTap: m.newRoom,
+          ),
+        ),
+      if (groups.isEmpty)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: OcSpace.xxl),
+            child: OcEmptyState(icon: Icons.groups_outlined, title: m.t('app.emptyGroups')),
+          ),
+        )
+      else
+        SliverList.list(children: [for (final r in groups) roomRow(r)]),
+    ]);
+  }
+}
+
+/// Calls: my history, newest first (missed in red), with a button to call back; held down, remove it.
+class _CallsTab extends StatelessWidget {
+  const _CallsTab(this.m);
+  final ChatListViewModel m;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.oc;
+    final calls = m.callHistory;
+    return _TabPage(m, title: m.t('app.dock.calls'), slivers: [
+      // a new call: my contacts (like "New group" on Groups)
+      SliverToBoxAdapter(
+        child: OcListRow(
+          key: const Key('calls-new'),
+          leading: SizedBox.square(dimension: 52, child: Icon(Icons.add_call, size: 26, color: p.action)),
+          title: m.t('calls.new'),
+          onTap: m.newCall,
+        ),
+      ),
+      if (calls.isEmpty)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: OcSpace.xxl),
+            child: OcEmptyState(icon: Icons.call_outlined, title: m.t('calls.none')),
+          ),
+        )
+      else
+        SliverList.builder(
+          itemCount: calls.length,
+          itemBuilder: (context, i) {
+            final c = calls[i];
+            final who = m.person(c.withValue);
+            final missed = m.missedCall(c);
+            final video = c.kind == ApiMessageCallKind.video;
+            return OcPressable(
+              key: Key('call-${c.id}'),
+              onTap: () => m.callBack(c),
+              onLongPress: () => m.callActions(c),
+              label: '${who.name}, ${m.callLine(c)}, ${m.callTime(c)}',
+              scale: .99,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: OcSpace.screen, vertical: 10),
+                child: Row(children: [
+                  OcAvatar(name: who.name, gradient: who.gradient, photo: who.photo, size: 52),
+                  const SizedBox(width: OcSpace.m),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(who.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(fontSize: 16.5, fontWeight: FontWeight.w600, color: missed ? p.bad : p.ink)),
+                      const SizedBox(height: 2),
+                      Row(children: [
+                        Icon(c.out ? Icons.call_made_rounded : Icons.call_received_rounded, size: 16, color: missed ? p.bad : p.ok),
+                        const SizedBox(width: 4),
+                        Flexible(child: Text('${m.callTime(c)} · ${m.callLine(c)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(color: p.inkSoft))),
+                      ]),
+                    ]),
+                  ),
+                  OcIconButton(
+                    bare: true,
+                    icon: video ? Icons.videocam_outlined : Icons.call_outlined,
+                    label: video ? m.t('calls.videoCall') : m.t('calls.voiceCall'),
+                    onTap: () => m.callBack(c),
+                  ),
+                ]),
+              ),
+            );
+          },
+        ),
+    ]);
   }
 }

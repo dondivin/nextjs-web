@@ -28,7 +28,7 @@ class InviteLinkView extends StackedView<InviteLinkViewModel> {
       children: [
         OcInset(Text(m.t('rooms.inviteLinkHint'), style: OcType.body.copyWith(fontWeight: FontWeight.w400, height: 1.45, color: p.inkSoft))),
         if (!m.loaded)
-          const OcSkeleton(child: OcSkeletonRow())
+          const SizedBox.shrink()   // (first time only, a moment: no skeleton)
         else if (m.token == null)
           OcInset(Text(m.t('rooms.inviteLinkNone'), style: OcType.body.copyWith(color: p.inkSoft)))
         else ...[
