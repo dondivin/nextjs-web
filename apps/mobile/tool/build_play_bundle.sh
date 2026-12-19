@@ -22,8 +22,18 @@ case "$api_url" in
 esac
 
 cd "$(dirname "$0")/.."
-props="${TALKBIE_ANDROID_KEY_PROPERTIES:-android/key.properties}"
-[ -f "$props" ] || fail "no upload key: set TALKBIE_ANDROID_KEY_PROPERTIES (tool/create_upload_key.sh writes it)."
+# The upload key: TALKBIE_ANDROID_KEY_PROPERTIES if set, else where tool/create_upload_key.sh writes it,
+# else an ignored android/key.properties. Exported so Gradle signs with the same file.
+props="${TALKBIE_ANDROID_KEY_PROPERTIES:-}"
+if [ -z "$props" ]; then
+  for candidate in "$HOME/.talkbie/android-upload/key.properties" android/key.properties; do
+    if [ -f "$candidate" ]; then props="$candidate"; break; fi
+  done
+fi
+[ -n "$props" ] && [ -f "$props" ] \
+  || fail "no upload key: set TALKBIE_ANDROID_KEY_PROPERTIES (tool/create_upload_key.sh writes it)."
+TALKBIE_ANDROID_KEY_PROPERTIES="$props"; export TALKBIE_ANDROID_KEY_PROPERTIES
+echo "Upload key: $props"
 command -v keytool >/dev/null || fail "keytool not found (add Android Studio's JDK bin folder to PATH)."
 
 version="$(grep -E '^version:' pubspec.yaml | awk '{print $2}')"

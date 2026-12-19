@@ -3174,3 +3174,12 @@ Copied from the way the sister project does it (`bazame-mobile/tool`), adapted t
 - Tests 319 pass; Android Kotlin and the iOS simulator build compile. **Not tried on devices** (Bluetooth, sharing,
   picture in picture need real phones). Owner: open Xcode once with the team so App Groups get registered for both
   com.talkbie.app and com.talkbie.app.TalkBieScreen (automatic signing).
+
+## 2026-12-20 — Play bundle: upload key found, sign-in link (App Links) pointed at the real site
+- `tool/build_play_bundle.sh` now finds the upload key by itself (TALKBIE_ANDROID_KEY_PROPERTIES, else
+  `~/.talkbie/android-upload/key.properties` where create_upload_key.sh writes it, else android/key.properties) and
+  exports it for Gradle.
+- Play Console "Deep links" showed the domain `localhost` (5 failed checks): the manifest's sign-in link host defaulted
+  to localhost. `android/gradle.properties` now sets `ocSiteHost=avitburundi.com`.
+- Owner: put the Play app signing SHA-256 in the server's web.env `ANDROID_CERT_SHA256` (done; the live
+  assetlinks.json lists com.talkbie.app), version raised to 1.0.1+2. Next: build, upload, check Deep links on version 2.
