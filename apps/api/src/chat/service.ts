@@ -33,7 +33,8 @@ export class ChatError extends Error {
 
 export type Ctx = { payload: Payload; viewer: Viewer; member: Member | null; staff: User | null; perms: Perms; t: (k: string, v?: Record<string, string | number>) => string; auth?: Record<string, string>; sid?: string }
 
-const REACTIONS = new Set(['goal', 'fire', 'laugh', 'clap', 'wow'])
+// (same list as REACTION_KEYS in api-docs/schemas.ts; 'goal' only so an old one can still be taken back)
+const REACTIONS = new Set(['love', 'like', 'laugh', 'wow', 'sad', 'pray', 'fire', 'clap', 'goal'])
 const ROOM_RE = /^(lounge|support|(sup|pm|g):[a-f0-9]{24}|[a-f0-9]{24})$/i
 
 /* ---------- who is asking ---------- */

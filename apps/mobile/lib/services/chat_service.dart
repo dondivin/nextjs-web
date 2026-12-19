@@ -1096,7 +1096,11 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     return others > 0 && read >= others ? OcTick.read : got ? OcTick.delivered : OcTick.sent;
   }
 
-  static const reactions = {'goal': '⚽', 'fire': '🔥', 'laugh': '😂', 'clap': '👏', 'wow': '😮'};
+  /// the reactions offered, in order
+  static const reactions = {'love': '❤️', 'like': '👍', 'laugh': '😂', 'wow': '😮', 'sad': '😢', 'pray': '🙏', 'fire': '🔥', 'clap': '👏'};
+
+  /// what any reaction looks like, old ones included ('goal' is no longer offered but still shows on old messages)
+  static const reactionEmoji = {...reactions, 'goal': '⚽'};
 
   /// the latest reaction newer than the last message, by me or on my message, still there (website rule)
   ApiMessage? _lastReaction(List<ApiMessage> msgs, ApiMessage? last) {
@@ -1114,7 +1118,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
 
   String _reactionLine(ApiMessage m, OcRoom r) {
     final x = m.lr!;
-    final emoji = reactions[x.k] ?? '';
+    final emoji = reactionEmoji[x.k] ?? '';
     var text = messagePreview(m);
     if (text.length > 40) text = '${text.substring(0, 39).trim()}…';
     if (x.by == uid) return _config.t('chat.youReacted', {'emoji': emoji, 'text': text});

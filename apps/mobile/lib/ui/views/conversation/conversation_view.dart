@@ -4,6 +4,7 @@ import 'package:stacked/stacked.dart';
 import '../../../constants/oc_features.dart';
 import '../../../models/chat_room.dart';
 import '../../../services/api/generated/api_models.g.dart';
+import '../../../services/chat_service.dart';
 import '../../../utils/format.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
@@ -579,6 +580,23 @@ class _MessageRowState extends State<_MessageRow> {
   final _msgKey = GlobalKey();
   bool _lifted = false;
 
+  // a big emoji springing out of the message when I react (double-tap or the menu)
+  String? _burst, _burstKey;
+  int _shots = 0;
+
+  /// react with [key]; a new reaction of mine (not one taken back) gets the burst
+  Future<void> _reactWith(String key) async {
+    final m = widget.m, msg = widget.item.m;
+    if (msg.reactions[key]?[m.chat.uid] != true) {
+      setState(() {
+        _burst = ChatService.reactionEmoji[key];
+        _burstKey = key;
+        _shots++;
+      });
+    }
+    await m.react(msg, key);
+  }
+
   _MessagesState? _list;
 
   @override
@@ -703,7 +721,7 @@ class _MessageRowState extends State<_MessageRow> {
       flag: m.reportsOf(msg) > 0 && !inMenu ? m.t('app.reportedBy', {'n': m.reportsOf(msg)}) : null,
       onRetry: inMenu ? null : () => _failedMenu(context),
       onLongPress: inMenu ? null : () => _menu(context),
-      onDoubleTap: inMenu || !m.canReact ? null : () => m.react(msg, 'fire'),
+      onDoubleTap: inMenu || !m.canReact ? null : () => _reactWith('love'),
       semanticsLabel: inMenu ? null : '${mine ? m.t('chat.you') : m.author(msg)}, ${m.time(msg)}',
     );
   }
@@ -742,14 +760,16 @@ class _MessageRowState extends State<_MessageRow> {
       reactions: m.canReact && !msg.id.startsWith('local-')
           ? [
               for (final r in m.reactionChoices(msg))
-                OcMenuReaction(id: r.key, emoji: r.emoji, selected: r.mine, label: m.t('chat.reactAria', {'name': r.key})),
+                OcMenuReaction(id: r.key, emoji: r.emoji, selected: r.mine, label: m.t('chat.reactAria', {'name': m.t('react.${r.key}')})),
             ]
           : const [],
       actions: actions,
       closeLabel: m.t('md.close'),
     );
     if (mounted && _lifted) setState(() => _lifted = false);
-    if (picked != null) await m.act(msg, picked);
+    if (picked == null) return;
+    if (ChatService.reactionEmoji.containsKey(picked)) return _reactWith(picked);
+    await m.act(msg, picked);
   }
 
   Widget _authorAvatar(ConversationViewModel m, ApiMessage msg) => OcAvatar(
@@ -779,7 +799,11 @@ class _MessageRowState extends State<_MessageRow> {
           const SizedBox(width: 8),
         ],
         Flexible(
-          child: KeyedSubtree(
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+            children: [
+          KeyedSubtree(
             key: _msgKey,
             child: Opacity(
               opacity: _lifted ? 0 : 1,
@@ -799,6 +823,15 @@ class _MessageRowState extends State<_MessageRow> {
                     )
                   : _bubble(context),
             ),
+          ),
+          // (springs up over the bubble's near end)
+          Positioned(
+            top: -18,
+            left: mine ? null : 36,
+            right: mine ? 36 : null,
+            child: OcReactionBurst(reaction: _burstKey, emoji: _burst, shot: _shots),
+          ),
+            ],
           ),
         ),
       ],

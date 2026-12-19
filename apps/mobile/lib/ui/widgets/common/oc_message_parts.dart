@@ -10,6 +10,7 @@ import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
+import 'oc_emoji.dart';
 import 'oc_pressable.dart';
 
 /// The ticks of my message: ✓ sent, ✓✓ delivered, ✓✓ in the action colour read, a clock while sending.
@@ -345,7 +346,8 @@ class OcReaction {
 }
 
 /// The reactions under a bubble. Tap one: the same reaction from me (or take mine back).
-class OcReactions extends StatelessWidget {
+/// A reaction that comes in while the message is on screen pops in; a count that changes gives its chip a bounce.
+class OcReactions extends StatefulWidget {
   const OcReactions({super.key, required this.items, this.onTap, this.labelOf});
 
   final List<OcReaction> items;
@@ -355,41 +357,178 @@ class OcReactions extends StatelessWidget {
   final String Function(OcReaction)? labelOf;
 
   @override
+  State<OcReactions> createState() => _OcReactionsState();
+}
+
+class _OcReactionsState extends State<OcReactions> {
+  // (the ones there when the message was first shown don't pop: scrolling back to it is not news)
+  late final Set<String> _seen = {for (final r in widget.items) r.key};
+  // (each time a chip is new or changes, its emoji plays once)
+  final _shots = <String, int>{};
+
+  @override
+  void didUpdateWidget(OcReactions old) {
+    super.didUpdateWidget(old);
+    final before = {for (final r in old.items) r.key: r};
+    for (final r in widget.items) {
+      final b = before[r.key];
+      if (b == null || b.count != r.count || b.mine != r.mine) _shots[r.key] = (_shots[r.key] ?? 0) + 1;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final p = context.oc;
-    return Wrap(
+    final p = context.oc, still = context.reduceMotion;
+    final out = Wrap(
       spacing: 4,
       runSpacing: 4,
       children: [
-        for (final r in items)
-          OcPressable(
-            onTap: onTap == null ? null : () => onTap!(r.key),
-            label: labelOf?.call(r),
-            child: Container(
-              height: 28,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              decoration: BoxDecoration(
-                color: r.mine ? p.action.withValues(alpha: .14) : p.card,
-                borderRadius: OcShapes.r(14),
-                border: Border.all(color: r.mine ? p.action : p.line),
-              ),
-              child: ExcludeSemantics(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(r.emoji, style: const TextStyle(fontSize: 14)),
-                    if (r.count > 1) ...[
-                      const SizedBox(width: 4),
-                      Text('${r.count}', style: OcType.label.copyWith(fontSize: 12.5, color: r.mine ? p.action : p.ink)),
+        for (final r in widget.items)
+          _ReactionChip(
+            key: ValueKey(r.key),
+            r: r,
+            pop: !still && !_seen.contains(r.key),
+            still: still,
+            child: OcPressable(
+              onTap: widget.onTap == null ? null : () => widget.onTap!(r.key),
+              label: widget.labelOf?.call(r),
+              child: Container(
+                height: 28,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                decoration: BoxDecoration(
+                  color: r.mine ? p.action.withValues(alpha: .14) : p.card,
+                  borderRadius: OcShapes.r(14),
+                  border: Border.all(color: r.mine ? p.action : p.line),
+                ),
+                child: ExcludeSemantics(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      OcEmoji(reaction: r.key, emoji: r.emoji, size: 17, play: OcEmojiPlay.once, shot: _shots[r.key] ?? 0),
+                      if (r.count > 1) ...[
+                        const SizedBox(width: 4),
+                        Text('${r.count}', style: OcType.label.copyWith(fontSize: 12.5, color: r.mine ? p.action : p.ink)),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
           ),
       ],
     );
+    _seen.addAll(widget.items.map((r) => r.key));
+    return out;
   }
+}
+
+/// One chip: pops in when new ([pop]), bounces when its count or mine changes.
+class _ReactionChip extends StatefulWidget {
+  const _ReactionChip({super.key, required this.r, required this.pop, required this.still, required this.child});
+
+  final OcReaction r;
+  final bool pop, still;
+  final Widget child;
+
+  @override
+  State<_ReactionChip> createState() => _ReactionChipState();
+}
+
+class _ReactionChipState extends State<_ReactionChip> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 420), value: widget.pop ? 0 : 1);
+  bool _fromZero = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.pop) {
+      _fromZero = true;
+      _c.forward();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_ReactionChip old) {
+    super.didUpdateWidget(old);
+    if (!widget.still && (old.r.count != widget.r.count || old.r.mine != widget.r.mine)) {
+      _fromZero = false;
+      _c.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _c,
+    builder: (context, child) {
+      final t = _c.value;
+      // new: grows from nothing past its size and settles; changed: a quick swell and back
+      final s = _fromZero ? Curves.elasticOut.transform(t).clamp(0.0, 1.4) : 1 + .28 * math.sin(math.pi * t);
+      return Transform.scale(scale: s, child: child);
+    },
+    child: widget.child,
+  );
+}
+
+/// A big emoji that springs up out of a message and fades (a double-tap, or a reaction picked in the menu).
+/// Give it a new [shot] each time; it draws nothing in between, and nothing when motion is turned down.
+class OcReactionBurst extends StatefulWidget {
+  const OcReactionBurst({super.key, required this.reaction, required this.emoji, required this.shot});
+
+  /// the reaction key ('love'…), for its animation
+  final String? reaction;
+  final String? emoji;
+  final int shot;
+
+  @override
+  State<OcReactionBurst> createState() => _OcReactionBurstState();
+}
+
+class _OcReactionBurstState extends State<OcReactionBurst> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+
+  @override
+  void didUpdateWidget(OcReactionBurst old) {
+    super.didUpdateWidget(old);
+    if (widget.shot != old.shot && widget.emoji != null && !context.reduceMotion) _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: AnimatedBuilder(
+      animation: _c,
+      builder: (context, _) {
+        final t = _c.value;
+        if (widget.emoji == null || t == 0 || t == 1) return const SizedBox.shrink();
+        final grow = Curves.elasticOut.transform((t / .55).clamp(0.0, 1.0));
+        final fade = t < .6 ? 1.0 : 1 - (t - .6) / .4;
+        return Opacity(
+          opacity: fade.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, -28 * Curves.easeOut.transform(t)),
+            child: Transform.rotate(
+              angle: .18 * math.sin(math.pi * 2 * t) * (1 - t),
+              child: Transform.scale(
+                scale: .3 + .9 * grow,
+                child: OcEmoji(reaction: widget.reaction ?? '', emoji: widget.emoji!, size: 68, play: OcEmojiPlay.once, shot: widget.shot),
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
 }
 
 /// A photo in a bubble: the tiny blurred preview first, then the picture; a padlock / "expired" card instead when

@@ -8,5 +8,10 @@
 	<array>
 		<string>applinks:$(OC_SITE_HOST)</string>
 	</array>
+	<!-- shared with the TalkBie Screen extension (sharing the screen in a call) -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.talkbie.app</string>
+	</array>
 </dict>
 </plist>

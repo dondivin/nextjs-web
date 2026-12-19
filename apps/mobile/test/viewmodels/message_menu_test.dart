@@ -51,12 +51,23 @@ void main() {
 
     await hold();
     expect(find.text(t('chat.reply')), findsOneWidget, reason: 'first');
-    await tester.tap(find.text('🔥').last);
+    await tester.tap(find.byKey(const Key('react-fire')));
     await settle();
     live.emit({'type': 'msg', 'm': {...m, 'reactions': {'fire': {ana: true}}, 'lr': {'by': ana, 'k': 'fire', 'at': now + 1000}}});
     await settle();
     await hold();
     expect(find.text(t('chat.reply')), findsOneWidget, reason: 'second');
+    // eight reactions, the heart first; the football one is gone
+    for (final k in ['love', 'like', 'laugh', 'wow', 'sad', 'pray', 'fire', 'clap']) {
+      expect(find.byKey(Key('react-$k')), findsOneWidget, reason: k);
+    }
+    expect(find.byKey(const Key('react-goal')), findsNothing);
+    await tester.tap(find.byKey(const Key('react-love')));
+    await settle();
+    expect(server.calls.where((c) => c.$1 == '/chat-api/react').last.$2['key'], 'love');
+    live.emit({'type': 'msg', 'm': {...m, 'reactions': {'goal': {ben: true}}}});
+    await settle();
+    expect(find.text('⚽'), findsOneWidget, reason: 'an old football reaction still shows under the message');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 2));
   });

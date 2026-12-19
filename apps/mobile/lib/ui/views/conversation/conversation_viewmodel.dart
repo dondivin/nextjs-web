@@ -659,13 +659,13 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   bool failed(ApiMessage m) => chat.stateOf(m) == OcSendState.failed;
 
   List<OcReaction> reactions(ApiMessage m) => [
-    for (final e in ChatService.reactions.entries)
+    for (final e in ChatService.reactionEmoji.entries)
       if ((m.reactions[e.key]?.length ?? 0) > 0)
         OcReaction(key: e.key, emoji: e.value, count: m.reactions[e.key]!.length, mine: m.reactions[e.key]![chat.uid] == true),
   ];
 
   String reactionLabel(OcReaction r) =>
-      r.mine ? t('chat.reactionsAriaMine', {'n': r.count, 'name': r.key}) : t('chat.reactionsAria', {'n': r.count, 'name': r.key});
+      r.mine ? t('chat.reactionsAriaMine', {'n': r.count, 'name': t('react.${r.key}')}) : t('chat.reactionsAria', {'n': r.count, 'name': t('react.${r.key}')});
 
   String? quoteName(ApiMessage m) => m.reply == null ? null : chat.nameOf(m.reply!.by);
 
@@ -1396,7 +1396,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
         );
         if (ok?.confirmed == true) await _guard(() => chat.hideForMe(m), done: t('chat.deletedForMe'));
       default:
-        if (ChatService.reactions.containsKey(action)) await react(m, action);
+        if (ChatService.reactionEmoji.containsKey(action)) await react(m, action);
     }
   }
 

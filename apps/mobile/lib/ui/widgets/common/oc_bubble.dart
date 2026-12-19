@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../../../models/chat_room.dart';
 import '../../common/theme/oc_surfaces.dart';
@@ -106,7 +109,7 @@ class OcBubble extends StatelessWidget {
             ]),
           );
     final hasText = text != null && text!.isNotEmpty;
-    final inner = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+    final inner = _FillColumn(children: [
       if (author != null)
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 8, 12, 0),
@@ -124,7 +127,7 @@ class OcBubble extends StatelessWidget {
             Text(forwarded!, style: OcType.meta.copyWith(fontSize: 12, fontStyle: FontStyle.italic, color: meta)),
           ]),
         ),
-      if (quote != null) Padding(padding: const EdgeInsets.fromLTRB(6, 6, 6, 0), child: quote!),
+      if (quote != null) _Fill(child: Padding(padding: const EdgeInsets.fromLTRB(6, 6, 6, 0), child: quote!)),
       if (child != null) Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 0), child: child!),
       if (media != null) Padding(padding: EdgeInsets.only(top: author != null || quote != null || forwarded != null ? 6 : 0), child: media!),
       if (hasText || media == null)
@@ -216,4 +219,96 @@ class OcBubble extends StatelessWidget {
     if (at < text.length) spans.add(TextSpan(text: text.substring(at)));
     return Text.rich(TextSpan(style: style, children: spans));
   }
+}
+
+/// A part of the bubble as wide as the widest part (the quoted message spans the whole bubble, as in other chat apps).
+class _Fill extends ParentDataWidget<_FillData> {
+  const _Fill({required super.child});
+
+  @override
+  void applyParentData(RenderObject o) {
+    final d = o.parentData as _FillData;
+    if (!d.fill) {
+      d.fill = true;
+      o.parent?.markNeedsLayout();
+    }
+  }
+
+  @override
+  Type get debugTypicalAncestorWidgetClass => _FillColumn;
+}
+
+class _FillData extends ContainerBoxParentData<RenderBox> {
+  bool fill = false;
+}
+
+/// The bubble's parts top to bottom, left-aligned, as narrow as the widest; the [_Fill] ones stretched to that width.
+/// (No IntrinsicWidth: the voice waveform measures itself with a LayoutBuilder, which can't report one.)
+class _FillColumn extends MultiChildRenderObjectWidget {
+  const _FillColumn({super.children});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderFillColumn();
+}
+
+class _RenderFillColumn extends RenderBox
+    with ContainerRenderObjectMixin<RenderBox, _FillData>, RenderBoxContainerDefaultsMixin<RenderBox, _FillData> {
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _FillData) child.parentData = _FillData();
+  }
+
+  Iterable<RenderBox> get _kids sync* {
+    var c = firstChild;
+    while (c != null) {
+      yield c;
+      c = childAfter(c);
+    }
+  }
+
+  @override
+  void performLayout() {
+    final loose = BoxConstraints(maxWidth: constraints.maxWidth);
+    var w = 0.0;
+    for (final c in _kids) {
+      c.layout(loose, parentUsesSize: true);
+      w = math.max(w, c.size.width);
+    }
+    w = constraints.constrainWidth(w);
+    var y = 0.0;
+    for (final c in _kids) {
+      final d = c.parentData as _FillData;
+      if (d.fill && c.size.width != w) c.layout(BoxConstraints.tightFor(width: w), parentUsesSize: true);
+      d.offset = Offset(0, y);
+      y += c.size.height;
+    }
+    size = constraints.constrain(Size(w, y));
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double h) => _kids.fold(0.0, (m, c) => math.max(m, c.getMinIntrinsicWidth(double.infinity)));
+  @override
+  double computeMaxIntrinsicWidth(double h) => _kids.fold(0.0, (m, c) => math.max(m, c.getMaxIntrinsicWidth(double.infinity)));
+  @override
+  double computeMinIntrinsicHeight(double w) => _kids.fold(0.0, (m, c) => m + c.getMinIntrinsicHeight(w));
+  @override
+  double computeMaxIntrinsicHeight(double w) => _kids.fold(0.0, (m, c) => m + c.getMaxIntrinsicHeight(w));
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final loose = BoxConstraints(maxWidth: constraints.maxWidth);
+    var w = 0.0, h = 0.0;
+    for (final c in _kids) {
+      final s = c.getDryLayout(loose);
+      w = math.max(w, s.width);
+      h += s.height;
+    }
+    return constraints.constrain(Size(w, h));
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) => defaultHitTestChildren(result, position: position);
+
+  @override
+  void paint(PaintingContext context, Offset offset) => defaultPaint(context, offset);
 }

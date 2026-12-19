@@ -1,12 +1,15 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
+import 'oc_emoji.dart';
 import 'oc_pressable.dart';
 
 /// One action of a menu (message, chat row, account button…).
@@ -71,14 +74,13 @@ Future<String?> showOcMenu(
   // (a short buzz when something lifts: a message, a chat row)
   if (preview != null && !still) HapticFeedback.mediumImpact();
   final lifts = from != null && preview != null;
-  return Navigator.of(context).push<String>(
-    PageRouteBuilder(
+  final route = PageRouteBuilder<String>(
       opaque: false,
       barrierDismissible: true,
       barrierLabel: closeLabel,
       barrierColor: Colors.transparent,
-      transitionDuration: still ? Duration.zero : const Duration(milliseconds: 220),
-      reverseTransitionDuration: still ? Duration.zero : const Duration(milliseconds: 160),
+      transitionDuration: still ? Duration.zero : Duration(milliseconds: lifts ? 320 : 220),
+      reverseTransitionDuration: still ? Duration.zero : Duration(milliseconds: lifts ? 260 : 160),
       // (a Material base: text styles of the app, no debug underline)
       pageBuilder: (context, anim, _) => Material(
         type: MaterialType.transparency,
@@ -103,8 +105,9 @@ Future<String?> showOcMenu(
           child: ScaleTransition(scale: Tween(begin: .96, end: 1.0).animate(c), child: child),
         );
       },
-    ),
   );
+  // (the answer comes once the message is back in its place, so the list shows it again exactly when it lands)
+  return Navigator.of(context).push<String>(route).then((picked) => route.completed.then((_) => picked, onError: (_) => picked));
 }
 
 /// C2 Message menu: the message lifts, reactions above, actions below.
@@ -295,18 +298,19 @@ class _Menu extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            for (final r in reactions)
-                              OcPressable(
-                                onTap: () => Navigator.of(context).pop(r.id),
-                                label: r.label,
-                                selected: r.selected,
-                                child: Container(
-                                  width: 46,
-                                  height: 46,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(shape: BoxShape.circle, color: r.selected ? p.action.withValues(alpha: .16) : null),
-                                  child: Text(r.emoji, style: const TextStyle(fontSize: 26)),
+                            for (var i = 0; i < reactions.length; i++)
+                              _PickEmoji(
+                                key: Key('react-${reactions[i].id}'),
+                                r: reactions[i],
+                                // (one after another, left to right, once the row is in)
+                                pop: CurvedAnimation(
+                                  parent: animation,
+                                  curve: Interval(math.min(.3 + i * .07, .8), 1, curve: Curves.elasticOut),
+                                  reverseCurve: Curves.easeIn,
                                 ),
+                                still: context.reduceMotion,
+                                size: reactions.length > 6 ? 40 : 46,
+                                onTap: () => Navigator.of(context).pop(reactions[i].id),
                               ),
                           ],
                         ),
@@ -398,9 +402,10 @@ class _Menu extends StatelessWidget {
   }
 }
 
-/// The message of a menu moves from where it was in the list to its place in the menu (and back when it closes).
-/// Its place is only known once the menu is laid out, so it waits for that frame (invisible, but already taking room).
-class _Lift extends StatefulWidget {
+/// The message of a menu moves from where it was in the list to its place in the menu (and back when it closes),
+/// rising a little on the way. Its place is read when it is painted, so it is in the
+/// right spot from the first frame (no frame where it is missing).
+class _Lift extends StatelessWidget {
   const _Lift({required this.from, required this.animation, required this.child});
 
   final Rect from;
@@ -408,32 +413,129 @@ class _Lift extends StatefulWidget {
   final Widget child;
 
   @override
-  State<_Lift> createState() => _LiftState();
-}
-
-class _LiftState extends State<_Lift> {
-  final _box = GlobalKey();
-  Offset? _delta;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
-  }
-
-  void _measure() {
-    final o = _box.currentContext?.findRenderObject();
-    if (!mounted || o is! RenderBox || !o.hasSize) return;
-    setState(() => _delta = widget.from.topLeft - o.localToGlobal(Offset.zero));
-  }
-
-  @override
-  Widget build(BuildContext context) => Opacity(
-    opacity: _delta == null ? 0 : 1,
-    child: AnimatedBuilder(
-      animation: widget.animation,
-      builder: (context, child) => Transform.translate(offset: (_delta ?? Offset.zero) * (1 - widget.animation.value), child: child),
-      child: KeyedSubtree(key: _box, child: widget.child),
-    ),
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: animation,
+    builder: (context, child) => _LiftPaint(from: from, t: animation.value, child: child),
+    child: child,
   );
 }
+
+class _LiftPaint extends SingleChildRenderObjectWidget {
+  const _LiftPaint({required this.from, required this.t, super.child});
+
+  final Rect from;
+  final double t;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderLift(from, t);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderLift o) => o
+    ..from = from
+    ..t = t;
+}
+
+class _RenderLift extends RenderProxyBox {
+  _RenderLift(this._from, this._t);
+
+  Rect _from;
+  double _t;
+  set from(Rect v) {
+    if (v == _from) return;
+    _from = v;
+    markNeedsPaint();
+  }
+
+  set t(double v) {
+    if (v == _t) return;
+    _t = v;
+    markNeedsPaint();
+  }
+
+  // (only a picture moves: taps never reach it)
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) => false;
+
+  /// where it is drawn now: on its way between its place in the list and its place in the menu
+  Matrix4 _now() {
+    final t = _t.clamp(0.0, 1.0);
+    final away = (_from.topLeft - localToGlobal(Offset.zero)) * (1 - t);
+    // (a small rise in the middle of the trip, back to its size at both ends)
+    final grow = 1 + .035 * math.sin(math.pi * t);
+    final centre = size.center(Offset.zero);
+    return Matrix4.identity()
+      ..translateByDouble(away.dx + centre.dx, away.dy + centre.dy, 0, 1)
+      ..scaleByDouble(grow, grow, 1, 1)
+      ..translateByDouble(-centre.dx, -centre.dy, 0, 1);
+  }
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) => transform.multiply(_now());
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final c = child;
+    if (c == null) return;
+    context.pushTransform(needsCompositing, offset, _now(), (context, o) => context.paintChild(c, o));
+  }
+}
+
+/// A reaction in the menu: pops in after the one before it, swells under the finger, the chosen one sits on a tint.
+class _PickEmoji extends StatefulWidget {
+  const _PickEmoji({super.key, required this.r, required this.pop, required this.still, required this.size, required this.onTap});
+
+  final OcMenuReaction r;
+  final Animation<double> pop;
+  final bool still;
+  final double size;
+  final VoidCallback onTap;
+
+  @override
+  State<_PickEmoji> createState() => _PickEmojiState();
+}
+
+class _PickEmojiState extends State<_PickEmoji> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.oc, r = widget.r;
+    final face = AnimatedScale(
+      scale: _down ? 1.35 : 1,
+      duration: widget.still ? Duration.zero : const Duration(milliseconds: 160),
+      curve: OcMotion.springy,
+      child: OcEmoji(reaction: r.id, emoji: r.emoji, size: widget.size * .66, play: OcEmojiPlay.loop),
+    );
+    return Semantics(
+      button: true,
+      selected: r.selected,
+      label: r.label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => setState(() => _down = true),
+        onTapCancel: () => setState(() => _down = false),
+        onTap: () {
+          setState(() => _down = false);
+          if (!widget.still) HapticFeedback.selectionClick();
+          widget.onTap();
+        },
+        child: Container(
+          width: widget.size,
+          height: widget.size,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: r.selected ? p.action.withValues(alpha: .16) : null),
+          child: ExcludeSemantics(
+            child: widget.still
+                ? face
+                : AnimatedBuilder(
+                    animation: widget.pop,
+                    builder: (context, child) => Transform.scale(scale: widget.pop.value.clamp(0.0, 1.4), child: child),
+                    child: face,
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+

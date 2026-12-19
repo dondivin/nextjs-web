@@ -133,10 +133,41 @@ class FakeEngine extends OcCallEngine {
   void setCamera(bool on) {}
   @override
   Future<void> flip() async {}
+  final speakerLog = <bool>[];
   @override
-  Future<void> setSpeaker(bool on) async {}
+  Future<void> setSpeaker(bool on) async => speakerLog.add(on);
   @override
-  Widget remoteView() => const SizedBox();
+  Widget remoteView({bool whole = false}) => const SizedBox();
+
+  // where the sound can go, and where it was sent
+  List<OcAudioOut> outs = const [];
+  final routed = <OcAudioOut>[];
+  @override
+  Future<List<OcAudioOut>> outputs() async => outs;
+  @override
+  Future<void> route(OcAudioOut out) async => routed.add(out);
+
+  // notes to the other phone, the camera added later, the shared screen
+  final notes = <Map<String, Object?>>[];
+  @override
+  void note(Map<String, Object?> note) => notes.add(note);
+  bool cameraAdded = false, shared = false, refuse = false;
+  String? shareOffer = 'v=0 share';
+  @override
+  Future<String?> addCamera() async {
+    cameraAdded = true;
+    return 'v=0 camera';
+  }
+
+  @override
+  Future<String?> startShare({required String title, required String text}) async {
+    if (refuse) throw const OcShareRefused();
+    shared = true;
+    return shareOffer;
+  }
+
+  @override
+  Future<void> stopShare() async => shared = false;
   @override
   Widget localView() => const SizedBox();
   @override
@@ -200,6 +231,159 @@ void callFlow() {
     expect(s.server.calls.firstWhere((c) => c.$1 == '/chat-api/call-end').$2['reason'], 'hangup');
     await Future<void>.delayed(const Duration(milliseconds: 1300));
     expect(calls.current, isNull, reason: 'the screen shows "Call ended" a moment, then the call is gone');
+  });
+
+  test('the screen in a call: dark at the ear in a voice call (not with the speaker or a ringing call here), awake in a video call, back to normal at the end', () async {
+    final s = await signedIn();
+    s.server.on('/chat-api/call-start', (_) => {'id': 'k1', 'status': 'ringing', 'iceServers': []});
+    late FakeEngine e;
+    final calls = CallService(engine: () => e = FakeEngine())..attach();
+    await calls.start(ben);
+    expect(calls.screen.state, (near: true, awake: false), reason: 'my voice call rings: the phone may be at my ear');
+    s.live.emit({'type': 'callAnswer', 'id': 'k1', 'sdp': 'v=0 their answer'});
+    await pumpEventQueue();
+    e.onLink!(OcCallLink.connected);
+    expect(calls.screen.state.near, isTrue);
+    await calls.toggleSpeaker();
+    expect(calls.screen.state.near, isFalse, reason: 'on the speaker the phone is not at the ear');
+    await calls.toggleSpeaker();
+    expect(calls.screen.state.near, isTrue);
+    await calls.hangUp();
+    expect(calls.screen.state, (near: false, awake: false), reason: 'the call is over: the screen lights up again');
+    await Future<void>.delayed(const Duration(milliseconds: 1300));
+
+    await calls.start(ben, video: true);
+    expect(calls.screen.state, (near: false, awake: true), reason: 'a video call: my camera, the screen stays on');
+    calls.toggleCamera();
+    expect(calls.screen.state.near, isFalse, reason: 'still on the speaker');
+    await calls.hangUp();
+    expect(calls.screen.state, (near: false, awake: false));
+  });
+
+  // a call of mine that is under way (voice unless [video])
+  Future<({CallService calls, FakeEngine e, FakeServer server, FakeLive live})> talking({bool video = false, List<OcAudioOut> outs = const []}) async {
+    final s = await signedIn();
+    s.server
+      ..on('/chat-api/call-start', (_) => {'id': 'k1', 'status': 'ringing', 'iceServers': []})
+      ..on('/chat-api/call-update', (_) => {});
+    late FakeEngine e;
+    final calls = CallService(engine: () => e = FakeEngine()..outs = outs)..attach();
+    await calls.start(ben, video: video);
+    s.live.emit({'type': 'callAnswer', 'id': 'k1', 'sdp': 'v=0 their answer'});
+    await pumpEventQueue();
+    e.onLink!(OcCallLink.connected);
+    await pumpEventQueue();
+    return (calls: calls, e: e, server: s.server, live: s.live);
+  }
+
+  const phone = OcAudioOut(OcAudioKind.earpiece, id: 'earpiece'), loud = OcAudioOut(OcAudioKind.speaker, id: 'speaker');
+  const pods = OcAudioOut(OcAudioKind.bluetooth, id: 'bluetooth', name: 'AirPods Pro');
+
+  test('audio: only the phone and the speaker: a switch; a Bluetooth headset that comes takes the sound, and gives it back when it goes', () async {
+    final x = await talking(outs: [phone, loud]);
+    expect(x.calls.audioChoice, isFalse, reason: 'no headset: the button switches the speaker');
+    expect(x.calls.screen.state.near, isTrue);
+
+    x.e.outs = [phone, loud, pods];
+    x.e.onOutputs!();
+    await pumpEventQueue();
+    expect(x.calls.audioChoice, isTrue);
+    expect((x.calls.current!.audio, x.calls.current!.audioName), (OcAudioKind.bluetooth, 'AirPods Pro'));
+    expect(x.e.routed.last, pods);
+    expect(x.calls.screen.state.near, isFalse, reason: 'with a headset the phone is not at the ear');
+
+    await x.calls.chooseAudio(loud);
+    expect(x.calls.current!.speaker, isTrue);
+    await x.calls.chooseAudio(pods);
+
+    x.e.outs = [phone, loud];
+    x.e.onOutputs!();
+    await pumpEventQueue();
+    expect(x.calls.current!.audio, OcAudioKind.earpiece, reason: 'the headset went: back to the earpiece in a voice call');
+    expect(x.e.routed.last, phone);
+    expect(x.calls.screen.state.near, isTrue);
+    await x.calls.hangUp();
+  });
+
+  test('a headset already there when the call starts takes the sound', () async {
+    final x = await talking(outs: [phone, loud, pods]);
+    expect(x.calls.current!.audio, OcAudioKind.bluetooth);
+    await x.calls.hangUp();
+  });
+
+  test('sharing my screen: the phone asks, the picture goes out (a new offer in a voice call), the other phone is told; the phone\'s own Stop ends it', () async {
+    final x = await talking();
+    await x.calls.toggleShare();
+    expect(x.e.shared, isTrue);
+    expect(x.calls.current!.sharing, isTrue);
+    expect(x.e.notes.last, {'share': true});
+    final up = x.server.calls.lastWhere((c) => c.$1 == '/chat-api/call-update').$2;
+    expect((up['sdp'], up['sdpType']), ('v=0 share', 'offer'));
+    expect(x.calls.screen.state, (near: false, awake: true), reason: 'sharing: the screen stays on');
+
+    await x.calls.toggleShare();
+    expect((x.e.shared, x.calls.current!.sharing), (false, false));
+    expect(x.e.notes.last, {'share': false});
+
+    await x.calls.toggleShare();
+    x.e.onShareEnded!();
+    await pumpEventQueue();
+    expect(x.calls.current!.sharing, isFalse, reason: 'stopped from the phone itself');
+
+    x.e.refuse = true;
+    await x.calls.toggleShare();
+    expect(x.calls.current!.sharing, isFalse, reason: 'said no on the phone: nothing shared, nothing said');
+    await x.calls.hangUp();
+  });
+
+  test('the small window over other apps: allowed while a call with a picture is under way, not in a voice call, gone at the end', () async {
+    final x = await talking();
+    expect(x.calls.screen.pipOn, isFalse, reason: 'a voice call: no picture to keep small');
+    await x.calls.toggleShare();
+    expect(x.calls.screen.pipOn, isTrue);
+    await x.calls.toggleShare();
+    await x.calls.turnOnVideo();
+    expect(x.calls.screen.pipOn, isTrue);
+    await x.calls.hangUp();
+    expect(x.calls.screen.pipOn, isFalse);
+  });
+
+  test('their notes: their camera off, their screen shared', () async {
+    final x = await talking(video: true);
+    x.e.onNote!({'cam': false});
+    expect(x.calls.current!.theirCamera, isFalse);
+    x.e.onNote!({'share': true});
+    expect(x.calls.current!.theirShare, isTrue);
+    x.calls.toggleCamera();
+    expect(x.e.notes.last, {'cam': false});
+    await x.calls.hangUp();
+  });
+
+  test('a voice call turns into video: my camera is added with a new offer (kind video), the sound goes to the speaker; theirs asks me', () async {
+    final x = await talking(outs: [phone, loud]);
+    await x.calls.turnOnVideo();
+    expect(x.e.cameraAdded, isTrue);
+    expect(x.calls.current!.video, isTrue);
+    expect(x.calls.current!.speaker, isTrue);
+    final up = x.server.calls.lastWhere((c) => c.$1 == '/chat-api/call-update').$2;
+    expect((up['sdp'], up['kind']), ('v=0 camera', 'video'));
+    await x.calls.hangUp();
+    await Future<void>.delayed(const Duration(milliseconds: 1300));
+
+    // they turn theirs on: I'm asked; "Not now", then yes
+    final y = await talking();
+    y.live.emit({'type': 'callSdp', 'id': 'k1', 'sdp': 'v=0 their camera', 'sdpType': 'offer', 'kind': 'video'});
+    await pumpEventQueue();
+    expect(y.calls.current!.videoAsked, isTrue);
+    expect(y.e.answeredOffer, 'v=0 their camera');
+    y.calls.notNowVideo();
+    expect(y.calls.current!.videoAsked, isFalse);
+    expect(y.calls.current!.video, isFalse, reason: 'they see no picture of me');
+    y.live.emit({'type': 'callSdp', 'id': 'k1', 'sdp': 'v=0 again', 'sdpType': 'offer', 'kind': 'video'});
+    await pumpEventQueue();
+    await y.calls.turnOnVideo();
+    expect((y.calls.current!.video, y.calls.current!.videoAsked, y.e.cameraAdded), (true, false, true));
+    await y.calls.hangUp();
   });
 
   test('a call comes: it rings here; answering uses their offer; a second call meanwhile gets "busy"', () async {

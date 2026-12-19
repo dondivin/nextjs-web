@@ -116,6 +116,11 @@ class AccountView extends StackedView<AccountViewModel> {
         Center(
           child: OcButton(key: const Key('account-delete'), label: m.t('app.deleteAccount'), kind: OcButtonKind.plain, onTap: m.deleteAccount),
         ),
+        // (the licence of the animated reactions asks for this credit)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(OcSpace.l, OcSpace.s, OcSpace.l, 0),
+          child: Text(m.t('app.credits.emoji'), textAlign: TextAlign.center, style: OcType.meta.copyWith(fontSize: 12, color: context.oc.inkSoft)),
+        ),
         SizedBox(height: embedded ? OcDock.space : OcSpace.xl),
       ],
     );

@@ -11,6 +11,7 @@ import 'api/generated/api_client.g.dart';
 import 'api/generated/api_models.g.dart';
 import 'api_service.dart';
 import 'call_engine.dart';
+import 'call_screen.dart';
 import 'call_tones.dart';
 import 'chat_service.dart';
 import 'config_service.dart';
@@ -50,12 +51,31 @@ class OcCall {
   /// the server's id (mine: known once the server has it)
   String? id;
   final String peer;
-  final bool video, out;
+  final bool out;
+
+  /// a video call (a voice call becomes one when either of us turns a camera on)
+  bool video;
   OcCallPhase phase;
 
   /// when the two phones connected (the timer)
   DateTime? startedAt;
-  bool muted = false, cameraOn = true, speaker = false;
+  bool muted = false, cameraOn = true;
+
+  /// where the sound goes, and the headset's own name ("AirPods Pro")
+  OcAudioKind audio = OcAudioKind.earpiece;
+  String? audioName;
+  bool get speaker => audio == OcAudioKind.speaker;
+  set speaker(bool on) => audio = on ? OcAudioKind.speaker : OcAudioKind.earpiece;
+
+  /// my screen goes out instead of my camera
+  bool sharing = false;
+
+  /// the other phone: its screen is shared; its camera on (null: not said, as the call began)
+  bool theirShare = false;
+  bool? theirCamera;
+
+  /// they turned their camera on in our voice call: "Turn on yours too?" (until I answer)
+  bool videoAsked = false;
 
   /// the link dropped (a network change, a tunnel): looking for a new path, the call goes on ("Reconnecting…")
   bool reconnecting = false;
@@ -101,6 +121,34 @@ class CallService with ListenableServiceMixin {
   void _changed() {
     _version.value++;
     unawaited(tones.play(_tone()));
+    unawaited(screen.apply(near: _near(), awake: _awake()));
+    unawaited(screen.pip(on: _pipOn(), track: _pipOn() ? engine?.remoteVideoTrack : null));
+  }
+
+  /// The small window over other apps: while a call with a picture (either way) is under way.
+  bool _pipOn() {
+    final c = current;
+    return c != null && c.phase == OcCallPhase.active && (c.video || c.sharing || c.theirShare);
+  }
+
+  /// the phone's screen during the call: dark at the ear, awake in a video call
+  final screen = OcCallScreen();
+
+  /// The ear sensor is on while I may hold the phone to my ear: my call ringing or connecting, or talking, with the
+  /// sound in the earpiece and no camera of mine. Not while a call rings for me (I need the screen to answer).
+  bool _near() {
+    final c = current;
+    if (c == null || c.audio != OcAudioKind.earpiece || (c.video && c.cameraOn) || c.sharing) return false;
+    return switch (c.phase) {
+      OcCallPhase.calling || OcCallPhase.ringing || OcCallPhase.connecting || OcCallPhase.active => true,
+      OcCallPhase.incoming || OcCallPhase.ended => false,
+    };
+  }
+
+  /// A video call (or a shared screen) keeps the screen from dimming until it is over.
+  bool _awake() {
+    final c = current;
+    return c != null && (c.video || c.sharing || c.theirShare) && c.phase != OcCallPhase.ended;
   }
 
   /// What the call should sound like now: the ringtone while it rings on the app's own screen, the ringback tone
@@ -137,6 +185,7 @@ class CallService with ListenableServiceMixin {
   void attach() {
     if (_sub != null) return;
     _sub = locator<LiveService>().events.listen(_onEvent);
+    screen.listen(shareStopped: () => unawaited(stopShare()), changed: () => _version.value++);
     _netSub = locator<DataService>().networkChanged.listen((_) => _networkChanged());
     unawaited(_useKept().then((_) => refresh()));
   }
@@ -157,8 +206,15 @@ class CallService with ListenableServiceMixin {
         if (current?.id == id) unawaited(_answered(sdp));
       case ApiCallIceEvent(:final id, :final candidates):
         if (current?.id == id) unawaited(engine?.addCandidates(candidates));
-      case ApiCallSdpEvent(:final id, :final sdp, :final sdpType):
-        if (current?.id == id) {
+      case ApiCallSdpEvent(:final id, :final sdp, :final sdpType, :final kind):
+        final c = current;
+        if (c != null && c.id == id) {
+          // they turned their camera on in our voice call: their picture comes, and I'm asked about mine
+          if (kind == ApiMessageCallKind.video && !c.video) {
+            c.videoAsked = true;
+            c.theirCamera = true;
+            _changed();
+          }
           if (sdpType == ApiCallSdpEventSdpType.offer) unawaited(_renegotiate(sdp));
           // their answer to my new offer (a reconnect)
           if (sdpType == ApiCallSdpEventSdpType.answer) unawaited(engine?.accept(sdp));
@@ -184,6 +240,7 @@ class CallService with ListenableServiceMixin {
       final ice = (await _api.ice()).iceServers;
       final e = _engine();
       await e.open(ice: ice, video: video);
+      unawaited(_readOutputs());
       final sdp = await e.offer();
       if (current != c) return;   // hung up meanwhile
       final r = await _api.callStart(ApiCallStartInput(to: peer, kind: video ? ApiMessageCallKind.video : ApiMessageCallKind.voice, sdp: sdp));
@@ -314,6 +371,7 @@ class CallService with ListenableServiceMixin {
       final got = await _api.callGet(ApiCallGetInput(id: c.id!));
       final e = _engine();
       await e.open(ice: got.iceServers, video: c.video);
+      unawaited(_readOutputs());
       final answer = await e.answer(got.sdp ?? c.offer!);
       await e.addCandidates(got.candidates ?? const []);
       await _api.callAnswer(ApiCallAnswerInput(id: c.id!, sdp: answer));
@@ -400,6 +458,15 @@ class CallService with ListenableServiceMixin {
       }
     };
     e.onRemoteVideo = _changed;
+    e.onOutputs = () => unawaited(_readOutputs());
+    e.onNote = (n) {
+      final c = current;
+      if (c == null) return;
+      if (n['cam'] case final bool on) c.theirCamera = on;
+      if (n['share'] case final bool on) c.theirShare = on;
+      _changed();
+    };
+    e.onShareEnded = () => unawaited(stopShare());
     return e;
   }
 
@@ -562,6 +629,7 @@ class CallService with ListenableServiceMixin {
     if (c == null || !c.video) return;
     c.cameraOn = !c.cameraOn;
     engine?.setCamera(c.cameraOn);
+    engine?.note({'cam': c.cameraOn});
     _changed();
   }
 
@@ -571,8 +639,137 @@ class CallService with ListenableServiceMixin {
     final c = current;
     if (c == null) return;
     c.speaker = !c.speaker;
+    c.audioName = null;
     _changed();
     await engine?.setSpeaker(c.speaker);
+  }
+
+  // ---- where the sound goes: the earpiece, the speaker, a headset ----
+  /// the places the sound can go in this call (read again when a headset comes or goes)
+  List<OcAudioOut> outputs = const [];
+
+  /// a headset is there: the audio button offers a choice instead of switching the speaker
+  bool get audioChoice => outputs.any((o) => o.kind == OcAudioKind.wired || o.kind == OcAudioKind.bluetooth);
+
+  /// Reads where the sound can go. A headset that comes takes the sound (as phones do); the one in use that goes
+  /// gives it back to the earpiece (the speaker in a video call).
+  Future<void> _readOutputs() async {
+    final c = current, e = engine;
+    if (c == null || e == null) return;
+    List<OcAudioOut> now;
+    try {
+      now = await e.outputs();
+    } catch (_) {
+      return;
+    }
+    if (current != c) return;
+    final before = outputs;
+    outputs = now;
+    bool headset(OcAudioOut o) => o.kind == OcAudioKind.wired || o.kind == OcAudioKind.bluetooth;
+    final came = now.where((o) => headset(o) && !before.contains(o)).toList();
+    final inUse = now.any((o) => o.kind == c.audio && (!headset(o) || o.name == c.audioName));
+    if (came.isNotEmpty) {
+      // (a Bluetooth one before a wired one, like the phone itself)
+      came.sort((a, b) => b.kind.index - a.kind.index);
+      return chooseAudio(came.first);
+    }
+    if (!inUse && headset(OcAudioOut(c.audio, id: ''))) {
+      final back = now.where((o) => o.kind == (c.video ? OcAudioKind.speaker : OcAudioKind.earpiece));
+      if (back.isNotEmpty) return chooseAudio(back.first);
+      c.speaker = c.video;
+      c.audioName = null;
+    }
+    _changed();
+  }
+
+  /// Sends the sound to [out] (from the audio menu, or a headset that came).
+  Future<void> chooseAudio(OcAudioOut out) async {
+    final c = current;
+    if (c == null) return;
+    c.audio = out.kind;
+    c.audioName = out.name;
+    _changed();
+    try {
+      await engine?.route(out);
+    } catch (err, s) {
+      _log.error('calls: the sound could not be moved', err, s);
+    }
+  }
+
+  // ---- my screen ----
+  /// Shares my screen in the call (the phone asks first), or stops sharing it.
+  Future<void> toggleShare() async {
+    final c = current, e = engine;
+    if (c == null || e == null || c.phase != OcCallPhase.active) return;
+    if (c.sharing) return stopShare();
+    try {
+      final offer = await e.startShare(title: _t('calls.share.noticeTitle'), text: _t('calls.share.noticeText'));
+      if (current != c) return;
+      c.sharing = true;
+      e.note({'share': true});
+      _changed();
+      if (offer != null && c.id != null) await _api.callUpdate(ApiCallUpdateInput(id: c.id!, sdp: offer, sdpType: ApiCallSdpEventSdpType.offer));
+    } on OcShareRefused {
+      // (said no on the phone's own question: nothing to say)
+    } catch (err, s) {
+      _log.error('calls: sharing the screen failed', err, s);
+      _toast(_t('calls.share.err'));
+    }
+  }
+
+  /// Back to my camera (or no picture in a voice call). Also when the phone's own Stop ends it.
+  Future<void> stopShare() async {
+    final c = current;
+    if (c == null || !c.sharing) return;
+    c.sharing = false;
+    _changed();
+    engine?.note({'share': false});
+    try {
+      await engine?.stopShare();
+    } catch (err, s) {
+      _log.error('calls: stopping the shared screen failed', err, s);
+    }
+  }
+
+  // ---- a voice call turning into video ----
+  /// Turns my camera on in a voice call (or answers "Turn on yours too?"): the call becomes a video call.
+  Future<void> turnOnVideo() async {
+    final c = current, e = engine;
+    if (c == null || e == null || c.phase != OcCallPhase.active || (c.video && !c.videoAsked)) return;
+    if (!await _allowed(true)) return;
+    try {
+      final offer = await e.addCamera();
+      if (current != c) return;
+      c.video = true;
+      c.cameraOn = true;
+      c.videoAsked = false;
+      e.note({'cam': true});
+      // (the sound moves to the speaker, as in a video call, unless a headset has it)
+      if (c.audio == OcAudioKind.earpiece) {
+        final sp = outputs.where((o) => o.kind == OcAudioKind.speaker);
+        if (sp.isNotEmpty) {
+          unawaited(chooseAudio(sp.first));
+        } else {
+          c.speaker = true;
+          unawaited(e.setSpeaker(true));
+        }
+      }
+      _changed();
+      if (offer != null && c.id != null) {
+        await _api.callUpdate(ApiCallUpdateInput(id: c.id!, sdp: offer, sdpType: ApiCallSdpEventSdpType.offer, kind: ApiMessageCallKind.video));
+      }
+    } catch (err, s) {
+      _log.error('calls: turning the camera on failed', err, s);
+      _toast(_t('calls.needCamera'));
+    }
+  }
+
+  /// "Not now" to their video: the call goes on, they see no picture of me.
+  void notNowVideo() {
+    final c = current;
+    if (c == null || !c.videoAsked) return;
+    c.videoAsked = false;
+    _changed();
   }
 
   Future<bool> _allowed(bool video) async {
@@ -656,6 +853,8 @@ class CallService with ListenableServiceMixin {
     unawaited(engine?.close());
     engine = null;
     current = null;
+    unawaited(screen.apply(near: false, awake: false));
+    unawaited(screen.pip(on: false));
     unawaited(_sub?.cancel());
     _sub = null;
     _loaded = false;

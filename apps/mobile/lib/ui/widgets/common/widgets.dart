@@ -34,6 +34,7 @@ export 'oc_toast.dart';
 export 'oc_chat_row.dart';
 export 'oc_match_card.dart';
 export 'oc_people_strip.dart';
+export 'oc_emoji.dart';
 export 'oc_message_parts.dart';
 export 'oc_composer.dart';
 export 'oc_match_header.dart';

@@ -483,11 +483,15 @@ enum ApiResetStatusResultStatus {
 }
 
 enum ApiReactInputKey {
-  goal('goal'),
-  fire('fire'),
+  love('love'),
+  like('like'),
   laugh('laugh'),
-  clap('clap'),
   wow('wow'),
+  sad('sad'),
+  pray('pray'),
+  fire('fire'),
+  clap('clap'),
+  goal('goal'),
   /// A value this app doesn't know yet (sent by a newer server).
   unknown('');
 
@@ -1135,7 +1139,7 @@ class ApiMessage {
   /// STORED conversation id (lounge, a match id, g:<id>, pm:<a>:<b>, dm:<memberId>): convert to the app id, API §4
   final String room;
   final ApiReplyRef? reply;
-  /// reaction key (goal · fire · laugh · clap · wow) → { memberId: true }
+  /// reaction key (love · like · laugh · wow · sad · pray · fire · clap; goal on old messages) → { memberId: true }
   final Map<String, Map<String, bool>> reactions;
   final ApiChatImage? image;
   final ApiVoiceInfo? voice;

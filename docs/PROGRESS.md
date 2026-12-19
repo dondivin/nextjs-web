@@ -3111,3 +3111,66 @@ Copied from the way the sister project does it (`bazame-mobile/tool`), adapted t
 - Gestures checked: long-press menu, double-tap fire reaction, swipe right to reply, tap photo / video / document,
   tap quote to jump. Tests: 310 pass, analyzer clean. Not tried on a device yet.
 
+
+## 2026-12-19 — long-press lift motion, quote spans the bubble
+- Lift (`oc_message_menu.dart` `_Lift`): the message is now placed when painted (no blank first frame), rises a little
+  (up to 3.5%) on the way, and opens in 320 ms / closes in 260 ms. `showOcMenu` answers only once the closing animation
+  has finished, so the list shows the original again exactly when the copy lands (before, both were on screen for a moment).
+- Bubble (`oc_bubble.dart`): new private `_FillColumn` / `_Fill` layout; the quoted message stretches to the bubble's
+  full width (as in other chat apps). Not IntrinsicWidth: the voice waveform's LayoutBuilder can't report a width.
+- Tests: answer after landing, quote width (`test/widgets/message_menu_test.dart`). 312 pass, analyzer clean.
+- Seen: the reactions still offer ⚽ ('goal') from the football days; asked the owner what to put instead.
+
+## 2026-12-19 — reactions: ❤️ in place of ⚽, eight in all, animated
+- Reactions offered (server `REACTIONS` in `chat/service.ts` + `REACTION_KEYS` in `api-docs/schemas.ts`, app
+  `ChatService.reactions`): ❤️ love · 👍 like · 😂 laugh · 😮 wow · 😢 sad · 🙏 pray · 🔥 fire · 👏 clap. 'goal' (⚽) is
+  no longer offered but still accepted and shown (`ChatService.reactionEmoji`), so old ones show and can be taken back.
+  Double-tap now gives ❤️ (was 🔥). Screen readers say the word (`react.<key>`, new: love, like, sad, pray, EN + FR).
+- Motion: in the menu the reactions pop in one after another and swell under the finger (light haptic); under a
+  message a reaction that arrives pops in and a count that changes bounces (not when scrolling back to it); reacting
+  (double-tap or menu) sends a big emoji springing out of the bubble (`OcReactionBurst`). All off with reduced motion.
+- API docs + Dart client regenerated; seeded locally. Tests: 312 pass, analyzer clean. Not tried on a device yet.
+
+## 2026-12-19 — animated reaction emoji (Lottie)
+- Owner added `lottie` (^3.3.3). Google's Noto Animated Emoji (CC BY 4.0) for the 8 reactions in
+  `apps/mobile/assets/emoji/<key>.json` (~400 KB, from fonts.gstatic.com/s/e/notoemoji/latest/<codepoint>/lottie.json).
+- Shared `OcEmoji` (`widgets/common/oc_emoji.dart`): still / once / loop (3 times, then rests); the plain emoji while
+  loading, for a key with no animation (old ⚽) and with reduced motion.
+- Used in the menu (loop while open; keys `react-<key>`), the chips under a message (play once when one arrives or
+  changes, still when scrolling back) and the burst. Credit line at the bottom of Account (`app.credits.emoji`, EN + FR).
+- Tests: 312 pass, analyzer clean. Seen in drawings; not tried on a device yet.
+
+## 2026-12-20 — calls: the screen goes dark at the ear, stays awake in video
+- New `services/call_screen.dart` (`OcCallScreen`, channel `talkbie/call_screen`); native code in `MainActivity.kt`
+  (PROXIMITY_SCREEN_OFF_WAKE_LOCK, let go with WAIT_FOR_NO_PROXIMITY; FLAG_KEEP_SCREEN_ON; WAKE_LOCK permission) and
+  `AppDelegate.swift` (isProximityMonitoringEnabled, isIdleTimerDisabled). No new package.
+- `CallService`: ear sensor on while my call rings/connects or we talk, in the earpiece, without my camera; off on the
+  speaker, with the camera, while a call rings for me, and when it ends. Video call: screen kept awake until the end.
+- Already there: mute, speaker, camera on/off, front/back camera, earpiece for voice / speaker for video.
+- Not done (asked the owner): screen sharing (iPhone needs a Broadcast Upload Extension target, Android a
+  media-projection foreground service), choosing Bluetooth / earpiece / speaker, switching a voice call to video, PiP.
+- Tests 313 pass; Android Kotlin and the iOS simulator build compile. Not tried on a device yet.
+
+## 2026-12-20 — calls: Bluetooth / headset choice, screen sharing, voice → video, picture in picture
+- Audio: `OcCallEngine.outputs()` / `route()` (Android: flutter_webrtc audiooutputs; iPhone: a headset is chosen through
+  its microphone, earpiece / speaker always there); headset changes heard (`ondevicechange`). `CallService`: `outputs`,
+  `audioChoice`, `chooseAudio`; a headset that comes takes the sound, the one in use that goes gives it back (earpiece,
+  or speaker in video). The audio button is the speaker switch until a headset is there, then a bottom sheet (Phone /
+  Speaker / Headphones / "AirPods Pro", "In use"). Ear sensor only with the earpiece.
+- Notes between the phones: a negotiated WebRTC data channel (`notes`, id 0): {cam}, {share}. Their camera off shows
+  their picture + "Camera off"; their shared screen is shown whole (contain) with "Ana is sharing their screen".
+- Screen sharing (`toggleShare`, button "Share"): Android asks (MediaProjection), then `ScreenShareService.kt`
+  (foreground service, type mediaProjection, notice "TalkBie is sharing your screen"; answers once it runs, Android 14);
+  iPhone: new Broadcast Upload Extension target **TalkBieScreen** (`ios/TalkBieScreen/SampleHandler.swift`, App Group
+  `group.com.talkbie.app`, JPEG frames over the socket flutter_webrtc listens on; Info.plist RTCAppGroupIdentifier /
+  RTCScreenSharingExtension). The phone's own Stop ends it (Darwin note → `shareStopped`). Replaces the camera track
+  (no new offer) or adds a track with a new offer (voice call).
+- Voice → video (`turnOnVideo`, button "Video"): camera added, offer with kind video (server already stored it); the
+  other phone sees the picture and "Ana turned on their camera · Not now / Turn on mine". Sound moves to the speaker.
+- Flip moved onto my own picture. Picture in picture: Android (`supportsPictureInPicture`, auto-enter on 12+,
+  onUserLeaveHint before; the call screen shows only the picture while `small`); iPhone 15+ `ios/Runner/CallPip.swift`
+  (AVPictureInPictureVideoCallViewController, their WebRTC track drawn into AVSampleBufferDisplayLayer, I420 → NV12).
+- Texts calls.audio*, share*, sharing*, theyShare, video*, notNow, theirCameraOff (EN + FR), seeded locally.
+- Tests 319 pass; Android Kotlin and the iOS simulator build compile. **Not tried on devices** (Bluetooth, sharing,
+  picture in picture need real phones). Owner: open Xcode once with the team so App Groups get registered for both
+  com.talkbie.app and com.talkbie.app.TalkBieScreen (automatic signing).

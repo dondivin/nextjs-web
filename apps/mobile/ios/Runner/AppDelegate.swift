@@ -9,12 +9,19 @@ import flutter_callkit_incoming
 @main
 @objc class AppDelegate: FlutterAppDelegate, PKPushRegistryDelegate {
   private var voipRegistry: PKPushRegistry?
+  private var callScreen: FlutterMethodChannel?
+  /// the small window of a video call (CallPip.swift), iOS 15+
+  private var pipBox: AnyObject?
 
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     GeneratedPluginRegistrant.register(with: self)
+    if let r = registrar(forPlugin: "TalkBieCallScreen") {
+      callScreen = AppDelegate.callScreen(r.messenger()) { [weak self] on, track in self?.pip(on: on, track: track) }
+      listenForShareStop()
+    }
     let registry = PKPushRegistry(queue: DispatchQueue.main)
     registry.delegate = self
     registry.desiredPushTypes = [.voIP]
@@ -61,6 +68,46 @@ import flutter_callkit_incoming
     SwiftFlutterCallkitIncomingPlugin.sharedInstance?.showCallkitIncoming(data, fromPushKit: true) {
       completion()
     }
+  }
+
+  /// The screen during a call (lib/services/call_screen.dart): `near` turns the ear sensor on (dark at the ear, lit
+  /// again away from it or when it is turned off), `awake` keeps it from dimming (a video call).
+  @discardableResult
+  static func callScreen(_ messenger: FlutterBinaryMessenger, pip: @escaping (Bool, String?) -> Void) -> FlutterMethodChannel {
+    let channel = FlutterMethodChannel(name: "talkbie/call_screen", binaryMessenger: messenger)
+    channel.setMethodCallHandler { call, result in
+      if call.method == "pip", let a = call.arguments as? [String: Any] {
+        pip((a["on"] as? Bool) == true, a["track"] as? String)
+        return result(nil)
+      }
+      guard call.method == "set", let a = call.arguments as? [String: Any] else { return result(FlutterMethodNotImplemented) }
+      UIDevice.current.isProximityMonitoringEnabled = (a["near"] as? Bool) == true
+      UIApplication.shared.isIdleTimerDisabled = (a["awake"] as? Bool) == true
+      result(nil)
+    }
+    return channel
+  }
+
+  /// A video call under way: leaving the app keeps their picture in a small window (iOS 15+).
+  private func pip(on: Bool, track: String?) {
+    guard #available(iOS 15.0, *) else { return }
+    let p = (pipBox as? CallPip) ?? CallPip()
+    pipBox = p
+    p.set(on: on, trackId: track, source: window?.rootViewController?.view)
+  }
+
+  /// The TalkBie Screen extension says when the phone's own Stop (the red bar, Control Centre) ended the sharing:
+  /// passed to Dart as `shareStopped`, so the call goes back to the camera.
+  private func listenForShareStop() {
+    let me = Unmanaged.passUnretained(self).toOpaque()
+    CFNotificationCenterAddObserver(
+      CFNotificationCenterGetDarwinNotifyCenter(), me,
+      { _, observer, _, _, _ in
+        guard let observer else { return }
+        let app = Unmanaged<AppDelegate>.fromOpaque(observer).takeUnretainedValue()
+        DispatchQueue.main.async { app.callScreen?.invokeMethod("shareStopped", arguments: nil) }
+      },
+      "com.talkbie.app.screen.stopped" as CFString, nil, .deliverImmediately)
   }
 
   /// a call id (24 hex) as a UUID, padded with zeros: the same rule as OcRing.uuidOf in Dart

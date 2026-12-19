@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:oddsclub/ui/common/theme/oc_palettes.g.dart';
+import 'package:oddsclub/ui/common/theme/oc_style.dart';
+import 'package:oddsclub/ui/common/theme/oc_theme.dart';
+import 'package:oddsclub/ui/widgets/common/oc_bubble.dart';
 import 'package:oddsclub/ui/widgets/common/oc_message_menu.dart';
+import 'package:oddsclub/ui/widgets/common/oc_message_parts.dart';
 
 void main() {
   const bubble = SizedBox(key: Key('bubble'), width: 160, height: 40);
@@ -78,5 +83,51 @@ void main() {
     await t.tapAt(t.getTopLeft(find.text('Reply')) - const Offset(0, 14));
     await t.pumpAndSettle();
     expect(find.text('Reply'), findsOneWidget);
+  });
+
+  testWidgets('the answer comes only once the message is back in its place', (t) async {
+    String? picked;
+    var done = false;
+    await t.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (c) => TextButton(
+          onPressed: () async {
+            picked = await showOcMessageMenu(c, message: bubble, mine: true, from: const Rect.fromLTWH(30, 500, 160, 40), actions: const [OcMenuAction(id: 'reply', label: 'Reply')]);
+            done = true;
+          },
+          child: const Text('open'),
+        ),
+      ),
+    ));
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Reply'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(done, isFalse, reason: 'still on its way back: the list must not show it twice');
+    await t.pumpAndSettle();
+    expect(done, isTrue);
+    expect(picked, 'reply');
+  });
+
+  testWidgets('a quoted message spans the whole bubble', (t) async {
+    await t.pumpWidget(MediaQuery(
+      data: const MediaQueryData(size: Size(390, 844), disableAnimations: true),
+      child: MaterialApp(
+        theme: OcTheme.build(ocPalettes[ocDefaultPalette]!, OcStyle.flat),
+        home: const Scaffold(
+          body: OcBubble(
+            mine: false,
+            author: 'Brillant',
+            quote: OcReplyQuote(key: Key('quote'), name: 'Brillant', text: 'Hi'),
+            text: 'Thanks for the tip yesterday, it was a really good one',
+            time: '02:37',
+          ),
+        ),
+      ),
+    ));
+    final quote = t.getSize(find.byKey(const Key('quote'))).width;
+    final text = t.getSize(find.text('Thanks for the tip yesterday, it was a really good one')).width;
+    expect(quote, greaterThan(text), reason: 'the quote is as wide as the bubble, not just its own short text');
   });
 }

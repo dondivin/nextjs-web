@@ -9439,7 +9439,7 @@
                 "type": "boolean"
               }
             },
-            "description": "reaction key (goal · fire · laugh · clap · wow) → { memberId: true }"
+            "description": "reaction key (love · like · laugh · wow · sad · pray · fire · clap; goal on old messages) → { memberId: true }"
           },
           "image": {
             "$ref": "#/components/schemas/ChatImage"
@@ -13857,11 +13857,15 @@
           "key": {
             "type": "string",
             "enum": [
-              "goal",
-              "fire",
+              "love",
+              "like",
               "laugh",
+              "wow",
+              "sad",
+              "pray",
+              "fire",
               "clap",
-              "wow"
+              "goal"
             ]
           },
           "on": {

@@ -47,7 +47,8 @@ export const SESSION_FIELDS: Record<string, Schema> = {
   exp: nul(int('token expiry, seconds since 1970')),
 }
 
-export const REACTION_KEYS = ['goal', 'fire', 'laugh', 'clap', 'wow']
+// the reactions offered, in order; 'goal' stays accepted only so an old one can still be taken back
+export const REACTION_KEYS = ['love', 'like', 'laugh', 'wow', 'sad', 'pray', 'fire', 'clap', 'goal']
 export const NATIVE_PUSH_KINDS = ['expo', 'fcm', 'apns', 'test']
 
 /** Every shared shape. Order = order in Swagger's "Schemas" list. */
@@ -72,7 +73,7 @@ export const SCHEMAS: Record<string, Schema> = {
     ts: ms('sent at'),
     room: str('STORED conversation id (lounge, a match id, g:<id>, pm:<a>:<b>, dm:<memberId>): convert to the app id, API §4'),
     reply: nul(ref('ReplyRef')),
-    reactions: map(map(bool()), 'reaction key (goal · fire · laugh · clap · wow) → { memberId: true }'),
+    reactions: map(map(bool()), 'reaction key (love · like · laugh · wow · sad · pray · fire · clap; goal on old messages) → { memberId: true }'),
     'image?': ref('ChatImage'), 'voice?': ref('VoiceInfo'),
     'video?': obj({ url: url('Video file'), dur: num('seconds (≤ 120)'), w: int(), h: int(), 'thumb?': str('tiny blurred first frame (data URL)'), 'size?': int('bytes'), 'sha256?': str('of the file (hex): check after download') }, 'a video'),
     'doc?': obj({ url: url('Document file'), name: str('file name to show'), mime: str('its type, e.g. application/pdf'), 'size?': int('bytes'), 'sha256?': str('of the file (hex)') }, 'a document (PDF, office, text…): show a file card'),
