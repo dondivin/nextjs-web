@@ -22,6 +22,7 @@ Future<OcUpload?> pickProfilePhoto() async {
   final from = await locator<MenuService>().show(
     title: t('profile.photoTitle'),
     closeLabel: t('app.close'),
+    grid: true,
     actions: [
       OcMenuAction(id: 'library', label: t('profile.fromLibrary'), icon: Icons.photo_library_outlined),
       OcMenuAction(id: 'camera', label: t('profile.fromCamera'), icon: Icons.photo_camera_outlined),

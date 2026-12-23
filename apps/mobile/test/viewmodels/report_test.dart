@@ -24,7 +24,9 @@ Future<({FakeServer server, FakeNavigation nav, FakeLive live})> member() async 
   await locator<SessionService>().restore();
   locator<ChatService>().attach();
   s.live.emit(fixture('hello_member.json'));
+  await settled();
   s.live.emit({'type': 'msg', 'm': {'id': '6b1e9c1c968bc6553d7415aa', 'by': ben, 'text': 'Selling 4 tickets, DM me', 'ts': DateTime.now().millisecondsSinceEpoch, 'room': 'lounge', 'reply': null, 'reactions': <String, Object?>{}}});
+  await settled();
   s.server.on('/chat-api/receipt', (_) => {'ok': true});
   s.server.on('/chat-api/presence', (_) => {'ok': true});
   s.server.on('/chat-api/report', (_) => {'ok': true});

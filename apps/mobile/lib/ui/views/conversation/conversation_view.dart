@@ -621,6 +621,20 @@ class _MessageRowState extends State<_MessageRow> {
         padding: const EdgeInsets.all(6),
         child: OcMediaCard(text: locked, icon: msg.expired != null ? Icons.visibility_off_outlined : Icons.lock_outline_rounded),
       );
+    } else if (msg.call != null) {
+      media = Padding(
+        padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+        child: OcCallLine(
+          key: Key('call-line-${msg.id}'),
+          title: m.callTitle(msg),
+          detail: m.callDetail(msg),
+          video: m.callVideo(msg),
+          out: m.callOut(msg),
+          missed: m.callMissed(msg),
+          mine: mine,
+          onTap: inMenu || !m.canCall ? null : () => m.callBack(msg),
+        ),
+      );
     } else if (msg.image != null) {
       final url = m.photoUrl(msg), loads = m.photoReady(msg);
       media = OcPhotoView(

@@ -13,9 +13,12 @@ class MenuService {
     OcMenuAlign align = OcMenuAlign.center,
     required List<OcMenuAction> actions,
     String closeLabel = 'Close',
+
+    /// tiles instead of rows (see [showOcMenu])
+    bool grid = false,
   }) async {
     final context = StackedService.navigatorKey?.currentContext;
     if (context == null || actions.isEmpty) return null;
-    return showOcMenu(context, title: title, description: description, preview: preview, align: align, actions: actions, closeLabel: closeLabel);
+    return showOcMenu(context, title: title, description: description, preview: preview, align: align, actions: actions, closeLabel: closeLabel, grid: grid);
   }
 }

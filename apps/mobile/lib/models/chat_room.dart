@@ -44,6 +44,14 @@ abstract final class OcRoomIds {
     return stored;   // lounge, <matchId>, g:<id>
   }
 
+  /// app id → stored id (the reverse of [app]): `pm:<a>_<b>` sorted as the server names it, `dm:<member>`
+  static String stored(String app, {required String? uid}) {
+    if (app == support) return 'dm:$uid';
+    if (app.startsWith('sup:')) return 'dm:${app.substring(4)}';
+    if (app.startsWith('pm:')) return 'pm:${([uid ?? '', app.substring(3)]..sort()).join('_')}';
+    return app;
+  }
+
   static String pm(String other) => 'pm:$other';
   static String group(String id) => 'g:$id';
   static String sup(String member) => 'sup:$member';

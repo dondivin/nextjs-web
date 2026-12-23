@@ -25,12 +25,49 @@ const ana = '6b1e9be452f3730f6bbe9be4', ben = '6b1e9be452f3730f6bbe9bf2';
 const pm = 'pm:$ben', stored = 'pm:${ana}_$ben';
 
 void main() {
+  test('what shows is what the phone keeps: a message from the stream is stored first, then shown; a change written '
+      'to the database by anyone shows by itself; a deletion there takes it off the screen', () async {
+    final s = await setUpServices(secrets: {OcStorageKeys.token: 't', OcStorageKeys.name: 'Ana Test'});
+    await locator<ConfigService>().load();
+    await locator<SessionService>().restore();
+    final chat = locator<ChatService>()..attach();
+    s.live.emit(fixture('hello_member.json'));
+    await settled();
+    final repo = locator<SyncService>().messages;
+    final base = chat.messages(pm).last.ts;
+    Map<String, Object?> m(String id, String text, int dt, {int up = 1}) =>
+        {'id': id, 'by': ben, 'text': text, 'ts': base + dt, 'room': stored, 'reply': null, 'reactions': <String, Object?>{}, 'up': up};
+
+    // from the stream: not on screen until the database has it
+    s.live.emit({'type': 'msg', 'm': m('n1', 'hello there', 1000)});
+    expect(chat.messages(pm).any((x) => x.id == 'n1'), isFalse, reason: 'not shown before it is kept');
+    await settled();
+    expect(chat.messages(pm).last.id, 'n1');
+    expect((await repo.inRoom(stored)).any((x) => x.id == 'n1'), isTrue);
+
+    // written to the database directly (no stream event): the screen follows
+    var told = 0;
+    void listener() => told++;
+    chat.addListener(listener);
+    await repo.put([ApiMessage.fromJson(m('n1', 'hello there (edited)', 1000, up: 2))]);
+    await settled();
+    expect(chat.messages(pm).last.text, 'hello there (edited)');
+    expect(told, greaterThan(0), reason: 'the screens are told');
+
+    // gone from the database: gone from the screen
+    await repo.remove(['n1']);
+    await settled();
+    expect(chat.messages(pm).any((x) => x.id == 'n1'), isFalse);
+    chat.removeListener(listener);
+  });
+
   test('older messages come from the phone first: shown at once, the server is not asked', () async {
     final s = await setUpServices(secrets: {OcStorageKeys.token: 't', OcStorageKeys.name: 'Ana Test'});
     await locator<ConfigService>().load();
     await locator<SessionService>().restore();
     final chat = locator<ChatService>()..attach();
     s.live.emit(fixture('hello_member.json'));
+    await settled();
     final first = chat.messages(pm).first;
     // two older messages already stored on the phone (an earlier session)
     await locator<SyncService>().messages.put([
@@ -49,6 +86,7 @@ void main() {
     await locator<SessionService>().restore();
     locator<ChatService>().attach();
     s.live.emit(fixture('hello_member.json'));
+    await settled();
     await pumpEventQueue();
     final before = locator<ChatService>().messages(pm).map((m) => m.id).toList();
     expect(before, isNotEmpty);
@@ -67,9 +105,11 @@ void main() {
     await locator<SessionService>().restore();
     final chat = locator<ChatService>()..attach();
     s.live.emit(fixture('hello_member.json'));
+    await settled();
     await pumpEventQueue();
     const newcomer = '6b1e9be452f3730f6bbe9c99';
     s.live.emit({'type': 'pm', 'uid': newcomer, 'rel': {'uid': newcomer, 'status': 'pending-in', 'note': 'Same coach?', 'at': 5}});
+    await settled();
     expect(chat.rels[newcomer]?.status, ApiPmRelStatus.pendingIn);
     await Future<void>.delayed(const Duration(milliseconds: 900));
     await pumpEventQueue();
@@ -88,6 +128,7 @@ void main() {
     await locator<SessionService>().restore();
     final chat = locator<ChatService>()..attach();
     s.live.emit(fixture('hello_member.json'));
+    await settled();
     await pumpEventQueue();
     final first = chat.messages(pm).first;
     // an old message kept on the phone, far back (not in the conversation now)

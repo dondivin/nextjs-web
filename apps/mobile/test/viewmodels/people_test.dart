@@ -14,6 +14,8 @@ import 'package:oddsclub/ui/views/blocked/blocked_view.dart';
 import 'package:oddsclub/ui/views/person/person_view.dart';
 import 'package:oddsclub/ui/views/person/person_viewmodel.dart';
 import 'package:oddsclub/ui/views/requests/requests_view.dart';
+import 'package:oddsclub/app/app.router.dart';
+import 'package:stacked_services/stacked_services.dart';
 
 import '../helpers/oc_test_services.dart';
 
@@ -48,6 +50,31 @@ Future<({FakeLive live, FakeServer server})> member() async {
 }
 
 void main() {
+  test('someone I chat with: Message · Voice · Video · Search, our photos newest first, mute, Encryption only when sealed', () async {
+    final x = await member();
+    await settled();
+    const stored = 'pm:${ana}_$ben';
+    x.live.emit({'type': 'msg', 'm': {'id': '6b1e9c1c968bc6553d770001', 'by': ben, 'text': '', 'ts': 1797169000000, 'room': stored, 'reply': null, 'reactions': <String, Object?>{},
+      'image': {'url': '/x.webp', 'w': 800, 'h': 600}}});
+    x.live.emit({'type': 'msg', 'm': {'id': '6b1e9c1c968bc6553d770002', 'by': ana, 'text': '', 'ts': 1797169001000, 'room': stored, 'reply': null, 'reactions': <String, Object?>{},
+      'video': {'url': '/v.mp4', 'dur': 3.0, 'w': 720, 'h': 1280}}});
+    await settled();
+    final m = PersonViewModel(uid: ben);
+    expect(m.chatting, isTrue);
+    expect(m.media.map((x) => x.id), ['6b1e9c1c968bc6553d770002', '6b1e9c1c968bc6553d770001'], reason: 'newest first');
+    expect(m.showSecurityCode, isFalse, reason: 'no keys known here: no Encryption row');
+    expect(m.muted, isFalse);
+    x.server.on('/chat-api/push-prefs', (b) => {'ok': true, 'muted': ['pm:$ben'], 'preview': true});
+    await m.setMuted(true);
+    expect(m.muted, isTrue);
+    final nav = locator<NavigationService>() as FakeNavigation;
+    await m.searchChat();
+    expect(nav.args.last, isA<ConversationViewArguments>().having((a) => (a.roomId, a.searchFor), 'chat, search open', ('pm:$ben', '')));
+    await m.openMedia(m.media.last);
+    expect(nav.args.last, isA<ConversationViewArguments>().having((a) => a.atMessage, 'at the photo', '6b1e9c1c968bc6553d770001'));
+    m.dispose();
+  });
+
   test('every relation (D1 table)', () async {
     await member();
     final c = locator<ChatService>();

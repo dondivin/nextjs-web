@@ -8,10 +8,13 @@ import 'oc_pressable.dart';
 /// A row of a list (chats, people, settings): leading picture, title, subtitle, trailing bits.
 /// Padding 9 × 20 and a gap of 14, as the chat list of the design.
 class OcListRow extends StatelessWidget {
-  const OcListRow({super.key, required this.title, this.subtitle, this.leading, this.trailing, this.meta, this.onTap, this.onLongPress, this.bold = false, this.danger = false});
+  const OcListRow({super.key, required this.title, this.subtitle, this.leading, this.trailing, this.meta, this.onTap, this.onLongPress, this.bold = false, this.danger = false, this.subtitleLines = 1});
 
   final String title;
   final String? subtitle;
+
+  /// how many lines the subtitle may take (one in lists; a sentence in settings)
+  final int subtitleLines;
   final Widget? leading;
 
   /// right side, under [meta] (a badge, a switch, a chevron)
@@ -41,7 +44,7 @@ class OcListRow extends StatelessWidget {
             if (subtitle != null)
               Padding(
                 padding: const EdgeInsets.only(top: 2),
-                child: Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(fontWeight: bold ? FontWeight.w600 : FontWeight.w400, color: bold ? p.ink : p.inkSoft)),
+                child: Text(subtitle!, maxLines: subtitleLines, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(fontWeight: bold ? FontWeight.w600 : FontWeight.w400, color: bold ? p.ink : p.inkSoft)),
               ),
           ]),
         ),

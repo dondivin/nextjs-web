@@ -5,10 +5,12 @@ import 'package:stacked_services/stacked_services.dart';
 import '../../../app/app.dialogs.dart';
 import '../../../app/app.locator.dart';
 import '../../../app/app.router.dart';
+import '../../../constants/oc_features.dart';
 import '../../../models/chat_room.dart';
 import '../../../models/oc_error.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/api_service.dart';
+import '../../../services/call_service.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/e2ee_service.dart';
 import '../../../services/toast_service.dart';
@@ -144,6 +146,28 @@ class PersonViewModel extends ReactiveViewModel with OcTexts {
   void openPhoto() {
     if (photo != null) _nav.navigateToPictureViewerView(url: photo!, title: name);
   }
+
+  // ---- someone I chat with: the quick actions, our media, notifications (WhatsApp's contact page) ----
+  bool get chatting => relation == OcRelation.chatting;
+  String get _room => OcRoomIds.pm(uid);
+  bool get canCall => OcFeatures.calls && chatting;
+  void voiceCall() => locator<CallService>().start(uid);
+  void videoCall() => locator<CallService>().start(uid, video: true);
+
+  /// the chat, with its search bar open
+  Future<void> searchChat() => _nav.navigateToConversationView(roomId: _room, searchFor: '');
+
+  /// the photos and videos of our chat, newest first (what this phone holds)
+  List<ApiMessage> get media => [
+        for (final m in chat.messages(_room).reversed)
+          if ((m.image != null || m.video != null) && m.locked == null && m.expired == null && !m.id.startsWith('local-')) m,
+      ];
+
+  /// a picture of our chat: the chat, at that message
+  Future<void> openMedia(ApiMessage m) => _nav.navigateToConversationView(roomId: _room, atMessage: m.id);
+
+  bool get muted => chat.mutedRooms.contains(_room);
+  Future<void> setMuted(bool on) => _guard(() => chat.setMuted(_room, on));
 
   Color? badgeColor() {
     final c = badge?.color;

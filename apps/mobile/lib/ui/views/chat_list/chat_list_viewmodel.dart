@@ -293,6 +293,15 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
 
   /// the tab on screen (an index of [homeTabs])
   int tabIndex = 0;
+
+  /// where the home pages are while a finger swipes them (1.4 = between the 2nd and 3rd), so the dock's pill follows
+  final swipe = ValueNotifier<double?>(null);
+
+  @override
+  void dispose() {
+    swipe.dispose();
+    super.dispose();
+  }
   OcHomeTab get homeTab => homeTabs[tabIndex];
 
   static const _built = {OcHomeTab.chats, OcHomeTab.updates, OcHomeTab.groups, OcHomeTab.calls};

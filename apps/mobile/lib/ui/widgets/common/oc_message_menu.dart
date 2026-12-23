@@ -9,12 +9,13 @@ import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
+import 'oc_arrive.dart';
 import 'oc_emoji.dart';
 import 'oc_pressable.dart';
 
 /// One action of a menu (message, chat row, account button…).
 class OcMenuAction {
-  const OcMenuAction({required this.id, required this.label, this.icon, this.hint, this.danger = false});
+  const OcMenuAction({required this.id, required this.label, this.icon, this.hint, this.danger = false, this.aside = false});
 
   final String id;
   final String label;
@@ -23,6 +24,9 @@ class OcMenuAction {
   /// a second line ("For 8 hours, until 04:00")
   final String? hint;
   final bool danger;
+
+  /// in a [showOcMenu] grid: a quiet row under the tiles (a setting such as "Story privacy", not something to make)
+  final bool aside;
 }
 
 /// Where the menu sits: under my message (end), under theirs (start), or in the middle.
@@ -54,6 +58,10 @@ Future<String?> showOcMenu(
   required List<OcMenuAction> actions,
   String closeLabel = 'Close',
 
+  /// the sheet shows its actions as tiles (icon above the label, up to 4 a row), as WhatsApp's attach sheet: for
+  /// "what to make / where from" choices. Lists of settings or of things to do to a row stay rows.
+  bool grid = false,
+
   /// where [preview] is on the screen now: it lifts from there to its place in the menu (and goes back on close)
   Rect? from,
 }) {
@@ -68,7 +76,7 @@ Future<String?> showOcMenu(
       barrierColor: Colors.black.withValues(alpha: .38),
       barrierLabel: closeLabel,
       sheetAnimationStyle: still ? AnimationStyle.noAnimation : null,
-      builder: (context) => _Sheet(title: title, description: description, actions: actions),
+      builder: (context) => _Sheet(title: title, description: description, actions: actions, grid: grid),
     );
   }
   // (a short buzz when something lifts: a message, a chat row)
@@ -129,12 +137,110 @@ Future<String?> showOcMessageMenu(
   from: from,
 );
 
+/// A grid tile: one neutral card (the soft surface of chips and inputs) holding a bare outline icon in the brand
+/// colour and the label under it; the whole card is the button. No coloured square behind the icon.
+class _Tile extends StatelessWidget {
+  const _Tile({required this.action});
+  final OcMenuAction action;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.oc;
+    return OcPressable(
+      key: Key('oc-sheet-tile-${action.id}'),
+      onTap: () => Navigator.of(context).pop(action.id),
+      label: action.label,
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 92),
+          padding: const EdgeInsets.fromLTRB(6, 16, 6, 12),
+          decoration: BoxDecoration(color: p.soft, borderRadius: OcShapes.r(20)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(action.icon ?? Icons.circle_outlined, size: 26, color: action.danger ? p.bad : p.action),
+              const SizedBox(height: 10),
+              ExcludeSemantics(
+                child: Text(
+                  action.label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: OcType.meta.copyWith(fontSize: 13, height: 1.25, fontWeight: FontWeight.w500, color: action.danger ? p.bad : p.ink),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The sheet form of the menu: rounded top, a grab handle, the title and the actions, above the home bar.
 class _Sheet extends StatelessWidget {
-  const _Sheet({required this.title, required this.description, required this.actions});
+  const _Sheet({required this.title, required this.description, required this.actions, this.grid = false});
 
   final String? title, description;
   final List<OcMenuAction> actions;
+  final bool grid;
+
+  Widget _row(BuildContext context, OcMenuAction a) {
+    final p = context.oc;
+    return OcPressable(
+      onTap: () => Navigator.of(context).pop(a.id),
+      scale: .98,
+      label: grid ? a.label : null,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+        child: Row(
+          children: [
+            if (a.icon != null) ...[Icon(a.icon, size: 24, color: a.danger ? p.bad : p.action), const SizedBox(width: 18)],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(a.label, style: OcType.body.copyWith(fontSize: 16.5, color: a.danger ? p.bad : p.ink)),
+                  if (a.hint != null) Text(a.hint!, style: OcType.meta.copyWith(fontSize: 12.5, color: p.inkSoft)),
+                ],
+              ),
+            ),
+            if (grid) Icon(Icons.chevron_right_rounded, size: 22, color: p.inkSoft),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// the tiles: 4 a row at most (5 or 6 make rows of 3, so no row is left with one)
+  Widget _grid(BuildContext context, List<OcMenuAction> tiles) {
+    final n = tiles.length;
+    final columns = n <= 4 ? n : (n <= 6 ? 3 : 4);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 10),
+      child: Column(
+        children: [
+          for (var r = 0; r * columns < n; r++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              // (the cards of a row are as tall as the tallest: a 2-line label makes the whole row taller)
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var c = 0; c < columns; c++)
+                      Expanded(
+                        child: r * columns + c < n ? OcArrive(index: r * columns + c, child: _Tile(action: tiles[r * columns + c])) : const SizedBox.shrink(),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -173,7 +279,7 @@ class _Sheet extends StatelessWidget {
                           title!,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: OcType.body.copyWith(fontSize: 18, fontWeight: FontWeight.w700, color: p.ink),
+                          style: OcType.body.copyWith(fontSize: 18, fontWeight: FontWeight.w600, color: p.ink),
                         ),
                       ),
                       if (description != null && description!.isNotEmpty) ...[
@@ -183,28 +289,14 @@ class _Sheet extends StatelessWidget {
                     ],
                   ),
                 ),
-              for (final a in actions)
-                OcPressable(
-                  onTap: () => Navigator.of(context).pop(a.id),
-                  scale: .98,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-                    child: Row(
-                      children: [
-                        if (a.icon != null) ...[Icon(a.icon, size: 24, color: a.danger ? p.bad : p.action), const SizedBox(width: 18)],
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(a.label, style: OcType.body.copyWith(fontSize: 16.5, color: a.danger ? p.bad : p.ink)),
-                              if (a.hint != null) Text(a.hint!, style: OcType.meta.copyWith(fontSize: 12.5, color: p.inkSoft)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+              if (grid) ...[
+                _grid(context, [for (final a in actions) if (!a.aside) a]),
+                if (actions.any((a) => a.aside)) ...[
+                  Divider(height: 1, indent: 22, endIndent: 22, color: p.line),
+                  for (final a in actions) if (a.aside) _row(context, a),
+                ],
+              ] else
+                for (final a in actions) _row(context, a),
             ],
           ),
         ),

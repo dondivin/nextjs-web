@@ -31,11 +31,13 @@ Future<FakeLive> live() async {
   await locator<SessionService>().restore();
   locator<ChatService>().attach();
   s.live.emit(fixture('hello_member.json'));
+  await settled();
   s.server.on('/chat-api/receipt', (_) => {'ok': true});
   s.server.on('/chat-api/presence', (_) => {'ok': true});
   s.live.emit({'type': 'matches', 'matches': [
     {'id': room, 'sport': 'football', 'league': 'Premier Division', 'home': 'Harbour City', 'away': 'Northgate', 'status': 'live', 'minute': 67, 'hs': 2, 'as': 1, 'startsAt': kickoff.toIso8601String()},
   ]});
+  await settled();
   // a goal posted at 12' (on time) and one at 58' posted 15 minutes late (half-time)
   for (final m in [
     msg('a', at(5), text: 'Come on'),
@@ -46,6 +48,7 @@ Future<FakeLive> live() async {
   ]) {
     s.live.emit({'type': 'msg', 'm': m});
   }
+  await settled();
   return s.live;
 }
 
@@ -85,6 +88,7 @@ void main() {
     final g3 = {'id': 'g3', 'by': null, 'text': '', 'ts': at(80), 'room': room, 'reply': null, 'reactions': <String, Object?>{},
       'ev': {'k': 'goal', 'min': 80, 'side': 'home', 'team': 'Harbour City', 'player': 'Dahl', 'score': [3, 1], 'key': 'g3'}};
     l.emit({'type': 'msg', 'm': g3});
+    await settled();
     await Future<void>.delayed(Duration.zero);
     expect(m.goalMoment?.id, 'g3');
     expect(m.goalWho, "Dahl, 80'");
@@ -95,6 +99,7 @@ void main() {
     expect(m.goalMoment, isNull);
     await m.toggleShield();
     l.emit({'type': 'msg', 'm': {...g3, 'id': 'g4', 'ev': {...g3['ev']! as Map<String, Object?>, 'key': 'g4'}}});
+    await settled();
     await Future<void>.delayed(Duration.zero);
     expect(m.goalMoment, isNull);
     await m.toggleShield();
@@ -123,6 +128,7 @@ void main() {
     await tester.pump();
     l.emit({'type': 'msg', 'm': {'id': 'g5', 'by': null, 'text': '', 'ts': at(81), 'room': room, 'reply': null, 'reactions': <String, Object?>{},
       'ev': {'k': 'goal', 'min': 81, 'side': 'away', 'team': 'Northgate', 'player': 'Nash', 'score': [3, 2], 'key': 'g5'}}});
+    await tester.runAsync(settled);
     await tester.pump();
     expect(find.byKey(const Key('goal-moment')), findsOneWidget);
     expect(find.text('Northgate 3–2'), findsOneWidget);
@@ -139,6 +145,7 @@ void main() {
     final chat = locator<ChatService>();
     chat.awayAt = DateTime.fromMillisecondsSinceEpoch(at(30));   // (left at 30': the 58' goal and "YESSS" came after)
     l.emit({'type': 'msg', 'm': {'id': 'n1', 'by': ben, 'text': 'Anyone?', 'ts': DateTime.now().millisecondsSinceEpoch, 'room': 'lounge', 'reply': null, 'reactions': <String, Object?>{}}});
+    await settled();
     expect(chat.catchUpReady, isTrue);
     final m = CatchUpViewModel();
     expect(m.matches.single.room.id, room);

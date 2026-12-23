@@ -25,6 +25,7 @@ Future<FakeServer> member() async {
   await locator<SessionService>().restore();
   locator<ChatService>().attach();
   s.live.emit(fixture('hello_member.json'));
+  await settled();
   s.server.on('/chat-api/receipt', (_) => {'ok': true});
   s.server.on('/chat-api/presence', (_) => {'ok': true});
   // an older message, kept on the phone (not in the conversation yet) holds the first "coach"
@@ -36,6 +37,7 @@ Future<FakeServer> member() async {
   for (final text in ['Coach leaves at 9 from the back gate', 'Saving the back seats', 'The COACH is here']) {
     s.live.emit({'type': 'msg', 'm': {'id': 'm${n++}', 'by': ben, 'text': text, 'ts': base + n * 1000, 'room': 'lounge', 'reply': null, 'reactions': <String, Object?>{}}});
   }
+  await settled();
   return s.server;
 }
 

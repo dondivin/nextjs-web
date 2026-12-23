@@ -34,6 +34,7 @@ import type { AuthChallenge, Member, MemberDevice } from '../payload-types'
 import { broadcast, dropUid, toUid } from './hub'
 import { isGradient, randomGradient } from '@oddsclub/shared/gradient'
 import { mailReady, sendMail } from './mail'
+import { mailHtml, paragraphs } from './mail-template'
 import { pushToMember } from './push'
 import { dropIdentity } from './e2ee'
 import { autoJoin, ChatError, checkAbout, checkName, checkUsername, EMAIL_RE, type Ctx } from './service'
@@ -170,7 +171,16 @@ async function deliver(ctx: Ctx, ch: AuthChallenge, code: string, to: { via: 'em
     return true
   }
   const device = ch.deviceName || 'Device'
-  return sendMail(ctx.payload, { to: ch.email, subject: ctx.t('auth.mail.subject', { code }), text: link ? ctx.t('auth.mail.bodyLink', { code, device, link }) : ctx.t('auth.mail.body', { code, device }) })
+  const look = mailHtml({
+    title: ctx.t('auth.mail.codeTitle'),
+    preheader: ctx.t('auth.mail.subject', { code }),
+    intro: [ctx.t('auth.mail.codeIntro', { device })],
+    code,
+    button: link ? { label: ctx.t('auth.mail.button'), url: link, hint: ctx.t('auth.mail.buttonHint') } : undefined,
+    after: [ctx.t('auth.mail.expires'), ctx.t('auth.mail.notYou')],
+    footer: ctx.t('auth.mail.footer', { email: ch.email }),
+  })
+  return sendMail(ctx.payload, { to: ch.email, subject: ctx.t('auth.mail.subject', { code }), text: link ? ctx.t('auth.mail.bodyLink', { code, device, link }) : ctx.t('auth.mail.body', { code, device }), ...look })
 }
 
 /** 1 · a code for this email, from this device. Same answer for any email (accounts aren't revealed), except that a
@@ -331,7 +341,9 @@ export async function authPasswordForgot(ctx: Ctx, b: Body) {
     await ctx.payload.update({ collection: 'members', id: mid, overrideAccess: true, data: { twoStepResetAt: new Date(at).toISOString() } })
     broadcast({ type: 'security', what: 'twoStepReset', at }, toUid(mid))
     void pushToMember(ctx.payload, mid, { title: ctx.t('auth.push.resetTitle'), body: ctx.t('auth.push.resetBody'), tag: 'security', data: { kind: 'security' } })
-    void sendMail(ctx.payload, { to: m.email, subject: ctx.t('auth.push.resetTitle'), text: ctx.t('auth.mail.resetBody') })
+    const [first, ...rest] = paragraphs(ctx.t('auth.mail.resetBody'))
+    const look = mailHtml({ title: ctx.t('auth.push.resetTitle'), intro: [first], after: rest, footer: ctx.t('auth.mail.footer', { email: m.email }) })
+    void sendMail(ctx.payload, { to: m.email, subject: ctx.t('auth.push.resetTitle'), text: ctx.t('auth.mail.resetBody'), ...look })
   }
   return { resetAt: at }
 }
@@ -378,7 +390,12 @@ async function finish(ctx: Ctx, ch: AuthChallenge, memberId: string, isNew = fal
   // a sign-in on a new device: an email to the owner (in case it wasn't them)
   if (changed && !isNew) {
     const m = await p.findByID({ collection: 'members', id: memberId, depth: 0, overrideAccess: true, disableErrors: true })
-    if (m?.email) void sendMail(ctx.payload, { to: m.email, subject: ctx.t('auth.mail.newDeviceSubject'), text: ctx.t('auth.mail.newDeviceBody', { device: ch.deviceName || 'Device' }) })
+    if (m?.email) {
+      const body = ctx.t('auth.mail.newDeviceBody', { device: ch.deviceName || 'Device' })
+      const [first, ...rest] = paragraphs(body)
+      const look = mailHtml({ title: ctx.t('auth.mail.newDeviceTitle'), intro: [first], after: rest, footer: ctx.t('auth.mail.footer', { email: m.email }) })
+      void sendMail(ctx.payload, { to: m.email, subject: ctx.t('auth.mail.newDeviceSubject'), text: body, ...look })
+    }
   }
   return { next: 'done', token: s.token, exp: s.exp, name: s.name, isNew }
 }

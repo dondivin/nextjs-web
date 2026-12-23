@@ -35,11 +35,32 @@ class MessageRepository {
       }
       if (gone.isNotEmpty) b.deleteWhere(_db.messages, (t) => t.id.isIn(gone));
     });
+    _db.messageChanges.add({for (final m in list) if (!m.id.startsWith('local-')) m.room});
   }
 
   Future<void> remove(Iterable<String> ids) async {
     final list = ids.toList();
-    if (list.isNotEmpty) await (_db.delete(_db.messages)..where((t) => t.id.isIn(list))).go();
+    if (list.isEmpty) return;
+    final rooms = {for (final r in await (_db.selectOnly(_db.messages)..addColumns([_db.messages.room])..where(_db.messages.id.isIn(list))).get()) r.read(_db.messages.room)!};
+    await (_db.delete(_db.messages)..where((t) => t.id.isIn(list))).go();
+    if (rooms.isNotEmpty) _db.messageChanges.add(rooms);
+  }
+
+  /// the rooms whose messages just changed here (server room ids)
+  Stream<Set<String>> get changes => _db.messageChanges.stream;
+
+  /// one room's messages as kept, oldest first: from [since] on (what the screen already holds), else the newest
+  /// [limit]
+  Future<List<ApiMessage>> inRoom(String room, {int? since, int limit = 100}) async {
+    final q = _db.select(_db.messages)..where((t) => since == null ? t.room.equals(room) : t.room.equals(room) & t.ts.isBiggerOrEqualValue(since));
+    if (since == null) {
+      q
+        ..orderBy([(t) => OrderingTerm.desc(t.ts)])
+        ..limit(limit);
+      return [for (final r in (await q.get()).reversed) ?_decode(r.json)];
+    }
+    q.orderBy([(t) => OrderingTerm.asc(t.ts)]);
+    return [for (final r in await q.get()) ?_decode(r.json)];
   }
 
   /// the newest [perRoom] messages of every room, oldest first per room (keyed by the server's room id)

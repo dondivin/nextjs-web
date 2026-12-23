@@ -73,13 +73,80 @@ void main() {
           items: const [OcDockItem(icon: Icons.chat_bubble_outline, label: 'Chats'), OcDockItem(icon: Icons.call_outlined, label: 'Calls')],
         ),
       ),
-    )));
+    ), still: false));
     expect(find.text('Chats'), findsOneWidget);
     expect(find.text('Calls'), findsNothing);
+    final pill = find.byKey(const Key('dock-pill'));
     await tester.tap(find.byIcon(Icons.call_outlined));
     await tester.pumpAndSettle();
     expect(picked, 1);
     expect(find.text('Calls'), findsOneWidget);
+    final end = tester.getRect(pill);
+    expect(end.contains(tester.getCenter(find.byIcon(Icons.call_outlined))), isTrue, reason: 'the pill sits on Calls now');
+    expect(end.contains(tester.getCenter(find.byIcon(Icons.chat_bubble_outline))), isFalse);
+
+    // back to Chats: one pill travels, stretching on the way (front edge first), never jumping
+    await tester.tap(find.byIcon(Icons.chat_bubble_outline));
+    final seen = <Rect>[];
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 45));
+      seen.add(tester.getRect(pill));
+    }
+    await tester.pumpAndSettle();
+    expect(seen.where((r) => r.left < end.left - 1 && r.left > tester.getRect(pill).left + 1), isNotEmpty, reason: 'it passes through the middle');
+    expect(seen.map((r) => r.width).reduce((a, b) => a > b ? a : b), greaterThan(end.width + 8), reason: 'it stretches');
+    for (var i = 1; i < seen.length; i++) {
+      expect(seen[i].left, lessThanOrEqualTo(seen[i - 1].left + .5), reason: 'it only moves toward Chats');
+    }
+    expect(find.byKey(const Key('dock-pill')), findsOneWidget);
+    expect(find.text('Calls'), findsNothing);
+  });
+
+  testWidgets('dock follows the finger: half a swipe puts the pill half way, stretched; letting go lands it', (tester) async {
+    var picked = 0;
+    final swipe = ValueNotifier<double?>(null);
+    addTearDown(swipe.dispose);
+    const items = [OcDockItem(icon: Icons.chat_bubble_outline, label: 'Chats'), OcDockItem(icon: Icons.call_outlined, label: 'Calls')];
+    await tester.pumpWidget(host(StatefulBuilder(
+      builder: (context, set) => Column(children: [
+        Expanded(
+          child: OcSwipePages(index: picked, onChanged: (i) => set(() => picked = i), position: swipe, children: const [
+            ColoredBox(key: Key('page-0'), color: Colors.red),
+            ColoredBox(key: Key('page-1'), color: Colors.blue),
+          ]),
+        ),
+        OcDock(index: picked, onSelect: (i) => set(() => picked = i), swipe: swipe, items: items),
+      ]),
+    ), still: false));
+    final pill = find.byKey(const Key('dock-pill'));
+    final rest = tester.getRect(pill);
+
+    // a finger drags the pages a little more than half way (and holds)
+    final finger = await tester.startGesture(const Offset(780, 300));
+    for (var i = 0; i < 80 && (swipe.value ?? 0) < .55; i++) {
+      await finger.moveBy(const Offset(-10, 0));
+      await tester.pump();
+    }
+    final mid = tester.getRect(pill);
+    expect(swipe.value, inExclusiveRange(.5, .7));
+    expect(picked, 1, reason: 'past half way the new page counts');
+    expect(mid.contains(tester.getCenter(find.byIcon(Icons.call_outlined))), isTrue, reason: 'the front edge has reached Calls');
+    expect(mid.left, lessThan(tester.getCenter(find.byIcon(Icons.call_outlined)).dx - 30), reason: 'the back edge trails behind');
+    expect(mid.width, greaterThan(rest.width + 10), reason: 'stretched between the two');
+    // dragging back moves it back: the pill is where the finger is, not running on its own
+    await finger.moveBy(const Offset(80, 0));
+    await tester.pump();
+    expect(tester.getRect(pill).right, lessThan(mid.right));
+    expect(swipe.value, lessThan(.55));
+
+    // letting go: the pages settle on Calls and the pill lands on it
+    await finger.moveBy(const Offset(-240, 0));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(picked, 1);
+    expect(swipe.value, 1);
+    expect(find.text('Calls'), findsOneWidget);
+    expect(tester.getRect(pill).contains(tester.getCenter(find.byIcon(Icons.chat_bubble_outline))), isFalse, reason: 'landed on Calls');
   });
 
   testWidgets('secret field toggles, switch reports', (tester) async {

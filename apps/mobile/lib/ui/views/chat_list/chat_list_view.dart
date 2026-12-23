@@ -175,7 +175,7 @@ class ChatListView extends StackedView<ChatListViewModel> {
       backgroundColor: Colors.transparent,
       extendBody: true,
       // the tabs side by side: swipe between them, or tap the dock and the pages slide there; each keeps its place
-      body: OcSwipePages(index: m.tabIndex, onChanged: m.dock, children: [
+      body: OcSwipePages(index: m.tabIndex, onChanged: m.dock, position: m.swipe, children: [
         for (final tab in m.homeTabs)
           switch (tab) {
             OcHomeTab.updates => _UpdatesTab(m, roomRow: roomRow),
@@ -212,6 +212,7 @@ class ChatListView extends StackedView<ChatListViewModel> {
           : Padding(padding: const EdgeInsets.only(right: 4), child: OcFab(key: const Key('home-fab'), icon: m.fab!.icon, label: m.fab!.label, onTap: m.fab!.onTap)),
       bottomNavigationBar: OcDock(
         index: m.tabIndex,
+        swipe: m.swipe,
         onSelect: m.dock,
         items: [for (final tab in m.homeTabs) OcDockItem(icon: tabIcon(tab), label: m.t('app.dock.${tab.name}'))],
       ),
@@ -310,12 +311,13 @@ class _StoriesRow extends StatelessWidget {
       context,
       title: m.t('stories.newTitle'),
       closeLabel: m.t('stories.close'),
+      grid: true,
       actions: [
         OcMenuAction(id: 'text', label: m.t('stories.text'), icon: Icons.text_fields_rounded),
         OcMenuAction(id: 'photo', label: m.t('stories.photo'), icon: Icons.photo_outlined),
         OcMenuAction(id: 'video', label: m.t('stories.video'), icon: Icons.videocam_outlined),
         OcMenuAction(id: 'camera', label: m.t('stories.camera'), icon: Icons.photo_camera_outlined),
-        OcMenuAction(id: 'privacy', label: m.t('stories.privacy'), icon: Icons.lock_outline_rounded),
+        OcMenuAction(id: 'privacy', label: m.t('stories.privacy'), icon: Icons.lock_outline_rounded, aside: true),
       ],
     );
     switch (id) {
@@ -348,24 +350,8 @@ class _StoriesRow extends StatelessWidget {
           ),
         );
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      _Section(m.t('stories.title'), first: true),
-      SizedBox(
-        height: 100,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: OcSpace.screen),
-          itemCount: people.length + 1,
-          separatorBuilder: (_, _) => const SizedBox(width: OcSpace.s),
-          itemBuilder: (_, i) {
-            if (i == 0) {
-              return item(
-                key: const Key('story-mine'),
-                label: m.postingStory ? m.t('stories.sending') : m.t('stories.mine'),
-                onTap: m.openMyStory,
-                onLongPress: () => _add(context),
-                // the same room as the others' avatars with their ring, so the row lines up
-                avatar: SizedBox.square(
+    // my picture with the + (a tap on it, or a long press anywhere: a new story)
+    Widget mine() => SizedBox.square(
                   dimension: 56 * 1.22,
                   child: Center(
                     child: Stack(clipBehavior: Clip.none, children: [
@@ -391,7 +377,42 @@ class _StoriesRow extends StatelessWidget {
                   ),
                 ]),
                   ),
-                ),
+                );
+
+    // nobody else has a story: my story is a row on a card with a hint, not a lone circle
+    if (people.isEmpty) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        _Section(m.t('stories.title'), first: true),
+        OcCardGroup(children: [
+          OcListRow(
+            key: const Key('story-mine'),
+            leading: mine(),
+            title: m.postingStory ? m.t('stories.sending') : m.t('stories.mine'),
+            subtitle: m.hasMyStory ? null : m.t('stories.addHint'),
+            onTap: m.openMyStory,
+            onLongPress: () => _add(context),
+          ),
+        ]),
+      ]);
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      _Section(m.t('stories.title'), first: true),
+      SizedBox(
+        height: 100,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: OcSpace.screen),
+          itemCount: people.length + 1,
+          separatorBuilder: (_, _) => const SizedBox(width: OcSpace.s),
+          itemBuilder: (_, i) {
+            if (i == 0) {
+              return item(
+                key: const Key('story-mine'),
+                label: m.postingStory ? m.t('stories.sending') : m.t('stories.mine'),
+                onTap: m.openMyStory,
+                onLongPress: () => _add(context),
+                avatar: mine(),
               );
             }
             final a = people[i - 1];
@@ -451,6 +472,18 @@ class _TabPage extends StatelessWidget {
   }
 }
 
+/// An action at the top of a tab ("New group", "Find channels"): a bare brand icon, the name, the chevron; on a card.
+Widget _action(BuildContext context, {required Key key, required IconData icon, required String title, required VoidCallback onTap}) {
+  final p = context.oc;
+  return OcListRow(
+    key: key,
+    leading: SizedBox.square(dimension: 28, child: Icon(icon, size: 24, color: p.action)),
+    title: title,
+    trailing: Icon(Icons.chevron_right_rounded, size: 22, color: p.inkSoft),
+    onTap: onTap,
+  );
+}
+
 /// A small section title inside a tab ("Channels").
 class _Section extends StatelessWidget {
   const _Section(this.text, {this.first = false});
@@ -478,32 +511,21 @@ class _UpdatesTab extends StatelessWidget {
     return _TabPage(m, title: m.t('app.dock.updates'), slivers: [
       if (m.showStories) SliverToBoxAdapter(child: _StoriesRow(m)),
       SliverToBoxAdapter(child: _Section(m.t('updates.channels'))),
-      if (m.canCreateChannel)
-        SliverToBoxAdapter(
-          child: OcListRow(
-            key: const Key('channels-new'),
-            leading: SizedBox.square(dimension: 52, child: Icon(Icons.campaign_outlined, size: 26, color: context.oc.action)),
-            title: m.t('groups.newChannel'),
-            onTap: m.newChannel,
-          ),
-        ),
       SliverToBoxAdapter(
-        child: OcListRow(
-          key: const Key('channels-find'),
-          leading: SizedBox.square(dimension: 52, child: Icon(Icons.explore_outlined, size: 26, color: context.oc.action)),
-          title: m.t('groups.findChannels'),
-          onTap: m.findChannels,
-        ),
+        child: OcCardGroup(children: [
+          if (m.canCreateChannel) _action(context, key: const Key('channels-new'), icon: Icons.campaign_outlined, title: m.t('groups.newChannel'), onTap: m.newChannel),
+          _action(context, key: const Key('channels-find'), icon: Icons.explore_outlined, title: m.t('groups.findChannels'), onTap: m.findChannels),
+        ]),
       ),
       if (channels.isEmpty)
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(OcSpace.screen, OcSpace.xs, OcSpace.screen, 0),
+            padding: const EdgeInsets.fromLTRB(OcSpace.screen + 4, OcSpace.m, OcSpace.screen + 4, 0),
             child: Text(m.t('updates.noChannels'), style: OcType.meta.copyWith(color: context.oc.inkSoft)),
           ),
         )
       else
-        SliverList.list(children: [for (final r in channels) roomRow(r)]),
+        SliverPadding(padding: const EdgeInsets.only(top: OcSpace.s), sliver: SliverList.list(children: [for (final r in channels) roomRow(r)])),
     ]);
   }
 }
@@ -516,35 +538,23 @@ class _GroupsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.oc;
     final groups = m.groupRows;
     return _TabPage(m, title: m.t('app.dock.groups'), slivers: [
-      if (m.canCreate)
-        SliverToBoxAdapter(
-          child: OcListRow(
-            key: const Key('groups-new'),
-            leading: SizedBox.square(dimension: 52, child: Icon(Icons.group_add_outlined, size: 26, color: p.action)),
-            title: m.t('groups.new'),
-            onTap: m.newRoom,
-          ),
-        ),
       SliverToBoxAdapter(
-        child: OcListRow(
-          key: const Key('groups-find'),
-          leading: SizedBox.square(dimension: 52, child: Icon(Icons.explore_outlined, size: 26, color: p.action)),
-          title: m.t('groups.findGroups'),
-          onTap: m.findGroups,
-        ),
+        child: OcCardGroup(children: [
+          if (m.canCreate) _action(context, key: const Key('groups-new'), icon: Icons.group_add_outlined, title: m.t('groups.new'), onTap: m.newRoom),
+          _action(context, key: const Key('groups-find'), icon: Icons.explore_outlined, title: m.t('groups.findGroups'), onTap: m.findGroups),
+        ]),
       ),
       if (groups.isEmpty)
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.only(top: OcSpace.xxl),
-            child: OcEmptyState(icon: Icons.groups_outlined, title: m.t('app.emptyGroups')),
+            padding: const EdgeInsets.only(top: OcSpace.s),
+            child: OcEmptyState(icon: Icons.groups_outlined, ghost: true, title: m.t('home.groupsEmptyTitle'), text: m.t('home.groupsEmptyText')),
           ),
         )
       else
-        SliverList.list(children: [for (final r in groups) roomRow(r)]),
+        SliverPadding(padding: const EdgeInsets.only(top: OcSpace.s), sliver: SliverList.list(children: [for (final r in groups) roomRow(r)])),
     ]);
   }
 }
@@ -561,22 +571,19 @@ class _CallsTab extends StatelessWidget {
     return _TabPage(m, title: m.t('app.dock.calls'), slivers: [
       // a new call: my contacts (like "New group" on Groups)
       SliverToBoxAdapter(
-        child: OcListRow(
-          key: const Key('calls-new'),
-          leading: SizedBox.square(dimension: 52, child: Icon(Icons.add_call, size: 26, color: p.action)),
-          title: m.t('calls.new'),
-          onTap: m.newCall,
-        ),
+        child: OcCardGroup(children: [_action(context, key: const Key('calls-new'), icon: Icons.add_call, title: m.t('calls.new'), onTap: m.newCall)]),
       ),
       if (calls.isEmpty)
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.only(top: OcSpace.xxl),
-            child: OcEmptyState(icon: Icons.call_outlined, title: m.t('calls.none')),
+            padding: const EdgeInsets.only(top: OcSpace.s),
+            child: OcEmptyState(icon: Icons.call_outlined, ghost: true, title: m.t('home.callsEmptyTitle'), text: m.t('home.callsEmptyText')),
           ),
         )
       else
-        SliverList.builder(
+        SliverPadding(
+          padding: const EdgeInsets.only(top: OcSpace.s),
+          sliver: SliverList.builder(
           itemCount: calls.length,
           itemBuilder: (context, i) {
             final c = calls[i];
@@ -615,6 +622,7 @@ class _CallsTab extends StatelessWidget {
               ),
             );
           },
+          ),
         ),
     ]);
   }

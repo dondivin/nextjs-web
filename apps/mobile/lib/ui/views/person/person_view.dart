@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:stacked/stacked.dart';
 
 import '../../../models/chat_room.dart';
+import '../../../services/api/generated/api_models.g.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
@@ -35,37 +36,33 @@ class PersonView extends StackedView<PersonViewModel> {
         OcRelation.blocked => [soft(m.t('pm.unblock'), m.unblock)],
       },
     ];
+    final media = m.chatting ? m.media : const [];
+    Widget card(Widget child, {EdgeInsets? padding}) => OcInset(OcSurface(kind: OcSurfaceKind.card, radius: 22, padding: padding, child: child));
     return OcPage(
       back: m.close,
       backLabel: m.t('app.back'),
-      top: OcSpace.l,
+      top: OcSpace.m,
       gap: OcSpace.l,
       children: [
-        Center(
+        // ---- who: picture, name, @username, last seen ----
+        Column(children: [
           // (no photo: the picture is not a button, so it is not faded like one)
-          child: m.photo == null
-              ? OcAvatar(name: m.name, gradient: m.gradient, size: 100, online: m.online && m.relation != OcRelation.me)
+          m.photo == null
+              ? OcAvatar(name: m.name, gradient: m.gradient, size: 108, online: m.online && m.relation != OcRelation.me)
               : OcPressable(
                   onTap: m.openPhoto,
                   label: m.t('chat.viewImage'),
-                  child: OcAvatar(name: m.name, gradient: m.gradient, photo: m.photo, size: 100, online: m.online && m.relation != OcRelation.me),
+                  child: OcAvatar(name: m.name, gradient: m.gradient, photo: m.photo, size: 108, online: m.online && m.relation != OcRelation.me),
                 ),
-        ),
-        Column(children: [
+          const SizedBox(height: OcSpace.m),
           Semantics(header: true, child: Text(m.name, textAlign: TextAlign.center, style: OcType.title.copyWith(fontSize: 26, color: p.ink))),
-          if (m.handle != null) ...[const SizedBox(height: 2), SelectableText(m.handle!, key: const Key('person-handle'), style: OcType.meta.copyWith(color: p.action))],
-          if (m.about != null) ...[
-            const SizedBox(height: OcSpace.s),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: OcSpace.xl),
-              child: Text(m.about!, key: const Key('person-about'), textAlign: TextAlign.center, style: OcType.body.copyWith(fontWeight: FontWeight.w400, color: p.ink)),
-            ),
-          ],
-          if (m.presence.isNotEmpty) ...[const SizedBox(height: 4), Text(m.presence, style: OcType.meta.copyWith(color: m.online ? p.ok : p.inkSoft))],
-          if (tag != null || m.badge != null) ...[
+          if (m.handle != null) ...[const SizedBox(height: 2), SelectableText(m.handle!, key: const Key('person-handle'), style: OcType.body.copyWith(color: p.action))],
+          if (m.presence.isNotEmpty) ...[const SizedBox(height: 2), Text(m.presence, style: OcType.meta.copyWith(color: m.online ? p.ok : p.inkSoft))],
+          // (someone I chat with needs no "You chat": the page says it)
+          if ((tag != null && !m.chatting) || m.badge != null) ...[
             const SizedBox(height: OcSpace.s),
             Wrap(spacing: 6, alignment: WrapAlignment.center, children: [
-              if (tag != null)
+              if (tag != null && !m.chatting)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(color: tag.good ? p.ok.withValues(alpha: .15) : tag.bad ? p.bad.withValues(alpha: .12) : p.soft, borderRadius: OcShapes.r(12)),
@@ -80,47 +77,88 @@ class PersonView extends StackedView<PersonViewModel> {
             ]),
           ],
         ]),
+        // ---- what I can do: Message · Voice · Video · Search (someone I chat with), else the relation's buttons ----
+        if (m.chatting)
+          OcInset(Row(children: [
+            _Action(key: const Key('person-message'), icon: Icons.chat_bubble_outline_rounded, label: m.t('pm.message'), onTap: m.openChat),
+            if (m.canCall) ...[
+              const SizedBox(width: OcSpace.s),
+              _Action(key: const Key('person-voice'), icon: Icons.call_outlined, label: m.t('person.voice'), onTap: m.voiceCall),
+              const SizedBox(width: OcSpace.s),
+              _Action(key: const Key('person-video'), icon: Icons.videocam_outlined, label: m.t('person.video'), onTap: m.videoCall),
+            ],
+            const SizedBox(width: OcSpace.s),
+            _Action(key: const Key('person-search'), icon: Icons.search_rounded, label: m.t('person.search'), onTap: m.searchChat),
+          ]))
+        else
+          OcInset(Wrap(spacing: OcSpace.s, runSpacing: OcSpace.s, alignment: WrapAlignment.center, children: actions)),
         if (m.theirNote != null)
-          OcInset(OcSurface(
-            kind: OcSurfaceKind.card,
-            radius: 22,
-            padding: const EdgeInsets.all(OcSpace.l),
-            child: Column(children: [
+          card(
+            Column(children: [
               Text(m.t('app.theirMessage'), style: OcType.meta.copyWith(color: p.inkSoft)),
               const SizedBox(height: 6),
               Text(m.theirNote!, textAlign: TextAlign.center, style: OcType.message.copyWith(fontSize: 15.5, color: p.ink)),
             ]),
-          )),
-        OcInset(Wrap(spacing: OcSpace.s, runSpacing: OcSpace.s, alignment: WrapAlignment.center, children: actions)),
-        if (m.cardText != null)
-          OcInset(OcSurface(
-            kind: OcSurfaceKind.card,
-            radius: 22,
             padding: const EdgeInsets.all(OcSpace.l),
-            child: Text(m.cardText!, style: OcType.body.copyWith(fontWeight: FontWeight.w400, height: 1.45, color: p.ink)),
-          )),
-        if (m.showSecurityCode)
-          OcInset(OcSurface(
-            kind: OcSurfaceKind.card,
-            radius: 22,
-            child: OcListRow(
-              leading: Icon(m.verified ? Icons.verified_user_rounded : Icons.lock_outline_rounded, color: m.verified ? p.ok : p.action),
-              title: m.t('e2ee.securityCode'),
-              subtitle: m.verified ? m.t('e2ee.verified') : null,
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: m.openSecurityCode,
+          ),
+        if (m.cardText != null) card(Text(m.cardText!, style: OcType.body.copyWith(fontWeight: FontWeight.w400, height: 1.45, color: p.ink)), padding: const EdgeInsets.all(OcSpace.l)),
+        // ---- About ----
+        if (m.about != null)
+          card(
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(m.t('profile.about'), style: OcType.meta.copyWith(color: p.inkSoft)),
+              const SizedBox(height: 4),
+              Text(m.about!, key: const Key('person-about'), style: OcType.body.copyWith(fontWeight: FontWeight.w400, color: p.ink)),
+            ]),
+            padding: const EdgeInsets.fromLTRB(OcSpace.l, OcSpace.m, OcSpace.l, OcSpace.m),
+          ),
+        // ---- our photos and videos ----
+        if (media.isNotEmpty)
+          card(
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Text(m.t('person.media'), style: OcType.meta.copyWith(color: p.inkSoft))),
+                Text('${media.length}', style: OcType.meta.copyWith(color: p.inkSoft, fontFeatures: const [FontFeature.tabularFigures()])),
+              ]),
+              const SizedBox(height: OcSpace.s),
+              Row(key: const Key('person-media'), children: [
+                for (var i = 0; i < 4; i++) ...[
+                  if (i > 0) const SizedBox(width: 6),
+                  Expanded(child: i < media.length ? _Thumb(message: media[i], label: m.t('chat.viewImage'), onTap: () => m.openMedia(media[i])) : const SizedBox()),
+                ],
+              ]),
+            ]),
+            padding: const EdgeInsets.all(OcSpace.m),
+          ),
+        // ---- this chat: notifications, encryption ----
+        if (m.chatting)
+          card(Column(children: [
+            OcListRow(
+              key: const Key('person-mute'),
+              leading: Icon(m.muted ? Icons.notifications_off_outlined : Icons.notifications_none_rounded, color: p.action),
+              title: m.t('push.muteGroup'),
+              trailing: OcSwitch(value: m.muted, onChanged: busy ? null : m.setMuted, label: m.t('push.muteGroup')),
+              onTap: busy ? null : () => m.setMuted(!m.muted),
             ),
-          )),
+            if (m.showSecurityCode) ...[
+              Divider(height: 1, indent: 56, color: p.line),
+              OcListRow(
+                key: const Key('person-encryption'),
+                leading: Icon(m.verified ? Icons.verified_user_outlined : Icons.lock_outline_rounded, color: m.verified ? p.ok : p.action),
+                title: m.t('e2ee.title'),
+                subtitle: m.verified ? m.t('e2ee.verifiedLine') : m.t('e2ee.tapToVerify'),
+                subtitleLines: 3,
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: m.openSecurityCode,
+              ),
+            ],
+          ])),
         if (m.relation == OcRelation.chatting || m.relation == OcRelation.received || m.relation == OcRelation.askFirst || m.relation == OcRelation.open || m.relation == OcRelation.sent)
-          OcInset(OcSurface(
-            kind: OcSurfaceKind.card,
-            radius: 22,
-            child: OcListRow(
-              leading: Icon(Icons.person_off_outlined, color: p.bad),
-              title: m.t('app.blockName', {'name': m.name}),
-              danger: true,
-              onTap: busy ? null : m.block,
-            ),
+          card(OcListRow(
+            leading: Icon(Icons.block_rounded, color: p.bad),
+            title: m.t('app.blockName', {'name': m.name}),
+            danger: true,
+            onTap: busy ? null : m.block,
           )),
       ],
     );
@@ -128,4 +166,64 @@ class PersonView extends StackedView<PersonViewModel> {
 
   @override
   PersonViewModel viewModelBuilder(BuildContext context) => PersonViewModel(uid: uid);
+}
+
+/// A quick action under the name: the icon over its name, on a card (Message, Voice, Video, Search).
+class _Action extends StatelessWidget {
+  const _Action({super.key, required this.icon, required this.label, required this.onTap});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.oc;
+    return Expanded(
+      child: OcPressable(
+        onTap: onTap,
+        label: label,
+        child: OcSurface(
+          kind: OcSurfaceKind.card,
+          radius: 18,
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+          child: Column(children: [
+            Icon(icon, size: 24, color: p.action),
+            const SizedBox(height: 6),
+            ExcludeSemantics(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.label.copyWith(fontSize: 13, color: p.ink))),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// One of our photos or videos, small and square (its preview; a play mark on a video).
+class _Thumb extends StatelessWidget {
+  const _Thumb({required this.message, required this.label, required this.onTap});
+
+  final ApiMessage message;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.oc;
+    final img = OcPhotoView.thumbImage(message.image?.thumb ?? message.video?.thumb);
+    return OcPressable(
+      onTap: onTap,
+      label: label,
+      scale: .96,
+      child: AspectRatio(
+        aspectRatio: 1,
+        child: ClipRRect(
+          borderRadius: OcShapes.r(12),
+          child: Stack(fit: StackFit.expand, children: [
+            img == null ? ColoredBox(color: p.soft, child: Icon(Icons.photo_outlined, color: p.inkSoft)) : Image(image: img, fit: BoxFit.cover, gaplessPlayback: true),
+            if (message.video != null) const Center(child: Icon(Icons.play_circle_fill_rounded, color: Colors.white, size: 28)),
+          ]),
+        ),
+      ),
+    );
+  }
 }

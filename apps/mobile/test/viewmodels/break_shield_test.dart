@@ -33,6 +33,7 @@ Future<({FakeServer server, FakeNavigation nav, FakeLive live})> member() async 
   await locator<SessionService>().restore();
   locator<ChatService>().attach();
   s.live.emit(fixture('hello_member.json'));
+  await settled();
   s.server.on('/chat-api/presence', (_) => {'ok': true});
   s.server.on('/chat-api/receipt', (_) => {'ok': true});
   return s;
@@ -43,7 +44,10 @@ ApiMessage msg(String text, {String by = ben, Map<String, Object?>? ev}) => ApiM
       'id': 'm${_n++}', 'by': by, 'text': text, 'ts': 1797168160149 + _n, 'room': 'lounge', 'reply': null, 'reactions': <String, Object?>{}, 'ev': ?ev,
     });
 
-void say(FakeLive live, ApiMessage m) => live.emit({'type': 'msg', 'm': m.toJson(), 'profiles': {ben: {'name': 'Ben Test', 'color': '#E0592F'}}});
+Future<void> say(FakeLive live, ApiMessage m) async {
+  live.emit({'type': 'msg', 'm': m.toJson(), 'profiles': {ben: {'name': 'Ben Test', 'color': '#E0592F'}}});
+  await settled();
+}
 
 void main() {
   tearDown(() => BreakService.now = DateTime.now);
@@ -140,7 +144,7 @@ void main() {
       expect(ConversationViewModel(roomId: 'pm:$ben').canShield, isFalse);
 
       final theirs = msg('2-1 to us'), mine = msg('2-1!', by: ana);
-      say(x.live, theirs);
+      await say(x.live, theirs);
       expect(m.hidden(theirs), isTrue);
       expect(m.hidden(mine), isFalse);
       final row = chat.rows(OcRoomFilter.all).firstWhere((r) => r.room.id == 'lounge');
@@ -163,8 +167,10 @@ void main() {
       await locator<BreakService>().start(OcBreakLength.tonight);
       await locator<ChatService>().setShield('lounge', true);
     });
-    say(live, msg('What a goal from Silva'));
-    say(live, msg('see you all', by: ana));
+    await tester.runAsync(() async {
+      await say(live, msg('What a goal from Silva'));
+      await say(live, msg('see you all', by: ana));
+    });
     for (final palette in [ocDefaultPalette, ocPalettes[ocDefaultPalette]!.nightId!]) {
       for (final style in OcStyle.values) {
         for (final s in [const TakeBreakView(), const ChatListView(), const ConversationView(roomId: 'lounge')]) {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
@@ -127,6 +128,10 @@ class E2eePlain extends Table {
 @DriftDatabase(tables: [Messages, Outbox, Profiles, KeyValues, HiddenMessages, E2eeStore, E2eePlain])
 class OcDatabase extends _$OcDatabase {
   OcDatabase([QueryExecutor? executor]) : super(executor ?? _open());
+
+  /// The rooms (server ids) whose stored messages just changed: the chat on screen is read again from here, so what
+  /// shows is always what the phone keeps (MessageRepository writes, ChatService listens).
+  final messageChanges = StreamController<Set<String>>.broadcast(sync: true);
 
   /// Raise it with every change of the tables, and add the step to [migration].
   @override

@@ -98,7 +98,8 @@ void main() {
     // Calls: the history (none here)
     await tester.tap(find.descendant(of: dock, matching: find.byIcon(Icons.call_outlined)));
     await tester.pump();
-    expect(find.text(t('calls.none')), findsOneWidget);
+    expect(find.text(t('home.callsEmptyTitle')), findsOneWidget);
+    expect(find.text(t('home.callsEmptyText')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

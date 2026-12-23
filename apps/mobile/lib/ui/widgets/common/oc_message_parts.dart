@@ -925,6 +925,58 @@ class OcDocView extends StatelessWidget {
   }
 }
 
+/// A call between the two people of a private chat, as a line in it: "Voice call · 3:12", "Missed video call ·
+/// Tap to call back". [out]: I called (arrow up and away), else they did (arrow in); [missed]: in red. Tap: call back.
+class OcCallLine extends StatelessWidget {
+  const OcCallLine({super.key, required this.title, required this.detail, required this.video, required this.out, this.missed = false, this.mine = false, this.onTap, this.label});
+
+  final String title, detail;
+  final bool video, out, missed, mine;
+  final VoidCallback? onTap;
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.oc;
+    final fg = mine ? p.myText : p.ink;
+    final accent = missed ? p.bad : (mine ? fg : p.action);
+    final arrow = missed ? (video ? Icons.missed_video_call_rounded : Icons.call_missed_rounded) : (out ? Icons.call_made_rounded : Icons.call_received_rounded);
+    return Semantics(
+      button: onTap != null,
+      label: label ?? '$title, $detail',
+      excludeSemantics: true,
+      child: OcPressable(
+        onTap: onTap,
+        scale: .98,
+        child: Container(
+          width: 220,
+          padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
+          child: Row(children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: accent.withValues(alpha: mine ? .16 : .12), shape: BoxShape.circle),
+              child: Icon(video ? Icons.videocam_rounded : Icons.call_rounded, size: 22, color: accent),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(fontWeight: FontWeight.w600, color: missed ? p.bad : fg)),
+                const SizedBox(height: 2),
+                Row(children: [
+                  Icon(arrow, size: 14, color: missed ? p.bad : fg.withValues(alpha: .7)),
+                  const SizedBox(width: 4),
+                  Flexible(child: Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(color: fg.withValues(alpha: .7), fontFeatures: const [FontFeature.tabularFigures()]))),
+                ]),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 /// A picture or voice message that can't be shown: padlock / expired, with the reason.
 class OcMediaCard extends StatelessWidget {
   const OcMediaCard({super.key, required this.text, this.icon = Icons.lock_outline_rounded});

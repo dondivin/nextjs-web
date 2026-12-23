@@ -290,6 +290,10 @@ void main() {
     await tester.tap(find.byKey(const Key('story-add')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('oc-sheet-handle')), findsOneWidget, reason: 'a bottom sheet, like WhatsApp');
+    for (final id in ['text', 'photo', 'video', 'camera']) {
+      expect(find.byKey(Key('oc-sheet-tile-$id')), findsOneWidget, reason: 'what to make: tiles in a grid');
+    }
+    expect(find.byKey(const Key('oc-sheet-tile-privacy')), findsNothing, reason: 'privacy is a setting: a row under the tiles');
     expect(find.text(locator<ConfigService>().t('stories.photo')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());

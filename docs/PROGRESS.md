@@ -3183,3 +3183,81 @@ Copied from the way the sister project does it (`bazame-mobile/tool`), adapted t
   to localhost. `android/gradle.properties` now sets `ocSiteHost=avitburundi.com`.
 - Owner: put the Play app signing SHA-256 in the server's web.env `ANDROID_CERT_SHA256` (done; the live
   assetlinks.json lists com.talkbie.app), version raised to 1.0.1+2. Next: build, upload, check Deep links on version 2.
+
+## 2026-12-23 — call lines in the chat, screen sharing screens, database first
+- Calls in the private chat: the server already wrote a line per call (`call` on the message); the app drew an empty
+  bubble. Now `OcCallLine` (oc_message_parts.dart): "Voice call · 3:12", "Missed video call · Tap to call back" (red),
+  "No answer", "Cancelled", "Declined", arrow out/in; a tap calls back the same way; the long-press menu only offers
+  Delete for me. The chat list says "Video call · 12:34" / "Missed voice call". Texts calls.tapToCallBack,
+  calls.cancelled, calls.youDeclined (EN + FR, seeded locally).
+- Screen sharing screens redone (call_view.dart): their screen shared now gets the whole middle on black (name and time
+  above, buttons below, nothing drawn over it; pinch to zoom), my camera small in its corner, my Share button off
+  meanwhile. My screen shared: a frosted card "You're sharing your screen · Ben sees everything on your screen,
+  notifications too" with a red Stop sharing (texts calls.shareStopLong, calls.shareSees). Shade over a bright camera
+  so the words stay readable. The five buttons share the width equally and their names wrap (French).
+- Database first (ChatService): a message from the stream is stored, then the screen reads it back from the phone
+  (`OcDatabase.messageChanges` → `_storedChanged` → `_reload`). Same for sync pulls, older pages, groups, help chats,
+  the first `hello` of this account, delete for me / for everyone. A sent message, once confirmed, is stored under the
+  server's room id (`OcRoomIds.stored`). Lists are written before the screen is told (one write per burst).
+  New test: a change written straight into the database shows by itself; a deletion there removes it.
+- 324 tests pass, analyzer clean, API tsc 0. Pictures drawn from the real screens; **not tried on phones**.
+
+## 2026-12-24 — person page redesigned (WhatsApp style)
+
+- The owner found the person page messy and the separate "security code" confusing. They chose the WhatsApp layout.
+- `person_view.dart` now shows, top to bottom:
+  - big photo, name, @username, last seen;
+  - for someone you chat with, four buttons: Message, Voice, Video, Search (Search opens the chat with search open);
+  - the About card;
+  - a Media strip: the newest 4 photos and videos of the chat, with the count; a tap opens the chat at that message;
+  - a settings card: Mute notifications (a switch, same setting as in the chat), and Encryption: "Messages and calls are end-to-end encrypted. Tap to verify." The tap opens the security code, as in WhatsApp. The row is hidden when no keys are known;
+  - Block.
+- `person_viewmodel.dart`: `chatting`, `canCall`, `voiceCall`, `videoCall`, `searchChat`, `media`, `openMedia`, `muted`, `setMuted`.
+- `OcListRow` has `subtitleLines` (default 1).
+- Texts: person.voice/video/search/media, e2ee.title/tapToVerify/verifiedLine (EN + FR), seeded locally. On the server, run `pnpm seed --force-strings`.
+- Test: people_test "someone I chat with…". 323 tests pass, analyzer clean.
+
+## 2026-12-24 — dock: one pill that travels and stretches
+
+- The owner found that the dock's pill jumped. The cause: every item had its own pill, which faded in and out where it stood, and the label popped in and out.
+- `oc_dock.dart` is now a StatefulWidget with one AnimationController (360 ms, the same time as the pages sliding):
+  - one pill (key `dock-pill`) travels from the old item to the new one. Its front edge leads (ease-in-out, first 65 %) and its back edge follows (from 20 %), so it stretches on the way and settles;
+  - the old item closes while the new one opens, from the same value; their widths and the space between items are worked out each frame, so nothing jumps;
+  - an icon turns light only where the pill is under it, including items the pill passes over. A label shows only once the pill is under it;
+  - a change in the middle of a run starts from where things are; with reduce motion the change is at once; right-to-left is handled.
+- Test: theme_test "dock…" checks the pill passes through the middle, stretches, and only moves toward its target. 323 tests pass, analyzer clean.
+- Same day: the pill follows the finger when the home pages are swiped.
+  - `OcSwipePages` takes `position` (a `ValueNotifier<double?>`, owned by `ChatListViewModel.swipe`) and writes the page as a number while a finger moves it, and while the pages settle after a swipe. It writes nothing while the pages slide after a dock tap.
+  - `OcDock` takes `swipe`. Between pages a and a+1 the pill is drawn f of the way, stretched (the same lead / lag edges), with the two items opening and closing. Dragging back moves it back.
+  - When the index changes in the middle of a swipe, the dock does not start its own run. A dock tap still uses its own run.
+  - Test: theme_test "dock follows the finger…". 324 tests pass.
+  - A jump made during a build (reduce motion) tells the dock after the frame (otherwise Flutter throws 'markNeedsBuild during build').
+
+## 2026-12-24 — dock hugs its items; "what to make" sheets are grids
+
+- Dock: the items no longer spread over the whole width (big gaps). The dock hugs them with 6 between items (`OcDock.gap`) and sits in the middle; it uses less space only when a long translation needs the room. Tests check the pill against the icons.
+- Sheets: `showOcMenu` / `MenuService.show` take `grid: true`.
+  - The actions become tiles (a 64 soft rounded square in the brand colour, the label under it, up to 4 a row; 5–6 make rows of 3). They arrive one after another (`OcArrive`).
+  - An action with `aside: true` is a row with a chevron under a line ("Story privacy").
+- Used for the "what to make / where from" sheets: New story, attach in a chat (library, camera, record video, video, document), and profile photo (library / camera).
+- Lists of settings with a check (who sees, auto-download, audio output) and the actions on a chat, message or member stay rows, as in WhatsApp.
+- `FakeMenus.grids` records it. stories_test checks the tiles. 324 tests pass.
+- Same day, following the reference-grade-mobile-ui skill: the grid tiles had a green square behind the icon (the skill forbids coloured tiles behind icons).
+  - Each tile is now one neutral card (`soft`, radius 20) with a bare 26 outline icon in the brand colour and a 13/500 label under it; the whole card is the button.
+  - The cards of a row are the same height (IntrinsicHeight); checked with long French labels.
+  - The sheet title is 18/600 (was 700).
+
+## 2026-12-24 — home tabs finished (cards, empty states), real emails
+
+- Home tabs (reference-grade-mobile-ui review): the lists floated on the page and the empty states were one bold sentence.
+  - New shared `OcCardGroup` (rows on one white card, a hairline between them).
+  - `OcEmptyState(ghost: true)` shows 3 faded rows (the shape of the list to come) above a title and one quiet line.
+  - Updates: "My story" is a card row with a hint when nobody else has a story; New / Find channels are on a card with chevrons.
+  - Groups: New / Find groups on a card; empty: faded rows + "No groups yet" + "Find a group to join, or start your own."
+  - Calls: New call on a card; empty: faded call rows + "No calls yet" + line. Chats is unchanged.
+  - Texts home.groupsEmptyTitle/Text, home.callsEmptyTitle/Text, stories.addHint (EN + FR). chat_list_screens_test updated. 324 tests pass.
+- Emails: every email was plain text. New `apps/api/src/chat/mail-template.ts` `mailHtml()`.
+  - The look: the logo and "TalkBie" ("Bie" green) on sand, a white card with the title, the text, the code in big spaced digits, one green button, quiet lines under a hairline, a footer. Tables and inline styles, so Gmail and Outlook show it the same.
+  - The logo is attached inline (cid) from `mail-logo.ts`: the app mark coloured green, kept as base64 so it never depends on the server's folder.
+  - Used for the sign-in code (with the "Sign in on this phone" button when there is a link), the new sign-in, the two-step reset, and the back office test email. The plain text stays as the alternative.
+  - Texts auth.mail.codeTitle, codeIntro, button, buttonHint, expires, notYou, newDeviceTitle, footer (EN + FR), seeded locally. On the server: `pnpm seed --force-strings`.

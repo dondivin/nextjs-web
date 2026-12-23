@@ -4,6 +4,7 @@ import { actionUser, payloadClient, run } from '@/backoffice/lib/server'
 import { emailSettingsSchema, type EmailSettingsForm } from '@/backoffice/lib/forms'
 import { encryptionOn } from '@/chat/crypto'
 import { forgetMailSettings, fromLine, mailConfig, nodemailer, sealMailPassword, storedMailSettings, transportFor, type SmtpConfig } from '@/chat/mail'
+import { mailHtml } from '@/chat/mail-template'
 
 /* Settings → Email (owners only): the SMTP server that sends sign-in codes. The password never comes back to the browser. */
 
@@ -42,7 +43,7 @@ export async function testEmailSettings(form: EmailSettingsForm, to?: string) {
     if (!t) throw new Error('The email package isn’t installed on the server.')
     try {
       await t.verify()
-      await t.sendMail({ from: c.from, to: dest, ...(c.replyTo ? { replyTo: c.replyTo } : {}), subject: 'TalkBie email test', text: 'This test email shows that TalkBie can send email (sign-in codes) with these settings.' })
+      await t.sendMail({ from: c.from, to: dest, ...(c.replyTo ? { replyTo: c.replyTo } : {}), subject: 'TalkBie email test', text: 'This test email shows that TalkBie can send email (sign-in codes) with these settings.', ...mailHtml({ title: 'Email works', intro: ['This test email shows that TalkBie can send email (sign-in codes) with these settings.'], footer: 'Sent from the TalkBie back office to ' + dest + '.' }) })
     } catch (e) {
       throw new Error('It didn’t work: ' + explain(e))
     } finally {

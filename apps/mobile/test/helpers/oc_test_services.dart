@@ -83,11 +83,15 @@ class FakeServer implements OcTransport {
 /// The pop-up menu without a screen: records what was offered and answers with [next] (null = closed).
 class FakeMenus extends MenuService {
   final shown = <({String? title, List<OcMenuAction> actions})>[];
+
+  /// whether each menu in [shown] was asked as a grid
+  final grids = <bool>[];
   String? next;
 
   @override
-  Future<String?> show({String? title, String? description, Widget? preview, OcMenuAlign align = OcMenuAlign.center, required List<OcMenuAction> actions, String closeLabel = 'Close'}) async {
+  Future<String?> show({String? title, String? description, Widget? preview, OcMenuAlign align = OcMenuAlign.center, required List<OcMenuAction> actions, String closeLabel = 'Close', bool grid = false}) async {
     shown.add((title: title, actions: actions));
+    grids.add(grid);
     final n = next;
     next = null;
     return n;
@@ -371,3 +375,7 @@ Future<({FakeServer server, FakeNavigation nav, FakeLive live})> setUpServices({
 
 /// a signed-in answer of login / signup / reset
 Map<String, Object?> session(String name) => {'ok': true, 'name': name, 'token': 'tok-$name', 'exp': DateTime.now().add(const Duration(days: 30)).millisecondsSinceEpoch ~/ 1000};
+
+/// Wait until the chat has kept what came and read it back: the screens show what the phone's database holds, so a
+/// message from the stream shows a moment after it arrives (ChatService.idle).
+Future<void> settled() => locator<ChatService>().idle();

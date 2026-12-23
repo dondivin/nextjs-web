@@ -22,6 +22,7 @@ import 'package:oddsclub/ui/common/theme/oc_style.dart';
 import 'package:oddsclub/ui/common/theme/oc_theme.dart';
 import 'package:oddsclub/ui/views/call/call_view.dart';
 import 'package:oddsclub/ui/views/chat_list/chat_list_viewmodel.dart';
+import 'package:oddsclub/ui/views/conversation/conversation_viewmodel.dart';
 import 'package:oddsclub/ui/views/new_call/new_call_view.dart';
 import 'package:oddsclub/ui/views/new_call/new_call_viewmodel.dart';
 import 'package:oddsclub/app/app.router.dart';
@@ -47,6 +48,8 @@ Map<String, Object?> history() {
 void main() {
   callFlow();
   callScreen();
+  callLines();
+  sharingScreens();
   keepingUp();
   rungOnThePhone();
   tones();
@@ -785,3 +788,108 @@ void newCall() {
   });
 }
 
+
+/// Calls as lines in the private chat: how each one is worded, a tap calls back the same way, the menu only removes it.
+void callLines() {
+  test('call lines in the chat: "Voice call · 3:12", "Missed video call · Tap to call back", "No answer"; the list says it too', () async {
+    final s = await signedIn();
+    const ana = '6b1e9be452f3730f6bbe9be4', stored = 'pm:${ana}_$ben';
+    String t(String k) => locator<ConfigService>().t(k);
+    var n = 0;
+    Map<String, Object?> line(String by, String kind, String status, [int? dur]) => {
+          'id': '6b1e9c1c968bc6553d75${(n++).toString().padLeft(4, '0')}', 'by': by, 'text': '', 'ts': 1797169000000 + n * 1000, 'room': stored,
+          'reply': null, 'reactions': <String, Object?>{}, 'call': {'id': 'c$n', 'kind': kind, 'status': status, 'duration': ?dur},
+        };
+    for (final m in [line(ana, 'voice', 'ended', 192), line(ben, 'video', 'missed'), line(ana, 'voice', 'missed'), line(ben, 'voice', 'declined')]) {
+      s.live.emit({'type': 'msg', 'm': m});
+    }
+    await settled();
+    final m = ConversationViewModel(roomId: 'pm:$ben');
+    final calls = locator<ChatService>().messages('pm:$ben').where((x) => x.call != null).toList();
+    expect(calls, hasLength(4));
+    expect([for (final c in calls) (m.callTitle(c), m.callDetail(c), m.callMissed(c))], [
+      (t('calls.voiceCall'), '3:12', false),
+      (t('calls.push.missedVideo'), t('calls.tapToCallBack'), true),
+      (t('calls.voiceCall'), t('calls.noAnswer'), false),
+      (t('calls.voiceCall'), t('calls.youDeclined'), false),
+    ]);
+    expect(m.actions(calls.first).map((a) => a.id), ['hide'], reason: 'nothing to reply to, copy or forward');
+    expect(locator<ChatService>().messagePreview(calls[1]), t('calls.push.missedVideo'));
+    expect(locator<ChatService>().messagePreview(calls[0]), '${t('calls.voiceCall')} · 3:12');
+
+    // a tap on the missed video call calls back by video
+    s.server.on('/chat-api/call-start', (_) => {'id': 'k3', 'status': 'ringing', 'iceServers': []});
+    late FakeEngine e;
+    locator.unregister<CallService>();
+    locator.registerSingleton<CallService>(CallService(engine: () => e = FakeEngine())..attach());
+    m.callBack(calls[1]);
+    await pumpEventQueue();
+    expect(e.video, isTrue);
+    final start = s.server.calls.lastWhere((c) => c.$1 == '/chat-api/call-start').$2;
+    expect((start['to'], start['kind']), (ben, 'video'));
+    await locator<CallService>().hangUp();
+    m.dispose();
+  });
+}
+
+/// The call screen while a screen is shared: mine (a clear card and Stop sharing), theirs (the whole middle, nothing
+/// over it, my Share off meanwhile).
+void sharingScreens() {
+  testWidgets('sharing: my card with Stop sharing; their screen in the middle and my Share button off', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    late CallService calls;
+    late FakeEngine e;
+    await tester.runAsync(() async {
+      final s = await signedIn();
+      s.server
+        ..on('/chat-api/call-start', (_) => {'id': 'k1', 'status': 'ringing', 'iceServers': []})
+        ..on('/chat-api/call-update', (_) => {});
+      calls = CallService(engine: () => e = _PictureEngine())..attach();
+      locator.unregister<CallService>();
+      locator.registerSingleton<CallService>(calls);
+      await calls.start(ben, video: true);
+      s.live.emit({'type': 'callAnswer', 'id': 'k1', 'sdp': 'v=0 their answer'});
+      await pumpEventQueue();
+      e.onLink!(OcCallLink.connected);
+      await pumpEventQueue();
+      await calls.toggleShare();
+    });
+    await tester.pumpWidget(MediaQuery(
+      data: const MediaQueryData(size: Size(390, 844), disableAnimations: true),
+      child: MaterialApp(theme: OcTheme.build(ocPalettes[ocDefaultPalette]!, OcStyle.values.first), home: const CallView()),
+    ));
+    await tester.pump();
+    expect(find.byKey(const Key('call-sharing')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('call-share-stop')));
+    await tester.runAsync(pumpEventQueue);
+    await tester.pump();
+    expect(calls.current!.sharing, isFalse);
+    expect(find.byKey(const Key('call-sharing')), findsNothing);
+
+    // they share: their screen gets the middle; my Share can't start a second one
+    e.onNote!({'share': true});
+    await tester.runAsync(pumpEventQueue);
+    await tester.pump();
+    expect(find.byKey(const Key('call-their-screen')), findsOneWidget);
+    expect(find.byKey(const Key('call-they-share')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('call-share')));
+    await tester.runAsync(pumpEventQueue);
+    expect(calls.current!.sharing, isFalse);
+    expect(tester.takeException(), isNull);
+    await tester.runAsync(calls.hangUp);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
+  });
+}
+
+/// a fake engine with pictures (their video and mine)
+class _PictureEngine extends FakeEngine {
+  @override
+  bool get remoteHasVideo => true;
+  @override
+  Widget remoteView({bool whole = false}) => const ColoredBox(color: Color(0xFF223344));
+  @override
+  Widget localView() => const ColoredBox(color: Color(0xFF445566));
+}

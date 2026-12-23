@@ -186,6 +186,8 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       data.backOnline.listen((_) => unawaited(_sync.run()));
       data.watch();
       _e2ee.opened.listen((_) => _changed());
+      // what the phone keeps is what shows: a stored change reads those rooms again (database first, then screen)
+      _sync.messages.changes.listen(_storedChanged);
     }
     if (!ready) _useKept();
   }
@@ -202,7 +204,8 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
           _mergeProfiles(e.profiles);
           final room = OcRoomIds.app(e.m.room, uid: uid, staff: staff);
           final fresh = room != null && !messages(room).any((x) => x.id == e.m.id);
-          _putMessage(e.m);
+          // kept on the phone first; the screen shows it once the database has it (_storedChanged)
+          _keeps ? _store([e.m]) : _putMessage(e.m);
           _delivered(e.m);
           // a goal just now (not one sent again): the open match room shows the goal moment
           if (fresh && e.m.ev != null && const {ApiMatchEventK.goal, ApiMatchEventK.own, ApiMatchEventK.pen}.contains(e.m.ev!.k) && e.m.ev!.off != true) {
@@ -251,7 +254,13 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       return;
     }
     // (who is online, the board and plain messages change all the time; the rest is saved to the phone at once)
-    if (e is! ApiPeersDeltaEvent && e is! ApiMatchesEvent && e is! ApiHelloEvent && (e is! ApiMsgEvent || e.profiles != null)) _rememberSoon();
+    final lists = e is! ApiPeersDeltaEvent && e is! ApiMatchesEvent && e is! ApiHelloEvent && e is! ApiGroupsEvent && (e is! ApiMsgEvent || e.profiles != null);
+    if (lists && _keeps && ready && !fromKept) {
+      // my lists (chats, groups, receipts, people): saved to the phone first, then shown
+      unawaited(_rememberBatched().whenComplete(_changed));
+      return;
+    }
+    if (e is ApiMsgEvent && _keeps) return;   // (shown once stored)
     _changed();
   }
 
@@ -264,6 +273,14 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     _rememberTimer?.cancel();
     _rememberTimer = Timer(const Duration(milliseconds: 500), () => unawaited(rememberNow()));
   }
+
+  Future<void>? _batched;
+
+  /// one write for a burst of events in the same moment (receipts arrive many at once)
+  Future<void> _rememberBatched() => _batched ??= Future(() async {
+        _batched = null;
+        await rememberNow();
+      });
 
   Future<void> rememberNow() async {
     _rememberTimer?.cancel();
@@ -291,6 +308,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       unawaited(locator<SessionService>().ended(byServer: true));
       return;
     }
+    final before = _hello?.uid;
     _hello = h;
     _pinned = null;   // (the account's lists come with every hello)
     _folders = null;
@@ -301,7 +319,10 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     profiles
       ..clear()
       ..addAll(h.profiles);
-    _msgs.clear();
+    // a fresh hello for this account: its messages go to the phone first and show from there (_afterHello stores
+    // them, _storedChanged reads them back); the messages on screen stay meanwhile. Another account: start clean.
+    final viaPhone = !kept && _keeps && (before == null || before == h.uid);
+    if (!viaPhone || (before != null && before != h.uid)) _msgs.clear();
     rels
       ..clear()
       ..addEntries(h.pms.map((r) => MapEntry(r.uid, r)));
@@ -320,15 +341,17 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     myReports = h.myReports.toSet();
     _complete.clear();
     if (!kept) _matches = null;   // the board from the configuration until a `matches` event
-    for (final m in h.messages) {
-      _append(m.room, m);
+    if (!viaPhone) {
+      for (final m in h.messages) {
+        _append(m.room, m);
+      }
+      for (final m in h.myDm) {
+        final room = OcRoomIds.app(m.room, uid: h.uid, staff: h.staff);
+        if (room != null) _append(room, m);
+      }
+      h.pmMsgs.forEach((other, list) => _msgs[OcRoomIds.pm(other)] = List.of(list));
+      h.gMsgs.forEach((id, list) => _msgs[OcRoomIds.group(id)] = List.of(list));
     }
-    for (final m in h.myDm) {
-      final room = OcRoomIds.app(m.room, uid: h.uid, staff: h.staff);
-      if (room != null) _append(room, m);
-    }
-    h.pmMsgs.forEach((other, list) => _msgs[OcRoomIds.pm(other)] = List.of(list));
-    h.gMsgs.forEach((id, list) => _msgs[OcRoomIds.group(id)] = List.of(list));
     for (final r in h.receipts) {
       _putReceipt(r);
     }
@@ -343,7 +366,22 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       if (!guest && !staff) unawaited(_loadMuted());
     }
     _changed();
-    unawaited(_afterHello(h, kept: kept));
+    _helloRun = _afterHello(h, kept: kept);
+  }
+
+  Future<void> _helloRun = Future.value();
+
+  /// Done once what came is kept and read back: the hello's storing, the writes waiting, the rooms being read again
+  /// (tests wait on it; the screen needs nothing, it is told when the data is there).
+  Future<void> idle() async {
+    for (var i = 0; i < 50; i++) {
+      await _helloRun;
+      await _writes;
+      await _batched;
+      await _reloadRun;
+      await Future<void>.delayed(Duration.zero);
+      if (!_reloading && _dirty.isEmpty && _batched == null) return;
+    }
   }
 
   // ---- the chat kept in the phone's database ----
@@ -445,11 +483,12 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       return;
     }
     _mergeProfiles(r.profiles);
-    for (final m in r.messages ?? const <ApiMessage>[]) {
+    // (with the phone's database the messages come back through it: _storedChanged)
+    for (final m in _keeps ? const <ApiMessage>[] : r.messages ?? const <ApiMessage>[]) {
       _putMessage(m, store: false);
     }
     final gone = {for (final d in r.deleted ?? const <ApiSyncResultDeletedItem>[]) d.id};
-    if (gone.isNotEmpty) {
+    if (gone.isNotEmpty && !_keeps) {
       for (final list in _msgs.values) {
         list.removeWhere((m) => gone.contains(m.id));
       }
@@ -472,6 +511,84 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   }
 
   void _append(String room, ApiMessage m) => (_msgs[room] ??= []).add(m);
+
+  // ---- the phone's database is the source: writes go there, the screen reads back what changed ----
+  Future<void> _writes = Future.value();
+
+  /// on their way into the database: still shown while a room is read back
+  final _unstored = <String>{};
+
+  /// keep messages on the phone (in order: one write after the other); the change comes back through
+  /// [_storedChanged]
+  Future<void> _store(List<ApiMessage> list) {
+    final ids = [for (final m in list) m.id];
+    _unstored.addAll(ids);
+    final next = _writes.then((_) => _sync.messages.put(list)).whenComplete(() => ids.forEach(_unstored.remove)).catchError((Object e) {
+      _log.warn('chat: message not kept', e);
+      // (not kept: shown anyway, so nothing is lost on screen)
+      for (final m in list) {
+        _putMessage(m, store: false);
+      }
+      _changed();
+    });
+    _writes = next;
+    return next;
+  }
+
+  /// [_store], then wait until the screen's copy is read back (for a caller that shows the result itself)
+  Future<void> _storeAndShow(List<ApiMessage> list) async {
+    await _store(list);
+    await _reloadRun;
+  }
+
+  final _dirty = <String>{};
+  bool _reloading = false;
+  Future<void> _reloadRun = Future.value();
+
+  void _storedChanged(Set<String> rooms) {
+    if (!_keeps || uid == null) return;
+    _dirty.addAll(rooms);
+    if (!_reloading) _reloadRun = _reload();
+  }
+
+  /// Read the changed rooms again from the database: what the screen holds (from its oldest message on, else the
+  /// newest 100), deleted-for-me left out, my messages still on their way kept, my changes still waiting put back.
+  Future<void> _reload() async {
+    _reloading = true;
+    try {
+      while (_dirty.isNotEmpty) {
+        final batch = Set.of(_dirty);
+        _dirty.clear();
+        for (final server in batch) {
+          final room = OcRoomIds.app(server, uid: uid, staff: staff);
+          if (room == null) continue;
+          // the team: a help chat not opened yet keeps only its summary (thread event)
+          if (staff && OcRoomIds.supUid(room) != null && !_msgs.containsKey(room)) continue;
+          final before = (_msgs[room] ?? const <ApiMessage>[]).where((m) => !m.id.startsWith('local-'));
+          final since = before.isEmpty ? null : before.first.ts;
+          final stored = await _sync.messages.inRoom(server, since: since);
+          // (merged with what the screen holds now: it may have changed while the database answered)
+          final shown = _msgs[room] ?? const <ApiMessage>[];
+          final ids = {for (final m in stored) m.id}, clients = {for (final m in stored) ?m.clientId};
+          final list = [for (final m in stored) if (!_deletedForMe.contains(m.id)) m];
+          for (final m in shown) {
+            if (m.id.startsWith('local-') && !clients.contains(m.clientId)) _insertByTime(list, m);
+            // (older than the screen's first: never asked here, keep it)
+            if (!m.id.startsWith('local-') && !ids.contains(m.id) && ((since != null && m.ts < since) || _unstored.contains(m.id))) _insertByTime(list, m);
+          }
+          _msgs[room] = list;
+        }
+        for (final q in _pendingChanges.values) {
+          if (q.kind != OcOutboxKind.setting) _applyChange(q, notify: false);
+        }
+        _changed();
+      }
+    } catch (e) {
+      _log.warn('chat: messages not read from the phone', e);
+    } finally {
+      _reloading = false;
+    }
+  }
 
   /// a new or changed message: replace it (same id or clientId), remove it when deleted, else add it in time order
   /// [store]: also in the phone's database (not when it comes from there); [onlyNew]: keep the copy shown
@@ -543,7 +660,14 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       for (final g in r.groups) {
         if (g.e2ee == true && before[g.id] != g.members) _e2ee.membersChanged(OcRoomIds.group(g.id));
       }
-      r.gMsgs.forEach((id, list) => _msgs[OcRoomIds.group(id)] = List.of(list));
+      if (_keeps) {
+        for (final id in r.gMsgs.keys) {
+          _msgs[OcRoomIds.group(id)] ??= [];
+        }
+        await _storeAndShow([for (final l in r.gMsgs.values) ...l]);
+      } else {
+        r.gMsgs.forEach((id, list) => _msgs[OcRoomIds.group(id)] = List.of(list));
+      }
       // rooms I can't read any more: forget their messages
       final readable = {for (final g in r.groups) if (g.canRead) OcRoomIds.group(g.id)};
       _msgs.removeWhere((k, _) => OcRoomIds.groupId(k) != null && !readable.contains(k));
@@ -1040,6 +1164,14 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     if (m.ev != null) return eventLine(m.ev!);
     if (m.text.isNotEmpty) return m.text.replaceAll('\n', ' ');
     if (m.sticker != null) return _config.t('chat.sticker');
+    if (m.call case final c?) {
+      // "Missed voice call" when it rang here unanswered, else "Video call · 3:12"
+      final video = c.kind == ApiMessageCallKind.video;
+      final missed = m.by != uid && (c.status == ApiMessageCallStatus.missed || c.status == ApiMessageCallStatus.cancelled || c.status == ApiMessageCallStatus.busy);
+      if (missed) return _config.t(video ? 'calls.push.missedVideo' : 'calls.push.missedVoice');
+      final name = _config.t(video ? 'calls.videoCall' : 'calls.voiceCall');
+      return (c.duration ?? 0) > 0 ? '$name · ${OcFormat.duration(c.duration!)}' : name;
+    }
     final kind = m.image != null || m.expired == ApiReplyRefKind.photo ? 'photo' : m.voice != null || m.expired == ApiReplyRefKind.voice ? 'voice' : m.locked?.kind.wire;
     if (m.video != null || m.expired == ApiReplyRefKind.video) return m.video == null ? _config.t('chat.video') : '${_config.t('chat.video')} · ${OcFormat.duration(m.video!.dur)}';
     if (m.doc != null || m.expired == ApiReplyRefKind.doc) return m.doc?.name ?? _config.t('chat.document');
@@ -1486,7 +1618,13 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     _states.remove(clientId);
     final list = _msgs[room];
     final i = list?.indexWhere((x) => x.clientId == clientId && x.id.startsWith('local-')) ?? -1;
-    if (i >= 0) list![i] = ApiMessage.fromJson({...list[i].toJson(), 'id': id});
+    if (i >= 0) {
+      final sent = ApiMessage.fromJson({...list![i].toJson(), 'id': id, 'room': OcRoomIds.stored(room, uid: uid)});
+      list[i] = sent;
+      // kept on the phone as the server has it, so reading the room back finds it (the server's own copy, with its
+      // stamp, replaces it when it comes)
+      if (_keeps) unawaited(_store([sent]));
+    }
     if (shared(room) && !canEdit) {
       final s = _config.config?.chat.slowSeconds ?? 0;
       if (s > 0) _slowUntil[room] = DateTime.now().add(Duration(seconds: s));
@@ -1680,19 +1818,21 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   /// answer: gone once the server confirms; no network or a refusal is thrown and the message stays. (Not queued.)
   Future<void> remove(ApiMessage m) async {
     await locator<ApiService>().api.remove(ApiRemoveInput(id: m.id, opId: SyncService.newOpId()));
-    _drop(m.id);
     if (_keeps) {
-      unawaited(_sync.messages.remove([m.id]).catchError((Object e) {
+      try {
+        await _sync.messages.remove([m.id]);
+      } catch (e) {
         _log.warn('chat: deleted message still kept', e);
-      }));
+      }
     }
+    _drop(m.id);
   }
 
   /// Delete for me: gone from this phone at once, and never shown again here; the server and the others keep it.
   Future<void> hideForMe(ApiMessage m) async {
+    if (_keeps) await _sync.hidden.hide(m.id, m.room);
     _deletedForMe = {..._deletedForMe, m.id};
     _drop(m.id);
-    if (_keeps) await _sync.hidden.hide(m.id, m.room);
   }
 
   void _drop(String id) {
@@ -1897,14 +2037,19 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       _changed();
       return true;
     }
-    if (_keeps) {
-      unawaited(_sync.messages.put(r.list).catchError((Object e) {
-        _log.warn('chat: older messages not kept', e);
-      }));
-    }
     _mergeProfiles(r.profiles);
+    var got = r.list;
+    if (_keeps) {
+      // kept first, then shown from the phone (what shows is what is kept)
+      try {
+        await _store(r.list);
+        got = await _sync.messages.older(list.first.room, list.first.ts, limit: r.list.length);
+      } catch (e) {
+        _log.warn('chat: older messages not kept', e);
+      }
+    }
     final have = {for (final m in messages(room)) m.id};
-    final older = r.list.where((m) => !have.contains(m.id)).toList();
+    final older = got.where((m) => !have.contains(m.id) && !_deletedForMe.contains(m.id)).toList();
     _msgs[room] = [...older, ...messages(room)];
     if (!r.more || older.isEmpty) _complete.add(room);
     _changed();
@@ -2001,6 +2146,11 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     if (_msgs.containsKey(room)) return;
     final r = await locator<ApiService>().api.thread(ApiThreadInput(uid: member));
     _mergeProfiles(r.profiles);
+    if (_keeps) {
+      _msgs[room] = [];   // (opened: its messages are read back from the phone)
+      await _storeAndShow(r.list);
+      return;
+    }
     _msgs[room] = List.of(r.list);
     _changed();
   }

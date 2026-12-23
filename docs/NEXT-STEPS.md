@@ -82,7 +82,10 @@ commands, give plain commands with no co-author line.
 - `services/` — all logic:
   - `api_service.dart` + `api/generated/` — the generated client (never edit generated files; change
     `apps/api/src/api-docs/*.ts` and run `pnpm api:docs`).
-  - `chat_service.dart` — the chat state for screens (reactive). `sync_service.dart` — send queue + `sync` pull.
+  - `chat_service.dart` — the chat state for screens (reactive). **Database first**: every message that comes
+    (stream, sync, older pages, groups, help chats) is written to the phone's database, which announces the rooms
+    that changed (`MessageRepository.changes`); ChatService reads those rooms back and only then tells the screens.
+    Lists are saved before the screen is told. Tests wait with `settled()`. `sync_service.dart` — send queue + `sync` pull.
   - `db/oc_database.dart` (Drift, `schemaVersion` 3: messages, outbox, profiles, key_values, hidden_messages,
     e2ee_store, e2ee_plain) and `db/oc_repositories.dart` — only services use them.
   - `session_service.dart`, `device_service.dart`, `security_service.dart`, `deep_link_service.dart` — sign-in.

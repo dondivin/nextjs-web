@@ -17,6 +17,7 @@ Future<({FakeServer server, FakeLive live})> team() async {
   await locator<SessionService>().restore();
   locator<ChatService>().attach();
   s.live.emit(fixture('hello_team.json'));
+  await settled();
   s.server.on('/chat-api/thread', (b) => {'ok': true, 'profiles': <String, Object?>{}, 'list': [
         {'id': 'd1', 'by': ana, 'text': 'Hello team, I need help', 'ts': 1797168156269, 'room': 'dm:$ana', 'reply': null, 'reactions': <String, Object?>{}},
       ]});
@@ -32,6 +33,7 @@ void main() {
     final chat = locator<ChatService>();
     expect(chat.waitingThreads, [ana]);
     x.live.emit({'type': 'thread', 'uid': ana, 'info': {'lastTs': 1797168999000, 'lastText': 'On it', 'lastBy': chat.uid, 'lastSeen': 0}, 'profiles': <String, Object?>{}});
+    await settled();
     expect(chat.waitingThreads, isEmpty);
   });
 
@@ -50,6 +52,7 @@ void main() {
     expect(chat.isMuted(ana), isTrue);
     expect(m.actions(msg).map((a) => a.id), contains('unmute'));
     x.live.emit({'type': 'reports', 'counts': {'d1': 3}});
+    await settled();
     expect(m.reportsOf(msg), 3);
     m.dispose();
   });

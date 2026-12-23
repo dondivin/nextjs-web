@@ -21,6 +21,7 @@ Future<void> member() async {
   await locator<SessionService>().restore();
   locator<ChatService>().attach();
   s.live.emit(fixture('hello_member.json'));
+  await settled();
   s.server.on('/chat-api/receipt', (_) => {'ok': true});
   s.server.on('/chat-api/presence', (_) => {'ok': true});
   var n = 0;
@@ -31,6 +32,7 @@ Future<void> member() async {
       'profiles': {by: {'name': name, 'color': '#E0592F'}},
     });
   }
+  await settled();
 }
 
 void main() {

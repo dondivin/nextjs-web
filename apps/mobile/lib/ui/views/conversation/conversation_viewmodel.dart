@@ -77,6 +77,8 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   // ---- open / close ----
   Future<void> open() async {
     if (searchFor case final q? when q.trim().length >= 2) unawaited(_openOnResult(q));
+    // opened from the person's page (Search): the search bar, empty, ready for words
+    if (searchFor case final q? when q.trim().isEmpty) startSearch();
     final list = chat.messages(roomId);
     _countAtOpen = chat.unread(roomId);
     _seenAtOpen = _countAtOpen > 0 && list.length > _countAtOpen ? list[list.length - _countAtOpen - 1].ts : 0;
@@ -1186,6 +1188,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     final pick = await locator<MenuService>().show(
       align: OcMenuAlign.start,
       closeLabel: t('md.close'),
+      grid: true,
       actions: [
         OcMenuAction(id: 'library', label: t('app.photoLibrary'), icon: Icons.photo_library_outlined),
         OcMenuAction(id: 'camera', label: t('app.camera'), icon: Icons.photo_camera_outlined),
@@ -1298,6 +1301,8 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     final g = chat.groupOf(roomId);
     final pending = chat.stateOf(m) != null || m.id.startsWith('local-');
     if (pending) return const [];
+    // a call line: only removed from this phone (nothing to reply to, copy or forward)
+    if (m.call != null) return [OcMenuAction(id: 'hide', label: t('chat.deleteForMe'), icon: Icons.delete_sweep_outlined, danger: true)];
     final hasText = m.text.isNotEmpty;
     final copyOff = g?.media.save == false && m.text.isEmpty;
     final forwardOk =
@@ -1491,6 +1496,42 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   bool get canCall => OcFeatures.calls && room?.kind == OcRoomKind.pm && room?.uid != null;
   void voiceCall() => locator<CallService>().start(room!.uid!);
   void videoCall() => locator<CallService>().start(room!.uid!, video: true);
+
+  // ---- a call as a line in this chat ("Voice call · 3:12", "Missed video call") ----
+  bool callVideo(ApiMessage m) => m.call?.kind == ApiMessageCallKind.video;
+
+  /// I called (the line is written by the caller)
+  bool callOut(ApiMessage m) => mine(m);
+
+  /// a call that rang here and nobody answered (said in red, with a call back)
+  bool callMissed(ApiMessage m) {
+    final s = m.call?.status;
+    return !callOut(m) && (s == ApiMessageCallStatus.missed || s == ApiMessageCallStatus.cancelled || s == ApiMessageCallStatus.busy);
+  }
+
+  String callTitle(ApiMessage m) => callMissed(m)
+      ? t(callVideo(m) ? 'calls.push.missedVideo' : 'calls.push.missedVoice')
+      : t(callVideo(m) ? 'calls.videoCall' : 'calls.voiceCall');
+
+  /// how long it lasted, or how it ended
+  String callDetail(ApiMessage m) {
+    final c = m.call!, out = callOut(m);
+    return switch (c.status) {
+      ApiMessageCallStatus.ended when (c.duration ?? 0) > 0 => OcFormat.duration(c.duration!),
+      _ when callMissed(m) => canCall ? t('calls.tapToCallBack') : t('calls.missed'),
+      ApiMessageCallStatus.missed => t('calls.noAnswer'),
+      ApiMessageCallStatus.cancelled => t('calls.cancelled'),
+      ApiMessageCallStatus.busy => t('calls.busy'),
+      ApiMessageCallStatus.declined => out ? t('calls.declined') : t('calls.youDeclined'),
+      ApiMessageCallStatus.failed => t('calls.failed'),
+      _ => out ? t('calls.outgoing') : t('calls.incoming'),
+    };
+  }
+
+  /// tap on the line: call back, the same kind of call
+  void callBack(ApiMessage m) {
+    if (canCall) unawaited(locator<CallService>().start(room!.uid!, video: callVideo(m)));
+  }
 
   /// Whether a message's author can be opened from here. A group that keeps its members apart (`contact` off, the
   /// default) lets members open only the team and themselves; its admins open everyone.

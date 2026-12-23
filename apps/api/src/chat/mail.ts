@@ -16,7 +16,9 @@ import type { Payload } from 'payload'
 import { createRequire } from 'module'
 import { openWithMaster, sealWithMaster } from './crypto'
 
-export type Mail = { to: string; subject: string; text: string; html?: string }
+import type { MailAttachment } from './mail-template'
+
+export type Mail = { to: string; subject: string; text: string; html?: string; attachments?: MailAttachment[] }
 type Transport = { sendMail: (m: Mail & { from: string; replyTo?: string }) => Promise<unknown>; verify: () => Promise<unknown>; close?: () => void }
 type Nodemailer = { createTransport: (o: Record<string, unknown>) => Transport }
 

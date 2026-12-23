@@ -6,6 +6,7 @@ export 'oc_back_button.dart';
 export 'oc_badge.dart';
 export 'oc_bubble.dart';
 export 'oc_button.dart';
+export 'oc_card_group.dart';
 export 'oc_checkbox.dart';
 export 'oc_chip.dart';
 export 'oc_dock.dart';

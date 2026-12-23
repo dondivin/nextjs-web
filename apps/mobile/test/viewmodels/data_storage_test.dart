@@ -25,6 +25,7 @@ Future<FakeLive> member() async {
   await locator<SessionService>().restore();
   locator<ChatService>().attach();
   s.live.emit(fixture('hello_member.json'));
+  await settled();
   s.server.on('/chat-api/receipt', (_) => {'ok': true});
   s.server.on('/chat-api/presence', (_) => {'ok': true});
   return s.live;
@@ -46,6 +47,7 @@ void main() {
 
     live.emit({'type': 'msg', 'm': {'id': 'p9', 'by': ben, 'text': '', 'ts': DateTime.now().millisecondsSinceEpoch, 'room': 'lounge', 'reply': null, 'reactions': <String, Object?>{},
       'image': {'url': '/x.webp', 'w': 1600, 'h': 1200, 'thumb': 'data:image/png;base64,iVBORw0KGgo='}}});
+    await settled();
     final c = ConversationViewModel(roomId: 'lounge');
     final pic = locator<ChatService>().messages('lounge').firstWhere((x) => x.id == 'p9');
     locator<DataService>().onWifi = false;

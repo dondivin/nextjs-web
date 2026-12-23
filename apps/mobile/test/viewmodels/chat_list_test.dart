@@ -20,6 +20,7 @@ Future<FakeLive> member() async {
   await locator<SessionService>().restore();
   locator<ChatService>().attach();
   s.live.emit(fixture('hello_member.json'));
+  await settled();
   return s.live;
 }
 
@@ -31,11 +32,14 @@ void main() {
     final live = await member();
     final m = ChatListViewModel();
     live.emit(request(cleo, 'Cleo', 3));
+    await settled();
     expect(m.requestsTitle, t('app.requests1'));
     expect(m.requestsWho, t('app.requestsWho1', {'name': 'Cleo'}));
     live.emit(request(hari, 'Hari', 2));
+    await settled();
     expect(m.requestsWho, t('app.requestsWho', {'names': 'Cleo, Hari'}));
     live.emit(request(lena, 'Lena', 1));
+    await settled();
     expect(m.requestsTitle, t('app.requests', {'n': 3}));
     expect(m.requestsWho, t('app.requestsWhoMore', {'names': 'Cleo, Hari', 'n': 1}));
   });
@@ -48,16 +52,20 @@ void main() {
     live.emit({'type': 'matches', 'matches': [
       {'id': 'aaaaaaaaaaaaaaaaaaaaaaaa', 'sport': 'football', 'home': 'A', 'away': 'B', 'status': 'live', 'minute': 12},
     ]});
+    await settled();
     expect(m.tabLabel(OcRoomFilter.live), '${t('chat.filter.live')} 1');
     expect(m.tabLabel(OcRoomFilter.matches), t('chat.filter.matches'));
     live.emit({'type': 'msg', 'm': {'id': 'x', 'by': cleo, 'text': 'hi', 'ts': 1797169000000, 'room': 'aaaaaaaaaaaaaaaaaaaaaaaa', 'reply': null, 'reactions': <String, Object?>{}}});
+    await settled();
     expect(m.tabLabel(OcRoomFilter.matches), '${t('chat.filter.matches')} 1');
   });
 
   test('requests screen: received and sent; answering updates both lists at once', () async {
     final live = await member();
     live.emit(request(cleo, 'Cleo', 3));
+    await settled();
     live.emit({'type': 'pm', 'uid': hari, 'rel': {'uid': hari, 'status': 'pending-out', 'at': 5}, 'profiles': {hari: {'name': 'Hari'}}});
+    await settled();
     final server = (locator<ApiService>().transport as FakeServer)..on('/chat-api/chat-respond', (_) => {'ok': true});
     final m = RequestsViewModel();
     expect(m.received.single.uid, cleo);

@@ -36,6 +36,7 @@ Future<({ChatService chat, FakeLive live, FakeServer server, OcDatabase db})> me
   server?.call(s.server);
   final chat = locator<ChatService>()..attach();
   s.live.emit({...hello ?? fixture('hello_member.json'), 'cursor': ?cursor});
+  await settled();
   await pumpEventQueue();
   return (chat: chat, live: s.live, server: s.server, db: locator<OcDatabase>());
 }
@@ -331,6 +332,7 @@ void main() {
       expect(x.chat.messages(pm).any((m) => m.id == theirs.id), isFalse);
       expect(x.server.calls.length, calls, reason: 'this phone only');
       x.live.emit({'type': 'msg', 'm': {...theirs.toJson(), 'reactions': {'fire': {ben: true}}}});
+      await settled();
       expect(x.chat.messages(pm).any((m) => m.id == theirs.id), isFalse, reason: 'a change from the stream');
       x.server.on('/chat-api/sync', (_) => {'ok': true, 'cursor': 101, 'more': false, 'messages': [theirs.toJson()]});
       await locator<SyncService>().run();
@@ -357,6 +359,7 @@ void main() {
     test('an older copy never replaces a newer one, on screen or in the database', () async {
       final x = await member(cursor: 100);
       x.live.emit({'type': 'msg', 'm': msg('r1', 1797170000000, text: 'new text', up: 2000)});
+      await settled();
       // a sync page built before that change arrives after it
       x.server.on('/chat-api/sync', (_) => {'ok': true, 'cursor': 101, 'more': false, 'messages': [msg('r1', 1797170000000, text: 'old text', up: 1000)]});
       await locator<SyncService>().run();
@@ -365,6 +368,7 @@ void main() {
       expect((await locator<SyncService>().messages.recent())[stored]!.where((m) => m.id == 'r1').map((m) => m.text), ['new text']);
       // a newer one does
       x.live.emit({'type': 'msg', 'm': msg('r1', 1797170000000, text: 'newest', up: 3000)});
+      await settled();
       expect(x.chat.messages(pm).where((m) => m.id == 'r1').map((m) => m.text), ['newest']);
     });
 
@@ -372,6 +376,7 @@ void main() {
       final x = await member(cursor: 100);
       final first = x.chat.messages(pm).first;
       x.live.emit({'type': 'msg', 'm': first.toJson()});
+      await settled();
       x.server.on('/chat-api/history', (_) => {'ok': true, 'list': [first.toJson(), msg('o1', first.ts - 10)], 'more': false, 'profiles': <String, Object?>{}});
       await x.chat.loadOlder(pm);
       expect(x.chat.messages(pm).where((m) => m.id == first.id), hasLength(1));
@@ -382,6 +387,7 @@ void main() {
       for (var i = 0; i < 2; i++) {
         x.live.emit({'type': 'msg', 'm': msg('srv5', 1797170000009, by: ana, text: 'once', clientId: cid, up: 1)});
       }
+      await settled();
       expect(x.chat.messages(pm).where((m) => m.text == 'once'), hasLength(1));
     });
 
@@ -391,6 +397,7 @@ void main() {
       x.server.fail('/chat-api/react', 0, 'offline');
       await x.chat.react(theirs, 'fire');
       x.live.emit({'type': 'msg', 'm': {...theirs.toJson(), 'text': 'edited by Ben', 'up': 99999}});
+      await settled();
       final now = x.chat.messages(pm).firstWhere((m) => m.id == theirs.id);
       expect((now.text, now.reactions['fire']?[ana]), ('edited by Ben', true));
     });
@@ -530,6 +537,7 @@ void main() {
     test('a later hello keeps the older cursor (its changes are still to come)', () async {
       final x = await member(cursor: 100);
       x.live.emit({...fixture('hello_member.json'), 'cursor': 999});
+      await settled();
       await pumpEventQueue();
       expect(await locator<SyncService>().state.cursor(), 100);
     });
@@ -558,6 +566,7 @@ void main() {
       await sync.outbox.add(opId: 'op-other-1', clientId: 'cx', room: pm, kind: OcOutboxKind.text, payload: const {'text': 'x'}, local: ApiMessage.fromJson(msg('local-cx', 1, room: pm, clientId: 'cx')));
       final other = {...fixture('hello_member.json'), 'uid': '6b1e9be452f3730f6bbe9c99'};
       x.live.emit(other);
+      await settled();
       await pumpEventQueue();
       expect(await sync.state.owner(), '6b1e9be452f3730f6bbe9c99');
       expect(await sync.outbox.all(), isEmpty);

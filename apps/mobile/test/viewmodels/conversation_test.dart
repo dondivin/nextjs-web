@@ -30,13 +30,14 @@ Future<FakeLive> member() async {
   await locator<SessionService>().restore();
   locator<ChatService>().attach();
   s.live.emit(fixture('hello_member.json'));
+  await settled();
   s.server.on('/chat-api/receipt', (_) => {'ok': true});
   s.server.on('/chat-api/presence', (_) => {'ok': true});
   return s.live;
 }
 
 /// every kind of message in one room: photo, voice, locked, expired, reply, reactions, forwarded, a goal, a failed one
-void fill(FakeLive live) {
+Future<void> fill(FakeLive live) async {
   final base = DateTime.now().millisecondsSinceEpoch - 3600000;
   live.emit({'type': 'matches', 'matches': [
     {'id': live_, 'sport': 'football', 'league': 'Premier Division', 'home': 'Harbour City', 'away': 'Northgate', 'status': 'live', 'minute': 67, 'hs': 2, 'as': 1},
@@ -53,6 +54,7 @@ void fill(FakeLive live) {
   for (final m in items) {
     live.emit({'type': 'msg', 'm': m});
   }
+  await settled();
 }
 
 const live_ = live;
@@ -60,7 +62,7 @@ const live_ = live;
 void main() {
   test('tapping a quote lights the message it answers; one no longer there says so', () async {
     final l = await member();
-    fill(l);
+    await fill(l);
     final m = ConversationViewModel(roomId: live);
     final reply = m.chat.messages(live).firstWhere((x) => x.id == 'r1');
     final opened = m.openQuote(reply);
@@ -76,7 +78,7 @@ void main() {
 
   test('items: days, a run of messages, the goal, "New messages" where unread starts', () async {
     final l = await member();
-    fill(l);
+    await fill(l);
     final m = ConversationViewModel(roomId: live);
     await m.open();
     final items = m.items;
@@ -92,7 +94,7 @@ void main() {
 
   test('menu: my message vs theirs; locked media cannot be forwarded', () async {
     final l = await member();
-    fill(l);
+    await fill(l);
     final m = ConversationViewModel(roomId: live);
     ids(String id) => m.actions(locator<ChatService>().messages(live).firstWhere((x) => x.id == id)).map((a) => a.id).toList();
     expect(ids('r1'), containsAll(['reply', 'copy', 'delete']));
@@ -106,8 +108,10 @@ void main() {
     final l = await member();
     final m = ConversationViewModel(roomId: pm);
     l.emit({'type': 'peersDelta', 'set': [{'c': 'b', 'by': ben, 'presence': {'room': 'pm:$ana', 'typing': true, 'uid': ben}}], 'del': <String>[]});
+    await settled();
     expect(m.subtitle.text, t('chat.typingShort'));
     l.emit({'type': 'peersDelta', 'set': [{'c': 'b', 'by': ben, 'presence': {'room': null, 'typing': false, 'uid': ben}}], 'del': <String>[]});
+    await settled();
     expect(m.subtitle.text, t('chat.online'));
   });
 
@@ -127,7 +131,7 @@ void main() {
     await tester.runAsync(() async {
       l = await member();
     });
-    fill(l);
+    await tester.runAsync(() => fill(l));
     for (final palette in [ocDefaultPalette, ocPalettes[ocDefaultPalette]!.nightId!]) {
       for (final style in OcStyle.values) {
         for (final room in [live, pm, 'lounge', 'support']) {

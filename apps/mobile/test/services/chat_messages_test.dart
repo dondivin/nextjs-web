@@ -18,6 +18,7 @@ Future<({ChatService chat, FakeLive live, FakeServer server})> member() async {
   await locator<SessionService>().restore();
   final chat = locator<ChatService>()..attach();
   s.live.emit(fixture('hello_member.json'));
+  await settled();
   return (chat: chat, live: s.live, server: s.server);
 }
 
@@ -36,6 +37,7 @@ void main() {
     expect(x.chat.messages(pm).last.id, 'srv1');
     expect(x.chat.stateOf(x.chat.messages(pm).last), isNull);
     x.live.emit({'type': 'msg', 'm': {'id': 'srv1', 'by': ana, 'text': 'See you at 8', 'ts': 1797170000000, 'room': stored, 'reply': null, 'reactions': <String, Object?>{}, 'clientId': local.clientId}});
+    await settled();
     expect(x.chat.messages(pm).where((m) => m.text == 'See you at 8'), hasLength(1));
   });
 
@@ -105,6 +107,7 @@ void main() {
     final items = x.server.calls.lastWhere((c) => c.$1 == '/chat-api/receipt').$2['items'] as List;
     expect(items.single, {'room': pm, 'kind': 'read', 'ts': x.chat.messages(pm).where((m) => m.by == ben).last.ts});
     x.live.emit({'type': 'msg', 'm': {'id': 'n9', 'by': ben, 'text': 'yo', 'ts': 1797170000000, 'room': stored, 'reply': null, 'reactions': <String, Object?>{}}});
+    await settled();
     await Future<void>.delayed(const Duration(seconds: 1));
     final again = x.server.calls.lastWhere((c) => c.$1 == '/chat-api/receipt').$2['items'] as List;
     expect(again.single, {'room': pm, 'kind': 'delivered', 'ts': 1797170000000});
@@ -116,16 +119,20 @@ void main() {
     expect(x.chat.gate(pm), isNull);
     expect(x.chat.gate('lounge'), isNull);
     x.live.emit({'type': 'pm', 'uid': '6b1e9be452f3730f6bbe9c00', 'rel': {'uid': '6b1e9be452f3730f6bbe9c00', 'status': 'pending-out'}});
+    await settled();
     expect(x.chat.gate('pm:6b1e9be452f3730f6bbe9c00'), OcGate.waiting);
     x.live.emit({'type': 'mod', 'muted': {ana: true}});
+    await settled();
     expect(x.chat.gate('lounge'), OcGate.muted);
     x.live.emit({'type': 'access', 'canPost': false});
+    await settled();
     expect(x.chat.gate('lounge'), OcGate.readOnly);
 
     final s = await setUpServices();
     await locator<ConfigService>().load();
     locator<ChatService>().attach();
     s.live.emit(fixture('hello_guest.json'));
+    await settled();
     expect(locator<ChatService>().gate('lounge'), OcGate.signIn);
   });
 

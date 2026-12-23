@@ -179,6 +179,7 @@ Future<_Phone> _asUser(
     ..['peers'] = <Object?>[]
     ..['receipts'] = <Object?>[];
   s.live.emit(hello);
+  await settled();
   await pumpEventQueue();
   await locator<E2eeService>().start(uid: me, staff: false);   // (also started by the hello: waits for it)
   await pumpEventQueue();
@@ -499,6 +500,7 @@ void main() {
       final s1 = relay.sent.single;
       final sentMsg = ApiMessage.fromJson(wireMessage(id: s1['id'] as String, by: ana, room: pmAnaBen, ts: 1000, sentPayload: s1));
       anaPhone.live.emit({'type': 'msg', 'm': sentMsg.toJson()});
+      await settled();
       await pumpEventQueue();
 
       // Ben opens original
@@ -529,6 +531,7 @@ void main() {
       );
       benPhone = await _asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [sentMsg.toJson()]}, pms: [pmRel(ana)]);
       benPhone.live.emit({'type': 'msg', 'm': editedMsg});
+      await settled();
       benPhone.chat.messages('pm:$ana');
       await Future<void>.delayed(const Duration(milliseconds: 20));
       await pumpEventQueue();

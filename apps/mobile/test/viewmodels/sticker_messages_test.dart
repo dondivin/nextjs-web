@@ -23,6 +23,7 @@ Future<({FakeServer server, FakeLive live})> member() async {
   await locator<SessionService>().restore();
   locator<ChatService>().attach();
   s.live.emit(fixture('hello_member.json'));
+  await settled();
   s.server.on('/chat-api/receipt', (_) => {'ok': true});
   s.server.on('/chat-api/presence', (_) => {'ok': true});
   s.server.on('/chat-api/stickers', (_) => {'stickers': [{'id': 'st1', 'url': '/stickers/mine.webp'}]});
@@ -58,6 +59,7 @@ void main() {
     late FakeLive live;
     await tester.runAsync(() async => live = (await member()).live);
     live.emit({'type': 'msg', 'm': {'id': 'k1', 'by': ben, 'text': '', 'ts': DateTime.now().millisecondsSinceEpoch, 'room': 'lounge', 'reply': null, 'reactions': <String, Object?>{}, 'sticker': '/api/media/file/scarf.webp'}});
+    await tester.runAsync(settled);
     for (final style in OcStyle.values) {
       await tester.pumpWidget(MediaQuery(
         data: const MediaQueryData(size: Size(390, 844), disableAnimations: true),

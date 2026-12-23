@@ -23,13 +23,16 @@ Future<FakeServer> member() async {
   await locator<SessionService>().restore();
   locator<ChatService>().attach();
   s.live.emit(fixture('hello_member.json'));
+  await settled();
   s.server.on('/chat-api/receipt', (_) => {'ok': true});
   s.server.on('/chat-api/presence', (_) => {'ok': true});
   final now = DateTime.now().millisecondsSinceEpoch;
   s.live.emit({'type': 'msg', 'm': {'id': 's1', 'by': ben, 'text': 'Coach leaves 9:00 sharp', 'ts': now, 'room': 'lounge', 'reply': null, 'reactions': <String, Object?>{}},
     'profiles': {ben: {'name': 'Ben Test', 'color': '#E0592F'}}});
+  await settled();
   s.live.emit({'type': 'msg', 'm': {'id': 's2', 'by': ben, 'text': '', 'ts': now + 1, 'room': 'lounge', 'reply': null, 'reactions': <String, Object?>{},
     'image': {'url': '/x.webp', 'w': 1600, 'h': 1200, 'thumb': 'data:image/png;base64,iVBORw0KGgo='}}});
+  await settled();
   return s.server;
 }
 

@@ -28,6 +28,7 @@ Future<({FakeServer server, FakeNavigation nav, FakeLive live})> member() async 
   await locator<SessionService>().restore();
   locator<ChatService>().attach();
   s.live.emit(fixture('hello_member.json'));
+  await settled();
   s.server.on('/chat-api/receipt', (_) => {'ok': true});
   s.server.on('/chat-api/presence', (_) => {'ok': true});
   s.server.on('/chat-api/image', (_) => {'id': '6b1e9c1c968bc6553d7416aa'});
@@ -106,6 +107,7 @@ void main() {
 
     x.live.emit({'type': 'msg', 'm': {'id': 'v9', 'by': ben, 'text': '', 'ts': DateTime.now().millisecondsSinceEpoch, 'room': 'lounge', 'reply': null, 'reactions': <String, Object?>{},
       'voice': {'url': '/v.m4a', 'dur': 4.0, 'peaks': [10, 50]}}});
+    await settled();
     final v = locator<ChatService>().messages('lounge').firstWhere((e) => e.id == 'v9');
     await m.playVoice(v);
     expect(m.isPlaying(v), isTrue);
