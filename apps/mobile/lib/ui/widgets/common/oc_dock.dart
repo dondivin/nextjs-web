@@ -109,8 +109,9 @@ class _OcDockState extends State<OcDock> with SingleTickerProviderStateMixin {
     final p = context.oc;
     final items = widget.items;
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    final scaler = MediaQuery.textScalerOf(context);
-    final style = OcType.body.copyWith(fontWeight: FontWeight.w600, color: p.onAction);
+    // (the dock keeps one line: past 125% its label would be cut to "Ch…")
+    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.25);
+    final style = OcType.body.copyWith(fontWeight: FontWeight.w700, color: p.onAction);
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.fromLTRB(20, 0, 20, 22),
@@ -272,7 +273,7 @@ class _Item extends StatelessWidget {
                   child: Opacity(
                     opacity: (open * onPill).clamp(0.0, 1.0),
                     child: ExcludeSemantics(
-                      child: Text(item.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+                      child: Text(item.label, maxLines: 1, overflow: TextOverflow.ellipsis, textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.25), style: style),
                     ),
                   ),
                 ),

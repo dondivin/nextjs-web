@@ -35,8 +35,7 @@ Key rules of the split:
   (the API) and `SITE_URL` (the website). Uploads also accept the `X-Forwarded-Host` / `SITE_URL` host.
 - **`serverURL` is `''`**: Payload's file URLs are relative (`/api/chat-images/file/…`), so they work on both
   addresses; the mobile app prefixes the API address.
-- The back office lives on the API's address; links to the site use `SITE_URL` (`backoffice/lib/site-url.tsx`). The
-  chat-theme preview frames the website and talks to it with `postMessage` (origin-checked both ways; `cfg.adminOrigin`).
+- The back office lives on the API's address; links to the site use `SITE_URL` (`backoffice/lib/site-url.tsx`).
 - The mobile app sends `Authorization: JWT <token>` (sign-in with `x-oc-client: app`), never the cookie
   (`docs/CHAT-MOBILE-API.md`).
 
@@ -207,6 +206,7 @@ The database is the cache; API-Football is asked only when someone needs somethi
 - `src/chat/questions.ts`: a room's questions (`chat-rooms.questions`) and members' answers (`chat-room-members.answers`),
   checked on join / edit; `roomsFor` adds `questions`, `answered`, `myAnswers` and the `badges` this viewer may see. A
   member who hasn't answered the required questions has `canPost: false`.
-- `src/chat/theme.ts`: the list of editable values of the default (TalkBie) chat theme, their checks, and `themeCss()`.
-  Stored in `chat-settings.chatTheme`; rendered as one `<style id="ocTheme">` by `render-site.tsx`. The back-office page
-  previews the real chat in a frame (`?theme-preview=1`) fed by postMessage.
+- `src/chat/theme.ts`: the editable values of the mobile app's **Navy** chat theme and their checks. Stored in
+  `chat-settings.chatTheme` (only the changes). `navyTheme()` makes the whole palette from them, moves what couldn't be read
+  (4.5 to 1) and sends it as `theme` of `GET /chat-api/config`; the back-office page draws its preview from the same palette
+  (`backoffice/components/chat-theme-preview.tsx`). The app: `OcChatTheme.fromServer`, set by `ThemeService`.

@@ -19,7 +19,7 @@ class StoryPrivacyView extends StackedView<StoryPrivacyViewModel> {
     Widget section(String title, List<String> people, String action, void Function(String) onAction, {Widget? footer}) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            OcInset(Semantics(header: true, child: Text(title, style: OcType.meta.copyWith(fontWeight: FontWeight.w600, color: p.inkSoft)))),
+            OcInset(Semantics(header: true, child: Text(title, style: OcType.meta.copyWith(fontWeight: FontWeight.w700, color: p.inkSoft)))),
             const SizedBox(height: OcSpace.s),
             OcInset(
               OcSurface(
@@ -48,7 +48,7 @@ class StoryPrivacyView extends StackedView<StoryPrivacyViewModel> {
       backLabel: m.t('app.back'),
       title: m.t('stories.privacy'),
       children: [
-        OcInset(Text(m.t('stories.privacyIntro'), style: OcType.body.copyWith(fontWeight: FontWeight.w400, height: 1.45, color: p.inkSoft))),
+        OcInset(Text(m.t('stories.privacyIntro'), style: OcType.body.copyWith(height: 1.45, color: p.inkSoft))),
         section(
           m.t('stories.hiddenFrom'),
           m.hidden,

@@ -7,8 +7,11 @@ import 'package:flutter/services.dart';
 import 'package:stacked/stacked.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../common/theme/oc_palettes.g.dart';
+import '../emoji_tray/emoji_tray.dart';
 import '../../../services/api/generated/api_client.g.dart';
 import '../../../services/api/generated/api_models.g.dart';
+import '../../../models/photo_edit.dart' show OcCrop;
 import '../../../utils/gradient.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
@@ -24,6 +27,7 @@ import 'story_post_viewmodel.dart';
 ///    dragged, pinched bigger or smaller and turned with two fingers; dropped on the bin it goes. A tap on a text
 ///    changes it.
 ///  - Under it: the caption, the settings pill (who sees it · how long) and the send button.
+/// Its tools move like the photo editor's (widgets/common/oc_edit_motion.dart).
 class StoryPostView extends StackedView<StoryPostViewModel> {
   const StoryPostView({super.key, this.start = OcStoryStart.text});
 
@@ -56,6 +60,9 @@ class _EditorState extends State<_Editor> {
   OcStoryLayer? _editing;   // the text being typed (new or changed)
   bool _moving = false, _overBin = false;
   Color _pen = ocStoryColors[2];
+  OcStoryLayer? _held;   // the one under the finger
+  late final _caption = TextEditingController(text: m.text);   // (kept: the bar it is in comes and goes)
+  final _undone = <OcStroke>[];   // lines fading away
   int _drawn = 0;   // (repaints the lines while drawing)
   VideoPlayerController? _video;
 
@@ -85,6 +92,7 @@ class _EditorState extends State<_Editor> {
   void dispose() {
     m.removeListener(_modelChanged);
     _video?.dispose();
+    _caption.dispose();
     super.dispose();
   }
 
@@ -94,6 +102,7 @@ class _EditorState extends State<_Editor> {
     final video = m.video != null;
     final box = (video ? _onTop : _whole).currentContext?.findRenderObject();
     if (box is! RenderRepaintBoundary) return null;
+    await WidgetsBinding.instance.endOfFrame;   // (sending: everything on it stands in its last place now)
     // as wide as the picture (at most 1080), so nothing gets blurry or too heavy
     final img = m.image;
     final wanted = video ? m.video!.width : (img != null ? OcPhotoCanvas.pixelsOf(img, m.crop).width.round() : m.photo!.width);
@@ -188,14 +197,33 @@ class _EditorState extends State<_Editor> {
               ? const SizedBox.expand()
               : Stack(children: [
                   Positioned.fill(child: m.isText ? _textStory() : _picture()),
-                  if (_tool == _Tool.none && !_moving) _topBar(),
-                  if (_tool == _Tool.none && !_moving) _bottomBar(),
-                  if (_moving) _bin(),
-                  if (_tool == _Tool.draw) _drawBar(),
-                  if (_tool == _Tool.text && _editing != null) _TextEntry(m: m, layer: _editing!, onDone: _textDone),
-                  if (_tool == _Tool.emoji) _EmojiPicker(m: m, onPick: _addEmoji, onClose: () => setState(() => _tool = _Tool.none)),
+                  // each comes and goes from its own side
+                  _layer(top: true, key: 'top', _tool == _Tool.none && !_moving ? _topBar() : _tool == _Tool.draw ? _drawBar() : null),
+                  _layer(bottom: true, key: 'bottom', _tool == _Tool.none && !_moving ? _bottomBar() : null),
+                  _layer(bottom: true, key: 'bin', _moving ? _bin() : null),
+                  _layer(top: true, bottom: true, key: 'text', _tool == _Tool.text && _editing != null ? _TextEntry(m: m, layer: _editing!, onDone: _textDone) : null),
+                  _layer(top: true, bottom: true, key: 'emoji', _tool == _Tool.emoji ? _EmojiPicker(m: m, onPick: _addEmoji, onClose: () => setState(() => _tool = _Tool.none)) : null),
                 ]),
         ),
+      ),
+    );
+  }
+
+  /// something over the picture: a bar at the [top] or the [bottom], or (both) all over it. It slides in from its side
+  /// (all over: it fades in) and leaves the same way; nothing there lets the fingers through to the picture.
+  Widget _layer(Widget? child, {required String key, bool top = false, bool bottom = false}) {
+    final all = top && bottom;
+    return Positioned(
+      key: ValueKey(key),
+      left: 0,
+      right: 0,
+      top: top ? 0 : null,
+      bottom: bottom ? 0 : null,
+      child: OcSwap(
+        resize: false,
+        expand: all,
+        from: all ? Offset.zero : Offset(0, top ? -.35 : .35),
+        child: child,
       ),
     );
   }
@@ -233,7 +261,9 @@ class _EditorState extends State<_Editor> {
   }
 
   /// the photo / video in its shape, what is on it over it
-  Widget _picture() {
+  Widget _picture() => OcCropZoom(crop: m.crop, still: m.sending, builder: (_, crop) => _pictureOf(crop));
+
+  Widget _pictureOf(OcCrop crop) {
     final photo = m.photo;
     final video = m.video;
     final v = _video;
@@ -243,13 +273,13 @@ class _EditorState extends State<_Editor> {
     } else {
       final w = photo!.width == 0 ? 3 : photo.width, h = photo.height == 0 ? 4 : photo.height;
       final img = m.image;
-      aspect = img != null ? OcPhotoCanvas.aspectOf(img, m.crop) : w / h;
+      aspect = img != null ? OcPhotoCanvas.aspectOf(img, crop) : w / h;
     }
     final Widget base = video != null
         ? (v != null && v.value.isInitialized ? VideoPlayer(v) : (video.thumb.bytes.isEmpty ? const SizedBox.shrink() : Image.memory(Uint8List.fromList(video.thumb.bytes), fit: BoxFit.cover)))
         : m.image != null
             // cropped and turned (the crop screen)
-            ? OcCroppedPhoto(image: m.image!, crop: m.crop)
+            ? OcCroppedPhoto(image: m.image!, crop: crop)
             : Image.memory(Uint8List.fromList(photo!.upload.bytes), fit: BoxFit.cover, gaplessPlayback: true);
     return SafeArea(
       child: Padding(
@@ -258,7 +288,7 @@ class _EditorState extends State<_Editor> {
           child: AspectRatio(
             aspectRatio: aspect,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(_moving ? 0 : 16),
+              borderRadius: BorderRadius.circular(16),
               child: RepaintBoundary(
                 key: _whole,
                 child: LayoutBuilder(builder: (_, c) {
@@ -269,6 +299,16 @@ class _EditorState extends State<_Editor> {
                       key: _onTop,
                       child: Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
                         CustomPaint(painter: OcStrokesPainter(m.strokes, version: _drawn)),
+                        if (!m.sending)
+                          for (final s in _undone)
+                            TweenAnimationBuilder<double>(
+                              key: ObjectKey(s),
+                              tween: Tween(begin: 1, end: 0),
+                              duration: context.motion(OcMotion.swap),
+                              onEnd: () => setState(() => _undone.remove(s)),
+                              builder: (_, o, line) => Opacity(opacity: o, child: line),
+                              child: CustomPaint(painter: OcStrokesPainter([s])),
+                            ),
                         for (final l in m.layers)
                           if (l != _editing)
                             OcStoryLayerView(
@@ -276,11 +316,14 @@ class _EditorState extends State<_Editor> {
                               layer: l,
                               area: area,
                               enabled: _tool == _Tool.none,
+                              overBin: _overBin && l == _held,
+                              still: m.sending,
                               onTap: l.emoji ? null : () => _startText(l),
                               onMoving: (at) {
                                 if (at != null && !_moving) m.raise(l);
                                 setState(() {
                                   _moving = at != null;
+                                  if (at != null) _held = l;
                                   _overBin = at != null && _onBin(at);
                                 });
                               },
@@ -337,10 +380,8 @@ class _EditorState extends State<_Editor> {
         ),
       );
 
-  Widget _topBar() => Positioned(
-        top: 0,
-        left: 0,
-        right: 0,
+  Widget _topBar() => KeyedSubtree(
+        key: const ValueKey('tools'),
         child: SafeArea(
           bottom: false,
           child: Padding(
@@ -371,10 +412,8 @@ class _EditorState extends State<_Editor> {
 
   Widget _bottomBar() {
     final p = context.oc;
-    return Positioned(
-      left: 0,
-      right: 0,
-      bottom: 0,
+    return KeyedSubtree(
+      key: const ValueKey('send'),
       child: DecoratedBox(
         decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0x99000000)])),
         child: SafeArea(
@@ -387,6 +426,7 @@ class _EditorState extends State<_Editor> {
                   padding: const EdgeInsets.only(bottom: OcSpace.s),
                   child: TextField(
                     key: const Key('story-caption'),
+                    controller: _caption,
                     onChanged: m.typed,
                     maxLength: StoryPostViewModel.maxText,
                     minLines: 1,
@@ -422,7 +462,7 @@ class _EditorState extends State<_Editor> {
                               '${m.audienceLine} · ${m.t('stories.hours', {'n': m.hours})}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: OcType.body.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
+                              style: OcType.body.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
                             ),
                           ),
                           const SizedBox(width: 2),
@@ -444,9 +484,12 @@ class _EditorState extends State<_Editor> {
                       height: 56,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(color: m.canShare ? p.action : p.action.withValues(alpha: .45), shape: BoxShape.circle),
-                      child: m.sending
-                          ? SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: p.onAction))
-                          : Icon(Icons.send_rounded, color: p.onAction),
+                      child: OcSwap.grow(
+                        resize: false,
+                        child: m.sending
+                            ? SizedBox.square(key: const ValueKey('busy'), dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: p.onAction))
+                            : Icon(Icons.send_rounded, key: const ValueKey('send'), color: p.onAction),
+                      ),
                     ),
                   ),
                 ),
@@ -461,16 +504,16 @@ class _EditorState extends State<_Editor> {
   /// while something is dragged: drop it here and it goes
   Widget _bin() {
     final bottom = MediaQuery.paddingOf(context).bottom;
-    return Positioned(
-      left: 0,
-      right: 0,
-      bottom: bottom + 36,
+    return Padding(
+      key: const ValueKey('bin'),
+      padding: EdgeInsets.only(bottom: bottom + 36),
       child: IgnorePointer(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           AnimatedScale(
             scale: _overBin ? 1.25 : 1,
-            duration: OcMotion.swap,
-            child: Container(
+            duration: context.motion(OcMotion.swap),
+            child: AnimatedContainer(
+              duration: context.motion(OcMotion.swap),
               width: 56,
               height: 56,
               decoration: BoxDecoration(color: _overBin ? const Color(0xFFE5484D) : Colors.black.withValues(alpha: .5), shape: BoxShape.circle, border: Border.all(color: Colors.white54)),
@@ -485,16 +528,19 @@ class _EditorState extends State<_Editor> {
   }
 
   /// drawing: the colours, undo, done
-  Widget _drawBar() => Positioned(
-        left: 0,
-        right: 0,
-        top: 0,
+  Widget _drawBar() => KeyedSubtree(
+        key: const ValueKey('pens'),
         child: SafeArea(
           bottom: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(OcSpace.m, OcSpace.s, OcSpace.m, 0),
             child: Row(children: [
-              _round(m.t('stories.undo'), Icons.undo_rounded, m.strokes.isEmpty ? () {} : () => setState(m.undoStroke), key: const Key('story-undo')),
+              _round(m.t('stories.undo'), Icons.undo_rounded, m.strokes.isEmpty
+                  ? () {}
+                  : () => setState(() {
+                        if (!context.reduceMotion) _undone.add(m.strokes.last);
+                        m.undoStroke();
+                      }), key: const Key('story-undo')),
               const SizedBox(width: OcSpace.s),
               Expanded(
                 child: SizedBox(
@@ -506,12 +552,7 @@ class _EditorState extends State<_Editor> {
                         selected: c == _pen,
                         child: GestureDetector(
                           onTap: () => setState(() => _pen = c),
-                          child: Container(
-                            width: 30,
-                            height: 30,
-                            margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
-                            decoration: BoxDecoration(color: c, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: c == _pen ? 3 : 1.5)),
-                          ),
+                          child: OcColorDot(color: c, on: c == _pen, size: 30, ring: Colors.white, margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 7)),
                         ),
                       ),
                   ]),
@@ -556,7 +597,7 @@ class _TextEntryState extends State<_TextEntry> {
   Widget build(BuildContext context) {
     final m = widget.m;
     final style = OcType.story(l.font, 32);
-    return Positioned.fill(
+    return SizedBox.expand(
       child: ColoredBox(
         color: Colors.black.withValues(alpha: .6),
         child: SafeArea(
@@ -593,10 +634,11 @@ class _TextEntryState extends State<_TextEntry> {
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.symmetric(horizontal: OcSpace.xl),
                   child: IntrinsicWidth(
-                    child: Container(
+                    child: AnimatedContainer(
+                      duration: context.motion(OcMotion.swap),
                       constraints: const BoxConstraints(minWidth: 40),
                       padding: l.boxed ? const EdgeInsets.symmetric(horizontal: 12, vertical: 6) : EdgeInsets.zero,
-                      decoration: l.boxed ? BoxDecoration(color: l.color, borderRadius: BorderRadius.circular(10)) : null,
+                      decoration: BoxDecoration(color: l.color.withValues(alpha: l.boxed ? 1 : 0), borderRadius: BorderRadius.circular(10)),
                       child: TextField(
                         key: const Key('story-layer-text'),
                         controller: _c,
@@ -626,12 +668,7 @@ class _TextEntryState extends State<_TextEntry> {
                       selected: c == l.color,
                       child: GestureDetector(
                         onTap: () => setState(() => l.color = c),
-                        child: Container(
-                          width: 32,
-                          height: 32,
-                          margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 12),
-                          decoration: BoxDecoration(color: c, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: c == l.color ? 3 : 1.5)),
-                        ),
+                        child: OcColorDot(color: c, on: c == l.color, size: 32, ring: Colors.white, margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 12)),
                       ),
                     ),
                 ],
@@ -653,7 +690,7 @@ class _EmojiPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Positioned.fill(
+    return SizedBox.expand(
       child: ColoredBox(
         color: Colors.black.withValues(alpha: .82),
         child: SafeArea(
@@ -665,22 +702,11 @@ class _EmojiPicker extends StatelessWidget {
                 IconButton(tooltip: m.t('stories.close'), onPressed: onClose, icon: const Icon(Icons.close_rounded, color: Colors.white)),
               ]),
             ),
+            // (the same tray as in the chat, in its night colours over the dark picture)
             Expanded(
-              child: GridView.count(
-                crossAxisCount: 6,
-                padding: const EdgeInsets.all(OcSpace.m),
-                children: [
-                  for (final e in ocStoryEmoji)
-                    Semantics(
-                      button: true,
-                      label: e,
-                      child: InkResponse(
-                        key: Key('story-emoji-$e'),
-                        onTap: () => onPick(e),
-                        child: Center(child: Text(e, style: const TextStyle(fontSize: 34))),
-                      ),
-                    ),
-                ],
+              child: Theme(
+                data: OcTheme.build(context.oc.dark ? context.oc : ocPalettes[context.oc.nightId] ?? context.oc, context.ocStyle),
+                child: Material(type: MaterialType.transparency, child: EmojiTray(onPick: onPick)),
               ),
             ),
           ]),

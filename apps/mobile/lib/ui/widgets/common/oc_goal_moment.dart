@@ -92,7 +92,7 @@ class OcGoalMoment extends StatelessWidget {
                 : TweenAnimationBuilder<double>(
                     tween: Tween(begin: .6, end: 1),
                     duration: const Duration(milliseconds: 420),
-                    curve: Curves.elasticOut,
+                    curve: OcMotion.springy,
                     builder: (context, v, child) => Transform.scale(scale: v, child: child),
                     child: content,
                   ),

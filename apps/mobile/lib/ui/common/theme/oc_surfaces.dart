@@ -159,7 +159,7 @@ OcSurfaceLook ocSurfaceLook(OcPalette p, OcStyle style, OcSurfaceKind kind) {
 
 /// A surface of the design: decorates [child] the way the chosen style says for [kind].
 class OcSurface extends StatelessWidget {
-  const OcSurface({super.key, required this.kind, required this.child, this.radius = OcShapes.cardRadius, this.borderRadius, this.padding});
+  const OcSurface({super.key, required this.kind, required this.child, this.radius = OcShapes.cardRadius, this.borderRadius, this.padding, this.look, this.shape});
 
   final OcSurfaceKind kind;
   final Widget child;
@@ -169,13 +169,25 @@ class OcSurface extends StatelessWidget {
   final BorderRadius? borderRadius;
   final EdgeInsetsGeometry? padding;
 
+  /// a look other than the style's for [kind], and an outline that isn't only corners (oc_bubble_style.dart)
+  final OcSurfaceLook? look;
+  final ShapeBorder? shape;
+
   @override
   Widget build(BuildContext context) {
     final t = OcTheme.of(context);
-    final look = ocSurfaceLook(t.palette, t.style, kind);
+    final look = this.look ?? ocSurfaceLook(t.palette, t.style, kind);
     final br = borderRadius ?? OcShapes.r(radius);
+    final shape = this.shape;
     Widget body = padding == null ? child : Padding(padding: padding!, child: child);
-    if (look.insets.isNotEmpty) body = CustomPaint(foregroundPainter: _InsetShadows(look.insets, br), child: body);
+    if (look.insets.isNotEmpty) body = CustomPaint(foregroundPainter: _InsetShadows(look.insets, br, shape), child: body);
+    if (shape != null) {
+      Widget box = DecoratedBox(decoration: ShapeDecoration(shape: shape, color: look.color, gradient: look.gradient), child: body);
+      if (look.blur > 0) {
+        box = ClipPath(clipper: ShapeBorderClipper(shape: shape), child: BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: look.blur / 2, sigmaY: look.blur / 2), child: box));
+      }
+      return look.shadows.isEmpty ? box : DecoratedBox(decoration: ShapeDecoration(shape: shape, shadows: look.shadows), child: box);
+    }
     Widget box = DecoratedBox(decoration: BoxDecoration(color: look.color, gradient: look.gradient, borderRadius: br), child: body);
     if (look.blur > 0) {
       box = ClipRRect(borderRadius: br, child: BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: look.blur / 2, sigmaY: look.blur / 2), child: box));
@@ -187,25 +199,31 @@ class OcSurface extends StatelessWidget {
 
 /// CSS `box-shadow: inset …`, which Flutter's BoxShadow can't do.
 class _InsetShadows extends CustomPainter {
-  _InsetShadows(this.shadows, this.radius);
+  _InsetShadows(this.shadows, this.radius, [this.shape]);
   final List<BoxShadow> shadows;
   final BorderRadius radius;
+  final ShapeBorder? shape;
 
   @override
   void paint(Canvas canvas, Size size) {
     final rrect = radius.toRRect(Offset.zero & size);
+    final outline = shape?.getOuterPath(Offset.zero & size);
     canvas.save();
-    canvas.clipRRect(rrect);
+    outline == null ? canvas.clipRRect(rrect) : canvas.clipPath(outline);
     for (final s in shadows) {
       if (s.blurRadius == 0 && s.offset == Offset.zero) {
         // a ring: inset 0 0 0 <spread> colour
         final w = s.spreadRadius;
+        if (outline != null) {
+          canvas.drawPath(outline, Paint()..style = PaintingStyle.stroke..strokeWidth = w * 2..color = s.color);   // (half of it is cut off)
+          continue;
+        }
         canvas.drawRRect(rrect.deflate(w / 2), Paint()..style = PaintingStyle.stroke..strokeWidth = w..color = s.color);
         continue;
       }
       final hole = rrect.shift(s.offset).deflate(s.spreadRadius);
       final outer = Path()..addRect((Offset.zero & size).inflate(s.blurRadius * 2 + s.offset.distance + 20));
-      final path = Path.combine(PathOperation.difference, outer, Path()..addRRect(hole));
+      final path = Path.combine(PathOperation.difference, outer, outline == null ? (Path()..addRRect(hole)) : outline.shift(s.offset));
       final paint = Paint()..color = s.color;
       if (s.blurRadius > 0) paint.maskFilter = MaskFilter.blur(BlurStyle.normal, s.blurSigma);
       canvas.drawPath(path, paint);
@@ -214,7 +232,7 @@ class _InsetShadows extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_InsetShadows old) => old.shadows != shadows || old.radius != radius;
+  bool shouldRepaint(_InsetShadows old) => old.shadows != shadows || old.radius != radius || old.shape != shape;
 }
 
 /// The screen background of the chosen style: Glass and Aurora float colour blobs behind the glass (Aurora moves them),
@@ -314,6 +332,5 @@ class _Blobs extends CustomPainter {
   bool shouldRepaint(_Blobs old) => old.t != t || old.p != p;
 }
 
-/// (exported for tests: the CSS color-mix the styles use)
-@visibleForTesting
+/// the CSS color-mix the styles use
 Color ocMix(Color a, double share, Color b) => _mix(a, share, b);

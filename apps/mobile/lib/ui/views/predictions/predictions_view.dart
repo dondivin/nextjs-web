@@ -23,7 +23,7 @@ class PredictionsView extends StackedView<PredictionsViewModel> {
             padding: const EdgeInsets.all(OcSpace.m),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(value, style: OcType.score(28).copyWith(color: p.ink)),
-              Text(label, maxLines: 2, style: OcType.meta.copyWith(fontSize: 12.5, color: p.inkSoft)),
+              Text(label, maxLines: 2, style: OcType.tiny.copyWith(color: p.inkSoft)),
             ]),
           ),
         );
@@ -49,7 +49,7 @@ class PredictionsView extends StackedView<PredictionsViewModel> {
         if (m.isBusy && m.record == null)
           const OcInset(OcSkeleton(child: Column(children: [OcSkeletonBox(height: 110), SizedBox(height: OcSpace.m), OcSkeletonBox(height: 80)])))
         else if (m.failed)
-          OcErrorState(message: m.t('md.error'), retryLabel: m.t('app.retry'), onRetry: m.load)
+          OcErrorState(message: m.t('md.error'), retryLabel: m.t('mp.retry'), onRetry: m.load)
         else ...[
           OcInset(Container(
             padding: const EdgeInsets.all(OcSpace.xl),

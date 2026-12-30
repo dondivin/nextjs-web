@@ -47,7 +47,7 @@ void main() {
     media.nextPhotos = [photo];
     (locator<MenuService>() as FakeMenus).next = 'library';
     // (one photo opens the editor; it gives back the photo and the caption)
-    x.nav.results[Routes.photoEditorView] = (photo: photo, caption: 'View from the gate');
+    x.nav.results[Routes.photoEditorView] = (photo: photo, caption: 'View from the gate', once: false);
     final m = ConversationViewModel(roomId: 'lounge');
     m.text.text = 'View from the gate';
     await m.attach();

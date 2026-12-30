@@ -41,7 +41,7 @@ class ForwardSheet extends StatelessWidget {
                     Center(child: Container(width: 40, height: 5, decoration: BoxDecoration(color: p.line, borderRadius: OcShapes.r(3)))),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(OcSpace.screen, OcSpace.l, OcSpace.screen, OcSpace.m),
-                      child: Semantics(header: true, child: Text(ConfigService.plain(request.title ?? ''), style: OcType.heading.copyWith(fontSize: 20, color: p.ink))),
+                      child: Semantics(header: true, child: Text(ConfigService.plain(request.title ?? ''), style: OcType.heading.copyWith(color: p.ink))),
                     ),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: OcSpace.l),
@@ -62,7 +62,7 @@ class ForwardSheet extends StatelessWidget {
                                   child: OcListRow(
                                     leading: OcAvatar(name: r.title, gradient: r.group?.gradient ?? prof?.gradient, photo: photo(r.group?.photo ?? prof?.avatarUrl), online: r.isPerson && m.chat.isOnline(r.uid), size: 44),
                                     title: r.title,
-                                    trailing: Icon(on ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, color: on ? p.action : p.inkSoft),
+                                    trailing: OcMark(on),
                                     onTap: () => m.toggle(r.id),
                                   ),
                                 );

@@ -54,6 +54,7 @@ abstract final class OcRoomIds {
 
   static String pm(String other) => 'pm:$other';
   static String group(String id) => 'g:$id';
+  static bool isGroup(String app) => app.startsWith('g:');
   static String sup(String member) => 'sup:$member';
 
   /// the other member of `pm:<uid>`, else null
@@ -114,6 +115,9 @@ enum OcPreviewKind {
 
   /// something to answer: an invitation (action colour)
   invite,
+
+  /// what I wrote and didn't send ("Draft:" before it)
+  draft,
 }
 
 /// A row of the chat list: everything the row shows, already worked out (ChatService.rows).
@@ -124,6 +128,7 @@ class OcRoomRow {
     this.previewKind = OcPreviewKind.normal,
     this.ts = 0,
     this.unread = 0,
+    this.marked = false,
     this.tick,
     this.online = false,
     this.here = 0,
@@ -137,6 +142,12 @@ class OcRoomRow {
   /// time of the last activity (milliseconds; 0 = none)
   final int ts;
   final int unread;
+
+  /// I marked it as unread (a dot, no number)
+  final bool marked;
+
+  /// something to read: new messages, or marked so by me
+  bool get isUnread => unread > 0 || marked;
 
   /// my last message's state (null: the last one isn't mine)
   final OcTick? tick;

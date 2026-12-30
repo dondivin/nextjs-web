@@ -22,6 +22,9 @@ export const PushSubscriptions: CollectionConfig = {
     // iPhones only: the PushKit (VoIP) token that rings the phone for a call when the app is closed (CallKit); separate from `token`
     { name: 'voip', type: 'text' },
     { name: 'platform', type: 'select', options: [{ label: 'iOS', value: 'ios' }, { label: 'Android', value: 'android' }] },
+    // Android: the app draws message notifications itself (with a Reply button), so they are sent to it as data only
+    { name: 'draws', type: 'checkbox' },
     { name: 'locale', type: 'text' },
+    { name: 'device', type: 'text' },   // members: the device it belongs to (member-devices), so signing one out stops only its own
   ],
 }

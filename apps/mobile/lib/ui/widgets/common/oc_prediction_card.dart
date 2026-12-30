@@ -73,9 +73,10 @@ class OcPredictionCard extends StatelessWidget {
               borderRadius: OcShapes.r(OcShapes.softRadius),
               border: Border.all(color: o.mine ? p.action : (o.right ? p.ok : Colors.transparent), width: 2),
             ),
-            child: Stack(children: [
+            child: Stack(fit: StackFit.expand, children: [
               if (showShares)
                 FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
                   widthFactor: o.share.clamp(0.0, 1.0),
                   child: Container(color: (o.right ? p.ok : p.action).withValues(alpha: .22)),
                 ),
@@ -101,7 +102,7 @@ class OcPredictionCard extends StatelessWidget {
         Row(children: [
           Icon(Icons.bar_chart_rounded, size: 18, color: p.action),
           const SizedBox(width: 6),
-          Expanded(child: Text(caption, style: OcType.meta.copyWith(fontWeight: FontWeight.w600, color: p.action))),
+          Expanded(child: Text(caption, style: OcType.meta.copyWith(fontWeight: FontWeight.w700, color: p.action))),
           if (onClose != null) IconButton(tooltip: closeLabel, onPressed: onClose, visualDensity: VisualDensity.compact, icon: Icon(Icons.close_rounded, size: 18, color: p.inkSoft)),
         ]),
         Padding(
@@ -111,7 +112,7 @@ class OcPredictionCard extends StatelessWidget {
             for (final o in options) option(o),
             const SizedBox(height: OcSpace.s),
             Row(children: [
-              Expanded(child: Text(footer, style: OcType.meta.copyWith(fontSize: 12.5, color: p.inkSoft))),
+              Expanded(child: Text(footer, style: OcType.tiny.copyWith(color: p.inkSoft))),
               if (onMore != null && moreLabel != null)
                 TextButton(key: const Key('poll-more'), onPressed: onMore, child: Text(moreLabel!, style: OcType.meta.copyWith(fontWeight: FontWeight.w700, color: p.action))),
             ]),

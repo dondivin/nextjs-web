@@ -61,6 +61,71 @@ void main() {
     chat.removeListener(listener);
   });
 
+  test('the date of my message never changes: written offline, delivered later, it keeps its time and its place; '
+      'an edit changes neither; unread and ticks go by the server time', () async {
+    final s = await setUpServices(secrets: {OcStorageKeys.token: 't', OcStorageKeys.name: 'Ana Test'});
+    await locator<ConfigService>().load();
+    await locator<SessionService>().restore();
+    final chat = locator<ChatService>()..attach();
+    s.live.emit(fixture('hello_member.json'));
+    await settled();
+    final base = DateTime.now().millisecondsSinceEpoch - 20 * 60 * 1000;   // written 20 minutes ago
+    final late = base + 15 * 60 * 1000;   // delivered 15 minutes after
+    Map<String, Object?> m(String id, String by, String text, int ts, [Map<String, Object?> more = const {}]) =>
+        {'id': id, 'by': by, 'text': text, 'ts': ts, 'room': stored, 'reply': null, 'reactions': <String, Object?>{}, 'up': ts, ...more};
+    s.live.emit({'type': 'msg', 'm': m('d2', ben, 'are you there?', base + 60000)});
+    s.live.emit({'type': 'msg', 'm': m('d1', ana, 'no network', late, {'sentAt': base})});
+    await settled();
+    List<String> shown() => [for (final x in chat.messages(pm)) if (x.id == 'd1' || x.id == 'd2') x.id];
+    ApiMessage mine() => chat.messages(pm).firstWhere((x) => x.id == 'd1');
+    expect(shown(), ['d1', 'd2'], reason: 'in its place, not at the end as if new');
+    expect(chat.timeOf(mine()), base);
+
+    // edited: same time, same place
+    s.live.emit({'type': 'msg', 'm': m('d1', ana, 'no network here', late, {'sentAt': base, 'edited': late + 5000, 'up': late + 5000})});
+    await settled();
+    expect(mine().text, 'no network here');
+    expect(chat.timeOf(mine()), base);
+    expect(shown(), ['d1', 'd2']);
+
+    // a later copy with other dates (or none), of mine or theirs: nothing moves, on screen or in the database
+    final now = DateTime.now().millisecondsSinceEpoch;
+    s.live.emit({'type': 'msg', 'm': m('d1', ana, 'moved?', now, {'up': now})});
+    s.live.emit({'type': 'msg', 'm': m('d2', ben, 'moved too?', now, {'up': now, 'reactions': {'fire': {ana: true}}})});
+    await settled();
+    expect(mine().text, 'moved?');
+    expect(shown(), ['d1', 'd2']);
+    expect(chat.timeOf(mine()), base);
+    final kept = {for (final x in await locator<SyncService>().messages.inRoom(stored)) x.id: x};
+    expect((kept['d1']!.ts, kept['d1']!.sentAt, kept['d2']!.ts), (late, base, base + 60000));
+
+    // seen up to the newest server time; one of theirs that waited is still unread when it arrives
+    await chat.markSeen(pm);
+    expect(chat.unread(pm), 0);
+    s.live.emit({'type': 'msg', 'm': m('d3', ben, 'late one', late + 10000, {'sentAt': base - 1000})});
+    await settled();
+    expect(chat.unread(pm), 1);
+    expect(chat.messages(pm).last.id, 'd3', reason: 'theirs shows when it got here');
+    expect(chat.timeOf(chat.messages(pm).last), late + 10000);
+  });
+
+  test('a message from the send queue tells the server when it was written', () async {
+    final s = await setUpServices(secrets: {OcStorageKeys.token: 't', OcStorageKeys.name: 'Ana Test'});
+    await locator<ConfigService>().load();
+    await locator<SessionService>().restore();
+    final chat = locator<ChatService>()..attach();
+    s.live.emit(fixture('hello_member.json'));
+    await settled();
+    Map<String, Object?>? body;
+    s.server.on('/chat-api/send', (b) {
+      body = b;
+      return {'id': 'q1'};
+    });
+    await chat.send('lounge', 'hello all');
+    final local = chat.messages('lounge').firstWhere((x) => x.text == 'hello all');
+    expect(body?['sentAt'], chat.timeOf(local));
+  });
+
   test('older messages come from the phone first: shown at once, the server is not asked', () async {
     final s = await setUpServices(secrets: {OcStorageKeys.token: 't', OcStorageKeys.name: 'Ana Test'});
     await locator<ConfigService>().load();

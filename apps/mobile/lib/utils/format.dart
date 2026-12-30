@@ -15,15 +15,16 @@ abstract final class OcFormat {
   /// "67'" or "45+2'": the match minute
   static String minute(int minute, [int? added]) => added != null && added > 0 ? "$minute+$added'" : "$minute'";
 
-  /// "0:07", "1:23": a voice message's length (seconds)
-  /// "240 KB", "1.2 MB": a file's size
+  /// "240 KB", "1.2 MB", "2.35 GB": a file's size
   static String size(int bytes) {
     if (bytes < 1024) return '$bytes B';
     if (bytes < 1024 * 1024) return '${(bytes / 1024).round()} KB';
     final mb = bytes / (1024 * 1024);
+    if (mb >= 1024) return '${(mb / 1024).toStringAsFixed(2)} GB';
     return '${mb < 10 ? mb.toStringAsFixed(1) : mb.round()} MB';
   }
 
+  /// "0:07", "1:23": a voice message's length (seconds)
   static String duration(num seconds) {
     final s = seconds.round();
     return '${s ~/ 60}:${_two(s % 60)}';

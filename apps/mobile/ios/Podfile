@@ -57,4 +57,13 @@ post_install do |installer|
       ]
     end
   end
+
+  # The chat database is SQLCipher (sqlcipher_flutter_libs). Firebase Messaging links the system SQLite
+  # (-l"sqlite3"); its symbols then win over SQLCipher's, `PRAGMA cipher_version` is empty and the app keeps the chat
+  # in memory only (nothing on the phone at the next start). Drop that link: SQLCipher's SQLite serves everyone.
+  Dir.glob(File.join(installer.sandbox.root, 'Target Support Files', '**', '*.xcconfig')).each do |path|
+    text = File.read(path)
+    fixed = text.gsub(/ ?-l"sqlite3"/, '')
+    File.write(path, fixed) if fixed != text
+  end
 end

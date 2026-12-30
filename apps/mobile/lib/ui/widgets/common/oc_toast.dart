@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
@@ -35,12 +36,47 @@ class OcToast extends StatelessWidget {
         child: Row(children: [
           Icon(icon, size: 20, color: color),
           const SizedBox(width: 12),
-          Expanded(child: Text(message, style: OcType.body.copyWith(fontWeight: FontWeight.w400, color: fg))),
+          Expanded(child: Text(message, style: OcType.body.copyWith(color: fg))),
           if (action != null) ...[
             const SizedBox(width: 12),
-            OcPressable(onTap: onAction, child: Text(action!, style: OcType.body.copyWith(fontWeight: FontWeight.w600, color: p.dark ? p.action : p.wash))),
+            OcPressable(onTap: onAction, child: Text(action!, style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: p.dark ? p.action : p.wash))),
           ],
         ]),
+      ),
+    );
+  }
+}
+
+/// What has to be known in a chat, as a line of the page over the message box (no toast there): a file too big, no
+/// microphone. A tap closes it; it also goes by itself.
+class OcChatNote extends StatelessWidget {
+  const OcChatNote(this.text, {super.key, this.onClose, this.closeLabel});
+
+  final String text;
+  final VoidCallback? onClose;
+  final String? closeLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.oc;
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: OcPressable(
+        onTap: onClose,
+        label: closeLabel == null ? null : '$text. $closeLabel',
+        child: OcSurface(
+          kind: OcSurfaceKind.card,
+          radius: 18,
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Row(children: [
+            Icon(Icons.info_outline_rounded, size: 20, color: p.bad),
+            const SizedBox(width: OcSpace.s),
+            Expanded(child: Text(text, style: OcType.meta.copyWith(color: p.ink))),
+            const SizedBox(width: OcSpace.s),
+            Icon(Icons.close_rounded, size: 18, color: p.inkSoft),
+          ]),
+        ),
       ),
     );
   }

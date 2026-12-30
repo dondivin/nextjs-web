@@ -31,10 +31,8 @@ export type SitePayload = {
   languages: Language[]
   language: Language
   defaultLocale: string
-  /** the TalkBie chat theme's changes as one checked <style> rule ('' when none) */
-  themeStyle: string
-  /** the same as values (mobile app) */
-  chatTheme: Record<string, string | number | boolean>
+  /** the mobile app's Navy chat theme, in the back office's colours (apps/api/src/chat/theme.ts) */
+  chatTheme: Record<string, string | boolean>
   brand: Brand
   bio: BioView | null
   seoDescription: string

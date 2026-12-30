@@ -17,8 +17,8 @@ dependencies:
   # storage: the token in the keychain / keystore, preferences (theme, style…) on disk
   flutter_secure_storage: ^9.2.4
   shared_preferences: ^2.5.5
-  # Sofia Sans, Sofia Sans Extra Condensed, IBM Plex Sans (OFL): the files are in assets/google_fonts/ (names as google_fonts
-  # expects: <Family>-<Weight>.ttf). Another weight or family: download it once and add it there.
+  # only for the other fonts a member can choose for messages (Appearance): Nunito, Atkinson Hyperlegible, downloaded once.
+  # The app's own fonts are in assets/google_fonts/ and named under `fonts:` below; another weight goes in both places.
   google_fonts: ^8.0.2
   image_picker: ^1.2.3
   record: ^6.2.1
@@ -46,6 +46,7 @@ dependencies:
   firebase_messaging: ^17.0.1
   flutter_callkit_incoming: ^3.1.6
   lottie: ^3.3.3
+  local_auth: ^3.0.2
 
 
 dev_dependencies:
@@ -61,9 +62,96 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  # the fonts, shipped in the app (OFL): google_fonts finds them here before it would download anything
   assets:
     - assets/google_fonts/
     - assets/brand/
     - assets/sounds/
     - assets/emoji/
+    - assets/emojis.json
+  # the app's own fonts (OFL): one family with all its weights, so a bold style draws the real bold
+  fonts:
+    - family: Sofia Sans
+      fonts:
+        - asset: assets/google_fonts/SofiaSans-Regular.ttf
+          weight: 400
+        - asset: assets/google_fonts/SofiaSans-Medium.ttf
+          weight: 500
+        - asset: assets/google_fonts/SofiaSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/google_fonts/SofiaSans-Bold.ttf
+          weight: 700
+        - asset: assets/google_fonts/SofiaSans-ExtraBold.ttf
+          weight: 800
+    - family: Sofia Sans Extra Condensed
+      fonts:
+        - asset: assets/google_fonts/SofiaSansExtraCondensed-ExtraBold.ttf
+          weight: 800
+    - family: IBM Plex Sans
+      fonts:
+        - asset: assets/google_fonts/IBMPlexSans-Bold.ttf
+          weight: 700
+    # the fonts a member can choose for messages (OcChatFont)
+    - family: Nunito
+      fonts:
+        - asset: assets/google_fonts/Nunito-Regular.ttf
+          weight: 400
+        - asset: assets/google_fonts/Nunito-Bold.ttf
+          weight: 700
+    - family: Atkinson Hyperlegible
+      fonts:
+        - asset: assets/google_fonts/AtkinsonHyperlegible-Regular.ttf
+          weight: 400
+        - asset: assets/google_fonts/AtkinsonHyperlegible-Bold.ttf
+          weight: 700
+    - family: Inter
+      fonts:
+        - asset: assets/google_fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/google_fonts/Inter-Bold.ttf
+          weight: 700
+    - family: Poppins
+      fonts:
+        - asset: assets/google_fonts/Poppins-Regular.ttf
+          weight: 400
+        - asset: assets/google_fonts/Poppins-Bold.ttf
+          weight: 700
+    - family: Fredoka
+      fonts:
+        - asset: assets/google_fonts/Fredoka-Regular.ttf
+          weight: 400
+        - asset: assets/google_fonts/Fredoka-Bold.ttf
+          weight: 700
+    - family: Oswald
+      fonts:
+        - asset: assets/google_fonts/Oswald-Regular.ttf
+          weight: 400
+        - asset: assets/google_fonts/Oswald-Bold.ttf
+          weight: 700
+    - family: Exo 2
+      fonts:
+        - asset: assets/google_fonts/Exo2-Regular.ttf
+          weight: 400
+        - asset: assets/google_fonts/Exo2-Bold.ttf
+          weight: 700
+    - family: Merriweather
+      fonts:
+        - asset: assets/google_fonts/Merriweather-Regular.ttf
+          weight: 400
+        - asset: assets/google_fonts/Merriweather-Bold.ttf
+          weight: 700
+    - family: Playfair Display
+      fonts:
+        - asset: assets/google_fonts/PlayfairDisplay-Regular.ttf
+          weight: 400
+        - asset: assets/google_fonts/PlayfairDisplay-Bold.ttf
+          weight: 700
+    - family: Space Mono
+      fonts:
+        - asset: assets/google_fonts/SpaceMono-Regular.ttf
+          weight: 400
+        - asset: assets/google_fonts/SpaceMono-Bold.ttf
+          weight: 700
+    - family: Patrick Hand
+      fonts:
+        - asset: assets/google_fonts/PatrickHand-Regular.ttf
+          weight: 400

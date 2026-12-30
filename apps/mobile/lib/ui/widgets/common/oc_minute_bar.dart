@@ -41,7 +41,7 @@ class OcMinuteBar extends StatelessWidget {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
           OcBackButton(label: backLabel, onTap: onLive),
-          Expanded(child: Semantics(header: true, liveRegion: true, child: Text(title, textAlign: TextAlign.center, style: OcType.body.copyWith(fontWeight: FontWeight.w600, color: p.ink)))),
+          Expanded(child: Semantics(header: true, liveRegion: true, child: Text(title, textAlign: TextAlign.center, style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: p.ink)))),
           TextButton(key: const Key('travel-live'), onPressed: onLive, child: Text(liveLabel, style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: p.action))),
         ]),
         LayoutBuilder(builder: (context, box) {

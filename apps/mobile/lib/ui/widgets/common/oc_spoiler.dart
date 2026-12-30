@@ -34,11 +34,14 @@ class OcSpoilerPill extends StatelessWidget {
             ]),
           ),
           ExcludeSemantics(
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.visibility_outlined, size: 16, color: p.action),
-              const SizedBox(width: 6),
-              Text(label, style: OcType.label.copyWith(fontSize: 13, color: p.action)),
-            ]),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.visibility_outlined, size: 16, color: p.action),
+                const SizedBox(width: 6),
+                Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.label.copyWith(color: p.action))),
+              ]),
+            ),
           ),
         ]),
       ),

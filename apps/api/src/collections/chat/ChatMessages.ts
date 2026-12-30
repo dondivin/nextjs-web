@@ -1,7 +1,16 @@
 import { encryptedField } from '../../chat/crypto'
-import type { CollectionConfig, Where } from 'payload'
+import type { CollectionBeforeChangeHook, CollectionConfig, Where } from 'payload'
 import { hasRole } from '../../access'
 import { onMessageChange } from '../../chat/hooks'
+
+/** When a message was made never changes: not by an edit, a reaction, a clean-up, nor the raw /cms editor. */
+const keepDates: CollectionBeforeChangeHook = ({ data, originalDoc, operation }) => {
+  if (operation !== 'update' || !originalDoc) return data
+  if (originalDoc.createdAt) data.createdAt = originalDoc.createdAt
+  if ('sentAt' in data) data.sentAt = originalDoc.sentAt ?? null
+  delete data.pollVotes   // (written one vote at a time, src/chat/polls.ts: this copy may be older than the last vote)
+  return data
+}
 
 /**
  * Chat messages. `room` is 'lounge', a match id, or 'dm:<memberId>' for a member's direct chat with the partner team.
@@ -11,7 +20,7 @@ export const ChatMessages: CollectionConfig = {
   slug: 'chat-messages',
   admin: { useAsTitle: 'text', defaultColumns: ['text', 'room', 'author', 'deleted', 'createdAt'], group: 'Chat' },
   defaultSort: '-createdAt',
-  hooks: { afterChange: [onMessageChange] },
+  hooks: { beforeChange: [keepDates], afterChange: [onMessageChange] },
   access: {
     read: ({ req }) => {
       if (hasRole(req.user as never, 'moderator')) return true
@@ -28,6 +37,8 @@ export const ChatMessages: CollectionConfig = {
     { name: 'author', type: 'relationship', relationTo: 'members', index: true, admin: { description: 'Member who wrote it (empty for team messages)' } },
     { name: 'staffAuthor', type: 'relationship', relationTo: 'users', index: true, admin: { description: 'Back-office staff member who wrote it' } },
     { name: 'clientId', type: 'text', admin: { hidden: true } },
+    // it may have waited on the phone (no network): createdAt is when it got here (order, unread, ticks, edit limit)
+    { name: 'sentAt', type: 'date', admin: { readOnly: true, description: 'When its author wrote it (their phone\'s time)' } },
     // encrypted at rest with this conversation's key (src/chat/crypto.ts); the real length limit is checked on the plain
     // text before saving (chat settings), the stored one is longer
     { name: 'text', type: 'textarea', maxLength: 12000, hooks: encryptedField((d) => d.room as string) as never, admin: { description: 'Can be empty when the message is a picture' } },
@@ -42,6 +53,19 @@ export const ChatMessages: CollectionConfig = {
     { name: 'preview', type: 'json', admin: { readOnly: true, description: 'Preview of the first link in the text { url, title, desc, site, image }' } },
     { name: 'story', type: 'json', admin: { readOnly: true, description: 'An answer to a story { id, kind, thumb? }' } },
     { name: 'call', type: 'json', admin: { readOnly: true, description: 'A call in this private chat { id, kind, status, duration }' } },
+    // messages that go by themselves (src/chat/timers.ts)
+    { name: 'note', type: 'json', admin: { readOnly: true, description: 'A line about the chat itself { k: timer or call, s: seconds }' } },
+    { name: 'expiresAt', type: 'date', index: true, admin: { readOnly: true, description: 'Disappearing message: erased then' } },
+    { name: 'erasedAt', type: 'date', admin: { readOnly: true, description: 'Its content was erased (disappearing message)' } },
+    { name: 'once', type: 'checkbox', admin: { readOnly: true, description: 'A view-once photo' } },
+    { name: 'onceBy', type: 'json', admin: { readOnly: true, description: 'Members who opened it' } },
+    { name: 'onceUntil', type: 'date', index: true, admin: { readOnly: true, description: 'View-once photo: can be opened until then (empty: opened by everyone, or over)' } },
+    // a poll (src/chat/polls.ts): `text` is its question
+    { name: 'poll', type: 'json', admin: { readOnly: true, description: 'A poll { multi: several answers allowed, n: how many answers }' } },
+    { name: 'pollOptions', type: 'textarea', maxLength: 12000, hooks: encryptedField((d) => d.room as string) as never, admin: { readOnly: true, description: 'Its answers (JSON list)' } },
+    { name: 'pollVotes', type: 'json', admin: { readOnly: true, description: 'Who chose what { memberId: "0,2" } (sealed in encrypted chats)' } },
+    // a place, a person or a GIF sent as a message (src/chat/cards.ts)
+    { name: 'card', type: 'textarea', maxLength: 4000, hooks: encryptedField((d) => d.room as string) as never, admin: { readOnly: true, description: 'A place { loc }, a person { contact } or a GIF { gif } (JSON)' } },
     { name: 'mediaExpired', type: 'select', options: ['photo', 'voice', 'video', 'doc'], admin: { description: 'Its picture / voice message was removed by the media clean-up (Chat settings)' } },
     { name: 'isMod', type: 'checkbox', defaultValue: false },
     { name: 'forwarded', type: 'checkbox', defaultValue: false, admin: { description: 'A copy of a message forwarded from another chat' } },
@@ -62,6 +86,7 @@ export const ChatMessages: CollectionConfig = {
     },
     { name: 'reactions', type: 'json', admin: { description: '{ reactionKey: { memberId: true } }' } },
     { name: 'lastReact', type: 'json', admin: { hidden: true, description: 'The latest reaction { by, k, at } — shown in the chat list like WhatsApp' } },
+    { name: 'pinnedAt', type: 'date', index: true, admin: { readOnly: true, description: 'Pinned at the top of its chat (since when)' } },
     { name: 'editedAt', type: 'date', admin: { readOnly: true, description: 'When the author last changed the text' } },
     { name: 'deleted', type: 'checkbox', defaultValue: false, index: true },
     { name: 'deletedBy', type: 'text', admin: { readOnly: true } },

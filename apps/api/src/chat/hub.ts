@@ -10,16 +10,19 @@
 import type { MediaPolicy } from './media-policy'
 import { lockWire } from './media-lock'
 import type { WireMsg } from './data'
+import { seeEachOther, type Privacy, type SeenPolicy } from './seen'
 import { clusterOn, onCluster, publish, sharedGet, sharedSet, startCluster } from './cluster'
 
 export type ViewerKind = 'anon' | 'member' | 'staff'
 export type Viewer = { kind: ViewerKind; uid: string | null }
 export type Presence = { room: string | null; typing: boolean }
 export type ChatEvent = { type: string; [k: string]: unknown }
-export type Client = { id: string; viewer: Viewer; presence: Presence; send: (e: ChatEvent) => void; seen?: number; close?: () => void }
+export type Client = { id: string; viewer: Viewer; presence: Presence; send: (e: ChatEvent) => void; seen?: number; close?: () => void; privacy?: Privacy; sid?: string }
 export type Peer = { c: string; by: string | null; presence: Presence & { uid: string | null } }
+/** as the processes know it: with who may see this person (never sent to a phone) */
+type Held = Peer & { seen?: SeenPolicy }
 /** Who receives an event: anyone matching one of these. No audience = everyone. */
-export type Audience = { all?: boolean; staff?: boolean; signedIn?: boolean; uids?: string[] }
+export type Audience = { all?: boolean; staff?: boolean; signedIn?: boolean; uids?: string[]; /** one device's sign-in (member-devices.sid) */ sids?: string[] }
 
 type Batch = { id: string; room: string; n: number; at: number }
 type Hub = {
@@ -27,7 +30,7 @@ type Hub = {
   peersTimer: ReturnType<typeof setTimeout> | null
   lastPost: Map<string, number> // uid → time of the last message (slow mode)
   batches?: Map<string, Batch> // uid → photos being sent together (one album)
-  remote?: Map<string, { at: number; peers: Map<string, Peer> }> // the other processes' connections
+  remote?: Map<string, { at: number; peers: Map<string, Held> }> // the other processes' connections
   sentPeers?: Map<string, string> // what our clients were last told
   sharedPeers?: Map<string, string> // what the other processes were last told
 }
@@ -43,8 +46,8 @@ export const nobodyListening = () => hub.clients.size === 0 && !clusterOn()
 
 function matcher(a?: Audience) {
   if (!a || a.all) return () => true
-  const uids = new Set(a.uids || [])
-  return (c: Client) => (!!a.staff && c.viewer.kind === 'staff') || (!!c.viewer.uid && (!!a.signedIn || uids.has(c.viewer.uid)))
+  const uids = new Set(a.uids || []), sids = new Set(a.sids || [])
+  return (c: Client) => (!!a.staff && c.viewer.kind === 'staff') || (!!c.viewer.uid && (!!a.signedIn || uids.has(c.viewer.uid))) || (!!c.sid && sids.has(c.sid))
 }
 export const toStaff: Audience = { staff: true }
 export const toUid = (uid: string): Audience => ({ uids: [uid] })
@@ -80,24 +83,41 @@ export function broadcastMsg(job: MsgJob) {
 onCluster<MsgJob>('msg', deliverMsg)
 
 /* ---------- presence ---------- */
-const asPeer = (c: Client): Peer => ({ c: c.id, by: c.viewer.uid, presence: { room: c.presence.room, typing: c.presence.typing, uid: c.viewer.uid } })
+const asPeer = (c: Client): Held => ({ c: c.id, by: c.viewer.uid, presence: { room: c.presence.room, typing: c.presence.typing, uid: c.viewer.uid }, ...(c.privacy && c.privacy.seen !== 'everyone' ? { seen: c.privacy.seen } : {}) })
+const asSent = ({ c, by, presence }: Held): Peer => ({ c, by, presence })
 const localPeers = () => [...hub.clients.values()].map(asPeer)
-export function peersList(): Peer[] {
+/** everyone connected (for the server's own use: `peersFor` is what a phone may know) */
+export function peersList(): Held[] {
   return [...localPeers(), ...[...remote.values()].flatMap((r) => [...r.peers.values()])]
 }
 export const onlineUids = () => new Set(peersList().map((p) => p.by).filter((x): x is string => !!x))
 
-/** What changed since `known` (which is brought up to date). */
-function diff(list: Peer[], known: Map<string, string>) {
-  const set: Peer[] = [], ids = new Set<string>()
+/** may this connection know that `p` is online? (src/chat/privacy.ts) */
+function sees(c: Client, p: Held) {
+  if (!p.by || p.by === c.viewer.uid || c.viewer.kind === 'staff') return true
+  return seeEachOther(p.seen, c.privacy?.seen, c.privacy?.blocked.has(p.by) ? 'blocked' : c.privacy?.contacts.has(p.by) ? 'contact' : null)
+}
+/** who is online, as the connection `id` may see it */
+export function peersFor(id: string): Peer[] {
+  const c = hub.clients.get(id)
+  return c ? peersList().filter((p) => sees(c, p)).map(asSent) : []
+}
+
+/** What changed since `known` (which is brought up to date). gone: as they were; moved: who changed who may see them. */
+function diff(list: Held[], known: Map<string, string>) {
+  const set: Held[] = [], ids = new Set<string>(), gone: Held[] = [], moved = new Set<string>()
   for (const p of list) {
     ids.add(p.c)
     const j = JSON.stringify(p)
-    if (known.get(p.c) !== j) { known.set(p.c, j); set.push(p) }
+    const had = known.get(p.c)
+    if (had === j) continue
+    if (had && (JSON.parse(had) as Held).seen !== p.seen) moved.add(p.c)
+    known.set(p.c, j)
+    set.push(p)
   }
   const del = [...known.keys()].filter((id) => !ids.has(id))
-  del.forEach((id) => known.delete(id))
-  return set.length || del.length ? { set, del } : null
+  for (const id of del) { gone.push(JSON.parse(known.get(id) as string) as Held); known.delete(id) }
+  return set.length || del.length ? { set, del, gone, moved } : null
 }
 
 /** Presence changes are batched (250 ms, up to 2 s when busy) and only the changes are sent, not the whole list. */
@@ -105,21 +125,26 @@ export function schedulePeers() {
   if (hub.peersTimer) return
   hub.peersTimer = setTimeout(() => {
     hub.peersTimer = null
-    if (clusterOn()) { const d = diff(localPeers(), sharedPeers); if (d) publish('peers', d) }
+    if (clusterOn()) { const d = diff(localPeers(), sharedPeers); if (d) publish('peers', { set: d.set, del: d.del }) }
     const d = diff(peersList(), sentPeers)
-    if (d) deliver({ type: 'peersDelta', ...d })
+    if (!d) return
+    for (const c of hub.clients.values()) {
+      const set: Peer[] = [], del = d.gone.filter((p) => sees(c, p)).map((p) => p.c)
+      for (const p of d.set) { if (sees(c, p)) set.push(asSent(p)); else if (d.moved.has(p.c)) del.push(p.c) }
+      if (set.length || del.length) { try { c.send({ type: 'peersDelta', set, del }) } catch { /* closed */ } }
+    }
   }, Math.min(2000, 250 + hub.clients.size))
 }
 
 const shareAll = () => publish('peersAll', localPeers())
-onCluster<{ set: Peer[]; del: string[] }>('peers', ({ set, del }, from) => {
+onCluster<{ set: Held[]; del: string[] }>('peers', ({ set, del }, from) => {
   const r = remote.get(from)
   if (!r) { publish('peersAsk', null); return }   // first news of that process: ask for its full list
   r.at = Date.now()
   set.forEach((p) => r.peers.set(p.c, p)); del.forEach((id) => r.peers.delete(id))
   schedulePeers()
 })
-onCluster<Peer[]>('peersAll', (list, from) => {
+onCluster<Held[]>('peersAll', (list, from) => {
   remote.set(from, { at: Date.now(), peers: new Map(list.map((p) => [p.c, p])) })
   schedulePeers()
 })
@@ -175,6 +200,27 @@ export function dropUid(uid: string) {
 }
 onCluster<string>('dropUid', dropLocal)
 
+/** Close the connections of one device (signed out from the main phone); the account's others stay. */
+function dropSidLocal(sid: string) {
+  for (const c of [...hub.clients.values()]) if (c.sid === sid) dropClient(c.id)
+}
+export function dropSid(sid: string) {
+  dropSidLocal(sid)
+  publish('dropSid', sid)
+}
+onCluster<string>('dropSid', dropSidLocal)
+
+/** A device got a new session while its stream is open (`session-renew`): what is meant for it, and signing it out, still
+ *  find that stream. */
+function moveSidLocal({ from, to }: { from: string; to: string }) {
+  for (const c of hub.clients.values()) if (c.sid === from) c.sid = to
+}
+export function moveSid(from: string, to: string) {
+  moveSidLocal({ from, to })
+  publish('moveSid', { from, to })
+}
+onCluster<{ from: string; to: string }>('moveSid', moveSidLocal)
+
 export function removeClient(id: string) {
   if (hub.clients.delete(id)) schedulePeers()
 }
@@ -194,6 +240,29 @@ export function setPresence(id: string, uid: string | null, p: Partial<Presence>
   return clusterOn()
 }
 onCluster<{ id: string; uid: string | null; p: Partial<Presence> }>('presence', ({ id, uid, p }) => { setLocal(id, uid, p) })
+
+/** Someone changed who sees them online, or a pair became contacts / blocked / nothing: their open phones are told anew. */
+type PrivacyChange = { seen?: SeenPolicy; pair?: { uid: string; is: 'contact' | 'blocked' | null } }
+function privacyLocal(uid: string, change: PrivacyChange) {
+  for (const c of hub.clients.values()) {
+    if (c.viewer.uid !== uid || !c.privacy) continue
+    if (change.seen) c.privacy.seen = change.seen
+    if (change.pair) {
+      const { uid: other, is } = change.pair
+      if (is === 'contact') c.privacy.contacts.add(other); else c.privacy.contacts.delete(other)
+      if (is === 'blocked') c.privacy.blocked.add(other); else c.privacy.blocked.delete(other)
+    }
+    const all = change.pair ? peersList().filter((p) => p.by === change.pair?.uid) : peersList()
+    const set = all.filter((p) => sees(c, p)).map(asSent), shown = new Set(set.map((p) => p.c))
+    try { c.send({ type: 'peersDelta', set, del: all.map((p) => p.c).filter((id) => !shown.has(id)) }) } catch { /* closed */ }
+  }
+  schedulePeers()
+}
+export function setPrivacy(uid: string, change: PrivacyChange) {
+  privacyLocal(uid, change)
+  publish('privacy', { uid, change })
+}
+onCluster<{ uid: string; change: PrivacyChange }>('privacy', ({ uid, change }) => privacyLocal(uid, change))
 
 /* ---------- slow mode and albums (shared between processes; this process's memory if Redis is away) ---------- */
 export async function lastPostAt(uid: string) {

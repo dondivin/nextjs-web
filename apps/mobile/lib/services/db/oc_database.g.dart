@@ -2301,6 +2301,770 @@ class E2eePlainCompanion extends UpdateCompanion<OcPlainRow> {
   }
 }
 
+class $VoiceTextsTable extends VoiceTexts
+    with TableInfo<$VoiceTextsTable, OcVoiceTextRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $VoiceTextsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _langMeta = const VerificationMeta('lang');
+  @override
+  late final GeneratedColumn<String> lang = GeneratedColumn<String>(
+    'lang',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _wordsMeta = const VerificationMeta('words');
+  @override
+  late final GeneratedColumn<String> words = GeneratedColumn<String>(
+    'words',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _openMeta = const VerificationMeta('open');
+  @override
+  late final GeneratedColumn<bool> open = GeneratedColumn<bool>(
+    'open',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("open" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, lang, words, open];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'voice_texts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OcVoiceTextRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('lang')) {
+      context.handle(
+        _langMeta,
+        lang.isAcceptableOrUnknown(data['lang']!, _langMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_langMeta);
+    }
+    if (data.containsKey('words')) {
+      context.handle(
+        _wordsMeta,
+        words.isAcceptableOrUnknown(data['words']!, _wordsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_wordsMeta);
+    }
+    if (data.containsKey('open')) {
+      context.handle(
+        _openMeta,
+        open.isAcceptableOrUnknown(data['open']!, _openMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  OcVoiceTextRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OcVoiceTextRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      lang: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}lang'],
+      )!,
+      words: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}words'],
+      )!,
+      open: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}open'],
+      )!,
+    );
+  }
+
+  @override
+  $VoiceTextsTable createAlias(String alias) {
+    return $VoiceTextsTable(attachedDatabase, alias);
+  }
+}
+
+class OcVoiceTextRow extends DataClass implements Insertable<OcVoiceTextRow> {
+  final String id;
+  final String lang;
+  final String words;
+
+  /// shown under the voice message
+  final bool open;
+  const OcVoiceTextRow({
+    required this.id,
+    required this.lang,
+    required this.words,
+    required this.open,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['lang'] = Variable<String>(lang);
+    map['words'] = Variable<String>(words);
+    map['open'] = Variable<bool>(open);
+    return map;
+  }
+
+  VoiceTextsCompanion toCompanion(bool nullToAbsent) {
+    return VoiceTextsCompanion(
+      id: Value(id),
+      lang: Value(lang),
+      words: Value(words),
+      open: Value(open),
+    );
+  }
+
+  factory OcVoiceTextRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OcVoiceTextRow(
+      id: serializer.fromJson<String>(json['id']),
+      lang: serializer.fromJson<String>(json['lang']),
+      words: serializer.fromJson<String>(json['words']),
+      open: serializer.fromJson<bool>(json['open']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'lang': serializer.toJson<String>(lang),
+      'words': serializer.toJson<String>(words),
+      'open': serializer.toJson<bool>(open),
+    };
+  }
+
+  OcVoiceTextRow copyWith({
+    String? id,
+    String? lang,
+    String? words,
+    bool? open,
+  }) => OcVoiceTextRow(
+    id: id ?? this.id,
+    lang: lang ?? this.lang,
+    words: words ?? this.words,
+    open: open ?? this.open,
+  );
+  OcVoiceTextRow copyWithCompanion(VoiceTextsCompanion data) {
+    return OcVoiceTextRow(
+      id: data.id.present ? data.id.value : this.id,
+      lang: data.lang.present ? data.lang.value : this.lang,
+      words: data.words.present ? data.words.value : this.words,
+      open: data.open.present ? data.open.value : this.open,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OcVoiceTextRow(')
+          ..write('id: $id, ')
+          ..write('lang: $lang, ')
+          ..write('words: $words, ')
+          ..write('open: $open')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, lang, words, open);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OcVoiceTextRow &&
+          other.id == this.id &&
+          other.lang == this.lang &&
+          other.words == this.words &&
+          other.open == this.open);
+}
+
+class VoiceTextsCompanion extends UpdateCompanion<OcVoiceTextRow> {
+  final Value<String> id;
+  final Value<String> lang;
+  final Value<String> words;
+  final Value<bool> open;
+  final Value<int> rowid;
+  const VoiceTextsCompanion({
+    this.id = const Value.absent(),
+    this.lang = const Value.absent(),
+    this.words = const Value.absent(),
+    this.open = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  VoiceTextsCompanion.insert({
+    required String id,
+    required String lang,
+    required String words,
+    this.open = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       lang = Value(lang),
+       words = Value(words);
+  static Insertable<OcVoiceTextRow> custom({
+    Expression<String>? id,
+    Expression<String>? lang,
+    Expression<String>? words,
+    Expression<bool>? open,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (lang != null) 'lang': lang,
+      if (words != null) 'words': words,
+      if (open != null) 'open': open,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  VoiceTextsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? lang,
+    Value<String>? words,
+    Value<bool>? open,
+    Value<int>? rowid,
+  }) {
+    return VoiceTextsCompanion(
+      id: id ?? this.id,
+      lang: lang ?? this.lang,
+      words: words ?? this.words,
+      open: open ?? this.open,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (lang.present) {
+      map['lang'] = Variable<String>(lang.value);
+    }
+    if (words.present) {
+      map['words'] = Variable<String>(words.value);
+    }
+    if (open.present) {
+      map['open'] = Variable<bool>(open.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('VoiceTextsCompanion(')
+          ..write('id: $id, ')
+          ..write('lang: $lang, ')
+          ..write('words: $words, ')
+          ..write('open: $open, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $MessageTranslationsTable extends MessageTranslations
+    with TableInfo<$MessageTranslationsTable, OcTranslationRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MessageTranslationsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _wordsMeta = const VerificationMeta('words');
+  @override
+  late final GeneratedColumn<String> words = GeneratedColumn<String>(
+    'words',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _langMeta = const VerificationMeta('lang');
+  @override
+  late final GeneratedColumn<String> lang = GeneratedColumn<String>(
+    'lang',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _wasInMeta = const VerificationMeta('wasIn');
+  @override
+  late final GeneratedColumn<String> wasIn = GeneratedColumn<String>(
+    'was_in',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _googleMeta = const VerificationMeta('google');
+  @override
+  late final GeneratedColumn<bool> google = GeneratedColumn<bool>(
+    'google',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("google" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _openMeta = const VerificationMeta('open');
+  @override
+  late final GeneratedColumn<bool> open = GeneratedColumn<bool>(
+    'open',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("open" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    source,
+    words,
+    lang,
+    wasIn,
+    google,
+    open,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'message_translations';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OcTranslationRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceMeta);
+    }
+    if (data.containsKey('words')) {
+      context.handle(
+        _wordsMeta,
+        words.isAcceptableOrUnknown(data['words']!, _wordsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_wordsMeta);
+    }
+    if (data.containsKey('lang')) {
+      context.handle(
+        _langMeta,
+        lang.isAcceptableOrUnknown(data['lang']!, _langMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_langMeta);
+    }
+    if (data.containsKey('was_in')) {
+      context.handle(
+        _wasInMeta,
+        wasIn.isAcceptableOrUnknown(data['was_in']!, _wasInMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_wasInMeta);
+    }
+    if (data.containsKey('google')) {
+      context.handle(
+        _googleMeta,
+        google.isAcceptableOrUnknown(data['google']!, _googleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_googleMeta);
+    }
+    if (data.containsKey('open')) {
+      context.handle(
+        _openMeta,
+        open.isAcceptableOrUnknown(data['open']!, _openMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  OcTranslationRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OcTranslationRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      words: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}words'],
+      )!,
+      lang: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}lang'],
+      )!,
+      wasIn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}was_in'],
+      )!,
+      google: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}google'],
+      )!,
+      open: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}open'],
+      )!,
+    );
+  }
+
+  @override
+  $MessageTranslationsTable createAlias(String alias) {
+    return $MessageTranslationsTable(attachedDatabase, alias);
+  }
+}
+
+class OcTranslationRow extends DataClass
+    implements Insertable<OcTranslationRow> {
+  final String id;
+
+  /// what the message said when it was translated
+  final String source;
+  final String words;
+  final String lang;
+
+  /// the name of the language it was in
+  final String wasIn;
+
+  /// by Google Translate
+  final bool google;
+
+  /// shown in place of the message
+  final bool open;
+  const OcTranslationRow({
+    required this.id,
+    required this.source,
+    required this.words,
+    required this.lang,
+    required this.wasIn,
+    required this.google,
+    required this.open,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['source'] = Variable<String>(source);
+    map['words'] = Variable<String>(words);
+    map['lang'] = Variable<String>(lang);
+    map['was_in'] = Variable<String>(wasIn);
+    map['google'] = Variable<bool>(google);
+    map['open'] = Variable<bool>(open);
+    return map;
+  }
+
+  MessageTranslationsCompanion toCompanion(bool nullToAbsent) {
+    return MessageTranslationsCompanion(
+      id: Value(id),
+      source: Value(source),
+      words: Value(words),
+      lang: Value(lang),
+      wasIn: Value(wasIn),
+      google: Value(google),
+      open: Value(open),
+    );
+  }
+
+  factory OcTranslationRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OcTranslationRow(
+      id: serializer.fromJson<String>(json['id']),
+      source: serializer.fromJson<String>(json['source']),
+      words: serializer.fromJson<String>(json['words']),
+      lang: serializer.fromJson<String>(json['lang']),
+      wasIn: serializer.fromJson<String>(json['wasIn']),
+      google: serializer.fromJson<bool>(json['google']),
+      open: serializer.fromJson<bool>(json['open']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'source': serializer.toJson<String>(source),
+      'words': serializer.toJson<String>(words),
+      'lang': serializer.toJson<String>(lang),
+      'wasIn': serializer.toJson<String>(wasIn),
+      'google': serializer.toJson<bool>(google),
+      'open': serializer.toJson<bool>(open),
+    };
+  }
+
+  OcTranslationRow copyWith({
+    String? id,
+    String? source,
+    String? words,
+    String? lang,
+    String? wasIn,
+    bool? google,
+    bool? open,
+  }) => OcTranslationRow(
+    id: id ?? this.id,
+    source: source ?? this.source,
+    words: words ?? this.words,
+    lang: lang ?? this.lang,
+    wasIn: wasIn ?? this.wasIn,
+    google: google ?? this.google,
+    open: open ?? this.open,
+  );
+  OcTranslationRow copyWithCompanion(MessageTranslationsCompanion data) {
+    return OcTranslationRow(
+      id: data.id.present ? data.id.value : this.id,
+      source: data.source.present ? data.source.value : this.source,
+      words: data.words.present ? data.words.value : this.words,
+      lang: data.lang.present ? data.lang.value : this.lang,
+      wasIn: data.wasIn.present ? data.wasIn.value : this.wasIn,
+      google: data.google.present ? data.google.value : this.google,
+      open: data.open.present ? data.open.value : this.open,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OcTranslationRow(')
+          ..write('id: $id, ')
+          ..write('source: $source, ')
+          ..write('words: $words, ')
+          ..write('lang: $lang, ')
+          ..write('wasIn: $wasIn, ')
+          ..write('google: $google, ')
+          ..write('open: $open')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, source, words, lang, wasIn, google, open);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OcTranslationRow &&
+          other.id == this.id &&
+          other.source == this.source &&
+          other.words == this.words &&
+          other.lang == this.lang &&
+          other.wasIn == this.wasIn &&
+          other.google == this.google &&
+          other.open == this.open);
+}
+
+class MessageTranslationsCompanion extends UpdateCompanion<OcTranslationRow> {
+  final Value<String> id;
+  final Value<String> source;
+  final Value<String> words;
+  final Value<String> lang;
+  final Value<String> wasIn;
+  final Value<bool> google;
+  final Value<bool> open;
+  final Value<int> rowid;
+  const MessageTranslationsCompanion({
+    this.id = const Value.absent(),
+    this.source = const Value.absent(),
+    this.words = const Value.absent(),
+    this.lang = const Value.absent(),
+    this.wasIn = const Value.absent(),
+    this.google = const Value.absent(),
+    this.open = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MessageTranslationsCompanion.insert({
+    required String id,
+    required String source,
+    required String words,
+    required String lang,
+    required String wasIn,
+    required bool google,
+    this.open = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       source = Value(source),
+       words = Value(words),
+       lang = Value(lang),
+       wasIn = Value(wasIn),
+       google = Value(google);
+  static Insertable<OcTranslationRow> custom({
+    Expression<String>? id,
+    Expression<String>? source,
+    Expression<String>? words,
+    Expression<String>? lang,
+    Expression<String>? wasIn,
+    Expression<bool>? google,
+    Expression<bool>? open,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (source != null) 'source': source,
+      if (words != null) 'words': words,
+      if (lang != null) 'lang': lang,
+      if (wasIn != null) 'was_in': wasIn,
+      if (google != null) 'google': google,
+      if (open != null) 'open': open,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MessageTranslationsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? source,
+    Value<String>? words,
+    Value<String>? lang,
+    Value<String>? wasIn,
+    Value<bool>? google,
+    Value<bool>? open,
+    Value<int>? rowid,
+  }) {
+    return MessageTranslationsCompanion(
+      id: id ?? this.id,
+      source: source ?? this.source,
+      words: words ?? this.words,
+      lang: lang ?? this.lang,
+      wasIn: wasIn ?? this.wasIn,
+      google: google ?? this.google,
+      open: open ?? this.open,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (words.present) {
+      map['words'] = Variable<String>(words.value);
+    }
+    if (lang.present) {
+      map['lang'] = Variable<String>(lang.value);
+    }
+    if (wasIn.present) {
+      map['was_in'] = Variable<String>(wasIn.value);
+    }
+    if (google.present) {
+      map['google'] = Variable<bool>(google.value);
+    }
+    if (open.present) {
+      map['open'] = Variable<bool>(open.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MessageTranslationsCompanion(')
+          ..write('id: $id, ')
+          ..write('source: $source, ')
+          ..write('words: $words, ')
+          ..write('lang: $lang, ')
+          ..write('wasIn: $wasIn, ')
+          ..write('google: $google, ')
+          ..write('open: $open, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$OcDatabase extends GeneratedDatabase {
   _$OcDatabase(QueryExecutor e) : super(e);
   $OcDatabaseManager get managers => $OcDatabaseManager(this);
@@ -2311,6 +3075,9 @@ abstract class _$OcDatabase extends GeneratedDatabase {
   late final $HiddenMessagesTable hiddenMessages = $HiddenMessagesTable(this);
   late final $E2eeStoreTable e2eeStore = $E2eeStoreTable(this);
   late final $E2eePlainTable e2eePlain = $E2eePlainTable(this);
+  late final $VoiceTextsTable voiceTexts = $VoiceTextsTable(this);
+  late final $MessageTranslationsTable messageTranslations =
+      $MessageTranslationsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2323,6 +3090,8 @@ abstract class _$OcDatabase extends GeneratedDatabase {
     hiddenMessages,
     e2eeStore,
     e2eePlain,
+    voiceTexts,
+    messageTranslations,
   ];
 }
 
@@ -3641,6 +4410,441 @@ typedef $$E2eePlainTableProcessedTableManager =
       OcPlainRow,
       PrefetchHooks Function()
     >;
+typedef $$VoiceTextsTableCreateCompanionBuilder =
+    VoiceTextsCompanion Function({
+      required String id,
+      required String lang,
+      required String words,
+      Value<bool> open,
+      Value<int> rowid,
+    });
+typedef $$VoiceTextsTableUpdateCompanionBuilder =
+    VoiceTextsCompanion Function({
+      Value<String> id,
+      Value<String> lang,
+      Value<String> words,
+      Value<bool> open,
+      Value<int> rowid,
+    });
+
+class $$VoiceTextsTableFilterComposer
+    extends Composer<_$OcDatabase, $VoiceTextsTable> {
+  $$VoiceTextsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lang => $composableBuilder(
+    column: $table.lang,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get words => $composableBuilder(
+    column: $table.words,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get open => $composableBuilder(
+    column: $table.open,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$VoiceTextsTableOrderingComposer
+    extends Composer<_$OcDatabase, $VoiceTextsTable> {
+  $$VoiceTextsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lang => $composableBuilder(
+    column: $table.lang,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get words => $composableBuilder(
+    column: $table.words,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get open => $composableBuilder(
+    column: $table.open,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$VoiceTextsTableAnnotationComposer
+    extends Composer<_$OcDatabase, $VoiceTextsTable> {
+  $$VoiceTextsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get lang =>
+      $composableBuilder(column: $table.lang, builder: (column) => column);
+
+  GeneratedColumn<String> get words =>
+      $composableBuilder(column: $table.words, builder: (column) => column);
+
+  GeneratedColumn<bool> get open =>
+      $composableBuilder(column: $table.open, builder: (column) => column);
+}
+
+class $$VoiceTextsTableTableManager
+    extends
+        RootTableManager<
+          _$OcDatabase,
+          $VoiceTextsTable,
+          OcVoiceTextRow,
+          $$VoiceTextsTableFilterComposer,
+          $$VoiceTextsTableOrderingComposer,
+          $$VoiceTextsTableAnnotationComposer,
+          $$VoiceTextsTableCreateCompanionBuilder,
+          $$VoiceTextsTableUpdateCompanionBuilder,
+          (
+            OcVoiceTextRow,
+            BaseReferences<_$OcDatabase, $VoiceTextsTable, OcVoiceTextRow>,
+          ),
+          OcVoiceTextRow,
+          PrefetchHooks Function()
+        > {
+  $$VoiceTextsTableTableManager(_$OcDatabase db, $VoiceTextsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$VoiceTextsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$VoiceTextsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$VoiceTextsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> lang = const Value.absent(),
+                Value<String> words = const Value.absent(),
+                Value<bool> open = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => VoiceTextsCompanion(
+                id: id,
+                lang: lang,
+                words: words,
+                open: open,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String lang,
+                required String words,
+                Value<bool> open = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => VoiceTextsCompanion.insert(
+                id: id,
+                lang: lang,
+                words: words,
+                open: open,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$VoiceTextsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$OcDatabase,
+      $VoiceTextsTable,
+      OcVoiceTextRow,
+      $$VoiceTextsTableFilterComposer,
+      $$VoiceTextsTableOrderingComposer,
+      $$VoiceTextsTableAnnotationComposer,
+      $$VoiceTextsTableCreateCompanionBuilder,
+      $$VoiceTextsTableUpdateCompanionBuilder,
+      (
+        OcVoiceTextRow,
+        BaseReferences<_$OcDatabase, $VoiceTextsTable, OcVoiceTextRow>,
+      ),
+      OcVoiceTextRow,
+      PrefetchHooks Function()
+    >;
+typedef $$MessageTranslationsTableCreateCompanionBuilder =
+    MessageTranslationsCompanion Function({
+      required String id,
+      required String source,
+      required String words,
+      required String lang,
+      required String wasIn,
+      required bool google,
+      Value<bool> open,
+      Value<int> rowid,
+    });
+typedef $$MessageTranslationsTableUpdateCompanionBuilder =
+    MessageTranslationsCompanion Function({
+      Value<String> id,
+      Value<String> source,
+      Value<String> words,
+      Value<String> lang,
+      Value<String> wasIn,
+      Value<bool> google,
+      Value<bool> open,
+      Value<int> rowid,
+    });
+
+class $$MessageTranslationsTableFilterComposer
+    extends Composer<_$OcDatabase, $MessageTranslationsTable> {
+  $$MessageTranslationsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get words => $composableBuilder(
+    column: $table.words,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lang => $composableBuilder(
+    column: $table.lang,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get wasIn => $composableBuilder(
+    column: $table.wasIn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get google => $composableBuilder(
+    column: $table.google,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get open => $composableBuilder(
+    column: $table.open,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MessageTranslationsTableOrderingComposer
+    extends Composer<_$OcDatabase, $MessageTranslationsTable> {
+  $$MessageTranslationsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get words => $composableBuilder(
+    column: $table.words,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lang => $composableBuilder(
+    column: $table.lang,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get wasIn => $composableBuilder(
+    column: $table.wasIn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get google => $composableBuilder(
+    column: $table.google,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get open => $composableBuilder(
+    column: $table.open,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MessageTranslationsTableAnnotationComposer
+    extends Composer<_$OcDatabase, $MessageTranslationsTable> {
+  $$MessageTranslationsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<String> get words =>
+      $composableBuilder(column: $table.words, builder: (column) => column);
+
+  GeneratedColumn<String> get lang =>
+      $composableBuilder(column: $table.lang, builder: (column) => column);
+
+  GeneratedColumn<String> get wasIn =>
+      $composableBuilder(column: $table.wasIn, builder: (column) => column);
+
+  GeneratedColumn<bool> get google =>
+      $composableBuilder(column: $table.google, builder: (column) => column);
+
+  GeneratedColumn<bool> get open =>
+      $composableBuilder(column: $table.open, builder: (column) => column);
+}
+
+class $$MessageTranslationsTableTableManager
+    extends
+        RootTableManager<
+          _$OcDatabase,
+          $MessageTranslationsTable,
+          OcTranslationRow,
+          $$MessageTranslationsTableFilterComposer,
+          $$MessageTranslationsTableOrderingComposer,
+          $$MessageTranslationsTableAnnotationComposer,
+          $$MessageTranslationsTableCreateCompanionBuilder,
+          $$MessageTranslationsTableUpdateCompanionBuilder,
+          (
+            OcTranslationRow,
+            BaseReferences<
+              _$OcDatabase,
+              $MessageTranslationsTable,
+              OcTranslationRow
+            >,
+          ),
+          OcTranslationRow,
+          PrefetchHooks Function()
+        > {
+  $$MessageTranslationsTableTableManager(
+    _$OcDatabase db,
+    $MessageTranslationsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MessageTranslationsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MessageTranslationsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$MessageTranslationsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<String> words = const Value.absent(),
+                Value<String> lang = const Value.absent(),
+                Value<String> wasIn = const Value.absent(),
+                Value<bool> google = const Value.absent(),
+                Value<bool> open = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MessageTranslationsCompanion(
+                id: id,
+                source: source,
+                words: words,
+                lang: lang,
+                wasIn: wasIn,
+                google: google,
+                open: open,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String source,
+                required String words,
+                required String lang,
+                required String wasIn,
+                required bool google,
+                Value<bool> open = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MessageTranslationsCompanion.insert(
+                id: id,
+                source: source,
+                words: words,
+                lang: lang,
+                wasIn: wasIn,
+                google: google,
+                open: open,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MessageTranslationsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$OcDatabase,
+      $MessageTranslationsTable,
+      OcTranslationRow,
+      $$MessageTranslationsTableFilterComposer,
+      $$MessageTranslationsTableOrderingComposer,
+      $$MessageTranslationsTableAnnotationComposer,
+      $$MessageTranslationsTableCreateCompanionBuilder,
+      $$MessageTranslationsTableUpdateCompanionBuilder,
+      (
+        OcTranslationRow,
+        BaseReferences<
+          _$OcDatabase,
+          $MessageTranslationsTable,
+          OcTranslationRow
+        >,
+      ),
+      OcTranslationRow,
+      PrefetchHooks Function()
+    >;
 
 class $OcDatabaseManager {
   final _$OcDatabase _db;
@@ -3659,4 +4863,8 @@ class $OcDatabaseManager {
       $$E2eeStoreTableTableManager(_db, _db.e2eeStore);
   $$E2eePlainTableTableManager get e2eePlain =>
       $$E2eePlainTableTableManager(_db, _db.e2eePlain);
+  $$VoiceTextsTableTableManager get voiceTexts =>
+      $$VoiceTextsTableTableManager(_db, _db.voiceTexts);
+  $$MessageTranslationsTableTableManager get messageTranslations =>
+      $$MessageTranslationsTableTableManager(_db, _db.messageTranslations);
 }

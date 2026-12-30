@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'oc_chat_look.dart';
 import 'oc_palette.dart';
@@ -25,8 +26,13 @@ class OcTheme extends ThemeExtension<OcTheme> {
   @override
   OcTheme copyWith({OcPalette? palette, OcStyle? style, OcChatLook? look}) => OcTheme(palette: palette ?? this.palette, style: style ?? this.style, look: look ?? this.look);
 
+  /// Another theme or night: the colours turn into the new ones. The style and the look of the chats (a slider that is
+  /// being dragged, a wallpaper) are there at once.
   @override
-  OcTheme lerp(OcTheme? other, double t) => t < .5 || other == null ? this : other;
+  OcTheme lerp(OcTheme? other, double t) {
+    if (other == null) return this;
+    return t >= 1 || other.palette.id == palette.id ? other : other.copyWith(palette: OcPalette.lerp(palette, other.palette, t));
+  }
 
   /// The whole Flutter theme for one palette + style: Material widgets that slip through still use our colours.
   static ThemeData build(OcPalette p, OcStyle style, {OcChatLook look = const OcChatLook()}) {
@@ -72,6 +78,54 @@ class OcTheme extends ThemeExtension<OcTheme> {
   }
 }
 
+/// The clock, the signal and the battery at the top of the phone (and Android's bar at the bottom): dark on a light page,
+/// light on a dark one.
+SystemUiOverlayStyle ocBars({required bool dark}) => SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarBrightness: dark ? Brightness.dark : Brightness.light,   // (iPhone: how bright what is behind is)
+      statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+      systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+    );
+
+/// A chat in its own look: everything inside reads the chat theme's colours, its bubbles, its wallpaper. With the app's
+/// own theme only the look differs. [bars]: it reaches the top of the screen (a page, not a small picture of a chat).
+class OcChatSkin extends StatefulWidget {
+  const OcChatSkin({super.key, required this.look, required this.child, this.bars = false});
+
+  final OcChatLook look;
+  final bool bars;
+  final Widget child;
+
+  @override
+  State<OcChatSkin> createState() => _OcChatSkinState();
+}
+
+class _OcChatSkinState extends State<OcChatSkin> {
+  ThemeData? _outer, _data;
+  OcPalette? _palette;
+  OcChatLook? _look;
+
+  @override
+  Widget build(BuildContext context) {
+    // (kept: a new one would draw every message again each time the chat changes)
+    final outer = Theme.of(context);
+    final p = widget.look.chat.palette;
+    if (_data == null || _look != widget.look || !identical(_outer, outer) || !identical(_palette, p)) {
+      final t = OcTheme.of(context);
+      _palette = p;
+      _outer = outer;
+      _look = widget.look;
+      _data = p != null
+          ? OcTheme.build(p, t.style, look: widget.look)
+          : t.look == widget.look
+          ? outer
+          : outer.copyWith(extensions: [t.copyWith(look: widget.look)]);
+    }
+    final skin = Theme(data: _data!, child: widget.child);
+    return widget.bars ? AnnotatedRegion<SystemUiOverlayStyle>(value: ocBars(dark: _data!.brightness == Brightness.dark), child: skin) : skin;
+  }
+}
+
 extension OcThemeContext on BuildContext {
   /// The colours of the chosen theme.
   OcPalette get oc => OcTheme.of(this).palette;
@@ -84,4 +138,15 @@ extension OcThemeContext on BuildContext {
 
   /// The phone asks for less motion: skip animations.
   bool get reduceMotion => MediaQuery.maybeDisableAnimationsOf(this) ?? false;
+
+  /// The page (or sheet) this is on is coming in right now. What is on it then stays still on it: two movements at the
+  /// same time look like a fault. Only in `didChangeDependencies` or `build`.
+  bool get pageComingIn {
+    final r = ModalRoute.of(this);
+    // (off stage: its first frame, which Flutter builds with the movement already "over")
+    return r != null && (r.offstage || r.animation?.status == AnimationStatus.forward);
+  }
+
+  /// how long something may move: [d], or no time at all when the phone asks for less motion
+  Duration motion(Duration d) => reduceMotion ? Duration.zero : d;
 }

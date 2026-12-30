@@ -39,3 +39,33 @@ export const LinkPreviews: CollectionConfig = {
     { name: 'fetchedAt', type: 'date', required: true, index: true },
   ],
 }
+
+/**
+ * Messages of open rooms in another language, as Google gave them (src/chat/translate.ts): asked once per message and
+ * language, encrypted like the message, gone with it or after a month.
+ */
+export const ChatTranslations: CollectionConfig = {
+  slug: 'chat-translations',
+  admin: { group: 'Chat', hidden: true },
+  access: { read: team, create: () => false, update: () => false, delete: team },
+  fields: [
+    { name: 'slot', type: 'text', required: true, unique: true, index: true, admin: { description: '<message>:<language>' } },
+    { name: 'message', type: 'text', required: true, index: true },
+    { name: 'room', type: 'text', required: true },
+    { name: 'version', type: 'text', required: true, admin: { description: 'When the message was written or last edited: another one is translated again' } },
+    { name: 'from', type: 'text' },
+    { name: 'text', type: 'textarea', hooks: encryptedField((d) => d.room as string) as never },
+    { name: 'at', type: 'date', required: true, index: true },
+  ],
+}
+
+/** Characters sent to Google each month (never what they said), for the monthly limit. */
+export const TranslateUsage: CollectionConfig = {
+  slug: 'translate-usage',
+  admin: { group: 'Chat', hidden: true },
+  access: { read: team, create: () => false, update: () => false, delete: () => false },
+  fields: [
+    { name: 'month', type: 'text', required: true, unique: true, index: true },
+    { name: 'chars', type: 'number', defaultValue: 0 },
+  ],
+}

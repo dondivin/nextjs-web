@@ -4,9 +4,13 @@ import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_tokens.dart';
 import 'oc_back_button.dart';
 import 'oc_header.dart';
+import 'oc_sections.dart';
+
+export 'oc_inset.dart';
 
 /// The frame of a screen: the style's background, the safe area, a header with the back chevron, the content
-/// (scrolls; [gap] between the pieces) and [actions] kept at the bottom, above the keyboard.
+/// (scrolls; [gap] between the pieces) and [actions] kept at the bottom, above the keyboard. Its pieces arrive one after
+/// another, and so does what comes later ([OcSections]): a page needs no motion of its own for that.
 class OcPage extends StatelessWidget {
   const OcPage({
     super.key,
@@ -71,64 +75,56 @@ class OcPage extends StatelessWidget {
           child: Column(children: [
             ?head,
             Expanded(
-              child: middle
-                  ? LayoutBuilder(
-                      builder: (context, box) => SingleChildScrollView(
-                        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(minHeight: box.maxHeight),
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: OcSpace.xl),
-                            child: art == null
-                                ? Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                                    children: [for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(height: gap), children[i]]],
-                                  )
-                                // (the picture sits in the middle of the free space above; the same space is left below)
-                                : IntrinsicHeight(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                                      children: [
-                                        Expanded(child: Center(child: Padding(padding: const EdgeInsets.symmetric(vertical: OcSpace.m), child: art))),
-                                        for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(height: gap), children[i]],
-                                        const Expanded(child: SizedBox.shrink()),
-                                      ],
-                                    ),
-                                  ),
-                          ),
-                        ),
-                      ),
-                    )
-                  : ListView(
-                      padding: EdgeInsets.only(top: top, bottom: OcSpace.xxl),
-                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                      children: [
-                        for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(height: gap), children[i]],
-                      ],
-                    ),
+              child: OcSections(
+                builder: (context, pieces) => middle ? _middle(_spaced(pieces, gap)) : ListView(
+                  padding: EdgeInsets.only(top: top, bottom: OcSpace.xxl),
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  children: _spaced(pieces, gap),
+                ),
+                children: children,
+              ),
             ),
             if (actions.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(OcSpace.screen, OcSpace.s, OcSpace.screen, OcSpace.l),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-                  for (var i = 0; i < actions.length; i++) ...[if (i > 0) const SizedBox(height: OcSpace.s), actions[i]],
-                ]),
+                child: OcSections(
+                  first: children.length,
+                  builder: (context, pieces) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: _spaced(pieces, OcSpace.s)),
+                  children: actions,
+                ),
               ),
           ]),
         ),
       ),
     );
   }
-}
 
-/// Side margins of the screen around [child] (fields, cards, notices).
-class OcInset extends StatelessWidget {
-  const OcInset(this.child, {super.key, this.margin = OcSpace.screen});
+  static List<Widget> _spaced(List<Widget> pieces, double gap) => [
+        for (final (i, x) in pieces.indexed) ...[if (i > 0) SizedBox(height: gap), x],
+      ];
 
-  final Widget child;
-  final double margin;
-
-  @override
-  Widget build(BuildContext context) => Padding(padding: EdgeInsets.symmetric(horizontal: margin), child: child);
+  Widget _middle(List<Widget> pieces) => LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: OcSpace.xl),
+              child: art == null
+                  ? Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: pieces)
+                  // (the picture sits in the middle of the free space above; the same space is left below)
+                  : IntrinsicHeight(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: Center(child: Padding(padding: const EdgeInsets.symmetric(vertical: OcSpace.m), child: art))),
+                          ...pieces,
+                          const Expanded(child: SizedBox.shrink()),
+                        ],
+                      ),
+                    ),
+            ),
+          ),
+        ),
+      );
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
+import 'oc_change.dart';
 
 /// A round tick box with its text (A5 "I'm 18 or older…"). The whole row toggles; [trailing] can hold a link.
 class OcCheckbox extends StatelessWidget {
@@ -43,13 +44,13 @@ class OcCheckbox extends StatelessWidget {
                   color: value ? p.action : null,
                   border: value ? null : Border.all(color: error != null ? p.bad : p.inkSoft.withValues(alpha: .6), width: 2),
                 ),
-                child: value ? Icon(Icons.check_rounded, size: 17, color: p.onAction) : null,
+                child: OcChange.pop(value: value, child: value ? Icon(Icons.check_rounded, size: 17, color: p.onAction) : const SizedBox.shrink()),
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(label, style: OcType.body.copyWith(fontSize: 14.5, fontWeight: FontWeight.w400, height: 1.45, color: p.inkSoft)),
+                Text(label, style: OcType.small.copyWith(height: 1.45, color: p.inkSoft)),
                 ?trailing,
                 if (error != null)
                   Semantics(
@@ -89,10 +90,10 @@ class OcCheckRow extends StatelessWidget {
         child: Row(children: [
           SizedBox(
             width: 16,
-            child: ok ? Icon(Icons.check_rounded, size: 16, color: p.ok) : Center(child: Container(width: 6, height: 6, decoration: BoxDecoration(color: p.inkSoft, shape: BoxShape.circle))),
+            child: OcChange.pop(value: ok, child: ok ? Icon(Icons.check_rounded, size: 16, color: p.ok) : Center(child: Container(width: 6, height: 6, decoration: BoxDecoration(color: p.inkSoft, shape: BoxShape.circle)))),
           ),
           const SizedBox(width: 8),
-          Expanded(child: Text(text, style: OcType.body.copyWith(fontSize: 14.5, fontWeight: FontWeight.w400, color: ok ? p.ink : p.inkSoft))),
+          Expanded(child: Text(text, style: OcType.small.copyWith(color: ok ? p.ink : p.inkSoft))),
         ]),
       ),
     );

@@ -294,7 +294,7 @@ to the chat reconnect by themselves after a few seconds.
 |---|---|
 | Chat messages appear only after a reload | The proxy buffers the live connection → Nginx `proxy_buffering off` on `/chat-api/stream` (section 4); or several instances are running → set exactly 1 |
 | "Connecting…" forever in the chat | The live connection is blocked or cut → check the proxy timeout (≥ 1 h) and that `/chat-api/stream` reaches the app |
-| Uploading a photo / voice message fails | Body size limit at the proxy → `client_max_body_size 12m` |
+| Uploading a photo / voice message fails | Body size limit at the proxy → `client_max_body_size 12m`; videos, documents, encrypted files, stories and chat backups need the 100 MB block of `deploy/vps/nginx-oddsclub.conf` |
 | Pictures don't load | `R2_*` / `R2_PUBLIC_URL` wrong, or a different bucket than the data refers to |
 | Messages show "🔒 This message can't be read" | `CHAT_MASTER_KEY` missing or not the key the data was encrypted with (`docs/ENCRYPTION.md`) |
 | Everyone was signed out | `PAYLOAD_SECRET` changed — expected; passwords are unchanged |

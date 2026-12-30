@@ -1,131 +1,50 @@
 /*
- * The default chat theme (TalkBie), editable in the back office (Chat theme page). Other themes (WhatsApp, Telegram…) stay
- * as they are in site.css.
+ * The Navy chat theme of the mobile app, editable in the back office (Chat theme page). The other chat themes are made by
+ * the design (design/mobile/tokens.json → chat_themes) and stay as they are.
  *
- * Stored in chat-settings.chatTheme (JSON): only the values that differ from the defaults below. The site turns them into
- * one <style> rule for [data-ct="oddsclub"] (themeCss), which wins over the built-in values in site.css. Every value is
- * checked here (colours, numbers in range, choices from a list), so nothing else can reach the page's CSS.
- *
- * Shared by the site (render-site.tsx), the back office editor (views/chat-theme.tsx) and its save action.
+ * Stored in chat-settings.chatTheme (JSON): only the values that differ from the defaults below (= the design's Navy).
+ * navyTheme() turns them into the whole palette the app draws with, and makes sure everything can be read whatever was
+ * picked. The app gets it as `theme` of GET /chat-api/config and only draws it (OcChatTheme.team); the back office's
+ * preview (components/chat-theme-preview.tsx) draws the same palette.
  */
 
 export type ThemeField =
   | { key: string; label: string; type: 'color'; def: string; hint?: string }
-  | { key: string; label: string; type: 'px'; def: number; min: number; max: number; step?: number; hint?: string }
-  | { key: string; label: string; type: 'pct'; def: number; min: number; max: number; hint?: string }
-  | { key: string; label: string; type: 'num'; def: number; min: number; max: number; step: number; hint?: string }
-  | { key: string; label: string; type: 'select'; def: string; options: { value: string; label: string; css: string }[]; hint?: string }
-  | { key: string; label: string; type: 'toggle'; def: boolean; on: string; off: string; hint?: string }
+  | { key: string; label: string; type: 'select'; def: string; options: { value: string; label: string }[]; hint?: string }
 
 export type ThemeSection = { id: string; title: string; description: string; fields: ThemeField[] }
-export type ThemeValues = Record<string, string | number | boolean>
+export type ThemeValues = Record<string, string>
 
 const c = (key: string, label: string, def: string, hint?: string): ThemeField => ({ key, label, type: 'color', def, hint })
-const px = (key: string, label: string, def: number, min: number, max: number, hint?: string, step?: number): ThemeField => ({ key, label, type: 'px', def, min, max, hint, step })
+const pick = (key: string, label: string, def: string, options: [string, string][], hint?: string): ThemeField => ({ key, label, type: 'select', def, options: options.map(([value, label]) => ({ value, label })), hint })
 
-const FONTS = [
-  { value: 'manrope', label: 'Manrope (default)', css: 'Manrope,"Segoe UI",system-ui,sans-serif' },
-  { value: 'system', label: 'Phone / computer font', css: '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif' },
-  { value: 'serif', label: 'Serif', css: 'Georgia,"Times New Roman",serif' },
-  { value: 'mono', label: 'Monospace', css: '"JetBrains Mono",ui-monospace,Menlo,monospace' },
-]
-
+// (the keys are the ones of the old website's theme: what the team saved before keeps its meaning)
 export const THEME: ThemeSection[] = [
   {
-    id: 'brand', title: 'Brand colours', description: 'Buttons, links, unread counts and the send button.',
+    id: 'page', title: 'Page', description: 'Behind and around the messages. A light background makes the whole theme light.',
     fields: [
-      c('--c-accent', 'Accent', '#7CC242', 'Links, quotes, small highlights'), c('--c-accent-ink', 'Text on accent', '#0D2747'),
-      c('--c-send', 'Send button', '#7CC242'), c('--c-send-ink', 'Send icon', '#0D2747'),
-      c('--c-unread', 'Unread count', '#7CC242'), c('--c-unread-ink', 'Unread count text', '#0D2747'),
-      c('--c-danger', 'Danger (delete, errors)', '#FF8A80'),
+      c('--c-wall', 'Background', '#0A2140'), c('--c-head-bg', 'Top of the page', '#14385F', 'Fades into the background'),
+      c('--c-dock-bg', 'Cards, menus and message bar', '#0D2747'), c('--c-field', 'Fields', '#14385F', 'Where a message is written'),
+      c('--c-in-text', 'Text', '#F2F7FF', 'Names, messages of others, icons'), c('--c-head-mute', 'Secondary text', '#A9BDD8', 'Times, member counts, hints'),
+      c('--c-border', 'Lines', 'rgba(214,230,255,.12)'),
+      pick('--c-wall-img', 'Pattern', 'dots', [['dots', 'Dots'], ['stripes', 'Stripes'], ['doodle', 'Drawings'], ['none', 'None']], 'Members who picked a wallpaper of their own keep it'),
     ],
   },
   {
-    id: 'list', title: 'Chat list', description: 'The left column with the rooms and conversations.',
-    fields: [
-      c('--c-app', 'Page background', '#081A30'), c('--c-side', 'List background', '#0D2747'),
-      c('--c-side-text', 'List text', '#F2F7FF'), c('--c-side-mute', 'List secondary text', '#9DB3CF'),
-      c('--c-active', 'Selected room', '#1F6FE0'), c('--c-active-text', 'Selected room text', '#FFFFFF'),
-      c('--c-search', 'Search field', '#081A30'), c('--c-border', 'Lines between areas', 'rgba(214,230,255,.12)'),
-      c('--c-seg-bg', 'Tabs background', '#081A30'), c('--c-seg-pill', 'Selected tab', '#F2F7FF'), c('--c-seg-text', 'Tabs text', '#9DB3CF'), c('--c-seg-on', 'Selected tab text', '#081A30'),
-    ],
+    id: 'brand', title: 'Buttons and links', description: 'The send button, links, reply names and everything that is selected.',
+    fields: [c('--c-accent', 'Accent', '#7CC242'), c('--c-accent-ink', 'Icon or text on accent', '#0D2747'), c('--c-danger', 'Delete and errors', '#FF9A91')],
   },
   {
-    id: 'header', title: 'Header & pinned bar', description: 'The bar above a conversation and the pinned house rules.',
+    id: 'bubbles', title: 'Messages', description: 'The bubbles.',
     fields: [
-      c('--c-head-bg', 'Header background', '#0D2747'), c('--c-head-text', 'Header text', '#F2F7FF'), c('--c-head-mute', 'Header secondary text', '#9DB3CF'),
-      c('--c-pin-bg', 'Pinned bar', '#0A2140'), c('--c-pin-text', 'Pinned bar text', '#C9D9F0'), c('--c-pin-accent', 'Pinned bar icon', '#7CC242'),
-    ],
-  },
-  {
-    id: 'bubbles', title: 'Bubbles', description: 'Messages: colours, shape and shadow.',
-    fields: [
-      c('--c-in', 'Their messages', '#14385F'), c('--c-in-text', 'Their text', '#F2F7FF'), c('--c-meta-in', 'Their time', 'rgba(242,247,255,.6)'),
-      c('--c-out', 'My messages', '#1F6FE0'), c('--c-out-text', 'My text', '#FFFFFF'), c('--c-meta-out', 'My time', 'rgba(255,255,255,.78)'),
-      c('--c-tick-dim', 'Ticks (sent)', 'rgba(255,255,255,.62)'), c('--c-tick-read', 'Ticks (seen)', '#7CF5B0'),
-      c('--c-quote-bar', 'Reply bar', '#7CC242'), c('--c-quote-name', 'Reply name', '#7CC242'), c('--c-quote-bg', 'Reply background', 'rgba(0,0,0,.2)'),
-      px('--r-bubble', 'Corner roundness', 18, 0, 28), px('--r-group', 'Corner between grouped messages', 6, 0, 28),
-      { key: '--shadow-bubble', label: 'Shadow', type: 'select', def: 'soft', options: [
-        { value: 'none', label: 'None', css: 'none' }, { value: 'soft', label: 'Soft', css: '0 1px 1px rgba(0,0,0,.25)' },
-        { value: 'medium', label: 'Medium', css: '0 2px 6px rgba(0,0,0,.28)' }, { value: 'strong', label: 'Strong', css: '0 6px 16px rgba(0,0,0,.35)' },
-      ] },
-      { key: '--bubble-max', label: 'Bubble width (max)', type: 'pct', def: 78, min: 50, max: 95, hint: 'Of the conversation width' },
-      { key: '--bubble-pad', label: 'Space inside a bubble', type: 'select', def: 'normal', options: [
-        { value: 'tight', label: 'Tight', css: '4px 8px 5px' }, { value: 'normal', label: 'Normal', css: '6px 9px 7px' }, { value: 'roomy', label: 'Roomy', css: '9px 13px 10px' },
-      ] },
-      c('--c-react-bg', 'Reactions', '#0D2747'), c('--c-react-mine', 'My reaction', 'rgba(124,194,66,.28)'), c('--c-react-border', 'Reactions border', 'rgba(214,230,255,.15)'),
-    ],
-  },
-  {
-    id: 'text', title: 'Text', description: 'Fonts and text sizes.',
-    fields: [
-      { key: '--font-chat', label: 'Font', type: 'select', def: 'manrope', options: FONTS },
-      { key: '--font-title', label: 'Title font', type: 'select', def: 'anton', options: [
-        { value: 'anton', label: 'Anton (default)', css: 'Anton,Impact,sans-serif' }, { value: 'chat', label: 'Same as the text', css: 'var(--font-chat)' }, ...FONTS.slice(1),
-      ] },
-      { key: '--title-tf', label: 'Title letters', type: 'select', def: 'upper', options: [{ value: 'upper', label: 'CAPITALS', css: 'uppercase' }, { value: 'none', label: 'As written', css: 'none' }] },
-      { key: '--title-weight', label: 'Title weight', type: 'select', def: '400', options: [{ value: '400', label: 'Regular (right for Anton)', css: '400' }, { value: '600', label: 'Semi-bold', css: '600' }, { value: '800', label: 'Bold', css: '800' }] },
-      px('--title-size', 'Title size', 21, 14, 32),
-      px('--fs-msg', 'Message text', 14.5, 12, 20, undefined, 0.5), { key: '--lh-msg', label: 'Line spacing', type: 'num', def: 1.4, min: 1.1, max: 1.8, step: 0.05 },
-      px('--fs-name', 'Names in groups', 13, 10, 18, undefined, 0.5), px('--fs-meta', 'Time and ticks', 11, 9, 15, undefined, 0.5),
-      px('--fs-room', 'Room names in the list', 15, 12, 20, undefined, 0.5), px('--fs-last', 'Last message in the list', 14, 11, 18, undefined, 0.5),
-      px('--fs-head', 'Conversation title', 16, 13, 22, undefined, 0.5),
-    ],
-  },
-  {
-    id: 'wall', title: 'Wallpaper', description: 'Behind the messages (members who picked a wallpaper of their own keep it).',
-    fields: [
-      c('--c-wall', 'Background', '#0A2140'),
-      { key: '--c-wall-img', label: 'Pattern', type: 'select', def: 'dots', options: [
-        { value: 'dots', label: 'Dots', css: 'radial-gradient(rgba(214,230,255,.05) 1.2px, transparent 1.4px)' },
-        { value: 'dots-strong', label: 'Dots (stronger)', css: 'radial-gradient(rgba(214,230,255,.12) 1.4px, transparent 1.6px)' },
-        { value: 'grid', label: 'Grid', css: 'linear-gradient(rgba(214,230,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(214,230,255,.05) 1px, transparent 1px)' },
-        { value: 'stripes', label: 'Pitch stripes', css: 'repeating-linear-gradient(90deg, rgba(255,255,255,.025) 0 48px, transparent 48px 96px)' },
-        { value: 'none', label: 'None', css: 'none' },
-      ] },
-      px('--wall-size', 'Pattern size', 24, 8, 96),
-      { key: '--ring-show', label: 'Centre circle', type: 'toggle', def: true, on: 'block', off: 'none', hint: 'The pitch circle behind the messages' },
-      c('--c-day-bg', 'Date labels', '#0D2747'), c('--c-day-text', 'Date labels text', '#9DB3CF'),
-    ],
-  },
-  {
-    id: 'layout', title: 'Layout & density', description: 'How much fits on the screen.',
-    fields: [
-      { key: '--av-show', label: 'Avatars next to messages', type: 'toggle', def: true, on: 'block', off: 'none' },
-      px('--av-size', 'Avatar size', 32, 24, 44),
-      { key: '--name-show', label: 'Names above messages in groups', type: 'toggle', def: true, on: 'flex', off: 'none' },
-      px('--row-gap', 'Space between grouped messages', 2, 0, 10), px('--group-gap', 'Space between people', 10, 2, 28),
-      px('--side-w', 'Chat list width (computer)', 360, 280, 460),
-      px('--r-field', 'Message field roundness', 24, 0, 28),
-      c('--c-dock-bg', 'Message bar', '#0D2747'), c('--c-field', 'Message field', '#081A30'), c('--c-field-text', 'Message field text', '#F2F7FF'),
-      c('--c-field-border', 'Message field border', 'rgba(214,230,255,.13)'), c('--c-placeholder', 'Message field hint', '#6C84A3'),
-      c('--c-menu-bg', 'Menus', '#123460'), c('--c-menu-text', 'Menus text', '#F2F7FF'),
+      c('--c-in', 'Their messages', '#14385F'), c('--c-out', 'My messages', '#1860C6'),
+      c('--c-out-text', 'My text', '#FFFFFF'), c('--c-meta-out', 'Time on my messages', '#DCE8FB'), c('--c-tick-read', 'Ticks when read', '#8CF7BA'),
+      pick('--bubble', 'Shape', 'rounded', [['rounded', 'Rounded'], ['classic', 'Classic (point at the top)'], ['curl', 'Curl (tail at the bottom)'], ['pill', 'Pill'], ['card', 'Card'], ['outline', 'Outline'], ['comic', 'Comic'], ['leaf', 'Leaf'], ['soft', 'Soft'], ['square', 'Square'], ['lines', 'Lines (no bubbles)']], 'Members who picked a shape of their own keep it'),
     ],
   },
 ]
 
 export const THEME_FIELDS: ThemeField[] = THEME.flatMap((s) => s.fields)
-const BY_KEY = new Map(THEME_FIELDS.map((f) => [f.key, f]))
 
 // a colour: #rgb(a) / #rrggbb(aa), rgb()/rgba()/hsl()/hsla() with plain numbers, or transparent
 const COLOR = /^(#[0-9a-f]{3,4}|#[0-9a-f]{6}|#[0-9a-f]{8}|(rgba?|hsla?)\(\s*[\d.]+%?\s*,\s*[\d.]+%?\s*,\s*[\d.]+%?\s*(,\s*[\d.]+%?\s*)?\)|transparent)$/i
@@ -133,17 +52,10 @@ const COLOR = /^(#[0-9a-f]{3,4}|#[0-9a-f]{6}|#[0-9a-f]{8}|(rgba?|hsla?)\(\s*[\d.
 export const isThemeColor = (v: string) => COLOR.test(v.trim())
 
 /** One value checked against its field (null when it isn't valid). */
-function cleanValue(f: ThemeField, v: unknown): string | number | boolean | null {
-  switch (f.type) {
-    case 'color': { const s = String(v ?? '').trim(); return COLOR.test(s) ? s : null }
-    case 'px': case 'pct': case 'num': {
-      const n = typeof v === 'number' ? v : Number(v)
-      if (!Number.isFinite(n)) return null
-      return Math.round(Math.min(f.max, Math.max(f.min, n)) * 100) / 100
-    }
-    case 'select': return f.options.some((o) => o.value === v) ? (v as string) : null
-    case 'toggle': return typeof v === 'boolean' ? v : null
-  }
+function cleanValue(f: ThemeField, v: unknown): string | null {
+  if (f.type === 'select') return f.options.some((o) => o.value === v) ? (v as string) : null
+  const s = String(v ?? '').trim()
+  return COLOR.test(s) ? s : null
 }
 
 /** The values sent by the editor, checked: unknown keys and invalid values dropped, defaults left out (stored = changes only). */
@@ -161,42 +73,97 @@ export function cleanTheme(raw: unknown): ThemeValues {
 /** Every field's value: the stored change, else the default (for the editor). */
 export function themeValues(stored: unknown): ThemeValues {
   const s = cleanTheme(stored)
-  return Object.fromEntries(THEME_FIELDS.map((f) => [f.key, f.key in s ? s[f.key] : f.def]))
+  return Object.fromEntries(THEME_FIELDS.map((f) => [f.key, s[f.key] ?? f.def]))
 }
 
-/** The CSS of one value. */
-function cssOf(f: ThemeField, v: string | number | boolean): string {
-  switch (f.type) {
-    case 'color': return String(v)
-    case 'px': return v + 'px'
-    case 'pct': return v + '%'
-    case 'num': return String(v)
-    case 'select': return f.options.find((o) => o.value === v)?.css || ''
-    case 'toggle': return v ? f.on : f.off
+/* ---------- the palette ---------- */
+
+type Rgb = [number, number, number]
+const WHITE: Rgb = [255, 255, 255], BLACK: Rgb = [0, 0, 0]
+
+/** any colour isThemeColor accepts → red, green, blue (0–255) and opacity (0–1) */
+export function parseColor(v: string): [...Rgb, number] {
+  const s = v.trim().toLowerCase()
+  if (s === 'transparent') return [0, 0, 0, 0]
+  if (s[0] === '#') {
+    const h = s.length < 6 ? [...s.slice(1)].map((x) => x + x).join('') : s.slice(1)
+    const n = (i: number) => parseInt(h.slice(i, i + 2), 16)
+    return [n(0), n(2), n(4), h.length > 6 ? n(6) / 255 : 1]
   }
+  const p = s.slice(s.indexOf('(') + 1, -1).split(',').map((x) => x.trim())
+  const num = (x: string, whole: number) => (x.endsWith('%') ? (parseFloat(x) / 100) * whole : parseFloat(x)) || 0
+  const cap = (n: number, max: number) => Math.min(max, Math.max(0, n))
+  const a = p[3] === undefined ? 1 : cap(num(p[3], 1), 1)
+  if (s.startsWith('rgb')) return [cap(num(p[0], 255), 255), cap(num(p[1], 255), 255), cap(num(p[2], 255), 255), a]
+  const hue = num(p[0], 360) % 360, sat = cap(parseFloat(p[1]) / 100, 1), light = cap(parseFloat(p[2]) / 100, 1), m = sat * Math.min(light, 1 - light)
+  const ch = (n: number) => { const k = (n + hue / 30) % 12; return 255 * (light - m * Math.max(-1, Math.min(k - 3, 9 - k, 1))) }
+  return [ch(0), ch(8), ch(4), a]
 }
 
-/** The CSS variables of the stored changes ("--name:value;" …), or '' when nothing changed. `all`: every field (the
- *  editor's live preview, which must also undo a change that is back to its default). */
-export function themeVars(stored: unknown, all = false): string {
-  const s = all ? themeValues(stored) : cleanTheme(stored)
-  const out: string[] = []
-  for (const k of Object.keys(s)) {
-    const f = BY_KEY.get(k)!
-    out.push(`${k}:${cssOf(f, s[k])}`)
-    // the pattern size follows the pattern (the grid needs it twice)
-    if (k === '--wall-size') out.push(`--c-wall-size:${s[k]}px ${s[k]}px`)
-    // wider bubbles may also grow past the 560px cap on large screens (in proportion)
-    if (k === '--bubble-max') out.push(`--bubble-max-px:${Math.round((560 * Number(s[k])) / 78)}px`)
+const mix = (a: Rgb, b: Rgb, t: number) => a.map((x, i) => Math.round(x + (b[i] - x) * t)) as Rgb   // from a to b
+const hex = (rgb: Rgb, alpha = 1) => '#' + [...rgb, ...(alpha < 1 ? [alpha * 255] : [])].map((n) => Math.round(n).toString(16).padStart(2, '0')).join('').toUpperCase()
+const light = (rgb: Rgb) => { const [r, g, b] = rgb.map((n) => { const x = n / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 }); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+const contrast = (a: Rgb, b: Rgb) => { const x = light(a), y = light(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) }
+const best = (on: Rgb) => (contrast(WHITE, on) >= contrast(BLACK, on) ? WHITE : BLACK)
+
+/** the same colour, lighter or darker (`l` 0 to 1). A pale colour keeps little colour when it goes dark: near-white doesn't turn red. */
+function shade(rgb: Rgb, l: number): Rgb {
+  const [r, g, b] = rgb, max = Math.max(r, g, b), min = Math.min(r, g, b), c = (max - min) / 255, sum = (max + min) / 255
+  const h = !c ? 0 : max === r ? ((g - b) / 255 / c + 6) % 6 : max === g ? (b - r) / 255 / c + 2 : (r - g) / 255 / c + 4
+  const s = !c ? 0 : Math.min(c / (1 - Math.abs(sum - 1)), c * 2.2, 1)
+  return parseColor(`hsl(${h * 60},${s * 100}%,${l * 100}%)`).slice(0, 3).map(Math.round) as Rgb
+}
+
+export type NavyTheme = {
+  /** what the app gets: the design's colour tokens (docs/MOBILE-APP-DESIGN.md §4.1), `dark`, the bubbles and the wallpaper */
+  theme: Record<string, string | boolean>
+  /** the fields whose colour had to be moved to be readable */
+  moved: string[]
+}
+
+/** The whole Navy palette from the team's values. A colour stays as picked when it can be read (4.5 to 1), else the
+ *  same colour goes darker (on a light theme) or lighter just as far as it takes; a surface becomes a tint of the background. */
+export function navyTheme(stored: unknown): NavyTheme {
+  const v = themeValues(stored), moved: string[] = []
+  const def = (key: string) => parseColor(THEME_FIELDS.find((f) => f.key === key)!.def)
+  /** see-through colours are laid on what is behind them */
+  const solid = (key: string, on: Rgb): Rgb => { const [r, g, b, a] = parseColor(v[key]); return mix(on, [r, g, b], a) }
+  /** a text or icon colour, readable on all of `on` (which `pole`, white or black, always is). `far`: how readable once it moves */
+  const readable = (key: string, on: Rgb[], pole: Rgb, min = 4.5, far = min): Rgb => {
+    const from = solid(key, on[0]), ok = (x: Rgb, need: number) => on.every((s) => contrast(x, s) >= need)
+    if (ok(from, min)) return from
+    moved.push(key)
+    const l = (Math.max(...from) + Math.min(...from)) / 510, end = pole === WHITE ? 1 : 0
+    for (let t = 1; t < 25; t++) { const x = shade(from, l + (end - l) * (t / 25)); if (ok(x, far)) return x }
+    return pole
   }
-  return out.join(';')
-}
 
-/**
- * The <style> rule for the site: the changes on the TalkBie theme. [data-ct="oddsclub"][data-ct] is more specific than the
- * built-in [data-ct] / [data-ct="oddsclub"] rules in site.css, so the changes win wherever the theme is used.
- */
-export function themeCss(stored: unknown, all = false): string {
-  const vars = themeVars(stored, all)
-  return vars ? `[data-ct="oddsclub"][data-ct]{${vars}}` : ''
+  const ground = solid('--c-wall', def('--c-wall').slice(0, 3) as Rgb), pole = best(ground), dark = pole === WHITE
+  // text that has to move goes well past the minimum: the cards and bubbles need room to differ from the background
+  const ink = readable('--c-in-text', [ground], pole, 4.5, Math.max(4.5, Math.min(10, contrast(pole, ground) * 0.85)))
+  const surface = (key: string): Rgb => {
+    const from = solid(key, ground), ok = (x: Rgb) => best(x) === pole && contrast(ink, x) >= 4.5
+    if (ok(from)) return from
+    moved.push(key)
+    return [0.1, 0.05].map((t) => mix(ground, from, t)).find(ok) ?? ground
+  }
+  const wash = surface('--c-head-bg'), card = surface('--c-dock-bg'), soft = surface('--c-field'), theirs = surface('--c-in')
+  const pages = [ground, wash, card, soft, theirs]
+  const quiet = readable('--c-head-mute', pages, pole), action = readable('--c-accent', pages, pole), onAction = best(action)
+  const mine = solid('--c-out', ground), onMine = best(mine)
+  const [lr, lg, lb, la] = parseColor(v['--c-border'])
+  return {
+    theme: {
+      dark,
+      '--g': hex(ground), '--w': hex(wash), '--c': hex(card), '--c2': hex(soft), '--i': hex(ink), '--i2': hex(quiet),
+      '--a': hex(action), '--oa': hex(readable('--c-accent-ink', [action], onAction)),
+      '--ln': hex([lr, lg, lb], la), '--off': hex(mix(card, ink, 0.3)),
+      '--bad': hex(readable('--c-danger', [ground, card], pole)),
+      '--ok': hex(action),
+      '--mb': hex(mine), '--mt': hex(readable('--c-out-text', [mine], onMine)), '--mm': hex(readable('--c-meta-out', [mine], onMine)),
+      '--tb': hex(theirs), '--dk': hex(card, 0.88), '--tk': hex(readable('--c-tick-read', [mine], onMine, 3)),
+      bubble: v['--bubble'], wallpaper: v['--c-wall-img'] === 'none' ? 'plain' : v['--c-wall-img'],
+    },
+    moved,
+  }
 }

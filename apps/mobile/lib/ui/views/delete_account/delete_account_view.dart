@@ -20,7 +20,7 @@ class DeleteAccountView extends StackedView<DeleteAccountViewModel> {
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Icon(Icons.close_rounded, size: 18, color: p.bad),
             const SizedBox(width: OcSpace.s),
-            Expanded(child: Text(text, style: OcType.body.copyWith(fontWeight: FontWeight.w400, color: p.inkSoft))),
+            Expanded(child: Text(text, style: OcType.body.copyWith(color: p.inkSoft))),
           ]),
         );
     return OcPage(

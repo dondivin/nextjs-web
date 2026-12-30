@@ -21,7 +21,6 @@ import 'package:oddsclub/services/session_service.dart';
 import 'package:oddsclub/ui/common/theme/oc_palettes.g.dart';
 import 'package:oddsclub/ui/common/theme/oc_style.dart';
 import 'package:oddsclub/ui/common/theme/oc_theme.dart';
-import 'package:oddsclub/ui/common/theme/oc_type.dart';
 import 'package:oddsclub/ui/views/chat_list/chat_list_view.dart';
 import 'package:oddsclub/ui/views/conversation/conversation_view.dart';
 import 'package:oddsclub/ui/views/welcome/welcome_view.dart';
@@ -106,13 +105,13 @@ Widget app(Widget home) => RepaintBoundary(
     );
 
 /// A test draws every text as grey blocks until the fonts are loaded: the app's own (the files in assets/google_fonts,
-/// under the names google_fonts asks for) and the icons.
+/// under the names of pubspec.yaml) and the icons.
 Future<void> loadFonts() async {
-  const weights = {'Regular': 'regular', 'Medium': '500', 'SemiBold': '600', 'Bold': '700', 'ExtraBold': '800'};
-  for (final file in Directory('assets/google_fonts').listSync().whereType<File>()) {
-    final m = RegExp(r'([A-Za-z]+)-([A-Za-z]+)\.ttf$').firstMatch(file.path);
-    if (m == null || !weights.containsKey(m.group(2))) continue;
-    final loader = FontLoader('${m.group(1)}_${weights[m.group(2)]}')..addFont(Future.value(ByteData.sublistView(file.readAsBytesSync())));
+  for (final (family, file) in [('Sofia Sans', 'SofiaSans-'), ('Sofia Sans Extra Condensed', 'SofiaSansExtraCondensed-'), ('IBM Plex Sans', 'IBMPlexSans-')]) {
+    final loader = FontLoader(family);
+    for (final f in Directory('assets/google_fonts').listSync().whereType<File>().where((f) => f.path.split('/').last.startsWith(file))) {
+      loader.addFont(Future.value(ByteData.sublistView(f.readAsBytesSync())));
+    }
     await loader.load();
   }
   // the icons: Flutter's own Material Icons file
@@ -150,7 +149,6 @@ void main() {
     // 1. the start page (signed out)
     await tester.runAsync(() async {
       await setUpServices();
-      OcType.useGoogleFonts = true;   // the tests turn it off; the pictures need the real fonts
       await locator<ConfigService>().load();
     });
     await tester.pumpWidget(app(const WelcomeView()));
@@ -163,7 +161,6 @@ void main() {
       final s = await setUpServices(secrets: {OcStorageKeys.token: 't', OcStorageKeys.name: 'Nora Vance'});
       live = s.live;
       s.server.on('/chat-api/history', (_) => {'ok': true, 'list': <Object?>[], 'more': false, 'profiles': <String, Object?>{}});
-      OcType.useGoogleFonts = true;
       await locator<ConfigService>().load();
       await locator<SessionService>().restore();
       locator<ChatService>().attach();
@@ -210,6 +207,5 @@ void main() {
     }
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 10));   // let the screens' timers end
-    OcType.useGoogleFonts = false;
   }, skip: _out == null);
 }

@@ -36,5 +36,6 @@ export const ChatRequests: CollectionConfig = {
     // encrypted with the private chat's key (pm:<pairKey>); 140 characters are checked on the plain text before saving
     { name: 'note', type: 'text', maxLength: 1000, hooks: encryptedField((d) => (d.pairKey ? 'pm:' + d.pairKey : null)) as never, admin: { description: 'Short message sent with the request' } },
     { name: 'respondedAt', type: 'date' },
+    { name: 'timer', type: 'number', defaultValue: 0, admin: { readOnly: true, description: 'Disappearing messages: new ones go after this many seconds (0 = they stay)' } },
   ],
 }

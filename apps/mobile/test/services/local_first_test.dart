@@ -426,7 +426,7 @@ void main() {
   });
 
   group('my settings (pins, archive, teams, folders, who can write to me, profile)', () {
-    const settings = ['/chat-api/chat-prefs', '/chat-api/my-teams', '/chat-api/chat-folders', '/chat-api/pm-policy', '/chat-api/profile'];
+    const settings = ['/chat-api/chat-prefs', '/chat-api/my-teams', '/chat-api/chat-folders', '/chat-api/pm-policy', '/chat-api/privacy', '/chat-api/profile'];
 
     test('offline: shown at once, kept across a restart, then sent in order with their opIds', () async {
       var x = await member(cursor: 100);
@@ -439,6 +439,8 @@ void main() {
       await x.chat.setMyTeams(['Northgate', 'Riverside']);   // (replaces the one still waiting)
       final folder = await x.chat.createFolder('Friends', room: pm);
       await x.chat.setPmPolicy(ApiMePmPolicy.nobody);
+      await x.chat.setPrivacy(seen: ApiMeSeen.nobody);
+      await x.chat.setPrivacy(receipts: false);   // (one call, with both)
       await x.chat.saveProfile(name: 'Ana Offline');
       void shown(ChatService c) {
         expect(c.pinned, [pm]);
@@ -446,11 +448,13 @@ void main() {
         expect(c.myTeams, ['Northgate', 'Riverside']);
         expect(c.folderOf(pm)?.id, folder);
         expect(c.pmPolicy, ApiMePmPolicy.nobody);
+        expect(c.seenPolicy, ApiMeSeen.nobody);
+        expect(c.readReceipts, isFalse);
         expect(c.realName(ana), 'Ana Offline');
       }
 
       shown(x.chat);
-      expect(await locator<SyncService>().outbox.all(), hasLength(6), reason: 'the two team changes are one');
+      expect(await locator<SyncService>().outbox.all(), hasLength(7), reason: 'the two team changes are one, and the two privacy changes');
 
       // closed and opened again, still offline: the stream's hello has the old values, the queue shows mine
       x = await member(db: x.db, server: (s) {
@@ -466,10 +470,11 @@ void main() {
       x.server.on('/chat-api/my-teams', (b) => {'ok': true, 'teams': b['teams']});
       x.server.on('/chat-api/chat-folders', (b) => {'ok': true, 'folders': b['folders']});
       x.server.on('/chat-api/pm-policy', (b) => {'ok': true, 'policy': b['policy']});
+      x.server.on('/chat-api/privacy', (b) => {'ok': true, 'seen': b['seen'], 'readReceipts': b['readReceipts']});
       x.server.on('/chat-api/profile', (_) => {'ok': true});
       await locator<SyncService>().run();
       final sent = [for (final c in x.server.calls) if (settings.contains(c.$1)) (c.$1, c.$2['opId'])];
-      expect(sent.sublist(sent.length - 6), [for (final q in queued) ('/chat-api/${q.call}', q.opId)]);
+      expect(sent.sublist(sent.length - 7), [for (final q in queued) ('/chat-api/${q.call}', q.opId)]);
       expect(x.server.calls.where((c) => c.$1 == '/chat-api/my-teams').last.$2['teams'], ['Northgate', 'Riverside']);
       expect(await locator<SyncService>().outbox.all(), isEmpty);
       shown(x.chat);

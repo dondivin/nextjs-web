@@ -1,14 +1,22 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../../models/chat_room.dart';
+import '../../../utils/links.dart';
+import '../../common/theme/oc_bubble_style.dart';
+import '../../common/theme/oc_chat_look.dart';
+import '../../common/theme/oc_palette.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
+import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
+import 'oc_edit_motion.dart';
 import 'oc_message_parts.dart';
 import 'oc_pressable.dart';
+import 'oc_wallpaper.dart';
 
 /// A message bubble (C1): mine on the right in my colour, theirs on the left. Inside, top to bottom: the sender's name
 /// (shared rooms, first of a run), "Forwarded", a quoted message, a photo / voice message, the text with the time and
@@ -25,8 +33,15 @@ class OcBubble extends StatelessWidget {
     this.forwarded,
     this.quote,
     this.media,
+    this.foot,
+    this.note,
+    this.link,
+    this.onLink,
+    this.pinned = false,
+    this.saved = false,
     this.child,
-    this.tail = true,
+    this.first = true,
+    this.last = true,
     this.tick,
     this.reactions,
     this.failed,
@@ -71,11 +86,29 @@ class OcBubble extends StatelessWidget {
   /// a photo or voice message (edge to edge for photos)
   final Widget? media;
 
+  /// under [media] without a text: on the line of the time, before it
+  final Widget? foot;
+
+  /// under the text: that it is a translation, and what a tap does (OcBubbleNote)
+  final OcBubbleNote? note;
+
+  /// the preview of a link in the text (OcLinkCard), above it
+  final Widget? link;
+
+  /// a web link in the text was tapped (null: links are plain text)
+  final ValueChanged<String>? onLink;
+
+  /// pinned at the top of the chat: a small pin next to the time
+  final bool pinned;
+
+  /// saved by me: a small bookmark next to the time
+  final bool saved;
+
   /// anything else above the text
   final Widget? child;
 
-  /// the small corner next to the sender: last of a run
-  final bool tail;
+  /// first / last of a run by the same person: where the shapes put their tail or their small corner
+  final bool first, last;
   final OcTick? tick;
 
   /// OcReactions, under the bubble
@@ -91,96 +124,136 @@ class OcBubble extends StatelessWidget {
   final VoidCallback? onDoubleTap;
   final String? semanticsLabel;
 
+  static BorderSide _stripe(Color c) => BorderSide(color: c.withValues(alpha: .45), width: OcBubbleStyle.stripe);
+
+  /// (with a [foot] the two are one card, as wide as the bubble)
+  Widget _above(Widget w) => foot == null ? w : _Fill(child: w);
+
   @override
   Widget build(BuildContext context) {
-    final p = context.oc;
-    final look = context.ocLook;
-    final r = Radius.circular(look.radii.r), t = Radius.circular(look.radii.tail);
-    final shape = BorderRadius.only(topLeft: r, topRight: r, bottomLeft: !mine && tail ? t : r, bottomRight: mine && tail ? t : r);
+    final theme = OcTheme.of(context), look = context.ocLook;
+    final style = OcBubbleStyle(shape: look.shape, mine: mine, first: first, last: last);
+    final p = style.inside(theme.palette);
     final ink = mine ? p.myText : p.ink, meta = mine ? p.myMeta : p.inkSoft;
-    final width = MediaQuery.sizeOf(context).width * .78;
+    final lines = style.shape == OcBubbleShape.lines, inset = style.inset;
+    final width = MediaQuery.sizeOf(context).width * (lines ? .86 : .78);
     final stamp = time == null
         ? null
         : Padding(
             padding: const EdgeInsets.only(top: 3),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(time!, style: OcType.meta.copyWith(fontSize: 12, color: meta)),
-              if (tick != null) ...[const SizedBox(width: 3), OcTickIcon(tick!, color: meta, readColor: mine ? p.myText : p.action, size: 15)],
+              if (pinned) ...[Icon(Icons.push_pin_rounded, size: 13, color: meta), const SizedBox(width: 3)],
+              if (saved) ...[Icon(Icons.bookmark_rounded, size: 13, color: meta), const SizedBox(width: 3)],
+              Text(time!, style: OcType.tiny.copyWith(color: meta)),
+              if (tick != null) ...[const SizedBox(width: 3), OcTickIcon(tick!, color: meta, readColor: mine ? p.tick ?? p.myText : p.action, size: 15)],
             ]),
           );
     final hasText = text != null && text!.isNotEmpty;
-    final inner = _FillColumn(children: [
+    Widget inner = _FillColumn(children: [
       if (author != null)
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 12, 0),
+          padding: EdgeInsets.fromLTRB(inset, lines ? 2 : 8, 12, 0),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Flexible(child: Text(author!, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(fontWeight: FontWeight.w700, color: authorColor ?? p.action))),
+            Flexible(child: Text(author!, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(fontWeight: FontWeight.w700, color: ocLegible(authorColor ?? p.action, on: lines ? p.ground : p.theirBubble, ink: p.ink)))),
             if (badge != null) ...[const SizedBox(width: 6), badge!],
           ]),
         ),
       if (forwarded != null)
         Padding(
-          padding: EdgeInsets.fromLTRB(14, author == null ? 8 : 2, 12, 0),
+          padding: EdgeInsets.fromLTRB(inset, author == null ? 8 : 2, 12, 0),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.shortcut_rounded, size: 14, color: meta),
             const SizedBox(width: 4),
-            Text(forwarded!, style: OcType.meta.copyWith(fontSize: 12, fontStyle: FontStyle.italic, color: meta)),
+            Text(forwarded!, style: OcType.tiny.copyWith(fontStyle: FontStyle.italic, color: meta)),
           ]),
         ),
       if (quote != null) _Fill(child: Padding(padding: const EdgeInsets.fromLTRB(6, 6, 6, 0), child: quote!)),
       if (child != null) Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 0), child: child!),
-      if (media != null) Padding(padding: EdgeInsets.only(top: author != null || quote != null || forwarded != null ? 6 : 0), child: media!),
-      if (hasText || media == null)
+      if (media != null) _above(Padding(padding: EdgeInsets.only(top: author != null || quote != null || forwarded != null ? 6 : 0), child: media!)),
+      if (link != null) _Fill(child: Padding(padding: const EdgeInsets.fromLTRB(6, 6, 6, 0), child: link!)),
+      if (hasText && note != null) ...[
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 7, 12, 7),
+          padding: EdgeInsets.fromLTRB(inset, lines ? 2 : 7, 12, 0),
+          child: OcSwap(
+            from: const Offset(0, .12),
+            child: KeyedSubtree(key: ValueKey(text), child: _text(text!, look.message(style.text(OcType.message.copyWith(color: ink))), mine ? ink : p.action, look.message(OcType.message.copyWith(fontWeight: FontWeight.w700)))),
+          ),
+        ),
+        Padding(padding: EdgeInsets.fromLTRB(inset, 6, 12, 0), child: note!),
+        _Fill(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(inset, 0, 12, 2),
+            child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Flexible(child: note!.action == null ? const SizedBox(height: 26) : OcBubbleAction(label: note!.action!, mine: mine, onTap: note!.onAction)),
+              if (stamp != null) Padding(padding: const EdgeInsets.only(left: 12), child: stamp),
+            ]),
+          ),
+        ),
+      ] else if (hasText || media == null)
+        Padding(
+          padding: EdgeInsets.fromLTRB(inset, lines ? 2 : 7, 12, lines ? 3 : 7),
           child: Wrap(
             alignment: WrapAlignment.end,
             crossAxisAlignment: WrapCrossAlignment.end,
             spacing: 8,
             children: [
-              if (hasText) _text(text!, look.message(OcType.message.copyWith(fontSize: 16, color: ink)), mine ? ink : p.action),
+              if (hasText) _text(text!, look.message(style.text(OcType.message.copyWith(color: ink))), mine ? ink : p.action, look.message(OcType.message.copyWith(fontWeight: FontWeight.w700))),
               ?stamp,
             ],
           ),
         )
+      else if (foot != null)
+        _Fill(child: Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 2), child: Row(children: [Expanded(child: foot!), if (stamp != null) ...[const SizedBox(width: 8), stamp]])))
       else if (stamp != null)
         Padding(padding: const EdgeInsets.fromLTRB(12, 2, 10, 6), child: Align(alignment: Alignment.centerRight, widthFactor: 1, child: stamp)),
     ]);
+    if (style.shape == OcBubbleShape.card) {
+      inner = DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(border: Border(left: mine ? BorderSide.none : _stripe(p.ink), right: mine ? _stripe(p.myText) : BorderSide.none)),
+        child: Padding(padding: style.padding, child: inner),
+      );
+    }
+    // (what is inside reads its colours from the theme: a voice message, a poll, a quote)
+    if (!identical(p, theme.palette)) inner = Theme(data: Theme.of(context).copyWith(extensions: [theme.copyWith(palette: p)]), child: inner);
     Widget bubble = OcSurface(
       kind: mine ? OcSurfaceKind.myBubble : OcSurfaceKind.theirBubble,
-      borderRadius: shape,
-      child: ClipRRect(borderRadius: shape, child: inner),
+      look: style.surface(theme.palette, theme.style, onWall: OcOnWall.of(context)),
+      borderRadius: style.corners,
+      shape: style.tail == null ? null : style.border(),
+      child: ClipRRect(borderRadius: style.corners, child: inner),
     );
-    if (failed != null) bubble = DecoratedBox(position: DecorationPosition.foreground, decoration: BoxDecoration(borderRadius: shape, border: Border.all(color: p.bad, width: 1.5)), child: bubble);
-    if (focused) bubble = DecoratedBox(position: DecorationPosition.foreground, decoration: BoxDecoration(borderRadius: shape, border: Border.all(color: p.action, width: 2)), child: bubble);
+    if (failed != null) bubble = DecoratedBox(position: DecorationPosition.foreground, decoration: ShapeDecoration(shape: style.border(BorderSide(color: p.bad, width: 1.5))), child: bubble);
+    if (focused) bubble = DecoratedBox(position: DecorationPosition.foreground, decoration: ShapeDecoration(shape: style.border(BorderSide(color: p.action, width: 2))), child: bubble);
     return Semantics(
       label: semanticsLabel,
       child: Align(
-        alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: width),
-          child: Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        alignment: style.end ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(
+          constraints: BoxConstraints(maxWidth: width + style.room.horizontal),
+          padding: style.room,
+          child: Column(crossAxisAlignment: style.end ? CrossAxisAlignment.end : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             GestureDetector(onLongPress: onLongPress, onDoubleTap: onDoubleTap, child: bubble),
             if (reactions != null) Padding(padding: const EdgeInsets.only(top: 4), child: reactions!),
             if (flag != null)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                child: OcOnWall.plate(context, Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(Icons.flag_rounded, size: 14, color: p.bad),
                   const SizedBox(width: 4),
                   Text(flag!, style: OcType.label.copyWith(color: p.bad)),
-                ]),
+                ])),
               ),
             if (failed != null)
               OcPressable(
                 onTap: onRetry,
                 child: Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  child: OcOnWall.plate(context, Row(mainAxisSize: MainAxisSize.min, children: [
                     Icon(Icons.refresh_rounded, size: 15, color: p.bad),
                     const SizedBox(width: 4),
                     Text(failed!, style: OcType.meta.copyWith(color: p.bad)),
-                  ]),
+                  ])),
                 ),
               ),
           ]),
@@ -190,10 +263,11 @@ class OcBubble extends StatelessWidget {
   }
 
   /// the text, with "@Name" of [mentions] in bold (in the action colour in others' bubbles) and [highlight] marked
-  Widget _text(String text, TextStyle style, Color accent) {
+  Widget _text(String text, TextStyle style, Color accent, TextStyle strong) {
     final names = mentions.where((n) => n.isNotEmpty && text.contains('@$n')).toList()..sort((a, b) => b.length.compareTo(a.length));
     final mark = highlight?.trim() ?? '';
     final ranges = <(int, int, bool)>[];   // start, end, is a mention
+    final links = onLink == null ? const <({int start, int end, String url})>[] : OcLinks.all(text);
     if (names.isNotEmpty) {
       for (final m in RegExp(names.map((n) => RegExp.escape('@$n')).join('|')).allMatches(text)) {
         ranges.add((m.start, m.end, true));
@@ -204,21 +278,59 @@ class OcBubble extends StatelessWidget {
         if (!ranges.any((r) => m.start < r.$2 && m.end > r.$1)) ranges.add((m.start, m.end, false));
       }
     }
-    if (ranges.isEmpty) return Text(text, style: style);
-    ranges.sort((a, b) => a.$1.compareTo(b.$1));
-    final spans = <TextSpan>[];
-    var at = 0;
-    for (final r in ranges) {
-      if (r.$1 > at) spans.add(TextSpan(text: text.substring(at, r.$1)));
-      spans.add(TextSpan(
-        text: text.substring(r.$1, r.$2),
-        style: r.$3 ? TextStyle(fontWeight: FontWeight.w700, color: accent) : const TextStyle(backgroundColor: Color(0xFFFFD54A), color: Color(0xFF1B1B1B)),
-      ));
-      at = r.$2;
-    }
-    if (at < text.length) spans.add(TextSpan(text: text.substring(at)));
-    return Text.rich(TextSpan(style: style, children: spans));
+    if (ranges.isEmpty && links.isEmpty) return Text(text, style: style);
+    // cut where anything starts or ends: a searched word can be inside a link
+    final cuts = {0, text.length, for (final r in ranges) ...[r.$1, r.$2], for (final l in links) ...[l.start, l.end]}.toList()..sort();
+    return _LinkText(
+      style: style,
+      onLink: onLink,
+      parts: [
+        for (var i = 0; i + 1 < cuts.length; i++)
+          () {
+            final a = cuts[i], b = cuts[i + 1];
+            final r = ranges.where((r) => r.$1 <= a && r.$2 >= b).firstOrNull;
+            final url = links.where((l) => l.start <= a && l.end >= b).firstOrNull?.url;
+            var look = url == null ? null : TextStyle(color: accent, decoration: TextDecoration.underline, decorationColor: accent);
+            if (r != null) {
+              final own = r.$3 ? TextStyle(fontFamily: strong.fontFamily, fontWeight: strong.fontWeight, color: accent) : const TextStyle(backgroundColor: Color(0xFFFFD54A), color: Color(0xFF1B1B1B));
+              look = look?.merge(own) ?? own;
+            }
+            return (text: text.substring(a, b), style: look, url: url);
+          }(),
+      ],
+    );
   }
+}
+
+/// The text of a bubble with parts in another style; those with a `url` can be tapped.
+class _LinkText extends StatefulWidget {
+  const _LinkText({required this.parts, required this.style, this.onLink});
+
+  final List<({String text, TextStyle? style, String? url})> parts;
+  final TextStyle style;
+  final ValueChanged<String>? onLink;
+
+  @override
+  State<_LinkText> createState() => _LinkTextState();
+}
+
+class _LinkTextState extends State<_LinkText> {
+  final _taps = <String, TapGestureRecognizer>{};
+
+  TapGestureRecognizer _tap(String url) => (_taps[url] ??= TapGestureRecognizer())..onTap = () => widget.onLink?.call(url);
+
+  @override
+  void dispose() {
+    for (final t in _taps.values) {
+      t.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Text.rich(TextSpan(style: widget.style, children: [
+        for (final p in widget.parts) TextSpan(text: p.text, style: p.style, recognizer: p.url == null ? null : _tap(p.url!)),
+      ]));
 }
 
 /// A part of the bubble as wide as the widest part (the quoted message spans the whole bubble, as in other chat apps).
@@ -311,4 +423,60 @@ class _RenderFillColumn extends RenderBox
 
   @override
   void paint(PaintingContext context, Offset offset) => defaultPaint(context, offset);
+}
+
+/// A line about the text above it: "Translated from Kirundi by Google Translate", "Translating…", why it couldn't be. The
+/// bubble puts [action] ("Show original") on the line of the time.
+class OcBubbleNote extends StatelessWidget {
+  const OcBubbleNote({super.key, required this.text, this.action, this.onAction, this.icon = Icons.translate_rounded});
+
+  final String text;
+  final String? action;
+  final VoidCallback? onAction;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.oc.inkSoft, line = OcType.tiny.fontSize! * (OcType.tiny.height ?? 1.3);
+    return OcSwap(
+      from: const Offset(0, -.15),
+      child: Semantics(
+        key: ValueKey(text),
+        liveRegion: true,
+        child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(height: MediaQuery.textScalerOf(context).scale(line), child: Icon(icon, size: 14, color: color)),
+          const SizedBox(width: 5),
+          Flexible(child: Text(text, style: OcType.tiny.copyWith(color: color))),
+        ]),
+      ),
+    );
+  }
+}
+
+/// What a tap on a card does, in words, on the line of the time ([OcBubble.foot]): "4 votes · See votes", "Open in Maps".
+class OcBubbleAction extends StatelessWidget {
+  const OcBubbleAction({super.key, required this.label, this.mine = false, this.onTap});
+
+  final String label;
+  final bool mine;
+
+  /// null: only words
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.oc, off = onTap == null;
+    final color = mine ? (off ? p.myText.withValues(alpha: .75) : p.myText) : (off ? p.inkSoft : p.action);
+    return Semantics(
+      button: !off,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: OcShapes.tap),
+          child: Align(alignment: AlignmentDirectional.centerStart, child: Text(label, style: OcType.meta.copyWith(fontWeight: off ? FontWeight.w500 : FontWeight.w700, color: color))),
+        ),
+      ),
+    );
+  }
 }

@@ -1,6 +1,6 @@
 // End-to-end encryption between phones (NEXT-STEPS A4). Each "phone" is the app started for one member over its
 // own database; the services are global (one locator), so a phone is used only until the next one starts — like an
-// app restart, the database (keys, sessions, opened messages) carries over. [_FakeRelay] is the server for all of
+// app restart, the database (keys, sessions, opened messages) carries over. [FakeRelay] is the server for all of
 // them: it keeps uploaded keys, hands out bundles (one pre-key each), relays boxes, and records what was sent.
 import 'dart:convert';
 import 'dart:io';
@@ -11,260 +11,60 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oddsclub/app/app.locator.dart';
 import 'package:oddsclub/constants/oc_storage_keys.dart';
+import 'package:oddsclub/models/chat_room.dart';
 import 'package:oddsclub/models/oc_error.dart';
+import 'package:oddsclub/models/gif.dart';
+import 'package:oddsclub/models/place.dart';
+import 'package:oddsclub/models/poll.dart';
 import 'package:oddsclub/services/api/generated/api_client.g.dart' show OcUpload;
 import 'package:oddsclub/services/api/generated/api_models.g.dart';
-import 'package:oddsclub/services/api_service.dart';
+import 'package:oddsclub/services/backup_service.dart';
 import 'package:oddsclub/services/chat_service.dart';
 import 'package:oddsclub/services/config_service.dart';
 import 'package:oddsclub/services/db/oc_database.dart';
 import 'package:oddsclub/services/db/oc_repositories.dart';
 import 'package:oddsclub/services/e2ee_service.dart';
+import 'package:oddsclub/services/expiry_service.dart';
 import 'package:oddsclub/services/media_service.dart';
+import 'package:oddsclub/services/notice_service.dart';
 import 'package:oddsclub/services/session_service.dart';
 import 'package:oddsclub/services/story_service.dart';
 import 'package:oddsclub/services/sync_service.dart';
 
+import '../helpers/oc_phones.dart';
 import '../helpers/oc_test_services.dart';
-
-const ana = 'aaaaaaaaaaaaaaaaaaaaaaa1', ben = 'bbbbbbbbbbbbbbbbbbbbbbb2', cam = 'ccccccccccccccccccccccc3';
-const pmAnaBen = 'pm:${ana}_$ben';
-const groupId = 'dddddddddddddddddddddd44';
-const groupRoom = 'g:$groupId';
-
-class _Keys {
-  String? identityKey;
-  int? registrationId;
-  Map<String, Object?>? signedPreKey;
-  final preKeys = <Map<String, Object?>>[];
-  int uploads = 0;
-}
-
-/// The server, shared by every phone of a test.
-class _FakeRelay {
-  final keys = <String, _Keys>{};
-  final sent = <Map<String, Object?>>[];
-  final edits = <Map<String, Object?>>[];
-  final reports = <Map<String, Object?>>[];
-  final inbox = <String, List<Map<String, Object?>>>{};
-  final files = <String, Uint8List>{};
-  var groupMembers = [ana, ben, cam];
-  int _n = 0;
-
-  String nextMsgId() => '6c${(++_n).toRadixString(16).padLeft(22, '0')}';
-
-  /// the calls of [me]'s phone
-  void serve(FakeServer server, String me) {
-    server.on('/chat-api/keys-upload', (b) {
-      final k = keys.putIfAbsent(me, _Keys.new);
-      k.uploads++;
-      final id = b['identityKey'] as String?;
-      if (id != null && id != k.identityKey) k.preKeys.clear();   // a new identity: the old pre-keys go
-      if (id != null) k.identityKey = id;
-      if (b['registrationId'] != null) k.registrationId = b['registrationId'] as int;
-      if (b['signedPreKey'] != null) k.signedPreKey = (b['signedPreKey'] as Map).cast<String, Object?>();
-      k.preKeys.addAll([for (final p in (b['preKeys'] as List? ?? const [])) (p as Map).cast<String, Object?>()]);
-      return _count(me);
-    });
-    server.on('/chat-api/keys-count', (_) => _count(me));
-    server.on('/chat-api/keys-get', (b) {
-      final want = [?b['uid'] as String?, ...?(b['uids'] as List?)?.cast<String>()];
-      final bundles = <Object?>[], missing = <String>[];
-      for (final u in want) {
-        final k = keys[u];
-        if (k == null || k.identityKey == null) {
-          missing.add(u);
-          continue;
-        }
-        bundles.add({
-          'uid': u,
-          'deviceId': 'dev-$u',
-          'registrationId': k.registrationId,
-          'identityKey': k.identityKey,
-          'signedPreKey': k.signedPreKey,
-          'preKey': k.preKeys.isEmpty ? null : k.preKeys.removeAt(0),
-        });
-      }
-      return {'bundles': bundles, 'missing': missing};
-    });
-    server.on('/chat-api/inbox-send', (b) {
-      final box = {'id': 'box-${++_n}', 'from': me, 'kind': b['kind'], 'room': b['room'], 'body': b['body'], 'at': DateTime.now().millisecondsSinceEpoch};
-      (inbox[b['to'] as String] ??= []).add(box);
-      return {'id': box['id']};
-    });
-    server.on('/chat-api/inbox', (_) => {'items': List.of(inbox[me] ?? const []), 'more': false});
-    server.on('/chat-api/inbox-ack', (b) {
-      final ids = (b['ids'] as List).toSet();
-      inbox[me]?.removeWhere((x) => ids.contains(x['id']));
-      return {'removed': ids.length};
-    });
-    server.on('/chat-api/send', (b) {
-      final id = nextMsgId();
-      sent.add({...b, 'id': id});
-      return {'id': id};
-    });
-    server.on('/chat-api/file', (b) {
-      final bytes = Uint8List.fromList(server.uploads.last.$2.values.first.bytes);
-      final url = 'https://files.test/f${++_n}';
-      files[url] = bytes;
-      return {'id': 'file${_n.toString().padLeft(20, '0')}', 'url': url, 'size': bytes.length, 'kind': b['kind'], 'sha256': b['sha256']};
-    });
-    server.on('/chat-api/edit', (b) {
-      edits.add(b);
-      return {'edited': DateTime.now().millisecondsSinceEpoch};
-    });
-    server.on('/chat-api/report', (b) {
-      reports.add(b);
-      return <String, Object?>{};
-    });
-    server.on('/chat-api/room-info', (b) => {
-          'id': b['id'],
-          'name': 'Secret Group',
-          'description': '',
-          'rules': '',
-          'kind': 'group',
-          'join': 'invite',
-          'createdAt': '2026-12-15T00:00:00.000Z',
-          'members': [for (final u in groupMembers) {'uid': u, 'role': 'member'}],
-          'profiles': <String, Object?>{},
-        });
-    server.on('/chat-api/receipt', (_) => {'ok': true});
-    server.on('/chat-api/presence', (_) => {'ok': true});
-    server.on('/chat-api/profiles', (_) => {'profiles': <String, Object?>{}});
-  }
-
-  Map<String, Object?> _count(String me) {
-    final k = keys[me];
-    return {'identity': k?.identityKey != null, 'preKeys': k?.preKeys.length ?? 0, 'signedPreKeyId': k?.signedPreKey?['keyId'], 'max': 200};
-  }
-}
-
-/// One member's phone, started (keys ready, boxes taken).
-class _Phone {
-  _Phone(this.server, this.live);
-  final FakeServer server;
-  final FakeLive live;
-  ChatService get chat => locator<ChatService>();
-  E2eeService get e2ee => locator<E2eeService>();
-  SyncService get sync => locator<SyncService>();
-}
-
-/// Start the app as [me] over [db], with a `hello` holding these chats; [configure] may replace calls.
-Future<_Phone> _asUser(
-  String me, {
-  required _FakeRelay relay,
-  required OcDatabase db,
-  Map<String, List<Map<String, Object?>>> pmMsgs = const {},
-  List<Map<String, Object?>> pms = const [],
-  List<Map<String, Object?>> groups = const [],
-  Map<String, List<Map<String, Object?>>> gMsgs = const {},
-  void Function(FakeServer server)? configure,
-}) async {
-  final s = await setUpServices(secrets: {OcStorageKeys.token: 'tok-$me', OcStorageKeys.name: me}, db: db);
-  relay.serve(s.server, me);
-  configure?.call(s.server);
-  locator<ApiService>().download = (url) async => relay.files[url] ?? (throw OcError(status: 404, message: 'no file', path: url));
-  await locator<ConfigService>().load();
-  await locator<SessionService>().restore();
-  locator<ChatService>().attach();
-  final hello = fixture('hello_member.json')
-    ..['uid'] = me
-    ..['messages'] = <Object?>[]
-    ..['myDm'] = <Object?>[]
-    ..['pms'] = pms
-    ..['pmMsgs'] = pmMsgs
-    ..['groups'] = groups
-    ..['gMsgs'] = gMsgs
-    ..['profiles'] = <String, Object?>{}
-    ..['peers'] = <Object?>[]
-    ..['receipts'] = <Object?>[];
-  s.live.emit(hello);
-  await settled();
-  await pumpEventQueue();
-  await locator<E2eeService>().start(uid: me, staff: false);   // (also started by the hello: waits for it)
-  await pumpEventQueue();
-  return _Phone(s.server, s.live);
-}
-
-/// an accepted private chat with [other]
-Map<String, Object?> pmRel(String other) => {'uid': other, 'status': 'accepted', 'id': 'rel-$other', 'at': 1, 'lastSeen': 0};
-
-/// the encrypted private group of ana, ben and cam
-Map<String, Object?> secretGroup({int members = 3}) => {
-      'id': groupId,
-      'name': 'Secret Group',
-      'description': '',
-      'rules': '',
-      'kind': 'group',
-      'join': 'invite',
-      'members': members,
-      'status': 'joined',
-      'canRead': true,
-      'canPost': true,
-      'isAdmin': false,
-      'isOwner': false,
-      'owned': false,
-      'media': {'view': 'everyone', 'save': true},
-      'vis': 'private',
-      'preview': false,
-      'forward': true,
-      'questions': const <Object?>[],
-      'answered': true,
-      'e2ee': true,
-    };
-
-Map<String, Object?> wireMessage({
-  required String id,
-  required String by,
-  required String room,
-  required int ts,
-  required Map<String, Object?> sentPayload,
-  int? up,
-}) =>
-    {
-      'id': id,
-      'by': by,
-      'text': sentPayload['text'] ?? '',
-      'ts': ts,
-      'room': room,
-      'reply': null,
-      'reactions': <String, Object?>{},
-      if (sentPayload['cipher'] != null) 'cipher': sentPayload['cipher'],
-      if (sentPayload['clientId'] != null) 'clientId': sentPayload['clientId'],
-      'up': ?up,
-    };
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   group('E2eeService', () {
     test('keys uploaded once on first start, not re-uploaded on restart', () async {
-      final relay = _FakeRelay();
+      final relay = FakeRelay();
       final db = OcDatabase(NativeDatabase.memory());
 
-      await _asUser(ana, relay: relay, db: db);
+      await asUser(ana, relay: relay, db: db);
       expect(relay.keys[ana]?.identityKey, isNotNull);
       expect(relay.keys[ana]?.signedPreKey, isNotNull);
       expect(relay.keys[ana]?.preKeys, hasLength(100));
       expect(relay.keys[ana]?.uploads, 1);
 
       // restart with same database: keys already exist and server has 100 pre-keys
-      await _asUser(ana, relay: relay, db: db);
+      await asUser(ana, relay: relay, db: db);
       expect(relay.keys[ana]?.uploads, 1);
       await db.close();
     });
 
     test('private message sealed (pre then msg, text empty), opened on other phone, kept across restart', () async {
-      final relay = _FakeRelay();
+      final relay = FakeRelay();
       final anaDb = OcDatabase(NativeDatabase.memory());
       final benDb = OcDatabase(NativeDatabase.memory());
 
       // both sign in so both have keys on the relay
-      await _asUser(ana, relay: relay, db: anaDb);
-      await _asUser(ben, relay: relay, db: benDb);
+      await asUser(ana, relay: relay, db: anaDb);
+      await asUser(ben, relay: relay, db: benDb);
 
       // Ana sends first message to Ben (PreKeySignalMessage)
-      var anaPhone = await _asUser(ana, relay: relay, db: anaDb);
+      var anaPhone = await asUser(ana, relay: relay, db: anaDb);
       await anaPhone.chat.send('pm:$ben', 'Hello Ben');
       await pumpEventQueue();
 
@@ -275,7 +75,7 @@ void main() {
 
       // Ben receives it, opens it, and replies (advancing the ratchet)
       final m1 = wireMessage(id: s1['id'] as String, by: ana, room: pmAnaBen, ts: 1000, sentPayload: s1);
-      var benPhone = await _asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [m1]}, pms: [pmRel(ana)]);
+      var benPhone = await asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [m1]}, pms: [pmRel(ana)]);
       benPhone.chat.messages('pm:$ana');
       await Future<void>.delayed(const Duration(milliseconds: 20));
       await pumpEventQueue();
@@ -287,7 +87,7 @@ void main() {
       final mReply = wireMessage(id: sReply['id'] as String, by: ben, room: pmAnaBen, ts: 1500, sentPayload: sReply);
 
       // Ana opens Ben's reply and sends a second message -> now a regular SignalMessage ('msg')
-      anaPhone = await _asUser(ana, relay: relay, db: anaDb, pmMsgs: {ben: [m1, mReply]}, pms: [pmRel(ben)]);
+      anaPhone = await asUser(ana, relay: relay, db: anaDb, pmMsgs: {ben: [m1, mReply]}, pms: [pmRel(ben)]);
       anaPhone.chat.messages('pm:$ben');
       await Future<void>.delayed(const Duration(milliseconds: 20));
       await pumpEventQueue();
@@ -299,28 +99,70 @@ void main() {
 
       // Ben receives Ana's second message
       final m2 = wireMessage(id: s2['id'] as String, by: ana, room: pmAnaBen, ts: 2000, sentPayload: s2);
-      benPhone = await _asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [m1, mReply, m2]}, pms: [pmRel(ana)]);
+      benPhone = await asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [m1, mReply, m2]}, pms: [pmRel(ana)]);
       benPhone.chat.messages('pm:$ana');
       await Future<void>.delayed(const Duration(milliseconds: 20));
       await pumpEventQueue();
       expect(benPhone.chat.messages('pm:$ana').map((m) => m.text), ['Hello Ben', 'Hi Ana', 'Second message']);
 
       // Ben restarts: messages are already in E2eePlain, opened once without re-decrypting Signal
-      benPhone = await _asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [m1, mReply, m2]}, pms: [pmRel(ana)]);
+      benPhone = await asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [m1, mReply, m2]}, pms: [pmRel(ana)]);
       expect(benPhone.chat.messages('pm:$ana').map((m) => m.text), ['Hello Ben', 'Hi Ana', 'Second message']);
 
       await anaDb.close();
       await benDb.close();
     });
 
+    test('backup: a new phone reads the private chat again, mine and theirs, and quotes; not without it', () async {
+      final relay = FakeRelay(), backup = FakeBackup();
+      final anaDb = OcDatabase(NativeDatabase.memory()), benDb = OcDatabase(NativeDatabase.memory());
+      await asUser(ana, relay: relay, db: anaDb);
+      await asUser(ben, relay: relay, db: benDb);
+      final anaPhone = await asUser(ana, relay: relay, db: anaDb);
+      await anaPhone.chat.send('pm:$ben', 'Hello Ben');
+      await pumpEventQueue();
+      final m1 = wireMessage(id: relay.sent[0]['id'] as String, by: ana, room: pmAnaBen, ts: 1000, sentPayload: relay.sent[0]);
+      var phone = await asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [m1]}, pms: [pmRel(ana)], configure: backup.serve);
+      phone.chat.messages('pm:$ana');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await phone.chat.send('pm:$ana', 'Hi Ana');
+      await pumpEventQueue();
+      final m2 = wireMessage(id: relay.sent[1]['id'] as String, by: ben, room: pmAnaBen, ts: 1500, sentPayload: relay.sent[1]);
+      phone = await asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [m1, m2]}, pms: [pmRel(ana)], configure: backup.serve);
+      expect(phone.chat.messages('pm:$ana').map((m) => m.text), ['Hello Ben', 'Hi Ana']);
+      await locator<BackupService>().setPassword('river-stone-42');
+      expect(String.fromCharCodes(backup.file!), isNot(contains('Hello Ben')));
+
+      // Ben's new phone: an empty database, other keys. The server's copies are sealed: it can't read them
+      final newDb = OcDatabase(NativeDatabase.memory());
+      phone = await asUser(ben, relay: relay, db: newDb, pmMsgs: {ana: [m1, m2]}, pms: [pmRel(ana)], configure: backup.serve);
+      phone.chat.messages('pm:$ana');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await pumpEventQueue();
+      final cant = locator<ConfigService>().t('e2ee.cantRead');
+      expect(phone.chat.messages('pm:$ana').map((m) => m.text), [cant, cant]);
+
+      expect(await locator<BackupService>().restore('river-stone-42'), 2);
+      expect(phone.chat.messages('pm:$ana').map((m) => m.text), ['Hello Ben', 'Hi Ana']);
+      // and still after a restart, with the new phone's own keys working
+      phone = await asUser(ben, relay: relay, db: newDb, pmMsgs: {ana: [m1, m2]}, pms: [pmRel(ana)], configure: backup.serve);
+      expect(phone.chat.messages('pm:$ana').map((m) => m.text), ['Hello Ben', 'Hi Ana']);
+      await phone.chat.send('pm:$ana', 'From my new phone');
+      await pumpEventQueue();
+      expect((relay.sent[2]['cipher'] as Map)['t'], 'pre');
+      for (final d in [anaDb, benDb, newDb]) {
+        await d.close();
+      }
+    });
+
     test('attachment encrypted, SHA checked, decrypted on other phone', () async {
-      final relay = _FakeRelay();
+      final relay = FakeRelay();
       final anaDb = OcDatabase(NativeDatabase.memory());
       final benDb = OcDatabase(NativeDatabase.memory());
-      await _asUser(ana, relay: relay, db: anaDb);
-      await _asUser(ben, relay: relay, db: benDb);
+      await asUser(ana, relay: relay, db: anaDb);
+      await asUser(ben, relay: relay, db: benDb);
 
-      final anaPhone = await _asUser(ana, relay: relay, db: anaDb);
+      final anaPhone = await asUser(ana, relay: relay, db: anaDb);
       final rawPhoto = Uint8List.fromList([10, 20, 30, 40, 50]);
       final photo = OcPickedPhoto(upload: OcUpload(bytes: rawPhoto, filename: 'p.jpg', contentType: 'image/jpeg'), width: 100, height: 80);
       await anaPhone.chat.sendPhoto('pm:$ben', photo, caption: 'pic');
@@ -332,7 +174,7 @@ void main() {
 
       final s1 = relay.sent.single;
       final m1 = wireMessage(id: s1['id'] as String, by: ana, room: pmAnaBen, ts: 1000, sentPayload: s1);
-      final benPhone = await _asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [m1]}, pms: [pmRel(ana)]);
+      final benPhone = await asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [m1]}, pms: [pmRel(ana)]);
       benPhone.chat.messages('pm:$ana');
       await Future<void>.delayed(const Duration(milliseconds: 30));
       await pumpEventQueue();
@@ -355,15 +197,15 @@ void main() {
 
       // corrupted file fails SHA check and is not written
       final camDb = OcDatabase(NativeDatabase.memory());
-      await _asUser(cam, relay: relay, db: camDb);
-      final anaPhone2 = await _asUser(ana, relay: relay, db: anaDb);
+      await asUser(cam, relay: relay, db: camDb);
+      final anaPhone2 = await asUser(ana, relay: relay, db: anaDb);
       await anaPhone2.chat.sendPhoto('pm:$cam', photo);
       await pumpEventQueue();
       final sCam = relay.sent.last;
       final fileUrl = relay.files.keys.last;
       relay.files[fileUrl] = Uint8List.fromList([1, 2, 3, 4]); // tamper!
       final mCam = wireMessage(id: sCam['id'] as String, by: ana, room: 'pm:${ana}_$cam', ts: 2000, sentPayload: sCam);
-      final camPhone = await _asUser(cam, relay: relay, db: camDb, pmMsgs: {ana: [mCam]}, pms: [pmRel(ana)]);
+      final camPhone = await asUser(cam, relay: relay, db: camDb, pmMsgs: {ana: [mCam]}, pms: [pmRel(ana)]);
       camPhone.chat.messages('pm:$ana');
       await Future<void>.delayed(const Duration(milliseconds: 30));
       await pumpEventQueue();
@@ -380,14 +222,168 @@ void main() {
       await camDb.close();
     });
 
+    /// what the phone of [db] keeps of the sealed messages it opened, as text
+    Future<String> keptOf(OcDatabase db) async => jsonEncode([for (final p in await E2eeRepository(db).plains()) p.json]);
+
+    test('view once: opened one time; the picture, its key and caption are kept by neither phone', () async {
+      final relay = FakeRelay();
+      final anaDb = OcDatabase(NativeDatabase.memory()), benDb = OcDatabase(NativeDatabase.memory());
+      await asUser(ana, relay: relay, db: anaDb);
+      await asUser(ben, relay: relay, db: benDb);
+      final raw = Uint8List.fromList([10, 20, 30, 40, 50]);
+      final photo = OcPickedPhoto(upload: OcUpload(bytes: raw, filename: 'p.jpg', contentType: 'image/jpeg'), width: 100, height: 80);
+
+      // ---- sent: nothing of it readable by the server, nor kept here
+      final anaPhone = await asUser(ana, relay: relay, db: anaDb, pms: [pmRel(ben)]);
+      final anaFiles = Directory.systemTemp.createTempSync('oc-once');
+      E2eeService.mediaDir = () async => anaFiles;
+      await anaPhone.chat.sendPhoto('pm:$ben', photo, caption: 'my secret', once: true);
+      await settled();
+      final s1 = relay.sent.single;
+      expect(s1, containsPair('once', true));
+      expect(s1['text'], '');
+      expect(s1['file'], isNotNull);
+      expect(relay.files.values.single, isNot(equals(raw)));
+      final mine = anaPhone.chat.messages('pm:$ben').single;
+      expect((mine.image, mine.text), (null, ''));
+      expect(anaPhone.chat.onceState(mine), OcOnceState.sent);
+      expect(await keptOf(anaDb), allOf(contains('once'), isNot(contains('my secret')), isNot(contains('files.test'))));
+      expect(await anaPhone.sync.outbox.all(), isEmpty);
+      expect(anaFiles.listSync(), isEmpty);
+      await expectLater(anaPhone.chat.openOnce(mine), throwsA(isA<OcError>()));
+
+      // ---- received: no picture before it is opened, no way to copy it on
+      final opened = <Map<String, Object?>>[];
+      var lose = true;
+      var got = {...wireMessage(id: s1['id'] as String, by: ana, room: pmAnaBen, ts: 1000, up: 1, sentPayload: s1), 'once': {'by': <String>[]}};
+      Future<OcTestPhone> benOpens(Map<String, Object?> m) => asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [m]}, pms: [pmRel(ana)], configure: (server) {
+            server.on('/chat-api/once-open', (b) {
+              opened.add(b);
+              // the server did it, but its first answer never arrives
+              if (lose) {
+                lose = false;
+                relay.files.clear();
+                throw const OcError(status: 0);
+              }
+              return <String, Object?>{};
+            });
+          });
+      var phone = await benOpens(got);
+      phone.chat.messages('pm:$ana');
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      await pumpEventQueue();
+      var m = phone.chat.messages('pm:$ana').single;
+      expect((m.image, m.text), (null, ''));
+      expect(phone.chat.onceState(m), OcOnceState.ready);
+      expect(phone.chat.messagePreview(m), locator<ConfigService>().t('chat.photo'));
+      expect(phone.chat.quoteRef(m).kind, ApiReplyRefKind.photo);
+      expect((phone.chat.canSave(m), phone.chat.canChange(m)), (false, false));
+      await expectLater(phone.chat.forward(m, ['pm:$cam']), throwsA(isA<OcError>()));
+      expect(await phone.chat.searchMessages('secret'), isEmpty);
+      expect((await BackupRepository(benDb).plains()).single.json, allOf(isNot(contains('my secret')), isNot(contains('files.test'))), reason: 'a backup could be restored to look again');
+
+      // ---- opened: the answer is lost, so it can be tried again, without the file that is already gone
+      final files = Directory.systemTemp.createTempSync('oc-once-ben');
+      E2eeService.mediaDir = () async => files;
+      await expectLater(phone.chat.openOnce(m), throwsA(isA<OcError>().having((e) => e.status, 'status', 0)));
+      expect(phone.chat.onceState(m), OcOnceState.ready);
+      final (one, two) = await (phone.chat.openOnce(m), phone.chat.openOnce(m)).wait;   // (a double tap)
+      expect(one.bytes, raw);
+      expect(one.caption, 'my secret');
+      expect(two.bytes, raw);
+      expect(opened, hasLength(2));
+      expect({for (final o in opened) o['opId']}, {'once-${m.id}'});
+      expect(phone.chat.onceState(phone.chat.messages('pm:$ana').single), OcOnceState.opened);
+      expect(await keptOf(benDb), allOf(isNot(contains('my secret')), isNot(contains('files.test'))));
+      expect(files.listSync(), isEmpty);
+      await expectLater(phone.chat.openOnce(m), throwsA(isA<OcError>().having((e) => e.status, 'status', 410)));
+      expect(opened, hasLength(2));
+
+      // ---- after a restart too; and the server's copy, without its sealed bytes
+      phone = await benOpens(got);
+      expect(phone.chat.onceState(phone.chat.messages('pm:$ana').single), OcOnceState.opened);
+      got = {...got..remove('cipher'), 'up': 2, 'once': {'by': [ben], 'over': true}};
+      phone.live.emit({'type': 'msg', 'm': got});
+      await settled();
+      m = phone.chat.messages('pm:$ana').single;
+      expect(phone.chat.onceState(m), OcOnceState.opened);
+      expect(await E2eeRepository(benDb).plains(), isEmpty);
+      await anaDb.close();
+      await benDb.close();
+    });
+
+    test('view once is never sent plain: refused when the other phone has no keys', () async {
+      final relay = FakeRelay();
+      final db = OcDatabase(NativeDatabase.memory());
+      final phone = await asUser(ana, relay: relay, db: db, pms: [pmRel(ben)]);
+      expect(phone.chat.canOnce('pm:$ben'), isFalse);
+      final photo = OcPickedPhoto(upload: OcUpload(bytes: [1, 2, 3], filename: 'p.jpg', contentType: 'image/jpeg'), width: 1, height: 1);
+      await expectLater(phone.chat.sendPhoto('pm:$ben', photo, once: true), throwsA(isA<OcError>().having((e) => e.message, 'message', locator<ConfigService>().t('once.err.sealed'))));
+      expect(relay.sent, isEmpty);
+      expect(relay.files, isEmpty);
+      expect(phone.server.paths, isNot(contains('/chat-api/image')));
+      expect(phone.chat.stateOf(phone.chat.messages('pm:$ben').single), OcSendState.failed);
+      await db.close();
+    });
+
+    test('a sealed message disappears at its time: off the screen, out of the database, its file deleted', () async {
+      addTearDown(() => ocNow = () => DateTime.now().millisecondsSinceEpoch);
+      final relay = FakeRelay();
+      final anaDb = OcDatabase(NativeDatabase.memory()), benDb = OcDatabase(NativeDatabase.memory());
+      await asUser(ana, relay: relay, db: anaDb);
+      await asUser(ben, relay: relay, db: benDb);
+      final anaPhone = await asUser(ana, relay: relay, db: anaDb);
+      final photo = OcPickedPhoto(upload: OcUpload(bytes: [10, 20, 30], filename: 'p.jpg', contentType: 'image/jpeg'), width: 100, height: 80);
+      await anaPhone.chat.sendPhoto('pm:$ben', photo, caption: 'goes tomorrow');
+      await anaPhone.chat.send('pm:$ben', 'stays');
+      await pumpEventQueue();
+      final start = DateTime.now().millisecondsSinceEpoch, exp = start + 86400000;
+      final goes = {...wireMessage(id: relay.sent[0]['id'] as String, by: ana, room: pmAnaBen, ts: start - 2000, sentPayload: relay.sent[0]), 'exp': exp};
+      final stays = wireMessage(id: relay.sent[1]['id'] as String, by: ana, room: pmAnaBen, ts: start - 1000, sentPayload: relay.sent[1]);
+      final phone = await asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [goes, stays]}, pms: [pmRel(ana)]);
+      final files = Directory.systemTemp.createTempSync('oc-timer');
+      E2eeService.mediaDir = () async => files;
+      phone.chat.messages('pm:$ana');
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      await pumpEventQueue();
+      final shown = phone.chat.messages('pm:$ana').first;
+      final at = await phone.e2ee.openSealed(shown.image!.url);
+      final file = File.fromUri(Uri.parse(at!));
+      expect(file.existsSync(), isTrue);
+      expect(phone.chat.canSave(shown), isFalse);
+      expect(jsonDecode((await BackupRepository(benDb).plains()).firstWhere((p) => p.id == shown.id).json), containsPair('exp', exp));
+      final backup = await BackupRepository(benDb).plains();
+      expect(await phone.sync.messages.nextExpiry(), exp);
+
+      ocNow = () => exp;
+      expect(phone.chat.messages('pm:$ana').map((m) => m.text), ['stays'], reason: 'its time has come: not shown, even before it is erased');
+      expect((await BackupRepository(benDb).plains()).map((p) => p.id), [stays['id']]);
+      await locator<ExpiryService>().sweep();
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      expect(file.existsSync(), isFalse);
+      expect(await keptOf(benDb), allOf(contains('stays'), isNot(contains('goes tomorrow'))));
+      expect(await phone.sync.messages.count(), 1);
+      expect(jsonEncode((await phone.sync.state.kept())!.$1), allOf(contains(stays['id']), isNot(contains(goes['id']))));
+      expect(await phone.sync.messages.nextExpiry(), isNull);
+
+      // an old copy of it, or a backup from before, doesn't bring it back
+      phone.live.emit({'type': 'msg', 'm': goes});
+      await BackupRepository(benDb).put(backup, const []);
+      await settled();
+      expect(phone.chat.messages('pm:$ana').map((m) => m.text), ['stays']);
+      expect(await keptOf(benDb), isNot(contains('goes tomorrow')));
+      await anaDb.close();
+      await benDb.close();
+    });
+
     test('a video and a document are sealed, wait to be opened, and open on the other phone', () async {
-      final relay = _FakeRelay();
+      final relay = FakeRelay();
       final anaDb = OcDatabase(NativeDatabase.memory());
       final benDb = OcDatabase(NativeDatabase.memory());
-      await _asUser(ana, relay: relay, db: anaDb);
-      await _asUser(ben, relay: relay, db: benDb);
+      await asUser(ana, relay: relay, db: anaDb);
+      await asUser(ben, relay: relay, db: benDb);
 
-      final anaPhone = await _asUser(ana, relay: relay, db: anaDb);
+      final anaPhone = await asUser(ana, relay: relay, db: anaDb);
       final rawVideo = Uint8List.fromList(List.generate(300, (i) => i % 251));
       final rawDoc = Uint8List.fromList([1, 1, 2, 3, 5, 8, 13]);
       await anaPhone.chat.sendVideo(
@@ -414,7 +410,7 @@ void main() {
 
       final m1 = wireMessage(id: relay.sent[0]['id'] as String, by: ana, room: pmAnaBen, ts: 1000, sentPayload: relay.sent[0]);
       final m2 = wireMessage(id: relay.sent[1]['id'] as String, by: ana, room: pmAnaBen, ts: 1001, sentPayload: relay.sent[1]);
-      final benPhone = await _asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [m1, m2]}, pms: [pmRel(ana)]);
+      final benPhone = await asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [m1, m2]}, pms: [pmRel(ana)]);
       benPhone.chat.messages('pm:$ana');
       await Future<void>.delayed(const Duration(milliseconds: 40));
       await pumpEventQueue();
@@ -446,15 +442,15 @@ void main() {
     });
 
     test('retry sends the same sealed bytes', () async {
-      final relay = _FakeRelay();
+      final relay = FakeRelay();
       final anaDb = OcDatabase(NativeDatabase.memory());
       final benDb = OcDatabase(NativeDatabase.memory());
-      await _asUser(ana, relay: relay, db: anaDb);
-      await _asUser(ben, relay: relay, db: benDb);
+      await asUser(ana, relay: relay, db: anaDb);
+      await asUser(ben, relay: relay, db: benDb);
 
       final attempts = <Map<String, Object?>>[];
       var failOnce = true;
-      final anaPhone = await _asUser(
+      final anaPhone = await asUser(
         ana,
         relay: relay,
         db: anaDb,
@@ -486,14 +482,58 @@ void main() {
       await benDb.close();
     });
 
+    for (final start in ['before the keys are used', 'with the server gone at first']) {
+      test('written offline, the app closed and opened again: it goes sealed, before the stream answers ($start)', () async {
+        final relay = FakeRelay();
+        final anaDb = OcDatabase(NativeDatabase.memory());
+        final benDb = OcDatabase(NativeDatabase.memory());
+        await asUser(ben, relay: relay, db: benDb);
+        // ana never wrote to ben, nor in the group: no session kept
+        final first = await asUser(ana, relay: relay, db: anaDb, pms: [pmRel(ben)], groups: [secretGroup()], configure: (srv) {
+          srv.on('/chat-api/send', (_) => throw const OcError(status: 0, message: 'offline'));
+          srv.on('/chat-api/keys-get', (_) => throw const OcError(status: 0, message: 'offline'));
+        });
+        await first.chat.send('pm:$ben', 'only for ben');
+        await first.chat.send(groupRoom, 'only for us');
+        await pumpEventQueue();
+        expect(relay.sent, isEmpty);
+
+        // the app opens again over the same phone: only what it kept, no `hello` yet
+        final s = await setUpServices(secrets: {OcStorageKeys.token: 'tok-$ana', OcStorageKeys.name: ana}, db: anaDb);
+        relay.serve(s.server, ana);
+        await locator<ConfigService>().load();
+        await locator<SessionService>().restore();
+        if (start.startsWith('with')) {
+          final up = relay.keys[ana];
+          expect(up, isNotNull);
+          s.server.on('/chat-api/keys-count', (_) => throw const OcError(status: 503, message: 'down'));
+        }
+        locator<ChatService>().attach();
+        await locator<ChatService>().keptLoaded;
+        await settled();
+        await locator<SyncService>().run();
+        // (a reply written in a notification takes the same way)
+        expect(await locator<NoticeService>().reply('pm:$ben', 'from the notification', key: 'reply-key-1'), {'ok': true});
+        await pumpEventQueue();
+
+        expect(relay.sent, hasLength(3));
+        for (final m in relay.sent) {
+          expect(m['cipher'], isNotNull, reason: 'sent plain: $m');
+          expect(m['text'], '');
+        }
+        await anaDb.close();
+        await benDb.close();
+      });
+    }
+
     test('edit re-seals the message and opens as updated text on other phone', () async {
-      final relay = _FakeRelay();
+      final relay = FakeRelay();
       final anaDb = OcDatabase(NativeDatabase.memory());
       final benDb = OcDatabase(NativeDatabase.memory());
-      await _asUser(ana, relay: relay, db: anaDb);
-      await _asUser(ben, relay: relay, db: benDb);
+      await asUser(ana, relay: relay, db: anaDb);
+      await asUser(ben, relay: relay, db: benDb);
 
-      final anaPhone = await _asUser(ana, relay: relay, db: anaDb);
+      final anaPhone = await asUser(ana, relay: relay, db: anaDb);
       await anaPhone.chat.send('pm:$ben', 'before edit');
       await pumpEventQueue();
 
@@ -504,14 +544,14 @@ void main() {
       await pumpEventQueue();
 
       // Ben opens original
-      var benPhone = await _asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [sentMsg.toJson()]}, pms: [pmRel(ana)]);
+      var benPhone = await asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [sentMsg.toJson()]}, pms: [pmRel(ana)]);
       benPhone.chat.messages('pm:$ana');
       await Future<void>.delayed(const Duration(milliseconds: 20));
       await pumpEventQueue();
       expect(benPhone.chat.messages('pm:$ana').single.text, 'before edit');
 
       // Ana edits (her phone again: what she sent is kept opened on it)
-      final anaAgain = await _asUser(ana, relay: relay, db: anaDb, pmMsgs: {ben: [sentMsg.toJson()]}, pms: [pmRel(ben)]);
+      final anaAgain = await asUser(ana, relay: relay, db: anaDb, pmMsgs: {ben: [sentMsg.toJson()]}, pms: [pmRel(ben)]);
       expect(anaAgain.chat.messages('pm:$ben').single.text, 'before edit');
       await anaAgain.chat.edit(anaAgain.chat.messages('pm:$ben').single, 'after edit');
       await pumpEventQueue();
@@ -529,7 +569,7 @@ void main() {
         sentPayload: {'text': '', 'cipher': ed['cipher']},
         up: 2000,
       );
-      benPhone = await _asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [sentMsg.toJson()]}, pms: [pmRel(ana)]);
+      benPhone = await asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [sentMsg.toJson()]}, pms: [pmRel(ana)]);
       benPhone.live.emit({'type': 'msg', 'm': editedMsg});
       await settled();
       benPhone.chat.messages('pm:$ana');
@@ -543,9 +583,9 @@ void main() {
     });
 
     test('other side without keys goes plain', () async {
-      final relay = _FakeRelay();
+      final relay = FakeRelay();
       final anaDb = OcDatabase(NativeDatabase.memory());
-      final anaPhone = await _asUser(ana, relay: relay, db: anaDb);
+      final anaPhone = await asUser(ana, relay: relay, db: anaDb);
 
       await anaPhone.chat.send('pm:$ben', 'plain hello');
       await pumpEventQueue();
@@ -558,18 +598,18 @@ void main() {
     });
 
     test('group: sender key boxes, skm opened, message arriving before key waits and opens after inbox, member removed rotates key', () async {
-      final relay = _FakeRelay();
+      final relay = FakeRelay();
       final anaDb = OcDatabase(NativeDatabase.memory());
       final benDb = OcDatabase(NativeDatabase.memory());
       final camDb = OcDatabase(NativeDatabase.memory());
-      await _asUser(ana, relay: relay, db: anaDb);
-      await _asUser(ben, relay: relay, db: benDb);
-      await _asUser(cam, relay: relay, db: camDb);
+      await asUser(ana, relay: relay, db: anaDb);
+      await asUser(ben, relay: relay, db: benDb);
+      await asUser(cam, relay: relay, db: camDb);
 
       final groupJson = secretGroup();
 
       // Ana sends to encrypted group
-      var anaPhone = await _asUser(ana, relay: relay, db: anaDb, groups: [groupJson]);
+      var anaPhone = await asUser(ana, relay: relay, db: anaDb, groups: [groupJson]);
       await anaPhone.chat.send(groupRoom, 'Group hi!');
       await pumpEventQueue();
 
@@ -584,7 +624,7 @@ void main() {
       final savedBenInbox = List<Map<String, Object?>>.from(relay.inbox[ben]!);
       relay.inbox[ben] = [];
 
-      final benPhone = await _asUser(ben, relay: relay, db: benDb, groups: [groupJson], gMsgs: {groupId: [m1]});
+      final benPhone = await asUser(ben, relay: relay, db: benDb, groups: [groupJson], gMsgs: {groupId: [m1]});
       expect(benPhone.chat.messages(groupRoom).single.text, 'Opening this message…');
       await Future<void>.delayed(const Duration(milliseconds: 20));
       await pumpEventQueue();
@@ -601,7 +641,7 @@ void main() {
       relay.groupMembers = [ana, ben];
       relay.inbox[ben]?.clear();
       relay.inbox[cam]?.clear();
-      anaPhone = await _asUser(ana, relay: relay, db: anaDb, groups: [groupJson]);
+      anaPhone = await asUser(ana, relay: relay, db: anaDb, groups: [groupJson]);
       await anaPhone.chat.send(groupRoom, 'After Cam left');
       await pumpEventQueue();
 
@@ -612,7 +652,7 @@ void main() {
       final s2 = relay.sent.last;
       expect((s2['cipher'] as Map)['t'], 'skm');
       final m2 = wireMessage(id: s2['id'] as String, by: ana, room: groupRoom, ts: 2000, sentPayload: s2);
-      final benAgain = await _asUser(ben, relay: relay, db: benDb, groups: [groupJson], gMsgs: {groupId: [m1, m2]});
+      final benAgain = await asUser(ben, relay: relay, db: benDb, groups: [groupJson], gMsgs: {groupId: [m1, m2]});
       benAgain.chat.messages(groupRoom);
       for (var i = 0; i < 20 && benAgain.chat.messages(groupRoom).last.text != 'After Cam left'; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -625,15 +665,15 @@ void main() {
     });
 
     test('security code is identical on both phones; keyChanged resets session and marks code changed', () async {
-      final relay = _FakeRelay();
+      final relay = FakeRelay();
       final anaDb = OcDatabase(NativeDatabase.memory());
       final benDb = OcDatabase(NativeDatabase.memory());
-      await _asUser(ana, relay: relay, db: anaDb);
-      await _asUser(ben, relay: relay, db: benDb);
+      await asUser(ana, relay: relay, db: anaDb);
+      await asUser(ben, relay: relay, db: benDb);
 
-      var anaPhone = await _asUser(ana, relay: relay, db: anaDb);
+      var anaPhone = await asUser(ana, relay: relay, db: anaDb);
       final codeOnAna = await anaPhone.e2ee.securityCode(ben);
-      var benPhone = await _asUser(ben, relay: relay, db: benDb);
+      var benPhone = await asUser(ben, relay: relay, db: benDb);
       final codeOnBen = await benPhone.e2ee.securityCode(ana);
 
       expect(codeOnAna, isNotNull);
@@ -643,10 +683,10 @@ void main() {
       // Ben signs in on a brand-new phone (new database -> new identity key)
       final benNewDb = OcDatabase(NativeDatabase.memory());
       relay.keys.remove(ben);
-      await _asUser(ben, relay: relay, db: benNewDb);
+      await asUser(ben, relay: relay, db: benNewDb);
 
       // Ana receives keyChanged
-      anaPhone = await _asUser(ana, relay: relay, db: anaDb);
+      anaPhone = await asUser(ana, relay: relay, db: anaDb);
       await anaPhone.e2ee.keysChanged([ben]);
       expect(anaPhone.e2ee.codeChanged(ben), isTrue);
 
@@ -656,7 +696,7 @@ void main() {
       final sNew = relay.sent.last;
       expect((sNew['cipher'] as Map)['t'], 'pre');
 
-      final benNewPhone = await _asUser(ben, relay: relay, db: benNewDb, pmMsgs: {
+      final benNewPhone = await asUser(ben, relay: relay, db: benNewDb, pmMsgs: {
         ana: [wireMessage(id: sNew['id'] as String, by: ana, room: pmAnaBen, ts: 3000, sentPayload: sNew)],
       }, pms: [pmRel(ana)]);
       benNewPhone.chat.messages('pm:$ana');
@@ -673,7 +713,7 @@ void main() {
     });
 
     test('damaged cipher shows cantRead', () async {
-      final relay = _FakeRelay();
+      final relay = FakeRelay();
       final benDb = OcDatabase(NativeDatabase.memory());
       final badMsg = {
         'id': 'bad1',
@@ -685,7 +725,7 @@ void main() {
         'reactions': <String, Object?>{},
         'cipher': {'t': 'msg', 'b': base64Encode([1, 2, 3, 4, 5])},
       };
-      final benPhone = await _asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [badMsg]}, pms: [pmRel(ana)]);
+      final benPhone = await asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [badMsg]}, pms: [pmRel(ana)]);
       benPhone.chat.messages('pm:$ana');
       await Future<void>.delayed(const Duration(milliseconds: 20));
       await pumpEventQueue();
@@ -695,19 +735,19 @@ void main() {
     });
 
     test('report sends plain text of sealed message', () async {
-      final relay = _FakeRelay();
+      final relay = FakeRelay();
       final anaDb = OcDatabase(NativeDatabase.memory());
       final benDb = OcDatabase(NativeDatabase.memory());
-      await _asUser(ana, relay: relay, db: anaDb);
-      await _asUser(ben, relay: relay, db: benDb);
+      await asUser(ana, relay: relay, db: anaDb);
+      await asUser(ben, relay: relay, db: benDb);
 
-      final anaPhone = await _asUser(ana, relay: relay, db: anaDb);
+      final anaPhone = await asUser(ana, relay: relay, db: anaDb);
       await anaPhone.chat.send('pm:$ben', 'offensive text');
       await pumpEventQueue();
 
       final s1 = relay.sent.single;
       final m1 = wireMessage(id: s1['id'] as String, by: ana, room: pmAnaBen, ts: 1000, sentPayload: s1);
-      final benPhone = await _asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [m1]}, pms: [pmRel(ana)]);
+      final benPhone = await asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [m1]}, pms: [pmRel(ana)]);
       benPhone.chat.messages('pm:$ana');
       await Future<void>.delayed(const Duration(milliseconds: 20));
       await pumpEventQueue();
@@ -723,22 +763,183 @@ void main() {
       await benDb.close();
     });
 
+    test('a link preview travels inside the sealed message: the server never gets it with the message', () async {
+      final relay = FakeRelay();
+      final anaDb = OcDatabase(NativeDatabase.memory()), benDb = OcDatabase(NativeDatabase.memory());
+      await asUser(ana, relay: relay, db: anaDb);
+      await asUser(ben, relay: relay, db: benDb);
+      final anaPhone = await asUser(ana, relay: relay, db: anaDb);
+      await anaPhone.chat.send('pm:$ben', 'See https://a.example', preview: ApiMessagePreview.fromJson({'url': 'https://a.example', 'title': 'A page', 'site': 'a.example'}));
+      await pumpEventQueue();
+      final sent = relay.sent.single;
+      expect(sent['cipher'], isNotNull);
+      expect('$sent', isNot(contains('a.example')));
+      final m1 = wireMessage(id: sent['id'] as String, by: ana, room: pmAnaBen, ts: 1000, sentPayload: sent);
+      final benPhone = await asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [m1]}, pms: [pmRel(ana)]);
+      benPhone.chat.messages('pm:$ana');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await pumpEventQueue();
+      final got = benPhone.chat.messages('pm:$ana').single;
+      expect((got.text, got.preview?.title, got.preview?.url), ('See https://a.example', 'A page', 'https://a.example'));
+      await anaDb.close();
+      await benDb.close();
+    });
+
+    test('a poll in an encrypted chat: the server sees neither the question, the answers nor the votes', () async {
+      final relay = FakeRelay();
+      final anaDb = OcDatabase(NativeDatabase.memory()), benDb = OcDatabase(NativeDatabase.memory());
+      await asUser(ana, relay: relay, db: anaDb);
+      await asUser(ben, relay: relay, db: benDb);
+      var anaPhone = await asUser(ana, relay: relay, db: anaDb, pms: [pmRel(ben)]);
+      await anaPhone.chat.sendPoll('pm:$ben', 'Pizza or pasta?', ['Pizza', 'Pasta']);
+      await pumpEventQueue();
+      final sent = relay.sent.single, id = sent['id'] as String;
+      expect([sent['cipher'] != null, sent['poll'], sent['text']], [true, <String, Object?>{}, '']);
+      expect('$sent', isNot(contains('Pasta')));
+
+      Map<String, Object?> wire(Map<String, String> votes, int up) => {...wireMessage(id: id, by: ana, room: pmAnaBen, ts: 1000, sentPayload: sent, up: up), 'poll': {'votes': votes}};
+      final cast = <Map<String, Object?>>[];
+      void takes(FakeServer s) => s.on('/chat-api/poll-vote', (b) {
+            cast.add(b);
+            return <String, Object?>{};
+          });
+      final benPhone = await asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [wire({}, 1)]}, pms: [pmRel(ana)], configure: takes);
+      benPhone.chat.messages('pm:$ana');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await pumpEventQueue();
+      final poll = OcPoll.of(benPhone.chat.messages('pm:$ana').single)!;
+      expect([benPhone.chat.messages('pm:$ana').single.text, poll.options, poll.multi], ['Pizza or pasta?', ['Pizza', 'Pasta'], false]);
+      await benPhone.chat.vote(id, {1});
+      expect(OcPoll.of(benPhone.chat.messages('pm:$ana').single)!.choiceOf(ben), {1}, reason: 'at once');
+      final sealed = cast.single['sealed'] as String;
+      expect((cast.single['choice'], sealed.length >= 20), (null, true));
+
+      // Ana's phone opens it. Ben's vote put under her name, or one that isn't sealed, counts for nothing
+      anaPhone = await asUser(ana, relay: relay, db: anaDb, pmMsgs: {ben: [wire({ben: sealed, ana: sealed, cam: '0'}, 2)]}, pms: [pmRel(ben)]);
+      anaPhone.chat.messages('pm:$ben');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await pumpEventQueue();
+      final seen = OcPoll.of(anaPhone.chat.messages('pm:$ben').single)!;
+      expect([seen.voters, seen.people], [[<String>[], [ben]], 1]);
+      await anaDb.close();
+      await benDb.close();
+    });
+
+    test('a place and a contact in an encrypted chat: the server sees neither', () async {
+      final relay = FakeRelay();
+      final anaDb = OcDatabase(NativeDatabase.memory()), benDb = OcDatabase(NativeDatabase.memory());
+      await asUser(ana, relay: relay, db: anaDb);
+      await asUser(ben, relay: relay, db: benDb);
+      final anaPhone = await asUser(ana, relay: relay, db: anaDb, pms: [pmRel(ben)]);
+      await anaPhone.chat.sendPlace('pm:$ben', const OcPlace(lat: -1.95012, lng: 30.06124, acc: 12, name: 'Kimironko'));
+      await anaPhone.chat.sendContact('pm:$ben', cam);
+      await pumpEventQueue();
+      expect(relay.sent, hasLength(2));
+      for (final sent in relay.sent) {
+        expect([sent['cipher'] != null, sent['loc'], sent['contact'], sent['text']], [true, null, null, '']);
+        expect('$sent', isNot(anyOf(contains('Kimironko'), contains('30.06'), contains(cam))));
+      }
+      final wires = [for (final (i, x) in relay.sent.indexed) wireMessage(id: x['id'] as String, by: ana, room: pmAnaBen, ts: 1000 + i, sentPayload: x)];
+      final benPhone = await asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: wires}, pms: [pmRel(ana)]);
+      benPhone.chat.messages('pm:$ana');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await pumpEventQueue();
+      final got = benPhone.chat.messages('pm:$ana');
+      expect(OcPlace.of(got.first)!.toJson(), {'lat': -1.95012, 'lng': 30.06124, 'acc': 12, 'name': 'Kimironko'});
+      expect([got.last.contact?.uid, got.last.loc, got.first.contact], [cam, null, null]);
+      await anaDb.close();
+      await benDb.close();
+    });
+
+    test('a GIF in an encrypted chat: the server sees nothing of it; an address elsewhere is never loaded', () async {
+      const goal = OcGif(url: 'https://static.klipy.com/ii/a/goal.webp', w: 498, h: 280, title: 'Goal');
+      final relay = FakeRelay();
+      final anaDb = OcDatabase(NativeDatabase.memory()), benDb = OcDatabase(NativeDatabase.memory());
+      await asUser(ana, relay: relay, db: anaDb);
+      await asUser(ben, relay: relay, db: benDb);
+      final anaPhone = await asUser(ana, relay: relay, db: anaDb, pms: [pmRel(ben)]);
+      await anaPhone.chat.sendGif('pm:$ben', goal);
+      await anaPhone.chat.sendGif('pm:$ben', const OcGif(url: 'https://evil.example/see-who-looks.webp', w: 9, h: 9));
+      await pumpEventQueue();
+      expect(relay.sent, hasLength(2));
+      for (final sent in relay.sent) {
+        expect([sent['cipher'] != null, sent['gif'], sent['text']], [true, null, '']);
+        expect('$sent', isNot(anyOf(contains('klipy'), contains('Goal'), contains('evil'))));
+      }
+      final wires = [for (final (i, x) in relay.sent.indexed) wireMessage(id: x['id'] as String, by: ana, room: pmAnaBen, ts: 1000 + i, sentPayload: x)];
+      final benPhone = await asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: wires}, pms: [pmRel(ana)]);
+      benPhone.chat.messages('pm:$ana');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await pumpEventQueue();
+      final got = benPhone.chat.messages('pm:$ana');
+      expect([OcGif.of(got.first)?.toJson(), got.first.text], [goal.toJson(), 'GIF']);
+      expect([got.last.gif, got.last.text], [null, 'GIF']);
+      await anaDb.close();
+      await benDb.close();
+    });
+
+    test('a sealed message with a link is not sent on to a chat where links are not allowed', () async {
+      final relay = FakeRelay();
+      final anaDb = OcDatabase(NativeDatabase.memory()), benDb = OcDatabase(NativeDatabase.memory());
+      await asUser(ana, relay: relay, db: anaDb);
+      await asUser(ben, relay: relay, db: benDb);
+      final anaPhone = await asUser(ana, relay: relay, db: anaDb, pms: [pmRel(ben)]);
+      await anaPhone.chat.send('pm:$ben', 'See https://a.example');
+      await pumpEventQueue();
+      final m1 = wireMessage(id: relay.sent.single['id'] as String, by: ana, room: pmAnaBen, ts: 1000, sentPayload: relay.sent.single);
+      final benPhone = await asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [m1]}, pms: [pmRel(ana)]);
+      benPhone.chat.messages('pm:$ana');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await pumpEventQueue();
+      final r = await benPhone.chat.forward(benPhone.chat.messages('pm:$ana').single, ['lounge', 'pm:$ana']);
+      await pumpEventQueue();
+      expect((r.sent, r.failed.map((f) => f.to).toList().join()), (1, 'lounge'));
+      await anaDb.close();
+      await benDb.close();
+    });
+
+    test('a quote travels inside the sealed answer: shown even on a phone that never had the quoted message', () async {
+      final relay = FakeRelay();
+      final anaDb = OcDatabase(NativeDatabase.memory()), benDb = OcDatabase(NativeDatabase.memory());
+      await asUser(ana, relay: relay, db: anaDb);
+      await asUser(ben, relay: relay, db: benDb);
+      final anaPhone = await asUser(ana, relay: relay, db: anaDb);
+      final photo = ApiMessage.fromJson({
+        'id': '6b1e9c1c968bc6553d7415c1', 'by': ben, 'text': '', 'ts': 900, 'room': pmAnaBen, 'reply': null, 'reactions': <String, Object?>{},
+        'image': {'url': '/api/x.webp', 'w': 10, 'h': 10, 'thumb': 'data:image/webp;base64,AAAA'},
+      });
+      await anaPhone.chat.send('pm:$ben', 'Lovely', replyTo: photo);
+      await pumpEventQueue();
+      final sent = relay.sent.single;
+      expect('$sent', isNot(contains('base64,AAAA')));
+      final m1 = wireMessage(id: sent['id'] as String, by: ana, room: pmAnaBen, ts: 1000, sentPayload: sent,
+          reply: {'id': photo.id, 'by': ben, 'text': ''});   // (all the server knows)
+      final benPhone = await asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [m1]}, pms: [pmRel(ana)]);
+      benPhone.chat.messages('pm:$ana');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await pumpEventQueue();
+      final got = benPhone.chat.messages('pm:$ana').single;
+      expect((got.text, got.reply?.kind, got.reply?.thumb, got.reply?.by), ('Lovely', ApiReplyRefKind.photo, 'data:image/webp;base64,AAAA', ben));
+      await anaDb.close();
+      await benDb.close();
+    });
+
     test('forwarding a sealed message: the phone seals it again for the new chat, marked forwarded', () async {
-      final relay = _FakeRelay();
+      final relay = FakeRelay();
       final anaDb = OcDatabase(NativeDatabase.memory());
       final benDb = OcDatabase(NativeDatabase.memory());
       final camDb = OcDatabase(NativeDatabase.memory());
-      await _asUser(ana, relay: relay, db: anaDb);
-      await _asUser(ben, relay: relay, db: benDb);
-      await _asUser(cam, relay: relay, db: camDb);
+      await asUser(ana, relay: relay, db: anaDb);
+      await asUser(ben, relay: relay, db: benDb);
+      await asUser(cam, relay: relay, db: camDb);
 
-      final anaPhone = await _asUser(ana, relay: relay, db: anaDb);
+      final anaPhone = await asUser(ana, relay: relay, db: anaDb);
       await anaPhone.chat.send('pm:$ben', 'Worth sharing');
       await pumpEventQueue();
       final m1 = wireMessage(id: relay.sent[0]['id'] as String, by: ana, room: pmAnaBen, ts: 1000, sentPayload: relay.sent[0]);
 
       // Ben opens it, then forwards it to Cam: the server isn't asked to copy it (it can't read it)
-      final benPhone = await _asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [m1]}, pms: [pmRel(ana), pmRel(cam)]);
+      final benPhone = await asUser(ben, relay: relay, db: benDb, pmMsgs: {ana: [m1]}, pms: [pmRel(ana), pmRel(cam)]);
       benPhone.chat.messages('pm:$ana');
       await Future<void>.delayed(const Duration(milliseconds: 20));
       await pumpEventQueue();
@@ -757,7 +958,7 @@ void main() {
       // Cam opens it: the same text, marked forwarded
       const pmBenCam = 'pm:${ben}_$cam';
       final m2 = wireMessage(id: s2['id'] as String, by: ben, room: pmBenCam, ts: 2000, sentPayload: s2);
-      final camPhone = await _asUser(cam, relay: relay, db: camDb, pmMsgs: {ben: [m2]}, pms: [pmRel(ben)]);
+      final camPhone = await asUser(cam, relay: relay, db: camDb, pmMsgs: {ben: [m2]}, pms: [pmRel(ben)]);
       camPhone.chat.messages('pm:$ben');
       await Future<void>.delayed(const Duration(milliseconds: 20));
       await pumpEventQueue();
@@ -771,9 +972,9 @@ void main() {
     });
 
     test('sign-out wipes E2EE keys and opened plaintexts', () async {
-      final relay = _FakeRelay();
+      final relay = FakeRelay();
       final anaDb = OcDatabase(NativeDatabase.memory());
-      final anaPhone = await _asUser(ana, relay: relay, db: anaDb);
+      final anaPhone = await asUser(ana, relay: relay, db: anaDb);
       expect(await anaPhone.e2ee.store.hasIdentity(), isTrue);
 
       await anaPhone.chat.signedOut();
@@ -812,12 +1013,12 @@ void main() {
 
   group('encrypted stories', () {
     test('a story for contacts: encrypted on the poster\'s phone, its keys sealed for each viewer, opened on theirs', () async {
-      final relay = _FakeRelay();
+      final relay = FakeRelay();
       final anaDb = OcDatabase(NativeDatabase.memory()), benDb = OcDatabase(NativeDatabase.memory());
-      await _asUser(ben, relay: relay, db: benDb);   // (ben's keys are on the server)
+      await asUser(ben, relay: relay, db: benDb);   // (ben's keys are on the server)
       Map<String, Object?>? posted;
       final story = <String, Object?>{};
-      final anaPhone = await _asUser(ana, relay: relay, db: anaDb, pms: [pmRel(ben)], configure: (server) {
+      final anaPhone = await asUser(ana, relay: relay, db: anaDb, pms: [pmRel(ben)], configure: (server) {
         server.on('/chat-api/story-post', (b) {
           posted = b;
           final files = server.uploads.last.$2;
@@ -847,7 +1048,7 @@ void main() {
       expect(anaPhone.e2ee.on, isTrue);
 
       // ben's phone: the box, then the feed
-      await _asUser(ben, relay: relay, db: benDb, configure: (server) {
+      await asUser(ben, relay: relay, db: benDb, configure: (server) {
         server.on('/chat-api/stories', (_) => {
               'feed': [{'uid': ana, 'items': [story], 'unseen': true, 'last': 1}],
               'profiles': <String, Object?>{},
@@ -867,10 +1068,10 @@ void main() {
     });
 
     test('without the keys (they never came) the story is not shown', () async {
-      final relay = _FakeRelay();
+      final relay = FakeRelay();
       final db = OcDatabase(NativeDatabase.memory());
       final now = DateTime.now().millisecondsSinceEpoch;
-      await _asUser(ben, relay: relay, db: db, configure: (server) {
+      await asUser(ben, relay: relay, db: db, configure: (server) {
         server.on('/chat-api/stories', (_) => {
               'feed': [
                 {'uid': ana, 'items': [{'id': 'eeeeeeeeeeeeeeeeeeeeeee6', 'kind': 'text', 'sealed': true, 'cipher': {'v': 1, 'b': 'AAAA'}, 'url': null, 'thumb': null, 'text': '', 'at': now, 'expiresAt': now + 3600000, 'replies': true, 'seen': false}], 'unseen': true, 'last': 1},

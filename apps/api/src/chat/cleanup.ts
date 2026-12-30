@@ -1,10 +1,13 @@
 import type { Payload, Where } from 'payload'
 import { holdLock } from './cluster'
+import { dropOldPreviews } from './preview'
+import { dropOldTranslations } from './translate'
 
 /*
  * Media clean-up: chat pictures and voice messages older than Chat settings → "Delete pictures and voice messages after N
  * days" (and videos / documents) are removed from storage (R2). Their messages stay, marked `mediaExpired` ('photo' | 'voice' | 'video' | 'doc'), so the chat shows
  * "Photo expired" / "Voice message expired". 0 days = keep forever (the default).
+ * Link previews older than a day and translations older than a month go at the same time.
  * Runs in the server process: a minute after start, then every 6 hours (with several processes, only one of them); also on demand from the back office.
  */
 const EVERY_MS = 6 * 3600e3
@@ -51,7 +54,7 @@ export async function runMediaCleanup(payload: Payload, opts: { days?: number; r
 /** Start the background timer once per server process (called when the chat stream is used). */
 export function scheduleMediaCleanup(payload: Payload) {
   if (state.timer) return
-  const tick = () => { holdLock('cleanup', EVERY_MS - 600e3).then(async (mine) => { if (mine) await runMediaCleanup(payload) }).catch((e) => payload.logger.error({ err: e, msg: '[chat] media clean-up failed' })) }
+  const tick = () => { holdLock('cleanup', EVERY_MS - 600e3).then(async (mine) => { if (!mine) return; await dropOldPreviews(payload); await dropOldTranslations(payload); await runMediaCleanup(payload) }).catch((e) => payload.logger.error({ err: e, msg: '[chat] media clean-up failed' })) }
   state.timer = setInterval(tick, EVERY_MS)
   setTimeout(tick, 60e3)
 }

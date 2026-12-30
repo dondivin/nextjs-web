@@ -66,7 +66,7 @@ class AccountView extends StackedView<AccountViewModel> {
         OcInset(
           Semantics(
             header: true,
-            child: Text(m.t('app.dock.settings'), style: OcType.title.copyWith(fontSize: 28, color: p.ink)),
+            child: Text(m.t('app.dock.settings'), style: OcType.big.copyWith(color: p.ink)),
           ),
         ),
         const SizedBox(height: OcSpace.m),
@@ -87,13 +87,16 @@ class AccountView extends StackedView<AccountViewModel> {
         group(m.t('app.lookAndFeel'), [
           row(Icons.palette_outlined, m.t('app.theme'), m.theme, value: m.themeName),
           row(Icons.text_fields_rounded, m.t('app.bubblesFont'), m.bubbles),
+          row(Icons.wallpaper_rounded, m.t('app.themeWall'), m.wallpaper),
           row(Icons.language_rounded, m.t('app.language'), m.languages, value: m.language),
         ]),
         group(m.t('app.privacy'), [
           row(Icons.lock_outline_rounded, m.t('app.whoCanMessage'), m.whoCanMessage, value: m.policy),
+          row(Icons.visibility_outlined, m.t('app.lastSeen'), m.lastSeen),
           row(Icons.donut_large_rounded, m.t('stories.privacy'), m.storyPrivacy),
           row(Icons.inbox_outlined, m.t('people.requests'), m.requestsScreen, value: m.requests > 0 ? '${m.requests}' : null),
           row(Icons.person_off_outlined, m.t('app.blockedTitle'), m.blockedScreen, value: m.blocked > 0 ? '${m.blocked}' : null),
+          if (OcFeatures.appLock) row(Icons.fingerprint_rounded, m.t('app.lock.title'), m.appLock, value: m.lockValue),
           row(Icons.verified_user_outlined, m.t('app.security.title'), m.securityScreen),
         ]),
         group(m.t('app.more'), [
@@ -102,6 +105,7 @@ class AccountView extends StackedView<AccountViewModel> {
             row(Icons.bar_chart_rounded, m.t('app.myPredictions'), m.predictionsScreen),
           ],
           row(Icons.bookmark_border_rounded, m.t('app.savedTitle'), m.savedScreen, value: m.savedCount > 0 ? '${m.savedCount}' : null),
+          row(Icons.cloud_upload_outlined, m.t('app.backup.title'), m.backupScreen, value: m.backupValue),
           row(Icons.notifications_none_rounded, m.t('app.notifications'), m.notifications),
           row(Icons.data_usage_rounded, m.t('app.data.title'), m.dataScreen),
           row(Icons.dark_mode_outlined, m.t('app.takeBreak'), m.takeBreak, value: m.breakValue),
@@ -119,7 +123,7 @@ class AccountView extends StackedView<AccountViewModel> {
         // (the licence of the animated reactions asks for this credit)
         Padding(
           padding: const EdgeInsets.fromLTRB(OcSpace.l, OcSpace.s, OcSpace.l, 0),
-          child: Text(m.t('app.credits.emoji'), textAlign: TextAlign.center, style: OcType.meta.copyWith(fontSize: 12, color: context.oc.inkSoft)),
+          child: Text(m.t('app.credits.emoji'), textAlign: TextAlign.center, style: OcType.tiny.copyWith(color: context.oc.inkSoft)),
         ),
         SizedBox(height: embedded ? OcDock.space : OcSpace.xl),
       ],

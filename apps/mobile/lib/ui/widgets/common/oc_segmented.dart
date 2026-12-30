@@ -32,7 +32,7 @@ class OcSegmented extends StatelessWidget {
                 curve: OcMotion.curve,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: i == selected ? p.action : Colors.transparent, borderRadius: OcShapes.r(19)),
-                child: Text(items[i], maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(fontSize: 14.5, fontWeight: FontWeight.w600, color: i == selected ? p.onAction : p.ink)),
+                child: Text(items[i], maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.small.copyWith(fontWeight: FontWeight.w700, color: i == selected ? p.onAction : p.ink)),
               ),
             ),
           ),

@@ -22,8 +22,8 @@ import '../../widgets/common/oc_toast.dart';
 
 enum EditTool { move, draw, sticker }
 
-/// What the editor gives back: the photo to send and its caption.
-typedef OcEditedPhoto = ({OcPickedPhoto photo, String caption});
+/// What the editor gives back: the photo to send, its caption, and whether it can be opened one time only.
+typedef OcEditedPhoto = ({OcPickedPhoto photo, String caption, bool once});
 
 /// C7 Photo editor (and C8 stickers on it): crop, text, stickers, drawing, a caption, Send. Untouched photos go as
 /// they are; edited ones are drawn again at full size (the view captures the canvas).
@@ -39,7 +39,22 @@ class PhotoEditorViewModel extends BaseViewModel with OcTexts {
   OcCrop crop = const OcCrop();
   final layers = <OcLayer>[];
   EditTool tool = EditTool.move;
+
+  /// "View once" is on
+  bool once = false;
+  void toggleOnce() {
+    once = !once;
+    rebuildUi();
+  }
+
   OcPlaced? selected;
+
+  /// a finger is drawing or moving something: the bars get out of the way
+  bool touching = false;
+  void _touch(bool on) => touching = on;
+
+  /// the picture is being saved: everything on it stands still
+  bool still = false;
 
   static const colors = [Color(0xFFFFFFFF), Color(0xFFB8E2FF), Color(0xFF8A1538), Color(0xFFF2C14E), Color(0xFF1DB37A), Color(0xFF1B1B1B)];
   Color color = colors[1];
@@ -55,6 +70,7 @@ class PhotoEditorViewModel extends BaseViewModel with OcTexts {
   void setTool(EditTool t) {
     tool = tool == t ? EditTool.move : t;
     selected = null;
+    _touch(false);
     if (tool == EditTool.sticker) loadStickers();
     rebuildUi();
   }
@@ -73,11 +89,20 @@ class PhotoEditorViewModel extends BaseViewModel with OcTexts {
     rebuildUi();
   }
 
-  void moved() => rebuildUi();
+  void moved() {
+    _touch(true);
+    rebuildUi();
+  }
+
+  void moveEnd() {
+    _touch(false);
+    rebuildUi();
+  }
 
   void remove(OcLayer l) {
     layers.remove(l);
     if (identical(selected, l)) selected = null;
+    _touch(false);
     rebuildUi();
   }
 
@@ -115,6 +140,7 @@ class PhotoEditorViewModel extends BaseViewModel with OcTexts {
   void strokeStart(Offset p) {
     _stroke = OcStroke(color: color, width: .012)..points.add(p);
     layers.add(_stroke!);
+    _touch(true);
     rebuildUi();
   }
 
@@ -123,7 +149,11 @@ class PhotoEditorViewModel extends BaseViewModel with OcTexts {
     rebuildUi();
   }
 
-  void strokeEnd() => _stroke = null;
+  void strokeEnd() {
+    _stroke = null;
+    _touch(false);
+    rebuildUi();
+  }
 
   // ---- C8 stickers: the team's, then mine (+ to make one from a photo; hold to remove) ----
   List<ApiTeamSticker> get teamStickers => locator<ConfigService>().config?.stickers ?? const [];
@@ -179,22 +209,25 @@ class PhotoEditorViewModel extends BaseViewModel with OcTexts {
   }
 
   // ---- send ----
-  /// the edited picture: [capture] draws the canvas at [pixelRatio] and gives PNG bytes
-  Future<void> send(Future<Uint8List?> Function(double pixelRatio) capture, Size shown) async {
+  /// the edited picture: [settle] waits until the canvas shows it finished and gives its size there; [capture] draws
+  /// it at [pixelRatio] and gives PNG bytes
+  Future<void> send(Future<Uint8List?> Function(double pixelRatio) capture, Future<Size> Function() settle) async {
     final img = image;
     if (img == null) return;
     var out = photo;
     if (edited) {
       selected = null;
+      still = true;   // (no ✕, nothing half-way in or out)
       rebuildUi();
-      await Future<void>.delayed(const Duration(milliseconds: 32));   // (the ✕ of the selected item leaves the canvas)
+      final shown = await settle();
       final px = _pixels(img);
       final ratio = (px.width / shown.width).clamp(1.0, 2048 / (shown.width > shown.height ? shown.width : shown.height));
       final png = await runBusyFuture(capture(ratio));
-      if (png == null) return;
+      still = false;
+      if (png == null) return rebuildUi();
       out = MediaService.photoOf(png, (shown.width * ratio).round(), (shown.height * ratio).round());
     }
-    locator<NavigationService>().back(result: (photo: out, caption: caption.text.trim()));
+    locator<NavigationService>().back(result: (photo: out, caption: caption.text.trim(), once: once));
   }
 
   Size _pixels(ui.Image img) {

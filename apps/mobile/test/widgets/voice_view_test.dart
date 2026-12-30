@@ -42,6 +42,19 @@ void main() {
     expect(to.single, closeTo(.8, .05));
   });
 
+  testWidgets('the speed button: only while it is in the player; a tap asks for the next speed', (t) async {
+    var taps = 0;
+    Widget voice({Stream<Duration>? position}) => wrap(OcVoiceView(
+        peaks: const [50, 60, 70, 80], length: '0:20', seconds: 20, position: position, playing: position != null,
+        speed: position == null ? null : '1.5×', speedLabel: 'Speed', onSpeed: () => taps++));
+    await t.pumpWidget(voice());
+    expect(find.byKey(const Key('voice-speed')), findsNothing);
+    await t.pumpWidget(voice(position: const Stream.empty()));
+    expect(find.text('1.5×'), findsOneWidget);
+    await t.tap(find.byKey(const Key('voice-speed')));
+    expect(taps, 1);
+  });
+
   testWidgets('the recording bar takes the message bar\'s place, and the bar comes back', (t) async {
     final c = TextEditingController();
     Widget bar({Widget? recording}) => wrap(OcComposer(controller: c, hint: 'Message', onSend: () {}, sendLabel: 'Send', onMic: () {}, recording: recording));

@@ -4,6 +4,7 @@ import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
+import 'oc_change.dart';
 import 'oc_pressable.dart';
 import 'oc_switch.dart';
 
@@ -55,9 +56,7 @@ class OcChoiceCard extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: OcType.body.copyWith(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
+                        style: OcType.name.copyWith(
                           color: danger ? p.bad : p.ink,
                         ),
                       ),
@@ -72,7 +71,8 @@ class OcChoiceCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: OcSpace.s),
-                Container(
+                AnimatedContainer(
+                  duration: context.motion(OcMotion.colour),
                   width: 24,
                   height: 24,
                   decoration: BoxDecoration(
@@ -82,9 +82,10 @@ class OcChoiceCard extends StatelessWidget {
                         ? null
                         : Border.all(color: p.line, width: 2),
                   ),
-                  child: selected
-                      ? Icon(Icons.check_rounded, size: 16, color: p.onAction)
-                      : null,
+                  child: OcChange.pop(
+                    value: selected,
+                    child: selected ? Icon(Icons.check_rounded, size: 16, color: p.onAction) : const SizedBox.shrink(),
+                  ),
                 ),
               ],
             ),
@@ -127,7 +128,7 @@ class OcSwitchRow extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: OcType.body.copyWith(fontSize: 16, color: p.ink),
+                    style: OcType.row.copyWith(color: p.ink),
                   ),
                   if (hint != null)
                     Text(hint!, style: OcType.meta.copyWith(color: p.inkSoft)),

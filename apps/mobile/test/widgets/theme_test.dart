@@ -4,7 +4,6 @@ import 'package:oddsclub/ui/common/theme/oc_palettes.g.dart';
 import 'package:oddsclub/ui/common/theme/oc_style.dart';
 import 'package:oddsclub/ui/common/theme/oc_surfaces.dart';
 import 'package:oddsclub/ui/common/theme/oc_theme.dart';
-import 'package:oddsclub/ui/common/theme/oc_type.dart';
 import 'package:oddsclub/ui/widgets/common/widgets.dart';
 
 /// Every shared widget, in one column.
@@ -32,7 +31,6 @@ Widget host(Widget child, {String palette = ocDefaultPalette, OcStyle style = Oc
     );
 
 void main() {
-  setUpAll(() => OcType.useGoogleFonts = false);
 
   test('palettes: every theme has its night version, the picker lists known ids', () {
     expect(ocPalettes[ocDefaultPalette], isNotNull);

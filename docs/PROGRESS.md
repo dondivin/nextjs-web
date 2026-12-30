@@ -3261,3 +3261,356 @@ Copied from the way the sister project does it (`bazame-mobile/tool`), adapted t
   - The logo is attached inline (cid) from `mail-logo.ts`: the app mark coloured green, kept as base64 so it never depends on the server's folder.
   - Used for the sign-in code (with the "Sign in on this phone" button when there is a link), the new sign-in, the two-step reset, and the back office test email. The plain text stays as the alternative.
   - Texts auth.mail.codeTitle, codeIntro, button, buttonHint, expires, notYou, newDeviceTitle, footer (EN + FR), seeded locally. On the server: `pnpm seed --force-strings`.
+
+## 2026-12-27 — Chats come from the phone first (iPhone SQLCipher fix), complete list at start, fewer toasts
+
+- **Root cause of "Connecting…" with an empty list on iPhone:** Firebase Messaging links the system SQLite (`-l"sqlite3"`), whose
+  symbols shadowed SQLCipher's. `PRAGMA cipher_version` came back empty, so `OcDatabase._open()` fell back to a database in
+  memory: nothing was kept between starts and every start waited for the server, filling the list one piece at a time.
+  Fixed in `apps/mobile/ios/Podfile` `post_install` (drops `-l"sqlite3"` from the Pods xcconfigs); the generated xcconfigs
+  are fixed too. Needs `pod install` (flutter run does it) and a reinstall; then `oddsclub-chat.sqlite` appears in the app folder.
+- **WhatsApp-style start:** `StartService` waits (at most 2 s) for `ChatService.keptLoaded`, the phone copy read from the
+  database, before the first screen. `ChatService.listReady` is true once the first hello (kept or fresh) has its messages
+  stored and read back; the chat list shows its rows only then, so it never fills row by row.
+- Before that (first start on a new phone only): still text "Getting your chats…" (`app.loadingChats`, EN/FR) and still
+  placeholder rows, no motion.
+- **Toasts removed** after actions whose result is already on the screen: chat request sent (`pm.sent`), request
+  cancelled/accepted/declined/withdrawn, unblocked/blocked, deleted for me. Errors still show; copied, saved, forwarded,
+  archived and recording limits are kept for now.
+- Tests: new `chat_service_test` case (complete list; phone copy before the server); `folders_test` waits for `settled()`.
+  325 passed, analyzer clean, API tsc clean, strings seeded locally.
+
+## 2026-12-27 (2) — A message's date never changes, 1-hour edit limit, bigger text
+
+- **Cause:** edits and reactions already kept the date. A message that waited in the send queue (no network) got the server's
+  arrival time as its date when it finally went: it jumped from 18:14 to later and to the bottom, as if new.
+- **Fix:** the app sends `sentAt` (when it was written) with every message kind; the server stores it (`chat-messages.sentAt`;
+  ignored when over 5 min ahead or over 30 days old) and returns it. `ChatService.timeOf(m)`: mine = `sentAt`, others' = `ts`
+  (arrival). Times, day lines and order on screen use `timeOf`; unread, ticks, history pages and the edit limit use `ts`.
+- `ChatMessages.beforeChange` (`keepDates`): no update can change `createdAt` or `sentAt`, the /cms editor included.
+  `toWire` no longer falls back to "now" for a missing date (it reads it from the id).
+- **Editing:** 1 hour instead of 48, on the server (`EDIT_WINDOW_MS`) and in the app (`editWindow`); texts EN/FR changed.
+- **Text sizes:** message 16.5 → 18, body 15 → 16.5, meta 13.5 → 14.5, label 12 → 13, heading 18 → 19, button 16 → 17, and the
+  sizes set in views to match. Appearance → text size goes to 160% (was 130%).
+- API client and docs generated again (`pnpm api:docs`). 327 app tests pass, analyzer and API tsc clean, no breaking API
+  change; server rules checked against the local database.
+- Known: `test/tool/render_store_test.dart` stops at the settings picture (it taps a dock tab that no longer exists).
+- **Locked everywhere (owner: nothing may move a message):** server writes audited (every update of `chat-messages` passes
+  `keepDates`; no direct database write touches the dates). On the phone, `keepDates` (`oc_repositories.dart`) keeps the dates
+  first stored whatever a later copy says, in `MessageRepository.put` and `ChatService._putMessage`. A reaction no longer moves
+  its chat up the list (the preview still shows it). Tests: later copies with other dates, a reaction and the list order.
+
+## 2026-12-27 (3): chat backup and restore
+- **Server:** `backup-put` checked and stored the new file only after deleting the old one, so a failed upload lost the
+  backup. Now the checksum comes first and the record is replaced in place; when storing fails it is put back. Checked on
+  the local database and over HTTP (damaged file, storage down, 15 MB up and down, no token / someone else: refused).
+- **nginx:** everything was limited to 12 MB, also videos (64 MB) and documents (50 MB). Those uploads and backups now
+  have 100 MB (`deploy/vps/nginx-oddsclub.conf`). The live server needs the new file.
+- **App:** `BackupService`, `OcBackupKey` / `OcBackupFile`, `BackupRepository`; Settings → Chat backup, its password, and
+  Restore (after sign-in, or when the app was installed again). Backs up by itself once a day and before signing out;
+  signing out without an up-to-date backup asks first. Contents and format: CHAT-MOBILE-API §8.15.
+- `OcHttpTransport`: uploads get more time with their size (all had 20 s, so a big video on a slow network failed);
+  `getFile` downloads my own files with the sign-in, from the API's address only.
+- After a restore, the phone's own search finds old private messages once their chat has been scrolled back to them.
+- New screens don't move (no-motion rule). Not tried on a real phone.
+
+## 2026-12-27 (4): small daily features
+
+- **Drafts, mark as unread, clear chat** live on this phone only: `RoomMarksService` (rows in `KeyValues`), wiped at
+  sign-out, inside the backup. Clear chat remembers the time it was cleared to, so the server's copies don't come
+  back (hello, sync, history); saved messages stay and the chat keeps its place in the list.
+- **Pinned messages** (server `pin-message`, `pins`; field `pinnedAt`): at most 3 a chat, a 4th replaces the oldest;
+  bar under the header, a pin by the time. Checked against the local database: rights, limit, dates unchanged.
+- **Select several** (≤ 30): delete, copy, forward (`forward` takes `ids`). Back closes the selection first.
+- **Voice speed** 1 / 1.5 / 2, remembered. **Link previews** while writing and in the bubble; sealed chats carry them
+  inside the envelope. Members may not send links (site rule), so only the team's messages have them.
+- **Fixed on the way:** a reaction or pin on an old message the phone doesn't hold was stored alone, and scrolling back
+  then skipped the messages in between. Four buttons asked for texts that don't exist (`app.close`, `app.retry`,
+  `chat.more`, `chat.send`); `test/unit/texts_exist_test.dart` now checks every key against the server's list.
+- Tests: `daily_features_test.dart`, plus cases in `voice_view_test` and `e2ee_test`. Not tried on a real phone.
+
+## 2026-12-27 (5): reply bar, quotes and link cards like WhatsApp
+
+- **Reply bar and quote** share one widget (`OcReplyQuote`): stripe, name, icon + text, the message's own picture at the
+  edge. `OcComposerTop` puts it (or a link's card) over the message box with ✕; `OcReplyBar` is gone. A quote of a
+  video or document no longer says "not available". Sealed answers carry their `quote` in the envelope.
+- **Link card** (`OcLinkCard`): a wide picture across the bubble, a small one at the start, compact while writing. The
+  picture's size comes with it (`w`, `h`), so nothing jumps.
+- **Server previews**: tried on real pages, none had a picture on a slow line and YouTube gave nothing. Now: gzip / br,
+  reading stops at `</head`, up to 1.5 MB, the picture has its own 6 s and is up to 640 px. Sending takes the preview
+  from the cache and no longer counts against the 20 a minute.
+- Not tried on a real phone.
+
+## 2026-12-27 (6): links in private chats (owner's decision)
+
+- Members may send links once a private chat is accepted; not in the note of a request, the help chat, groups or the
+  lounge. Server `src/chat/links.ts`, phone `lib/utils/links.dart`, same examples in `test/fixtures/link_rules.json`.
+- A link's own numbers no longer count as a phone number; phone numbers, e-mails, scams and blocked words still do.
+- Links in a message are underlined and open on a tap, with or without `https://`. A preview card shows only when its
+  address is in the text. A sealed message with a link can't be forwarded to a group.
+- `rule.links` now says "Links can only be sent in private chats." (EN + FR).
+
+## 2026-12-27 (7): who sees my last seen, and read receipts
+
+- **Settings → Privacy → Last seen and read receipts** (`LastSeenView`): Everyone / People I chat with / Nobody, and a
+  switch for read receipts. Shown at once, waits in the send queue while offline (`ChatService.setPrivacy`).
+- **The rule is on the server** (`src/chat/seen.ts`, `privacy.ts`, `hub.ts`): it works both ways, and hidden people are
+  not sent at all. Before, everyone connected got everyone's online state, also people who had blocked each other;
+  blocked people no longer see each other. The team sees everyone.
+- **Read receipts** off on either side: `read` in a private chat becomes `delivered`. Groups always show who has read.
+- Checked against a local server with 4 temporary members (removed after); 373 app tests. Not tried on a real phone.
+- Next: app lock, which needs the `local_auth` package.
+
+## 2026-12-28: app lock (all but the phone's own check)
+
+- `AppLockService`: on / off after the phone's check, locks as soon as I leave / after 1, 15 or 60 minutes, and always at
+  a new start. Kept in the keychain, forgotten on sign-out. `OcLockGate` (`MaterialApp.builder`) lies over every screen;
+  what's under it stays as it was but can't be touched or read by a screen reader.
+- A call screen goes through the lock, a chat opened over it does not. Our own pickers (photos, camera, files) don't lock
+  for 2 minutes. A phone that lost its screen lock turns app lock off, so nobody is shut out.
+- Found by a test: Android says `hidden` again on the way back from its passcode page; that must not count as leaving.
+- **Not working yet:** `local_auth` is not installed in apps/mobile (pubspec.yaml unchanged since 20 December), so
+  `PhoneLockService` is a stand-in and the row in Settings is hidden. See NEXT-STEPS C4d for what's left.
+- 383 app tests. Not tried on a phone.
+
+## 2026-12-28 (2): app lock finished
+
+- `local_auth` 3.0.2 added (the owner approved Claude running `flutter pub add` this once). `PhoneLockService` asks with it;
+  `OcFeatures.appLock` is on, so Settings → Privacy → App lock shows.
+- "No screen lock on this phone" is checked twice before it turns the lock off; any other error keeps it locked.
+- Android: `MainActivity` is a `FlutterFragmentActivity`, AppCompat themes, `USE_BIOMETRIC`. Chats are hidden in the recent
+  apps: `setRecentsScreenshotEnabled` on Android 13+, `FLAG_SECURE` only while leaving on older ones.
+- iPhone: `NSFaceIDUsageDescription`; `Podfile.lock` has `local_auth_darwin`.
+- Both debug builds pass (Android APK, iPhone simulator). Face ID and fingerprint were not tried on a phone.
+
+## 2026-12-28 (3): disappearing messages and view-once photos
+
+- **Server** (`src/chat/timers.ts`): `chat-timer` (off, 24 hours, 7 days, 90 days) and `once-open`; a sweep every minute
+  really erases what is due (our "delete" only hides). Fields `expiresAt`, `note`, `once…` on messages, `timer` on
+  chat-requests and chat-rooms. 44 checks on the local database, among them three phones opening one photo at the same time.
+- **Phone**: `ExpiryService` erases a message at its time, offline too: the message, what the sealed one said, its file,
+  copies opened in other apps, the kept `hello` and pins. `secure_delete` is on. A backup carries the time, so an old one
+  can't bring a message back.
+- **View once**: a switch in the photo page's caption field, only in encrypted chats and for one photo. Never sent plain. The
+  sender keeps neither the photo nor its key; the receiver has it in memory only, and the key goes once it is opened.
+  Android forbids screenshots and recordings on that page (`MainActivity`, `secure`); an iPhone can't.
+- Deleting a message (for me or for everyone) now also deletes its opened text and file on this phone.
+- Found by a test: opening a photo waited for itself and never finished.
+- Limits: a quote may keep the words of a message that disappeared; older app versions show a line instead; call lines stay.
+- 393 app tests. The Android code compiles; no full build and not tried on a real phone.
+
+## 2026-12-28 (4): reply from a notification
+
+- **Fixed first, a privacy fault:** a private message still waiting to be sent when the app was closed went out **unencrypted** at
+  the next start (the queue ran from the kept chats before `E2eeService` had started); in an encrypted group it failed for
+  good. `E2eeService` now starts from the kept `hello` too, and `_wantsSeal` makes a message wait when encryption has not
+  started. A test showed the plain message before the fix.
+- **Server**: `push.ts` works out who may answer (`posterUids`, the `canPost` rule); `push-native.ts` sends `category: message` to
+  iPhones and data only to Android phones that subscribed with `draws`. 10 checks on the local database.
+- **Android** (`Notices.kt`): draws one notification per chat with its last messages and a Reply button. For a reply while the app
+  is closed, the whole app starts without its screen (`AppEngine`), and `MainActivity` shows that same copy when opened:
+  never two at once, as both would use the encryption keys.
+- **iPhone** (`Notices.swift`, `AppDelegate`): the Reply button, taps, and "Not sent".
+- **App** (`NoticeService`): a reply goes through the send queue with a fixed `opId`, so it is sent once. No live stream and no
+  app-lock question until the app is really opened. A tap opens the chat (it did not before); reading a chat removes its
+  notification.
+- On a locked phone the owner must unlock it to reply (Android 12+, iPhone).
+- 405 app tests. The Android code compiles and the iPhone code type-checks; no full build, and no real notification was
+  tried: the Firebase files and the Apple key are not there.
+
+## 2026-12-28 (5): sharing into TalkBie from other apps
+
+- **What**: TalkBie is in the phone's share menu for a link, a text, photos, videos and documents (up to 10 files). The **Send to**
+  page opens (`ShareView`): what is shared, a message with it, up to 5 chats. One chat: it opens. Several: back to the list.
+- **App**: `ShareService` (channel `talkbie/share`: `take`, `files`, `done`, `words`). Nobody signed in: it waits. Forward and Send to use
+  one chat picker (`OcChatPicks`, `OcChatPicker`), and the rule for who may attach is in one place (`ChatService.canAttach`).
+- **Android** (`Shares.kt`): `ShareActivity` shows nothing and passes it to the app, because Android opens a share inside the other app's
+  window and a second copy of TalkBie would use the same encryption keys. It takes only what the other app offers: never a file
+  path, never TalkBie's own files. The manifest lists the document types the server takes.
+- **iPhone**: a new target, `TalkBieShare` (`ShareViewController.swift`), copies what is shared into the App Group folder and opens the app
+  (`talkbie://share`); `Shares.swift` takes it. If iOS refuses to open the app, the page says to open TalkBie.
+- Photos are drawn again at 2048 px at most, so the place where they were taken doesn't go with them.
+- **Fixed on the way**: what goes to several chats, and albums sent from a chat, is now all in the send queue before the first
+  upload starts (`hold`, `sendHeld`). Before, closing the app during the first upload lost the rest.
+- 14 new tests (419 in all). The Android code compiles, the iPhone extension builds alone and the iPhone app code type-checks. No full build, and
+  no share was tried on a phone.
+- **Owner**: open Xcode once so it registers `com.talkbie.app.TalkBieShare` and its App Group for signing.
+
+### 2026-12-28 (6) — polls
+- **What**: + in a chat → Poll: a question, 2 to 12 answers, one answer or several. Tap an answer to vote, tap again to change or take it
+  back; "See votes" names who chose what. API §8.19.
+- **Server** (`src/chat/polls.ts`): a poll is a message whose `text` is the question. Each vote is written alone in the database, so votes made
+  at the same moment all count, and a normal save of the message can't overwrite them (`keepDates`).
+- **Encrypted chats**: the question, the answers and the votes are sealed; the server knows who voted, not for what.
+- **App**: `OcPoll`, `OcPollCard`, `OcPollVotes` (on the line of the time: `OcBubble.foot`), `PollNewView`, `PollVotesView`. A vote shows at once
+  and waits in the send queue without a network.
+- 34 checks on the local database (39 people voting at once among them), 11 new app tests (430 in all). No full build; not tried on a phone.
+
+### 2026-12-28 (7) — send a location or a contact
+- **Location**: + in a chat → Location. The phone finds where it is once, names the street (it can be changed), and Send puts a card in the chat; a
+  tap opens the phone's maps. Never live, never in the background. Not in the lounge, match rooms, help chat, or a group that people who
+  haven't joined can read.
+- **Contact**: + → Contact: me or someone I chat with, on TalkBie. Never a phone number (the chat rules refuse those).
+- **Server** (`src/chat/cards.ts`): kept encrypted in the database (`card`); in end-to-end encrypted chats the server doesn't see it. API §8.20.
+- **App**: `OcPlace`, `PlaceService` (channel `talkbie/place`: `Places.kt`, `Places.swift`), `OcPlaceCard`, `OcContactCard`. No new package and no map
+  key: the street's name comes from the phone's own service (Google's or Apple's), which gets the position. No map picture, for that reason too.
+  The iPhone permission is asked by our own code, because the plugin's also contains "always".
+- **Shared**: New call and Send a contact use one list (`OcContacts`, `OcContactList`); `OcBubbleAction` is the line under every card.
+- **Fixed on the way**: a group's own blocked words were only checked when the message had a text.
+- 27 checks on the local database; 14 new app tests (444 in all). `Places.kt` compiles and `Places.swift` type-checks, each on its own. No full build (the
+  Mac's disk is full); not tried on a phone.
+- **Owner**: add location to the Play data safety form, Apple's privacy answers and the privacy policy before the next release.
+
+### 2026-12-28 (8) — storage used per chat
+- **Data and storage** (Settings): the size the app takes on the phone and what makes it up, the chats by size, temporary files with Clear. A
+  chat opens its own page: photos, videos, documents, voice messages (each with a tick), its messages, and **Free up**.
+- **What Free up does**: the picked files leave this phone only; the messages stay. A freed file waits for a tap to come back (also after a
+  restart, and even when photos load by themselves), otherwise opening the chat would download it all again. Rows `freed` of `E2eeStore`.
+- **Never removed**: files of saved messages, and files the server already deleted (Chat settings: delete media after N days), because this
+  phone may hold the last copy. The page says how much stays. In a chat I left, the dialog says that they can't be downloaded again.
+- **What is counted**: opened files of encrypted chats, copies made to open a video or document, the messages, files waiting to be sent. Photos of
+  the lounge, match rooms and other chats that aren't encrypted are never kept on the phone.
+- **Code**: `SpaceService` (measure, free, clear), `SpaceRepository`, `OcPhoneSpace`/`OcRoomSpace`, `OcSpaceLabels`, `OcShareBar`, `RoomSpaceView`. No server
+  change besides texts (`app.data.*`), no new package.
+- **Fixed on the way (privacy)**: signing out, or another member signing in on the same phone, emptied the database but left the opened photos,
+  videos, documents and stories in the app's folder. They are deleted now (`ExpiryService.forgetFiles`).
+- **Fixed on the way**: Clear chat left the chat's files on the phone; they go too (not those of saved messages). Sizes over 1024 MB show in GB.
+- 7 new app tests (451 in all). Not tried on a phone.
+
+### 2026-12-29 — group calls
+- **What**: the phone and camera buttons in a group's header start a call (after a question, because it rings everybody). Others see Decline / Join, or an
+  "Ongoing call" bar with Join in the chat. A tile for each person: camera or photo, muted, connecting, poor connection, a green frame around who talks.
+  Up to 8 people and 4 cameras. The Calls tab lists group calls too. API §8.21.
+- **How**: every phone is linked to every other one (WebRTC), encrypted from phone to phone; no media server. That is why 8 is the limit: a
+  bigger call needs one.
+- **Server** (`src/chat/group-calls.ts`, collection `group-calls`): every change is one atomic step in the database, so two people starting at once share one
+  call and a ninth can't slip in. A silent phone is taken out after 60 s. Leaving or being removed from the group leaves the call.
+- **App**: `GroupCallService`, `OcGroupEngine`, `GroupCallView`, `OcLiveCallBar`. Shared with one-to-one calls: `OcPeerLink`, `OcCallAudio`, `OcCallButton`,
+  `OcSoundButton`. No new package, no change in the native projects.
+- **Fixed on the way**: my own picture without a photo showed "YO" (from "You") in saved messages and on a poll's votes page (`ChatService.avatarName`).
+- **Fixed on the way**: a reply from a notification that starts the app could say "sent" while the start-up sync was still sending it, so a
+  refusal didn't show. `SyncService` now gives both the same answer (one send, `_inFlight`).
+- About 36 checks on the local database; 17 new app tests (468 in all). The WebRTC steps were tried between two browser tabs, not on phones. No full build.
+- **Known limit, older than this**: on Android nothing keeps the microphone on in the background, so the others may stop hearing you after you leave
+  the app during a call (NEXT-STEPS C4l). Fixed the same day, see below.
+
+### 2026-12-29 — bigger, heavier text; motion in the photo editors
+- **Text** (owner: "like WhatsApp"): new scale in `OcType` (design doc §4.4), used by every screen; about 100 places that had their own size or weight now use it.
+  The fonts are declared in `pubspec.yaml` as one family with all weights. Before, a bold name was drawn with medium letters.
+  Compared with the fonts Android and iPhone use (Roboto, SF), not with WhatsApp itself.
+- **Large text**: 44 screens drawn at 402 × 874, and at 320 × 640 with text at 130% and 160%: nothing overflows. Badges grow with the text, long settings titles wrap, the
+  dock's label stops growing at 125%.
+- **Motion** (owner's exception to "no motion", photo editor only): `oc_edit_motion.dart`: `OcSwap` (trays, colours, buttons come and go), `OcPlop` (texts and
+  stickers pop in, shrink away), `OcCropZoom` (closes in on the cropped part). The bars fade while a finger draws or drags. Crop page: the frame glides to a
+  new shape, the picture turns, the thirds brighten under a finger. The story editor uses the same pieces. The crop page is also the profile photo's.
+- **What is saved is exact**: `still` ends every movement before the picture is captured (a test compares the pixels). Less motion on the phone: nothing moves.
+- **Fixed on the way**: a story's caption disappeared from its field after drawing or moving something (it was still sent); only part of the ✕ on a text or sticker could be
+  tapped; the new-room page showed a raw `{n}`; the "System" message font changed nothing; prediction answers weren't centred in their boxes.
+- 11 new app tests (479 in all, analyzer clean). Not tried on a phone; French not drawn. On a 320-wide phone with text at 160% a few words are still cut or split ("Gro…" in the dock, "Langua-ge").
+
+### 2026-12-29 — a call goes on when I leave the app (Android)
+- **Cause**: Android takes the microphone away from an app that is not on screen, unless a foreground service with a notice holds it. There was none,
+  so the others could stop hearing me (one-to-one and group calls).
+- **`CallService.kt`** (new; type `microphone`, permission `FOREGROUND_SERVICE_MICROPHONE`): runs while I'm in a call, not while it only rings here. Notice
+  with the person's or group's name, a timer and Hang up; a tap goes back to the call. The processor stays awake with the screen off.
+  `CallService.show` starts it while the app is on screen (Android's rule); if Android refuses, `MainActivity.onResume` tries again.
+- **TalkBie swiped away**: the Flutter engine is kept while a call is on (`MainActivity.cleanUpFlutterEngine`), and the next screen takes it over with
+  its ear sensor, screen awake and small-window settings.
+- **Fixed on the way** (`AppEngine.screenClosed`): an app started by a reply from a notification, then opened, closed and opened again would have
+  reused an engine that was already destroyed. Never released.
+- **Dart**: `OcCallScreen.notice` (sends only what changed), `CallService.away`; group calls use the same path. Hang up on the notice leaves a group call.
+- **The stream closed as soon as the app left the screen**, also in a call and also on iPhone: a hang-up, a new person or a new network path was missed.
+  `LiveService.hold` keeps it open until the call ends. Off screen it tells the server that no chat is open, so notifications still come.
+- **Not read while I'm away**: a message that comes in the open chat while I'm in another app is read when I'm back (`LiveService.onScreen`).
+- **Tests**: `test/services/call_away_test.dart` (9). The Kotlin was compiled on its own (no Gradle build). **Not tried on a real phone.**
+- **Limits**: the camera stops in the background, except in the small video window. Some phone makers close background apps whatever the app does.
+- **Google Play**: the foreground service declaration must name microphone. The ringing package already brings microphone, camera and phone call into the
+  app's manifest, and screen sharing brings media projection, so these are to be declared too.
+
+### 2026-12-29 — a second device
+- **What** (owner's request; replaces "one device per account"): TalkBie on the main phone and up to two more phones or tablets. Sign in there, choose
+  "Keep both", compare the code on both, approve on the main phone. The chats come over, and both send and receive from then on.
+- **Same on both**: messages, encrypted groups and stories, what I read, marked as unread, cleared, deleted for me, saved, hidden people. Not shared: drafts and
+  the settings of each phone. Calls ring on both; answering on one stops the other.
+- **How**: API §8.11 "Linked devices", ENCRYPTION §9c. Each device has its own keys; a new one counts only with the main phone's signature.
+- **Old app versions of other people** seal for the main phone only; the other device asks it for a copy, so it opens when both are online.
+- **Found by the new tests, fixed**: the code to compare could not be made at all (work sent to another isolate held the whole service);
+  after signing out and in again a device never asked for missing messages; "I don't have it" was lost when it came while the app was closed; a device
+  signed out while waiting opened the chat list for a moment; after a renewed sign-in an open stream kept the old session, so signing that device
+  out didn't close it and the main phone missed `deviceLink` / `authCode` (`moveSid` in `hub.ts`).
+- **Checked**: 66 server checks on the local database (temporary script, removed); 34 new app tests, 522 in all; analyzer and `tsc` clean. New
+  pages drawn light, night, 320 wide with text at 160%, and French. The update of rows from before (`e2eeIndexes`) replayed in a throwaway database. **Not tried on real phones; no full build.**
+- **Deploy**: the server first, then the app (the new app needs the new answers).
+
+### 2026-12-29 — GIFs, emoji, and motion on every page
+- **GIFs** (KLIPY; Tenor closed on 30 June 2026): a tab in the tray under the message box, search, sent in private chats, groups and encrypted chats. They play by
+  themselves, a tap stops them; on "photos only on tap" they wait for a tap. The phone asks KLIPY itself (its rules). API §8.22. Off without `KLIPY_KEY`.
+- **Emoji** (owner: "we dont have emojis"): the smile button opens all 1,849 of Unicode 14, with the recent ones, search in English and French, skin tones by holding, a
+  delete key. The same tray in the story editor (it had 80). Also while changing a message. Names: Unicode CLDR (`tool/gen_emojis.py`).
+- **The tray** is as high as the keyboard it replaces; while searching, the pinned message, the call bar and the match bars make room.
+- **Motion** (the "no motion" rule is gone): every page on `OcPage` opens part by part; marks, buttons, poll bars, codes and group calls change softly. The lock page and
+  view-once photos still cover at once. `test/widgets/motion_test.dart` fails for a new page without motion.
+- **Found and fixed**: the message box could stay hidden when the tray left while searching; the tray stayed behind the keyboard; not enough room on a small phone.
+- **Checked**: 28 server checks of GIFs on the local database (temporary script, removed; that a deleted GIF never reaches phones was read in the code); 557 app tests, analyzer and `tsc`; drawn light, night, and 320 wide
+  with bigger text in French. **Not tried** against the real KLIPY (no key yet), on real phones, or in a full build.
+
+### 2026-12-29 — voice messages as text, the website's bubbles, no toasts over a chat
+- **Bubbles** (owner: "in website we had almost every type of bubble"): the app had only four plain shapes; the website's set had not been carried over. Now ten, one
+  shared shape (`oc_bubble_style.dart`, `OcBubbleBorder` for the tails), after the website's own CSS (`git show f72e84d^:apps/web/src/site/styles/site.css`). Choices made before are kept.
+- **Voice messages as text**: "Show text" under each voice message (also mine), "Hide text", copy by long press, another language. The language is asked once, then
+  kept. On-device recognition only (ENCRYPTION §9e). Database version 4 (`voice_texts`). iPhone: a new permission text in Info.plist; Android: the microphone's permission.
+- **Android trap**: a recogniser that ignores the file it gets opens the microphone instead (its documentation): when nothing is read from our pipe 1.5 s after the
+  start, it is stopped and the message says it can't be done.
+- **No toasts over a chat** (owner): copied, saved, deleted, muted… say nothing (a bookmark by the time shows saved); a problem is a line over the message box, also
+  when a call, a forward or a share says it. "Signed out" still shows over the next screen.
+- **Checked**: 575 app tests, analyzer, `tsc`; the Kotlin compiled and `VoiceText.swift` type-checked alone; joining the text tried with 7 cases; drawn light, night, 320 wide with
+  bigger text in French. **Not tried**: real recognition on any phone, a full build.
+
+### 2026-12-30 — wallpapers for all chats or one; motion that felt wrong
+- **Wallpapers** (owner: "we cannot add a wallpaper in specific conversation or globally"): there were 6 patterns, three pages deep, for all chats only. Now a page of
+  its own (Account, person, group, long press in the chat list): my photo, the team's from the back office, patterns, colours; darken a picture. For one chat or for all.
+  On the phone only: a chat's own one in the database (`mark:walls`), pictures in the app's folder; unused ones are deleted, my photos also at sign-out.
+- **Found**: `config.wallpapers[].dim` is in percent, the API's description said 0–1: corrected.
+- **Motion** (owner: "sometimes a bit abnormal"), measured before → after: message box between keyboard and tray 100 points up and down → still; a new message moved the chat 61
+  points in one frame → smooth; pages slid in almost empty and their content rose after → content there from the first frame; Chats → Calls showed the tabs between → straight there;
+  a wide button lost 27 points → 8; the text-size preview didn't move while dragging → follows; calls, stories and the photo editor came up at one even speed → eased; reactions
+  shook (elastic) → one small spring; a far quoted message made the chat race past → fades there; the arrow back to the newest message, the swipe to reply and who is writing ease in and out.
+- On iPhones the message box also kept the home bar's room above the open tray: gone.
+- **Checked**: all app tests, analyzer, `tsc`; drawn in light, and in French at night 320 wide. **Not tried**: a full build, real phones, a real wallpaper from the back office.
+
+### 2026-12-30 (2) — the website's chat themes and fonts
+- **8 chat themes**, for all chats or for one, on the wallpaper's page (now "Theme and wallpaper": Account, person, group, long press in the list, step 2 of Appearance). Values taken from the
+  old website's CSS (git, before f72e84d) into `design/mobile/tokens.json`; too pale colours darkened. Names of our own instead of WhatsApp, Telegram… (store rules on trademarks).
+  Kept in the look (all chats) and in the database (`mark:themes`, one chat); on this phone only.
+- **New bubble shape** Lines (no bubbles, all on one side with names) and **new pattern** Drawings (the website's doodles).
+- **Fonts**: 9 new ones, 13 in all, 3.4 MB of files in the app with their licence (`assets/google_fonts/OFL.txt`). Nunito and Atkinson were downloaded from Google on first use: no more.
+  The fonts other than ours are drawn a little smaller and lighter than before, so that all look the same size.
+- **Found and fixed**: the phone's clock and battery kept the colour of the page before (white after closing a photo; wrong in Night): every page says its own now. People's names could
+  hardly be read on dark bubbles: made readable, on the app's themes too. The menu of a message used the app's colours over a themed chat.
+- **Checked**: all app tests, analyzer, `tsc`; the eight themes and the pickers drawn, also in French at night 320 wide with big text. **Not tried**: a full build, real phones,
+  the integration test (updated for the new order of the steps, not run).
+
+### 2026-12-30 (later): the back office sets the Navy chat theme
+- Owner: "make the back office colours control the Navy theme". The "Chat theme" page had no effect since the website's chat was removed.
+- `apps/api/src/chat/theme.ts` rewritten: only what the app can use (15 colours, the pattern, the bubble shape); the website's sizes, fonts and
+  switches are gone, old saved ones are ignored. Defaults = the design's Navy (a test compares them with `tokens.json`).
+- `navyTheme()`: the whole palette; what can't be read (4.5 to 1) goes darker or lighter in its own colour, and the page says so at the field.
+- `GET /chat-api/config` → `theme` is now that palette (`themeStyle` and `adminOrigin` removed: only the old website chat used them).
+- Back office page: new preview drawn from the same palette (`chat-theme-preview.tsx`).
+- App: `OcChatTheme.fromServer` / `.team`, set by `ThemeService`; a broken or old answer keeps the built-in Navy. `ConfigService.refresh()` when the
+  app comes back on screen (at most every 15 minutes), so texts and wallpapers changed by the team also come without a restart.
+- Navy's `--off` is `#52657E` (was `#4A6485`): same rule as the server's.
+- Checked: `tests/int/chat-theme.int.spec.ts` (3,000 random sets of colours), app tests, and the real page on a temporary database.
+
+### 2026-12-30 (evening): translated messages (J9)
+- Hold a message → Translate. The translation takes the place of the text, with a line saying who did it and "Show original"; "Other language" picks another. Copy takes
+  what shows.
+- **Who translates** (owner's choice): private and encrypted chats, the phone alone; open rooms, our server asks Google, so Kirundi and Kinyarwanda work there. No key, no
+  answer or the month's free characters used: the phone tries.
+- **On the phone**: Apple's translation (iOS 18 and later, 20 languages), ML Kit on Android (58 languages, about 30 MB each, asked first; the app grows by about 7 MB).
+  Neither knows Kirundi or Kinyarwanda, Apple not Swahili either; Apple takes Kirundi for Indonesian, so `OcLocalLang` recognises the three by their words.
+- **Kept** in the phone's database (version 5) and gone with the message: deleted, expired, chat cleared, signed out.
+- **Found and fixed**: old link previews were never deleted on the server (the clean-up existed, nothing called it); "Clear chat" would have left translations behind;
+  the language page said "Google" in open rooms even without a key.
+- **Checked**: all app tests, analyzer, `tsc`, server tests on a temporary database; Swift type-checked and linked, Kotlin compiled against ML Kit; screens drawn in light, and in
+  French at night 320 wide with big text. **Not tried**: the real Google (no key), a real phone, a full build.

@@ -8,24 +8,37 @@ import 'package:stacked/stacked.dart';
 import '../app/app.locator.dart';
 import '../constants/oc_brand.dart';
 import '../constants/oc_storage_keys.dart';
+import '../models/gif.dart';
 import '../models/chat_room.dart';
+import '../utils/links.dart';
 import '../utils/message_rules.dart';
 import '../utils/format.dart';
 import 'api/generated/api_models.g.dart';
 import 'api_service.dart';
 import 'config_service.dart';
 import 'data_service.dart';
+import 'devices_service.dart';
 import 'e2ee_service.dart';
+import 'expiry_service.dart';
+import 'db/oc_database.dart' show OcErased;
 import 'db/oc_repositories.dart';
 import 'e2ee/oc_sealed.dart';
 import 'media_service.dart';
 import 'live_service.dart';
+import 'notice_service.dart';
 import 'logger_service.dart';
+import 'room_marks_service.dart';
 import 'session_service.dart';
 import 'storage_service.dart';
 import 'sync_service.dart';
+import 'wallpaper_service.dart';
 import 'api/generated/api_client.g.dart' show OcUpload;
 import '../models/oc_error.dart';
+import '../models/place.dart';
+import '../models/poll.dart';
+
+/// A view-once photo, for me: I can open it · I sent it · I opened it (or this phone can't) · nobody opened it in time.
+enum OcOnceState { ready, sent, opened, expired }
 
 /// Everything the chat knows, built from the stream (docs/CHAT-MOBILE-API.md §7): `hello` replaces it all, then every
 /// event updates it. Conversations, messages, people, who is online and typing, requests, receipts, matches.
@@ -59,6 +72,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     } else if (state == AppLifecycleState.resumed) {
       awayAt = DateTime.tryParse(_storage.read(OcStorageKeys.awayAt) ?? '');
       unawaited(_sync.run());   // what waits goes, what changed comes
+      unawaited(_config.refresh());
       _changed();
     }
   }
@@ -100,6 +114,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   final _storage = locator<StorageService>();
   final _log = locator<LoggerService>();
   final _sync = locator<SyncService>();
+  final _marks = locator<RoomMarksService>();
 
   final _version = ReactiveValue<int>(0);
   StreamSubscription<ApiStreamEvent>? _sub;
@@ -155,6 +170,17 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
 
   // ---- reading ----
   bool get ready => _hello != null;
+
+  /// The list can show: the first `hello` (kept on the phone or from the server) is applied AND its messages are read
+  /// back from the phone, so the chats appear once, complete (never names first and their last messages later).
+  /// Stays true while signed in (later hellos update the list in place).
+  bool get listReady => ready && _listReady;
+  bool _listReady = false;
+
+  /// Done when the copy kept on the phone is on screen (or there is none): the start waits for it, like WhatsApp,
+  /// so the chat list is complete in its first frame.
+  Future<void> get keptLoaded => _keptRun;
+  Future<void> _keptRun = Future.value();
   String? get uid => _hello?.uid;
   bool get staff => _hello?.staff ?? false;
   bool get canEdit => _hello?.canEdit ?? false;
@@ -168,9 +194,13 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   List<ApiMessage> messages(String room) {
     final list = _msgs[room];
     if (list == null) return const [];
+    final to = _clearedTo(room);
     // (sealed messages as they read once opened on this phone: E2eeService)
-    return [for (final m in list) _e2ee.show(m)];
+    return [for (final m in list) if ((to == 0 || !ocCleared(m, to)) && !ocExpired(m)) _e2ee.show(m)];
   }
+
+  /// I cleared this chat up to then (ms; 0: never)
+  int _clearedTo(String room) => _marks.clearedTo(OcRoomIds.stored(room, uid: uid));
 
   E2eeService get _e2ee => locator<E2eeService>();
 
@@ -186,8 +216,11 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       data.backOnline.listen((_) => unawaited(_sync.run()));
       data.watch();
       _e2ee.opened.listen((_) => _changed());
+      _marks.addListener(_changed);
       // what the phone keeps is what shows: a stored change reads those rooms again (database first, then screen)
       _sync.messages.changes.listen(_storedChanged);
+      _sync.messages.erased.listen(_erased);
+      locator<ExpiryService>().start();
     }
     if (!ready) _useKept();
   }
@@ -205,7 +238,8 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
           final room = OcRoomIds.app(e.m.room, uid: uid, staff: staff);
           final fresh = room != null && !messages(room).any((x) => x.id == e.m.id);
           // kept on the phone first; the screen shows it once the database has it (_storedChanged)
-          _keeps ? _store([e.m]) : _putMessage(e.m);
+          _keeps ? _store([e.m], changes: true) : _putMessage(e.m);
+          _notePinned(e.m);
           _delivered(e.m);
           // a goal just now (not one sent again): the open match room shows the goal moment
           if (fresh && e.m.ev != null && const {ApiMatchEventK.goal, ApiMatchEventK.own, ApiMatchEventK.pen}.contains(e.m.ev!.k) && e.m.ev!.off != true) {
@@ -351,6 +385,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       }
       h.pmMsgs.forEach((other, list) => _msgs[OcRoomIds.pm(other)] = List.of(list));
       h.gMsgs.forEach((id, list) => _msgs[OcRoomIds.group(id)] = List.of(list));
+      _msgs.updateAll((_, list) => _inOrder(list));
     }
     for (final r in h.receipts) {
       _putReceipt(r);
@@ -390,6 +425,16 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   /// After a `hello`: keep its messages (a fresh one), add what the database has beyond it (older messages, mine
   /// still on their way), then sync. A kept `hello` uses the database only when it holds this account's data.
   Future<void> _afterHello(ApiHelloEvent h, {required bool kept}) async {
+    await _afterHelloWork(h, kept: kept);
+    // the messages read back too: the list shows now, complete
+    await _reloadRun;
+    if (identical(_hello, h) && !_listReady) {
+      _listReady = true;
+      _changed();
+    }
+  }
+
+  Future<void> _afterHelloWork(ApiHelloEvent h, {required bool kept}) async {
     final me = h.uid;
     if (me == null || !locator<SessionService>().signedIn) return;
     try {
@@ -398,9 +443,12 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       } else {
         _sync.resume();
         await _sync.adoptHello(h);
-        unawaited(_e2ee.start(uid: me, staff: h.staff));
       }
+      // (from the kept list too: what waits in the queue is sent below, before the stream answers, and must be sealed)
+      unawaited(_e2ee.start(uid: me, staff: h.staff));
       if (!identical(_hello, h)) return;   // (a newer hello came meanwhile: it does this)
+      await _marks.load();
+      await locator<WallpaperService>().load();
       await _mergeLocal();
     } catch (e, s) {
       _log.error('chat: phone database not used', e, s);
@@ -435,9 +483,27 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     _changed();
   }
 
+  /// The time shown on a message, and its place in the chat: it never changes. Mine: when I wrote it (it may have
+  /// waited for the network); others': when it reached the server. What compares with the server (unread, ticks,
+  /// pages of history, the edit limit) uses `ts`.
+  int timeOf(ApiMessage m) => m.by != null && m.by == uid ? m.sentAt ?? m.ts : m.ts;
+
+  /// [list] in the order it shows (same times: as they come)
+  List<ApiMessage> _inOrder(Iterable<ApiMessage> list) {
+    final out = <ApiMessage>[];
+    for (final m in list) {
+      _insertByTime(out, m);
+    }
+    return out;
+  }
+
+  /// the oldest and the newest server time in [list] (one that waited shows higher up than its `ts`)
+  static int _oldest(Iterable<ApiMessage> list) => list.fold(list.first.ts, (a, m) => m.ts < a ? m.ts : a);
+  static int _newest(Iterable<ApiMessage> list) => list.fold(list.first.ts, (a, m) => m.ts > a ? m.ts : a);
+
   void _insertByTime(List<ApiMessage> list, ApiMessage m) {
     var at = list.length;
-    while (at > 0 && list[at - 1].ts > m.ts) {
+    while (at > 0 && timeOf(list[at - 1]) > timeOf(m)) {
       at--;
     }
     list.insert(at, m);
@@ -483,6 +549,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       return;
     }
     _mergeProfiles(r.profiles);
+    (r.messages ?? const <ApiMessage>[]).forEach(_notePinned);
     // (with the phone's database the messages come back through it: _storedChanged)
     for (final m in _keeps ? const <ApiMessage>[] : r.messages ?? const <ApiMessage>[]) {
       _putMessage(m, store: false);
@@ -520,10 +587,10 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
 
   /// keep messages on the phone (in order: one write after the other); the change comes back through
   /// [_storedChanged]
-  Future<void> _store(List<ApiMessage> list) {
+  Future<void> _store(List<ApiMessage> list, {bool changes = false}) {
     final ids = [for (final m in list) m.id];
     _unstored.addAll(ids);
-    final next = _writes.then((_) => _sync.messages.put(list)).whenComplete(() => ids.forEach(_unstored.remove)).catchError((Object e) {
+    final next = _writes.then((_) => _sync.messages.put(list, changes: changes)).whenComplete(() => ids.forEach(_unstored.remove)).catchError((Object e) {
       _log.warn('chat: message not kept', e);
       // (not kept: shown anyway, so nothing is lost on screen)
       for (final m in list) {
@@ -539,6 +606,15 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   Future<void> _storeAndShow(List<ApiMessage> list) async {
     await _store(list);
     await _reloadRun;
+  }
+
+  /// messages gone from the phone for good (their time came, or deleted): off the screen at once
+  void _erased(OcErased e) {
+    _pins.updateAll((_, list) => [for (final m in list) if (!e.ids.contains(m.id)) m]);
+    for (final list in _msgs.values) {
+      list.removeWhere((m) => e.ids.contains(m.id));
+    }
+    _changed();
   }
 
   final _dirty = <String>{};
@@ -565,12 +641,12 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
           // the team: a help chat not opened yet keeps only its summary (thread event)
           if (staff && OcRoomIds.supUid(room) != null && !_msgs.containsKey(room)) continue;
           final before = (_msgs[room] ?? const <ApiMessage>[]).where((m) => !m.id.startsWith('local-'));
-          final since = before.isEmpty ? null : before.first.ts;
+          final since = before.isEmpty ? null : _oldest(before);
           final stored = await _sync.messages.inRoom(server, since: since);
           // (merged with what the screen holds now: it may have changed while the database answered)
           final shown = _msgs[room] ?? const <ApiMessage>[];
           final ids = {for (final m in stored) m.id}, clients = {for (final m in stored) ?m.clientId};
-          final list = [for (final m in stored) if (!_deletedForMe.contains(m.id)) m];
+          final list = _inOrder([for (final m in stored) if (!_deletedForMe.contains(m.id)) m]);
           for (final m in shown) {
             if (m.id.startsWith('local-') && !clients.contains(m.clientId)) _insertByTime(list, m);
             // (older than the screen's first: never asked here, keep it)
@@ -611,7 +687,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     }
     if (i >= 0) {
       if (onlyNew || !_newer(m, list[i])) return;
-      list[i] = m;
+      list[i] = keepDates(list[i], m);   // (it never moves)
     } else {
       _insertByTime(list, m);
     }
@@ -838,13 +914,13 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
 
   String get _agentName => _config.config?.agentName ?? agent?.profile.name ?? OcBrand.name;
 
-  bool _inTab(OcRoom r, OcRoomFilter f, int unread) => switch (f) {
+  bool _inTab(OcRoom r, OcRoomFilter f, bool unread) => switch (f) {
         OcRoomFilter.all => !r.isMatch,
         OcRoomFilter.matches => r.isMatch,
         OcRoomFilter.live => r.isMatch && r.live,
         OcRoomFilter.upcoming => r.isMatch && r.match!.status == ApiMatchStatus.upcoming,
         OcRoomFilter.groups => r.kind == OcRoomKind.group,
-        OcRoomFilter.unread => unread > 0,
+        OcRoomFilter.unread => unread,
       };
 
   /// The rows of a tab, in the list's order: help chat, lounge, (live matches), then newest activity first.
@@ -853,7 +929,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     final hidden = archived, pins = pinned;
     // (public groups and channels I'm not in are under Find channels / Find groups, not on my lists)
     bool mine(OcRoom r) => r.group == null || OcJoined.of(r.group!);
-    final list = [for (var i = 0; i < all.length; i++) if (!hidden.contains(all[i].room.id) && mine(all[i].room) && _inTab(all[i].room, filter, all[i].unread)) (all[i], i)];
+    final list = [for (var i = 0; i < all.length; i++) if (!hidden.contains(all[i].room.id) && mine(all[i].room) && _inTab(all[i].room, filter, all[i].isUnread)) (all[i], i)];
     // my pins first (newest pin on top), then help chat, lounge, live matches, the rest
     int rank(OcRoom r) {
       final pin = pins.indexOf(r.id);
@@ -872,6 +948,9 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   }
 
   // ---- avatars of chats and people (chat list, conversation header, archive, forward) ----
+  /// the name an avatar takes its initials from: mine is my real name, not "You"
+  String avatarName(String id) => profiles[id]?.name ?? nameOf(id);
+
   OcRoomPicture personPicture(String id) {
     final p = profiles[id];
     return (name: nameOf(id), gradient: p?.gradient ?? p?.color, photo: _file(p?.avatarUrl), online: isOnline(id));
@@ -1002,15 +1081,26 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   /// messages from others after the last one I saw (match events don't count)
   int unread(String room) {
     final seen = _seen[room] ?? 0;
-    return messages(room).where((m) => m.ts > seen && m.by != uid && m.ev == null).length;
+    return messages(room).where((m) => m.ts > seen && m.by != uid && m.ev == null && m.note == null).length;
   }
+
+  /// "Mark as unread": a dot on the chat until I open it (on my phones only; the other side sees nothing)
+  Future<void> markUnread(String room) {
+    _mine.note('unread', room, true);
+    return _marks.setUnread(room, true);
+  }
+
+  DevicesService get _mine => locator<DevicesService>();
 
   /// I saw this conversation up to its last message
   Future<void> markSeen(String room) async {
+    if (_marks.isUnread(room)) _mine.note('unread', room, false);
+    unawaited(_marks.setUnread(room, false));
     final list = messages(room);
-    final last = list.isEmpty ? threads[OcRoomIds.supUid(room) ?? '']?.lastTs : list.last.ts;
+    final last = list.isEmpty ? threads[OcRoomIds.supUid(room) ?? '']?.lastTs : _newest(list);
     if (last == null || (_seen[room] ?? 0) >= last) return;
     _seen[room] = last;
+    _mine.note('seen', room, last);
     _changed();
     await _storage.write(OcStorageKeys.seen + (uid ?? 'guest'), jsonEncode(_seen));
   }
@@ -1020,11 +1110,14 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   OcRoomRow row(OcRoom r) {
     final msgs = messages(r.id);
     var last = msgs.isEmpty ? null : msgs.last;
-    var ts = last?.ts ?? 0, unreadN = unread(r.id);
+    // (a cleared chat stays where it was in the list)
+    final cleared = _clearedTo(r.id);
+    var ts = last == null ? cleared : timeOf(last), unreadN = unread(r.id);
+    final marked = _marks.isUnread(r.id);
     String? threadText;
     if (last == null && r.kind == OcRoomKind.sup) {
       final th = threads[r.uid];
-      if (th != null && th.lastTs > 0) {
+      if (th != null && th.lastTs > cleared) {
         ts = th.lastTs;
         threadText = th.lastText.isNotEmpty ? th.lastText : th.photo == true ? _config.t('chat.photo') : th.voice == true ? _config.t('chat.voice') : '';
         if (th.lastTs > (_seen[r.id] ?? 0) && th.lastBy != uid) unreadN = 1;
@@ -1046,10 +1139,14 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     }
     if (typing.isNotEmpty) {
       final text = typing.length == 1 ? t('chat.isTyping', {'name': nameOf(typing.first)}) : t('chat.peopleTyping', {'n': typing.length});
-      return OcRoomRow(room: r, preview: text, previewKind: OcPreviewKind.typing, ts: ts, unread: unreadN, online: online, muted: muted, here: here);
+      return OcRoomRow(room: r, preview: text, previewKind: OcPreviewKind.typing, ts: ts, unread: unreadN, marked: marked, online: online, muted: muted, here: here);
+    }
+    if (draftOf(r.id) case final d when d.isNotEmpty) {
+      return OcRoomRow(room: r, preview: d.trim().replaceAll('\n', ' '), previewKind: OcPreviewKind.draft, ts: ts, unread: unreadN, marked: marked, online: online, muted: muted, here: here);
     }
     if (reaction != null) {
-      return OcRoomRow(room: r, preview: _reactionLine(reaction, r), ts: reaction.lr!.at, unread: unreadN, online: online, muted: muted, here: here);
+      // (the chat stays where its last message puts it: a reaction is not a new message)
+      return OcRoomRow(room: r, preview: _reactionLine(reaction, r), ts: ts, unread: unreadN, marked: marked, online: online, muted: muted, here: here);
     }
     String preview;
     var kind = OcPreviewKind.normal;
@@ -1068,8 +1165,8 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     } else if (shielded(r.id) && spoiler(last)) {
       kind = OcPreviewKind.hint;
       preview = t('app.shieldHidden');
-    } else if (last.ev != null) {
-      preview = eventLine(last.ev!);
+    } else if (last.ev != null || last.note != null) {
+      preview = messagePreview(last);
     } else {
       final text = messagePreview(last);
       if (last.by == uid) {
@@ -1079,7 +1176,115 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
         preview = r.isPerson ? text : t('chat.lastBy', {'name': nameOf(last.by), 'text': text});
       }
     }
-    return OcRoomRow(room: r, preview: preview, previewKind: kind, ts: ts, unread: unreadN, tick: tick, online: online, muted: muted, here: here);
+    return OcRoomRow(room: r, preview: preview, previewKind: kind, ts: ts, unread: unreadN, marked: marked, tick: tick, online: online, muted: muted, here: here);
+  }
+
+  // ---- drafts: what I wrote in a chat and didn't send (this phone) ----
+  String draftOf(String room) => _marks.draft(room);
+  Future<void> setDraft(String room, String text) async {
+    if (_keeps) await _marks.setDraft(room, text);
+  }
+
+  // ---- clear a chat: its messages go from this phone, nobody else's ----
+  /// something to clear there
+  bool canClear(String room) => _keeps && _lastOf(room) > _clearedTo(room);
+
+  /// the time of the newest message the server has given of [room] (0: none)
+  int _lastOf(String room) {
+    final list = messages(room).where((m) => !m.id.startsWith('local-'));
+    final th = threads[OcRoomIds.supUid(room) ?? '']?.lastTs ?? 0;
+    final last = list.isEmpty ? 0 : _newest(list);
+    return last > th ? last : th;
+  }
+
+  /// Everything up to now leaves this phone and doesn't come back; the others keep theirs, and so do my saved
+  /// messages. A message of mine still on its way stays.
+  Future<void> clearChat(String room) async {
+    final to = _lastOf(room);
+    if (to == 0) return;
+    await markSeen(room);
+    _mine.note('clear', room, to);
+    await _clearTo(room, to);
+  }
+
+  Future<void> _clearTo(String room, int to) async {
+    await _marks.clear(OcRoomIds.stored(room, uid: uid), to, keepFiles: savedFiles);
+    _msgs[room]?.removeWhere((m) => ocCleared(m, to));
+    _changed();
+  }
+
+  // ---- pinned messages: at the top of a chat, for everyone in it ----
+  static const maxPinnedMessages = 3;
+
+  /// what the server said is pinned in the chats opened here: a pinned message may be older than what the phone holds
+  final _pins = <String, List<ApiMessage>>{};
+
+  /// the pinned messages of [room], newest pin first
+  List<ApiMessage> pinnedMessages(String room) {
+    final to = _clearedTo(room);
+    final byId = {for (final m in _pins[room] ?? const <ApiMessage>[]) m.id: m};
+    for (final m in messages(room)) {
+      final had = byId[m.id];
+      if (had != null && !_newer(m, had)) continue;
+      m.pin == null ? byId.remove(m.id) : byId[m.id] = m;
+    }
+    final out = [for (final m in byId.values) if (!_deletedForMe.contains(m.id) && !ocCleared(m, to) && !ocExpired(m) && !hidesAuthor(room, m.by)) _e2ee.show(m)]
+      ..sort((a, b) => b.pin!.compareTo(a.pin!));
+    return out.take(maxPinnedMessages).toList();
+  }
+
+  /// when a chat opens: those kept on the phone at once, then the server's
+  Future<void> loadPinned(String room) async {
+    final kept = KeptAnswerRepository();
+    try {
+      final raw = _keeps && !_pins.containsKey(room) ? await kept.read('pins:$room') : null;
+      if (raw != null) {
+        _pins[room] = [for (final x in jsonDecode(raw) as List) ApiMessage.fromJson((x as Map).cast<String, Object?>())];
+        _changed();
+      }
+      if (fromKept) return;
+      final r = await locator<ApiService>().api.pins(ApiPinsInput(room: room));
+      _mergeProfiles(r.profiles);
+      _pins[room] = r.list;
+      _changed();
+      if (_keeps) await kept.write('pins:$room', jsonEncode([for (final m in r.list) m.toJson()]));
+    } catch (e) {
+      _log.warn('chat: pinned messages not loaded', e);
+    }
+  }
+
+  /// a message came again: pinned, taken down, or changed
+  void _notePinned(ApiMessage m) {
+    final room = OcRoomIds.app(m.room, uid: uid, staff: staff);
+    final list = _pins[room];
+    if (list == null) return;
+    _pins[room!] = [for (final x in list) if (x.id != m.id) x, if (m.pin != null && m.deleted != true) m];
+  }
+
+  /// who may pin: both people of a private chat, me in my help chat, a group's admins, the team (the server checks)
+  bool canPinIn(String room) =>
+      !guest && (canEdit || room == OcRoomIds.support || rels[OcRoomIds.pmUid(room)]?.status == ApiPmRelStatus.accepted || groupOf(room)?.isAdmin == true);
+
+  /// Pin [m] or take it down: shown at once, waits in the send queue while offline. A 4th takes the oldest's place.
+  Future<void> setPinned(ApiMessage m, bool on) async {
+    final at = DateTime.now().millisecondsSinceEpoch;
+    _showPinned(m, on ? at : null);
+    await _change(OcOutboxKind.pin, m, {'id': m.id, 'on': on, 'at': at});
+  }
+
+  void _showPinned(ApiMessage m, int? at, {bool notify = true}) {
+    _notePinned(ApiMessage.fromJson({...m.toJson(), 'pin': at}));
+    _replace(m, {'pin': at}, notify: notify);
+  }
+
+  // ---- a link's preview ----
+  /// whether I may send links in [room]: in a private chat once it is accepted; the team everywhere
+  bool mayLink(String room) => canEdit || rels[OcRoomIds.pmUid(room)]?.status == ApiPmRelStatus.accepted;
+
+  /// the preview of [url], fetched by the server; null: none
+  Future<ApiMessagePreview?> linkPreview(String url) async {
+    final p = (await locator<ApiService>().api.linkPreview(ApiLinkPreviewInput(url: url))).preview;
+    return p == null ? null : ApiMessagePreview.fromJson(p.toJson());
   }
 
   // ---- the goal moment: goals as they come in live ----
@@ -1092,22 +1297,34 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
         for (final x in (jsonDecode(_storage.read(OcStorageKeys.saved) ?? '[]') as List).cast<Map<String, Object?>>()) OcSaved.fromJson(x),
       ];
 
+  /// the files of encrypted chats that saved messages show, by their digest: they stay on the phone
+  Set<String> get savedFiles => {
+        for (final x in saved)
+          for (final u in [x.message.image?.url, x.message.voice?.url, x.message.video?.url, x.message.doc?.url])
+            if (u != null && (u.startsWith('file:') || u.startsWith('sealed:'))) u.split(RegExp('[:/]')).last,
+      };
+
   bool isSaved(String messageId) => saved.any((x) => x.message.id == messageId);
 
-  /// a message that can be kept: sent, not a match event, not locked or expired
-  bool canSave(ApiMessage m) => !m.id.startsWith('local-') && m.ev == null && m.locked == null && m.expired == null;
+  /// a message that can be kept: sent, not a match event, not locked or expired, and not one that disappears
+  bool canSave(ApiMessage m) => !m.id.startsWith('local-') && m.ev == null && m.note == null && m.locked == null && m.expired == null && m.exp == null && m.once == null && !isCard(m);
 
   Future<void> setSaved(String room, ApiMessage m, bool on) async {
-    final list = saved.where((x) => x.message.id != m.id).toList();
-    if (on) {
-      list.insert(0, OcSaved(room: room, roomTitle: rooms.where((r) => r.id == room).firstOrNull?.title ?? '', author: nameOf(m.by), message: m, savedAt: DateTime.now().millisecondsSinceEpoch));
-    }
-    _saved = list;
+    final x = on ? OcSaved(room: room, roomTitle: rooms.where((r) => r.id == room).firstOrNull?.title ?? '', author: nameOf(m.by), message: m, savedAt: DateTime.now().millisecondsSinceEpoch) : null;
+    _mine.note('saved', m.id, x?.toJson());
+    await _keepSaved(m.id, x);
+  }
+
+  /// [x] null: no longer saved
+  Future<void> _keepSaved(String messageId, OcSaved? x) async {
+    final list = saved.where((s) => s.message.id != messageId).toList();
+    if (x != null) list.insert(0, x);
+    _saved = list..sort((a, b) => b.savedAt.compareTo(a.savedAt));
     _changed();
     await _storage.write(OcStorageKeys.saved, jsonEncode([for (final x in list) x.toJson()]));
   }
 
-  // ---- J4 hide someone's messages in one room (this phone only, after a report) ----
+  // ---- J4 hide someone's messages in one room (on my phones only, after a report) ----
   Map<String, Set<String>>? _hiddenBy;
   Map<String, Set<String>> get _hidden => _hiddenBy ??= {
         for (final e in (jsonDecode(_storage.read(OcStorageKeys.hiddenBy) ?? '{}') as Map).entries) e.key as String: {for (final x in e.value as List) x as String},
@@ -1115,14 +1332,62 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
 
   bool hidesAuthor(String room, String? uid) => uid != null && (_hidden[room]?.contains(uid) ?? false);
 
-  Future<void> hideAuthor(String room, String uid, bool on) async {
+  Future<void> hideAuthor(String room, String uid, bool on) {
+    _mine.note('by', '$room|$uid', on);
+    return _hideAuthor(room, uid, on);
+  }
+
+  Future<void> _hideAuthor(String room, String uid, bool on) async {
     final set = _hidden.putIfAbsent(room, () => <String>{});
     on ? set.add(uid) : set.remove(uid);
     notifyListeners();
     await _storage.write(OcStorageKeys.hiddenBy, jsonEncode({for (final e in _hidden.entries) if (e.value.isNotEmpty) e.key: e.value.toList()}));
   }
 
-  // ---- J3 spoiler shield (this phone only) ----
+  // ---- for the backup (BackupService): what only this phone keeps, beside its database ----
+  /// saved messages, people I hid in a room, rooms with the spoiler shield, what I have read
+  Map<String, Object?> phoneOnly() => {
+        'saved': [for (final x in saved) x.toJson()],
+        'hiddenBy': {for (final e in _hidden.entries) if (e.value.isNotEmpty) e.key: e.value.toList()},
+        'shield': _shieldRooms.toList(),
+        'seen': _seen,
+        'marks': _marks.toBackup(),
+      };
+
+  /// Add what a backup holds to what this phone has, and leave out the messages deleted for me it brought back.
+  Future<void> addPhoneOnly(Map<String, Object?> from) async {
+    final list = [...saved], have = {for (final x in list) x.message.id};
+    for (final j in (from['saved'] as List? ?? const []).cast<Map<String, Object?>>()) {
+      final x = OcSaved.fromJson(j);
+      if (have.add(x.message.id)) list.add(x);
+    }
+    _saved = list..sort((a, b) => b.savedAt.compareTo(a.savedAt));
+    await _storage.write(OcStorageKeys.saved, jsonEncode([for (final x in list) x.toJson()]));
+
+    for (final e in (from['hiddenBy'] as Map? ?? const {}).entries) {
+      _hidden.putIfAbsent(e.key as String, () => <String>{}).addAll((e.value as List).cast<String>());
+    }
+    await _storage.write(OcStorageKeys.hiddenBy, jsonEncode({for (final e in _hidden.entries) if (e.value.isNotEmpty) e.key: e.value.toList()}));
+
+    _shieldRooms.addAll((from['shield'] as List? ?? const []).cast<String>());
+    await _storage.write(OcStorageKeys.shield, jsonEncode(_shieldRooms.toList()));
+
+    for (final e in (from['seen'] as Map? ?? const {}).entries) {
+      final at = (e.value as num).toInt();
+      if (at > (_seen[e.key] ?? 0)) _seen[e.key as String] = at;
+    }
+    await _storage.write(OcStorageKeys.seen + (uid ?? 'guest'), jsonEncode(_seen));
+
+    if (from['marks'] case final Map marks) await _marks.addBackup(marks.cast<String, Object?>());
+
+    _deletedForMe = await _sync.hidden.ids();
+    for (final list in _msgs.values) {
+      list.removeWhere((m) => _deletedForMe.contains(m.id));
+    }
+    _changed();
+  }
+
+  // ---- J3 spoiler shield (on my phones only) ----
   Set<String>? _shield;
   final _revealed = <String>{};
 
@@ -1133,7 +1398,12 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   /// the room's scores and goal words are blurred until tapped
   bool shielded(String room) => _shieldRooms.contains(room);
 
-  Future<void> setShield(String room, bool on) async {
+  Future<void> setShield(String room, bool on) {
+    _mine.note('shield', room, on);
+    return _setShield(room, on);
+  }
+
+  Future<void> _setShield(String room, bool on) async {
     on ? _shieldRooms.add(room) : _shieldRooms.remove(room);
     if (!on) _revealed.clear();
     notifyListeners();
@@ -1159,9 +1429,45 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// [m] as another message quotes it: what it was, its words, its small picture. My phone sends this along in a sealed
+  /// message; in the other chats the server makes the same.
+  ApiReplyRef quoteRef(ApiMessage m) {
+    final thumb = m.image?.thumb ?? m.video?.thumb;
+    final media = m.image != null || m.video != null || m.voice != null || m.expired != null || m.once != null;   // (these have a word of their own: "Photo")
+    return ApiReplyRef(
+      id: m.id,
+      by: m.by,
+      text: String.fromCharCodes((m.text.isNotEmpty ? m.text : m.doc?.name ?? (media ? '' : messagePreview(m))).runes.take(140)),
+      kind: m.image != null || m.once != null
+          ? ApiReplyRefKind.photo
+          : m.video != null
+          ? ApiReplyRefKind.video
+          : m.voice != null
+          ? ApiReplyRefKind.voice
+          : m.doc != null
+          ? ApiReplyRefKind.doc
+          : m.expired,
+      // (a photo of mine still on its way has the whole picture there: too big for a quote)
+      thumb: thumb != null && thumb.length <= 8000 ? thumb : null,
+      dur: m.voice?.dur ?? m.video?.dur,
+    );
+  }
+
+  /// the message [id] as shown, when this phone has it
+  ApiMessage? held(String id) {
+    final m = _deletedForMe.contains(id) ? null : _find(id);
+    return m == null || m.deleted == true || ocExpired(m) ? null : _e2ee.show(m);
+  }
+
   /// the text of a message in one line: its text, else "Photo" / "Voice message · 0:12"
   String messagePreview(ApiMessage m) {
     if (m.ev != null) return eventLine(m.ev!);
+    if (m.note != null) return noteLine(m);
+    if (m.once != null) return _config.t('chat.photo');
+    if (m.poll != null) return '${_config.t('poll.label')}: ${m.text.replaceAll('\n', ' ')}';
+    if (OcPlace.of(m) case final p?) return p.name.isEmpty ? _config.t('place.label') : '${_config.t('place.label')}: ${p.name}';
+    if (m.contact != null) return '${_config.t('contact.label')}: ${m.text}';
+    if (m.gif != null) return _config.t('gif.label');
     if (m.text.isNotEmpty) return m.text.replaceAll('\n', ' ');
     if (m.sticker != null) return _config.t('chat.sticker');
     if (m.call case final c?) {
@@ -1182,6 +1488,64 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     }
     return '';
   }
+
+  // ---- disappearing messages ----
+  /// the times to choose from (seconds; 0: off)
+  static const timers = {0: 'timer.off', 86400: 'timer.day', 604800: 'timer.week', 7776000: 'timer.quarter'};
+
+  /// after how long the new messages of [room] disappear (seconds; 0: they stay)
+  int timerOf(String room) => rels[OcRoomIds.pmUid(room)]?.timer ?? groupOf(room)?.timer ?? 0;
+
+  /// "24 hours", "Off"
+  String timerLabel(int seconds) => _config.t(timers[seconds] ?? 'timer.off');
+
+  /// chats that can have it: an accepted private chat, a group I'm in (not a channel)
+  bool hasTimer(String room) {
+    if (guest || staff && OcRoomIds.pmUid(room) != null) return false;
+    final g = groupOf(room);
+    return rels[OcRoomIds.pmUid(room)]?.status == ApiPmRelStatus.accepted || (g != null && g.kind == ApiGroupKind.group && g.status == ApiGroupStatus.member);
+  }
+
+  /// who may change it: both people of a private chat, a group's admins
+  bool canSetTimer(String room) => hasTimer(room) && (OcRoomIds.pmUid(room) != null || groupOf(room)?.isAdmin == true || groupOf(room)?.isOwner == true);
+
+  /// Change it for everyone in the chat. It waits for the server's answer (a message must never be written believing
+  /// it will disappear when it won't): no network or a refusal is thrown, and nothing changes.
+  Future<void> setTimer(String room, int seconds) async {
+    final now = (await locator<ApiService>().api.chatTimer(ApiChatTimerInput(room: room, seconds: seconds, opId: SyncService.newOpId()))).timer;
+    final pm = OcRoomIds.pmUid(room), rel = rels[pm];
+    if (rel != null) rels[pm!] = ApiPmRel.fromJson({...rel.toJson(), 'timer': now});
+    groups = [for (final g in groups) OcRoomIds.group(g.id) == room ? ApiGroup.fromJson({...g.toJson(), 'timer': now}) : g];
+    _rememberSoon();
+    _changed();
+  }
+
+  /// "Ana turned on disappearing messages. New messages go after 7 days."
+  String noteLine(ApiMessage m) {
+    final s = m.note!.s, mine = m.by != null && m.by == uid, name = mine ? '' : nameOf(m.by);
+    if (m.note!.k == ApiMessageNoteK.call) {
+      if (m.note!.live == true) return mine ? _config.t('gcall.startedYou') : _config.t('gcall.started', {'name': name});
+      final what = _config.t(m.note!.kind == ApiMessageCallKind.video ? 'gcall.video' : 'gcall.voice');
+      return s == 0 ? _config.t('gcall.nobody', {'what': what}) : _config.t('gcall.ended', {'what': what, 'time': OcFormat.duration(s)});
+    }
+    if (s == 0) return mine ? _config.t('timer.youStopped') : _config.t('timer.stopped', {'name': name});
+    return mine ? _config.t('timer.youOn', {'when': timerLabel(s)}) : _config.t('timer.on', {'name': name, 'when': timerLabel(s)});
+  }
+
+  // ---- view-once photos ----
+  /// only where the chat is end-to-end encrypted: the server must not be able to see (or keep) the photo
+  bool canOnce(String room) => _e2ee.sealedChat(room);
+
+  OcOnceState onceState(ApiMessage m) {
+    final once = m.once!;
+    if (m.by == uid) return once.by.isEmpty && once.over == true ? OcOnceState.expired : OcOnceState.sent;
+    if (once.by.contains(uid)) return OcOnceState.opened;
+    if (once.over == true) return OcOnceState.expired;
+    return _e2ee.holdsOnce(m) ? OcOnceState.ready : OcOnceState.opened;
+  }
+
+  /// open it, the only time it can be (E2eeService.openOnce)
+  Future<OcOncePhoto> openOnce(ApiMessage m) => _e2ee.openOnce(m);
 
   /// "⚽ 23' Saka (Arsenal) · 1–0"
   String eventLine(ApiMatchEvent ev) {
@@ -1301,6 +1665,26 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     await _setting('pm-policy', {'policy': policy.wire}, before, whole: true);
   }
 
+  /// Who sees when I'm online or was last here; it works both ways. (The server leaves the hidden ones out.)
+  ApiMeSeen get seenPolicy => me?.seen ?? ApiMeSeen.everyone;
+
+  /// private chats: tell when I have read, and see when they have
+  bool get readReceipts => me?.readReceipts ?? true;
+
+  Future<void> setPrivacy({ApiMeSeen? seen, bool? receipts}) async {
+    final before = {'seen': seenPolicy.wire, 'readReceipts': readReceipts};
+    final now = {'seen': (seen ?? seenPolicy).wire, 'readReceipts': receipts ?? readReceipts};
+    _patchMe(now);
+    _changed();
+    await _setting('privacy', now, before, whole: true);
+  }
+
+  /// When [person] (a private chat) was last here; null: never seen, or one of us hides it.
+  int? lastSeenOf(String? person) {
+    final at = rels[person]?.lastSeen;
+    return at == null || at <= 0 || seenPolicy == ApiMeSeen.nobody ? null : at;
+  }
+
   void _patchMe(Map<String, Object?> changes) {
     final h = _hello;
     if (h != null) _hello = ApiHelloEvent.fromJson({...h.toJson(), 'me': {...?h.me?.toJson(), ...changes}});
@@ -1345,7 +1729,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     profiles[me] = ApiProfile.fromJson({...?p?.toJson(), 'name': b['name'] ?? p?.name ?? '', 'gradient': ?(b['gradient'] ?? p?.gradient), if (b['removePhoto'] == true) 'avatarUrl': null});
   }
 
-  // ---- my settings through the send queue (chat-prefs, my-teams, chat-folders, pm-policy, profile) ----
+  // ---- my settings through the send queue (chat-prefs, my-teams, chat-folders, pm-policy, privacy, profile) ----
   /// Already shown: into the send queue with its opId, then sent. [before]: the values before, to undo a refusal.
   /// [whole]: the body is the whole value (a newer one replaces older ones still waiting).
   Future<void> _setting(String call, Map<String, Object?> body, Map<String, Object?> before, {bool whole = false}) async {
@@ -1377,6 +1761,8 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
         _folders = [for (final f in b['folders'] as List) ApiFolder.fromJson((f as Map).cast<String, Object?>())];
       case 'pm-policy':
         _patchMe({'pmPolicy': b['policy']});
+      case 'privacy':
+        _patchMe({'seen': b['seen'], 'readReceipts': b['readReceipts']});
       case 'profile':
         _applyProfile(b);
     }
@@ -1401,6 +1787,8 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
         _folders = [for (final f in b['folders'] as List) ApiFolder.fromJson((f as Map).cast<String, Object?>())];
       case 'pm-policy':
         _patchMe({'pmPolicy': b['pmPolicy']});
+      case 'privacy':
+        _patchMe({'seen': b['seen'], 'readReceipts': b['readReceipts']});
       case 'profile':
         final me = uid, p = b['profile'];
         if (me != null) {
@@ -1463,7 +1851,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   /// Show the last list kept on the phone for whoever is signed in (until `hello` comes, or when offline).
   void _useKept() {
     if (locator<SessionService>().signedIn) {
-      unawaited(_useKeptDb());
+      _keptRun = _useKeptDb();
       return;
     }
     final raw = _storage.read(_keptKey);
@@ -1487,6 +1875,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       if (ready) return;   // (the stream answered first)
       if (k != null) {
         _applyHello(k.$1, kept: true, at: k.$2);
+        await _helloRun;   // (its stored messages merged: the list is complete)
       } else if (old != null) {
         final j = jsonDecode(old) as Map<String, Object?>;
         final h = ApiStreamEvent.fromJson(j['hello'] as Map<String, Object?>);
@@ -1523,6 +1912,24 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
 
   bool get mutedNow => uid != null && _modMuted[uid] == true;
 
+  /// photos, videos and documents may be sent in [room]
+  bool canAttach(String room) {
+    if (guest || !canPost) return false;
+    if (canEdit || room == OcRoomIds.support) return true;
+    if (groupOf(room)?.media.view == ApiRoomMediaView.none) return false;
+    if (OcRoomIds.pmUid(room) != null) return _config.config?.chat.pmPictures == true;
+    return perms?.sendPictures == true;
+  }
+
+  /// polls: private chats, groups and channels where I may write; the lounge and the match rooms by the team
+  bool canPoll(String room) => !guest && gate(room) == null && (OcRoomIds.pmUid(room) != null || groupOf(room) != null || (canEdit && room != OcRoomIds.support && OcRoomIds.supUid(room) == null));
+
+  /// a contact: private chats, groups and channels where I may write
+  bool canSendContact(String room) => !guest && gate(room) == null && (OcRoomIds.pmUid(room) != null || groupOf(room) != null);
+
+  /// where I am: the same, but never where people who haven't joined can read
+  bool canSendPlace(String room) => canSendContact(room) && groupOf(room)?.preview != true;
+
   /// The rules (API §10) for [text] in [room]: the problem as a translated text, or null.
   String? problem(String room, String text) {
     final g = groupOf(room);
@@ -1532,6 +1939,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       team: canEdit,
       muted: mutedNow,
       shared: shared(room),
+      links: mayLink(room),
       slowLeft: slowLeft(room),
       bannedWords: [...?_config.config?.chat.bannedWords, ...?g?.bannedWords],
       lastText: _last[room]?.$1,
@@ -1562,19 +1970,80 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   /// Send a text: it shows at once (pending) and is replaced by the server's copy (same clientId). It waits in the
   /// send queue while there is no network and goes by itself. Throws the server's refusal (the message stays,
   /// marked failed, with Retry).
-  Future<void> send(String room, String text, {ApiMessage? replyTo}) async {
+  /// ([hold]: it is only kept in the send queue, its id added there; [sendHeld] sends them)
+  Future<void> send(String room, String text, {ApiMessage? replyTo, ApiMessagePreview? preview, String? opId, List<String>? hold}) async {
     final clean = text.trim();
     if (clean.isEmpty) return;
     final clientId = _newClientId();
     final now = DateTime.now().millisecondsSinceEpoch;
-    final reply = replyTo == null ? null : ApiReplyRef(id: replyTo.id, by: replyTo.by, text: messagePreview(replyTo));
-    final local = ApiMessage(id: 'local-$clientId', by: uid, text: clean, ts: now, room: room, reply: reply, reactions: const {}, clientId: clientId);
+    final reply = replyTo == null ? null : quoteRef(replyTo);
+    final local = ApiMessage(id: 'local-$clientId', by: uid, text: clean, ts: now, sentAt: now, room: room, reply: reply, reactions: const {}, clientId: clientId, preview: preview);
     _last[room] = (clean, DateTime.now());
-    await _queue(room, OcOutboxKind.text, local, {'text': clean, 'replyTo': replyTo?.id});
+    await _queue(room, OcOutboxKind.text, local, {'text': clean, 'replyTo': replyTo?.id, 'preview': ?preview?.toJson()}, opId: opId, hold: hold);
   }
 
+  /// Send a poll: a message whose text is [question] (the server's limits: `OcPoll`).
+  Future<void> sendPoll(String room, String question, List<String> options, {bool multi = false, ApiMessage? replyTo}) {
+    final poll = {'options': options, if (multi) 'multi': true};
+    return _sendWith(room, question, {'poll': poll}, shown: {'poll': {...poll, 'votes': <String, Object?>{}}}, replyTo: replyTo);
+  }
+
+  /// Send where I am ([p]).
+  Future<void> sendPlace(String room, OcPlace p, {ApiMessage? replyTo}) => _sendWith(room, p.text, {'loc': p.toJson()}, replyTo: replyTo);
+
+  /// Send a GIF ([fwd]: sent on from another chat).
+  Future<void> sendGif(String room, OcGif gif, {ApiMessage? replyTo, bool fwd = false}) => _sendWith(room, OcGif.text, {'gif': gif.toJson(), if (fwd) 'fwd': true}, replyTo: replyTo);
+
+  /// Send someone on TalkBie: one of my contacts, or myself.
+  Future<void> sendContact(String room, String person, {ApiMessage? replyTo}) {
+    final p = profiles[person], handle = p?.username ?? '';
+    return _sendWith(room, '${p?.name ?? nameOf(person)}${handle.isEmpty ? '' : ' (@$handle)'}', {'contact': {'uid': person}}, replyTo: replyTo);
+  }
+
+  /// A message that is more than its [text] (what older apps show): [extra] goes to the server, [shown] is how my own copy has it.
+  Future<void> _sendWith(String room, String text, Map<String, Object?> extra, {Map<String, Object?>? shown, ApiMessage? replyTo}) async {
+    final clientId = _newClientId(), now = DateTime.now().millisecondsSinceEpoch;
+    final plain = ApiMessage(id: 'local-$clientId', by: uid, text: text, ts: now, sentAt: now, room: room, reply: replyTo == null ? null : quoteRef(replyTo), reactions: const {}, clientId: clientId);
+    await _queue(room, OcOutboxKind.text, ApiMessage.fromJson({...plain.toJson(), ...shown ?? extra}), {'text': text, 'replyTo': replyTo?.id, ...extra});
+  }
+
+  /// a poll, a place or a person: it isn't edited, forwarded or saved
+  static bool isCard(ApiMessage m) => m.poll != null || m.loc != null || m.contact != null;
+
+  /// My vote in the poll [id]: the answers [choice], all of them (none: taken back). Shown at once; it waits in the send queue
+  /// while offline.
+  Future<void> vote(String id, Set<int> choice) async {
+    final m = _find(id), me = uid;   // (as the server has it: in a sealed poll the votes are sealed)
+    if (m?.poll == null || me == null) return;
+    final text = OcPoll.text(choice), sealed = m!.cipher == null || choice.isEmpty ? null : _e2ee.sealVote(m, text);
+    if (m.cipher != null && choice.isNotEmpty && sealed == null) throw OcError(status: 403, message: _config.t('poll.err.wait'));
+    _voted(m, choice.isEmpty ? null : sealed ?? text);
+    await _change(OcOutboxKind.vote, m, {'id': id, if (sealed != null) 'sealed': sealed else 'choice': choice.toList()..sort()});
+  }
+
+  /// [vote] is mine now in [m] (null: none); the others' stay as they are
+  void _voted(ApiMessage m, String? vote, {bool notify = true}) {
+    final poll = _find(m.id)?.poll, me = uid;
+    if (poll == null || me == null) return;
+    _replace(m, {'poll': {...poll.toJson(), 'votes': {...poll.votes}..remove(me)..addAll({me: ?vote})}}, notify: notify);
+  }
+
+  /// A reply written in a notification (NoticeService). [key] names this reply: the phone may hand it over twice (the app
+  /// was closed in between), it is sent once. In the lounge and the match rooms it quotes the message it answers.
+  Future<void> sendFromNotice(String room, String text, {required String key, String? messageId}) async {
+    for (final q in await _sync.outbox.all()) {
+      if (q.opId == key) return _push(q.clientId);
+    }
+    final busy = shared(room) && OcRoomIds.groupId(room) == null;
+    final quote = busy ? messages(room).where((m) => m.id == messageId).firstOrNull : null;
+    await send(room, text, replyTo: quote, opId: key.isEmpty ? null : key);
+  }
+
+  /// this change waits in the send queue
+  Future<bool> isQueued(String opId) async => (await _sync.outbox.all()).any((q) => q.opId == opId && !q.failed);
+
   /// Show [local] at once, put it in the send queue (one write: it survives a restart), then send it.
-  Future<void> _queue(String room, OcOutboxKind kind, ApiMessage local, Map<String, Object?> payload, {OcUpload? file}) async {
+  Future<void> _queue(String room, OcOutboxKind kind, ApiMessage local, Map<String, Object?> payload, {OcUpload? file, String? opId, List<String>? hold}) async {
     final clientId = local.clientId!;
     (_msgs[room] ??= []).add(local);
     _states[clientId] = OcSendState.pending;
@@ -1582,7 +2051,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     final t = _target(room, '', clientId, null);
     try {
       await _sync.outbox.add(
-        opId: SyncService.newOpId(),
+        opId: opId ?? SyncService.newOpId(),
         clientId: clientId,
         room: room,
         kind: kind,
@@ -1604,7 +2073,26 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       rethrow;
     }
     await markSeen(room);
+    if (hold != null) {
+      hold.add(clientId);
+      return;
+    }
     await _push(clientId);
+  }
+
+  /// Several messages at once (an album, one thing shared to several chats): each was shown and kept in the queue first
+  /// (`hold`), so closing the app during the uploads loses none; now they go. False: some still wait for the network. The
+  /// first refusal is thrown once all were tried (each refused one keeps its Retry).
+  Future<bool> sendHeld(List<String> held) async {
+    OcError? first;
+    var all = true;
+    for (final id in held) {
+      final e = await _sync.deliver(id);
+      if (e is OcRefused) first ??= e.error;
+      if (e is! OcSent) all = false;
+    }
+    if (first != null) throw first;
+    return all;
   }
 
   /// send a queued message now; the server's refusal is thrown (no network: it waits, nothing thrown)
@@ -1632,21 +2120,18 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   }
 
   /// C6 a photo (with an optional caption): shown at once from the phone's copy, then uploaded
-  Future<void> sendPhoto(String room, OcPickedPhoto photo, {String caption = '', ApiMessage? replyTo, String? batch}) => _sendMedia(room, caption.trim(), replyTo, photo: photo, batch: batch);
+  Future<void> sendPhoto(String room, OcPickedPhoto photo, {String caption = '', ApiMessage? replyTo, String? batch, bool once = false}) =>
+      _sendMedia(room, caption.trim(), replyTo, photo: photo, batch: batch, once: once);
 
   /// several photos sent together (an album: the server lets them through slow mode as one post); the caption goes
   /// with the first
-  Future<void> sendAlbum(String room, List<OcPickedPhoto> photos, {String caption = ''}) async {
+  Future<void> sendAlbum(String room, List<OcPickedPhoto> photos, {String caption = '', List<String>? hold}) async {
     final batch = 'b${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
-    Object? first;
+    final held = hold ?? <String>[];
     for (var i = 0; i < photos.length; i++) {
-      try {
-        await sendPhoto(room, photos[i], caption: i == 0 ? caption : '', batch: photos.length > 1 ? batch : null);
-      } catch (e) {
-        first ??= e;   // (the others still go; each failed one keeps its Retry)
-      }
+      await _sendMedia(room, i == 0 ? caption.trim() : '', null, photo: photos[i], batch: photos.length > 1 ? batch : null, hold: held);
     }
-    if (first != null) throw first;
+    if (hold == null) await sendHeld(held);
   }
 
   /// C8 a sticker on its own (its address as `config.stickers` / `stickers` give it); kept in my recent ones
@@ -1665,32 +2150,37 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   }
 
   /// a video (squeezed and with its first frame already) and a document
-  Future<void> sendVideo(String room, OcPickedVideo video, {String caption = '', ApiMessage? replyTo}) => _sendMedia(room, caption.trim(), replyTo, video: video);
-  Future<void> sendDocument(String room, OcPickedDoc doc, {String caption = '', ApiMessage? replyTo}) => _sendMedia(room, caption.trim(), replyTo, doc: doc);
+  Future<void> sendVideo(String room, OcPickedVideo video, {String caption = '', ApiMessage? replyTo, List<String>? hold}) => _sendMedia(room, caption.trim(), replyTo, video: video, hold: hold);
+  Future<void> sendDocument(String room, OcPickedDoc doc, {String caption = '', ApiMessage? replyTo, List<String>? hold}) => _sendMedia(room, caption.trim(), replyTo, doc: doc, hold: hold);
 
   /// C5 a voice message
   Future<void> sendVoice(String room, OcRecording voice, {ApiMessage? replyTo}) => _sendMedia(room, '', replyTo, voice: voice);
 
-  Future<void> _sendMedia(String room, String text, ApiMessage? replyTo, {OcPickedPhoto? photo, OcRecording? voice, OcPickedVideo? video, OcPickedDoc? doc, String? batch, String? sticker, bool fwd = false}) async {
+  Future<void> _sendMedia(String room, String text, ApiMessage? replyTo, {OcPickedPhoto? photo, OcRecording? voice, OcPickedVideo? video, OcPickedDoc? doc, String? batch, String? sticker, ApiMessagePreview? preview, bool fwd = false, bool once = false, List<String>? hold}) async {
     final clientId = _newClientId();
-    final reply = replyTo == null ? null : ApiReplyRef(id: replyTo.id, by: replyTo.by, text: messagePreview(replyTo));
+    final reply = replyTo == null ? null : quoteRef(replyTo);
+    final now = DateTime.now().millisecondsSinceEpoch;
     final local = ApiMessage(
       id: 'local-$clientId',
       by: uid,
-      text: text,
-      ts: DateTime.now().millisecondsSinceEpoch,
+      text: once ? '' : text,
+      ts: now,
+      sentAt: now,
       room: room,
       reply: reply,
       reactions: const {},
       clientId: clientId,
+      // (a view-once photo: I can't look at it again either)
+      once: once ? const ApiMessageOnce(by: []) : null,
       // (the phone's copy as the preview: no address yet)
-      image: photo == null ? null : ApiChatImage(url: '', w: photo.width, h: photo.height, thumb: 'data:${photo.upload.contentType ?? 'image/jpeg'};base64,${base64Encode(photo.upload.bytes)}'),
+      image: photo == null || once ? null : ApiChatImage(url: '', w: photo.width, h: photo.height, thumb: 'data:${photo.upload.contentType ?? 'image/jpeg'};base64,${base64Encode(photo.upload.bytes)}'),
       voice: voice == null ? null : ApiVoiceInfo(url: '', dur: voice.seconds, peaks: voice.peaks),
       video: video == null
           ? null
           : ApiMessageVideo(url: '', dur: video.seconds, w: video.width, h: video.height, thumb: video.thumb.bytes.isEmpty ? null : 'data:image/jpeg;base64,${base64Encode(video.thumb.bytes)}', size: video.upload.bytes.length),
       doc: doc == null ? null : ApiMessageDoc(url: '', name: doc.name, mime: doc.mime, size: doc.upload.bytes.length),
       sticker: sticker,
+      preview: preview,
       fwd: fwd ? true : null,
     );
     final kind = photo != null ? OcOutboxKind.photo : voice != null ? OcOutboxKind.voice : video != null ? OcOutboxKind.video : doc != null ? OcOutboxKind.doc : sticker != null ? OcOutboxKind.sticker : OcOutboxKind.text;
@@ -1699,7 +2189,9 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       'replyTo': replyTo?.id,
       'batch': batch,
       'sticker': sticker,
+      'preview': ?preview?.toJson(),
       if (fwd) 'fwd': true,
+      if (once) 'once': true,
       if (voice != null) 'seconds': voice.seconds,
       if (voice != null) 'peaks': voice.peaks,
       if (video != null) 'seconds': video.seconds,
@@ -1708,7 +2200,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       if (video != null) 'thumbB64': base64Encode(video.thumb.bytes),
       if (doc != null) 'name': doc.name,
       if (doc != null) 'mime': doc.mime,
-    }, file: photo?.upload ?? voice?.upload ?? video?.upload ?? doc?.upload);
+    }, file: photo?.upload ?? voice?.upload ?? video?.upload ?? doc?.upload, hold: hold);
   }
 
   /// try a refused message again
@@ -1777,6 +2269,11 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
         _replace(m, {'reactions': _reacted(m, q.payload['key'] as String, q.payload['on'] == true)}, notify: notify);
       case OcOutboxKind.edit:
         _replace(m, {'text': q.payload['text'], 'edited': q.payload['at']}, notify: notify);
+      case OcOutboxKind.pin:
+        _showPinned(m, q.payload['on'] == true ? (q.payload['at'] as num?)?.toInt() : null, notify: notify);
+      case OcOutboxKind.vote:
+        final choice = (q.payload['choice'] as List?)?.cast<int>() ?? const <int>[];
+        _voted(m, q.payload['sealed'] as String? ?? (choice.isEmpty ? null : OcPoll.text(choice)), notify: notify);
       default:
         break;
     }
@@ -1789,6 +2286,10 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
         _replace(q.local, {'reactions': q.local.reactions});
       case OcOutboxKind.edit:
         _replace(q.local, {'text': q.local.text, 'edited': q.local.edited});
+      case OcOutboxKind.pin:
+        _showPinned(q.local, q.local.pin);
+      case OcOutboxKind.vote:
+        _voted(q.local, q.local.poll?.votes[uid]);
       default:
         break;
     }
@@ -1829,13 +2330,45 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   }
 
   /// Delete for me: gone from this phone at once, and never shown again here; the server and the others keep it.
-  Future<void> hideForMe(ApiMessage m) async {
-    if (_keeps) await _sync.hidden.hide(m.id, m.room);
-    _deletedForMe = {..._deletedForMe, m.id};
-    _drop(m.id);
+  Future<void> hideForMe(ApiMessage m) {
+    _mine.note('del', m.id, m.room);
+    return _hideForMe(m.id, m.room);
+  }
+
+  Future<void> _hideForMe(String id, String serverRoom) async {
+    if (_keeps) await _sync.hidden.hide(id, serverRoom);
+    _deletedForMe = {..._deletedForMe, id};
+    _drop(id);
+  }
+
+  /// I did this on another device of mine (DevicesService): the same here, without telling it back.
+  Future<void> applyMine(String kind, String id, Object? value) async {
+    switch (kind) {
+      case 'seen' when value is num:
+        final at = value.toInt();
+        if ((_seen[id] ?? 0) >= at) return;
+        _seen[id] = at;
+        _changed();
+        unawaited(locator<NoticeService>().clear(id));   // (read there: its notification goes here too)
+        await _storage.write(OcStorageKeys.seen + (uid ?? 'guest'), jsonEncode(_seen));
+      case 'unread':
+        await _marks.setUnread(id, value == true);
+      case 'clear' when value is num:
+        await _clearTo(id, value.toInt());
+      case 'del' when value is String:
+        await _hideForMe(id, value);
+      case 'saved':
+        await _keepSaved(id, value is Map ? OcSaved.fromJson(value.cast<String, Object?>()) : null);
+      case 'by' when id.contains('|'):
+        final at = id.lastIndexOf('|');
+        await _hideAuthor(id.substring(0, at), id.substring(at + 1), value == true);
+      case 'shield':
+        await _setShield(id, value == true);
+    }
   }
 
   void _drop(String id) {
+    _pins.updateAll((_, list) => [for (final m in list) if (m.id != id) m]);
     for (final list in _msgs.values) {
       list.removeWhere((x) => x.id == id);
     }
@@ -1843,11 +2376,11 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   }
 
   /// how long after sending my message can still be changed (the server's limit)
-  static const editWindow = Duration(hours: 48);
+  static const editWindow = Duration(hours: 1);
 
-  /// my own message, sent, not a forwarded copy or a match event, with text (or a photo caption), within 48 hours
+  /// my own message, sent, not a forwarded copy or a match event, with text (or a photo caption), within an hour
   bool canChange(ApiMessage m) =>
-      m.by != null && m.by == uid && !m.id.startsWith('local-') && m.fwd != true && m.ev == null && m.voice == null && m.locked == null &&
+      m.by != null && m.by == uid && !m.id.startsWith('local-') && m.fwd != true && m.ev == null && m.note == null && m.once == null && !isCard(m) && m.gif == null && m.voice == null && m.locked == null &&
       (m.text.isNotEmpty || m.image != null) && DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(m.ts)) < editWindow;
 
   /// change my message's text; shown at once (everyone else gets it with the `msg` event); it waits in the send
@@ -1877,6 +2410,32 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     return _forwardSealed(m.cipher == null ? m : _e2ee.show(m), to);
   }
 
+  /// Several messages of one chat to up to 5 chats, in their order. Those the server can copy go in one call (they
+  /// count as one for slow mode); the others are sent on by this phone.
+  Future<ApiForwardResult> forwardAll(List<ApiMessage> list, List<String> to) async {
+    if (list.length == 1) return forward(list.single, to);
+    bool byServer(ApiMessage m) => m.cipher == null && m.video == null && m.doc == null;
+    var sent = 0;
+    final failed = <ApiForwardResultFailedItem>[];
+    for (var i = 0; i < list.length;) {
+      var end = i + 1;
+      while (byServer(list[i]) && end < list.length && byServer(list[end])) {
+        end++;
+      }
+      try {
+        final part = list.sublist(i, end);
+        final r = part.length > 1 ? await locator<ApiService>().api.forward(ApiForwardInput(ids: [for (final m in part) m.id], to: to)) : await forward(part.single, to);
+        sent += r.sent;
+        failed.addAll(r.failed);
+      } on OcError catch (e) {
+        if (e.offline) rethrow;
+        failed.add(ApiForwardResultFailedItem(to: '', error: e.message ?? _config.t('auth.err.generic')));   // (the others still go)
+      }
+      i = end;
+    }
+    return ApiForwardResult(sent: sent, failed: failed);
+  }
+
   /// the bytes of a video or a document: from the phone when they are here, else brought (and checked) now
   Future<Uint8List?> _fileOf(String url, {String? sha}) async {
     var u = url;
@@ -1893,7 +2452,8 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   /// chat, through the send queue (sealed again where the chat is sealed, its attachment encrypted again), marked
   /// forwarded. The same rules as the server's (who may forward is checked by the menu).
   Future<ApiForwardResult> _forwardSealed(ApiMessage m, List<String> to) async {
-    if (m.locked != null || m.expired != null) throw OcError(status: 403, message: _config.t('fwd.err.media'));
+    if (isCard(m)) throw OcError(status: 403, message: _config.t('fwd.err.notAllowed'));
+    if (m.locked != null || m.expired != null || m.once != null) throw OcError(status: 403, message: _config.t('fwd.err.media'));
     if ((m.image != null || m.voice != null || m.video != null || m.doc != null) && m.nosave == true && !canEdit) throw OcError(status: 403, message: _config.t('fwd.err.noSave'));
     OcPickedPhoto? photo;
     OcRecording? voice;
@@ -1934,8 +2494,19 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     var sent = 0;
     final failed = <ApiForwardResultFailedItem>[];
     for (final room in to) {
+      // (the server can't read a sealed copy: a link stays out of the groups here)
+      if (!mayLink(room) && OcLinks.has(m.text)) {
+        failed.add(ApiForwardResultFailedItem(to: room, error: _config.t('rule.links')));
+        continue;
+      }
       try {
-        await _sendMedia(room, m.text, null, photo: photo, voice: voice, video: video, doc: doc, sticker: m.sticker, fwd: true);
+        if (OcGif.of(m) case final gif?) {
+          if (!canAttach(room)) throw OcError(status: 403, message: _config.t('chat.err.mediaOff'));
+          await sendGif(room, gif, fwd: true);
+          sent++;
+          continue;
+        }
+        await _sendMedia(room, m.text, null, photo: photo, voice: voice, video: video, doc: doc, sticker: m.sticker, preview: m.preview, fwd: true);
         sent++;
       } on OcError catch (e) {
         failed.add(ApiForwardResultFailedItem(to: room, error: e.message ?? _config.t('auth.err.generic')));
@@ -1956,7 +2527,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     final seen = <String>{};
     void add(String appRoom, ApiMessage raw) {
       if (room != null && appRoom != room) return;
-      if (raw.ev != null || raw.deleted == true || _deletedForMe.contains(raw.id) || !seen.add(raw.id)) return;
+      if (raw.ev != null || raw.note != null || raw.once != null || raw.deleted == true || ocExpired(raw) || _deletedForMe.contains(raw.id) || !seen.add(raw.id)) return;
       final m = _e2ee.show(raw);
       if (!m.text.toLowerCase().contains(needle) || hidden(appRoom, m) || hidesAuthor(appRoom, m.by)) return;
       out.add((room: appRoom, m: m));
@@ -1987,7 +2558,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   Future<void> reach(String room, int ts) async {
     for (var i = 0; i < 60; i++) {
       final kept = messages(room).where((m) => !m.id.startsWith('local-'));
-      if (kept.isEmpty || kept.first.ts <= ts || !hasOlder(room)) return;
+      if (kept.isEmpty || _oldest(kept) <= ts || !hasOlder(room)) return;
       if (!await loadOlder(room)) return;
     }
   }
@@ -1996,7 +2567,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   Future<void> reachWithContext(String room, int ts) async {
     await reach(room, ts);
     final kept = messages(room).where((m) => !m.id.startsWith('local-'));
-    if (kept.isNotEmpty && kept.first.ts >= ts) await loadOlder(room, phoneOnly: true);
+    if (kept.isNotEmpty && _oldest(kept) >= ts) await loadOlder(room, phoneOnly: true);
   }
 
   /// older messages exist (until `history` says there are none)
@@ -2006,15 +2577,16 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   Future<bool> loadOlder(String room, {bool phoneOnly = false}) async {
     final list = messages(room).where((m) => !m.id.startsWith('local-')).toList();
     if (list.isEmpty || _complete.contains(room)) return false;
+    final oldest = _oldest(list);
     // the phone's own database first: older messages kept there show at once, with no wait for the server
     if (_keeps) {
       try {
-        final stored = await _sync.messages.older(list.first.room, list.first.ts);
+        final stored = await _sync.messages.older(list.first.room, oldest);
         if (stored.isNotEmpty) {
           final have = {for (final m in messages(room)) m.id};
           final fresh = stored.where((m) => !have.contains(m.id)).toList();
           if (fresh.isNotEmpty) {
-            _msgs[room] = [...fresh, ...messages(room)];
+            _msgs[room] = _inOrder([...fresh, ...messages(room)]);
             _changed();
             return true;
           }
@@ -2026,14 +2598,14 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     if (phoneOnly) return false;
     final ApiHistoryResult r;
     try {
-      r = await locator<ApiService>().api.history(ApiHistoryInput(room: room, before: list.first.ts));
+      r = await locator<ApiService>().api.history(ApiHistoryInput(room: room, before: oldest));
     } on OcError catch (e) {
       // offline: the older messages kept on the phone, if any
       if (!e.offline) rethrow;
-      final kept = await _sync.messages.older(list.first.room, list.first.ts);
+      final kept = await _sync.messages.older(list.first.room, oldest);
       if (kept.isEmpty) rethrow;
       final have = {for (final m in messages(room)) m.id};
-      _msgs[room] = [...kept.where((m) => !have.contains(m.id)), ...messages(room)];
+      _msgs[room] = _inOrder([...kept.where((m) => !have.contains(m.id)), ...messages(room)]);
       _changed();
       return true;
     }
@@ -2043,14 +2615,14 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       // kept first, then shown from the phone (what shows is what is kept)
       try {
         await _store(r.list);
-        got = await _sync.messages.older(list.first.room, list.first.ts, limit: r.list.length);
+        got = await _sync.messages.older(list.first.room, oldest, limit: r.list.length);
       } catch (e) {
         _log.warn('chat: older messages not kept', e);
       }
     }
     final have = {for (final m in messages(room)) m.id};
     final older = got.where((m) => !have.contains(m.id) && !_deletedForMe.contains(m.id)).toList();
-    _msgs[room] = [...older, ...messages(room)];
+    _msgs[room] = _inOrder([...older, ...messages(room)]);
     if (!r.more || older.isEmpty) _complete.add(room);
     _changed();
     return r.more;
@@ -2075,11 +2647,14 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
 
   /// the conversation is on screen: seen (unread), and a read receipt to the other side
   Future<void> markRead(String room) async {
+    unawaited(locator<NoticeService>().clear(room));   // (its notification goes)
     await markSeen(room);
     if (!_wantsReceipts(room)) return;
     final theirs = messages(room).where((m) => m.by != uid && m.ev == null && !m.id.startsWith('local-'));
     if (theirs.isEmpty) return;
-    _queueReceipt(room, ApiReceiptInputItemsItemKind.read, theirs.last.ts);
+    // (read receipts off: the phone does not even say it; the server also keeps to the other side's choice)
+    final tell = readReceipts || OcRoomIds.pmUid(room) == null;
+    _queueReceipt(room, tell ? ApiReceiptInputItemsItemKind.read : ApiReceiptInputItemsItemKind.delivered, theirs.last.ts);
   }
 
   void _queueReceipt(String room, ApiReceiptInputItemsItemKind kind, int ts) {
@@ -2168,9 +2743,11 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   Future<void> signedOut() async {
     _e2ee.stop();
     _clear();
+    _listReady = false;
     _states.clear();
     _pendingChanges.clear();
     _deletedForMe = {};
+    _marks.reset();
     try {
       await _sync.forget();
     } catch (e) {
@@ -2181,6 +2758,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
 
   void _clear() {
     _hello = null;
+    _pins.clear();
     fromKept = false;
     dataAt = null;
     profiles.clear();

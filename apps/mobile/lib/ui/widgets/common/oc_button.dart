@@ -4,6 +4,7 @@ import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
+import 'oc_change.dart';
 import 'oc_pressable.dart';
 
 enum OcButtonKind {
@@ -33,6 +34,9 @@ class OcButton extends StatelessWidget {
   /// take the whole width
   final bool expand;
 
+  /// (a number counting in it doesn't make it another button)
+  String get _said => label.replaceAll(RegExp(r'\d+'), '');
+
   @override
   Widget build(BuildContext context) {
     final p = context.oc;
@@ -49,7 +53,7 @@ class OcButton extends StatelessWidget {
         ],
       ],
     );
-    final padded = SizedBox(height: OcShapes.buttonHeight, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 26), child: Center(widthFactor: expand ? null : 1, child: inner)));
+    final padded = SizedBox(height: OcShapes.buttonHeight, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 26), child: Center(widthFactor: expand ? null : 1, child: OcChange(value: (busy, icon, _said), child: inner))));
     final body = switch (kind) {
       OcButtonKind.main => OcSurface(kind: OcSurfaceKind.action, radius: OcShapes.buttonRadius, child: padded),
       OcButtonKind.soft || OcButtonKind.danger => OcSurface(kind: OcSurfaceKind.soft, radius: OcShapes.buttonRadius, child: padded),

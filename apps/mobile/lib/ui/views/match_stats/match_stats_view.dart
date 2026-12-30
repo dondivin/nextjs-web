@@ -52,7 +52,7 @@ class MatchStatsView extends StackedView<MatchStatsViewModel> {
             child: Column(children: [for (var i = 0; i < 5; i++) const Padding(padding: EdgeInsets.symmetric(vertical: OcSpace.s), child: OcSkeletonBox(height: 22))]),
           ))
         else if (m.failed)
-          OcErrorState(message: m.t('md.error'), retryLabel: m.t('app.retry'), onRetry: () => m.load(fresh: true))
+          OcErrorState(message: m.t('md.error'), retryLabel: m.t('mp.retry'), onRetry: () => m.load(fresh: true))
         else if (tab == null)
           OcEmptyState(icon: Icons.bar_chart_rounded, title: m.t('md.none'))
         else ...[
@@ -153,12 +153,12 @@ class MatchStatsView extends StackedView<MatchStatsViewModel> {
             Row(children: [
               Icon(Icons.check_rounded, size: 16, color: p.ok),
               const SizedBox(width: 6),
-              Expanded(child: Text(m.outcome!, style: OcType.meta.copyWith(color: p.ok, fontWeight: FontWeight.w600))),
+              Expanded(child: Text(m.outcome!, style: OcType.meta.copyWith(color: p.ok, fontWeight: FontWeight.w700))),
             ]),
           ],
         ]),
       )),
-      OcInset(Text(m.t('board.note'), style: OcType.meta.copyWith(fontSize: 12.5, color: p.inkSoft))),
+      OcInset(Text(m.t('board.note'), style: OcType.tiny.copyWith(color: p.inkSoft))),
     ];
   }
 

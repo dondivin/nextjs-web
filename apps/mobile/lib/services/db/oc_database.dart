@@ -15,6 +15,9 @@ import '../../constants/oc_storage_keys.dart';
 
 part 'oc_database.g.dart';
 
+/// [ids]: messages gone from this phone; [files]: the digests of the attachments the sealed ones had (their file names).
+typedef OcErased = ({Set<String> ids, Set<String> files});
+
 /// Messages from the server, as it sent them (JSON of ApiMessage), by the server's room id (`lounge`, a match id,
 /// `g:<id>`, `pm:<a>_<b>`, `dm:<uid>`): the app's id needs who is signed in (OcRoomIds.app).
 @DataClassName('OcMessageRow')
@@ -123,9 +126,46 @@ class E2eePlain extends Table {
   Set<Column> get primaryKey => {key};
 }
 
+/// Voice messages this phone wrote down, by message id (VoiceTextService). They go with their message.
+@DataClassName('OcVoiceTextRow')
+class VoiceTexts extends Table {
+  TextColumn get id => text()();
+  TextColumn get lang => text()();
+  TextColumn get words => text()();
+
+  /// shown under the voice message
+  BoolColumn get open => boolean().withDefault(const Constant(true))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Messages in another language, by message id (TranslateService). They go with their message.
+@DataClassName('OcTranslationRow')
+class MessageTranslations extends Table {
+  TextColumn get id => text()();
+
+  /// what the message said when it was translated
+  TextColumn get source => text()();
+  TextColumn get words => text()();
+  TextColumn get lang => text()();
+
+  /// the name of the language it was in
+  TextColumn get wasIn => text()();
+
+  /// by Google Translate
+  BoolColumn get google => boolean()();
+
+  /// shown in place of the message
+  BoolColumn get open => boolean().withDefault(const Constant(true))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// The chat kept on the phone (sqlite): what the server sent, the send queue and the sync position. Only the
 /// repositories (lib/services/db/) read and write it. Tests open it in memory: `OcDatabase(NativeDatabase.memory())`.
-@DriftDatabase(tables: [Messages, Outbox, Profiles, KeyValues, HiddenMessages, E2eeStore, E2eePlain])
+@DriftDatabase(tables: [Messages, Outbox, Profiles, KeyValues, HiddenMessages, E2eeStore, E2eePlain, VoiceTexts, MessageTranslations])
 class OcDatabase extends _$OcDatabase {
   OcDatabase([QueryExecutor? executor]) : super(executor ?? _open());
 
@@ -133,9 +173,16 @@ class OcDatabase extends _$OcDatabase {
   /// shows is always what the phone keeps (MessageRepository writes, ChatService listens).
   final messageChanges = StreamController<Set<String>>.broadcast(sync: true);
 
+  /// Messages gone for good (their time came, or deleted for everyone): E2eeService forgets what they said and deletes
+  /// their files; ChatService takes them off the screen.
+  final erased = StreamController<OcErased>.broadcast(sync: true);
+
+  /// a message that will disappear was stored: when (ms). ExpiryService wakes up then.
+  final expiring = StreamController<int>.broadcast(sync: true);
+
   /// Raise it with every change of the tables, and add the step to [migration].
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -156,14 +203,24 @@ class OcDatabase extends _$OcDatabase {
             await m.createTable(e2eePlain);
             await customStatement('CREATE INDEX IF NOT EXISTS e2ee_plain_id ON e2ee_plain (id)');
           }
+          // 4: voice messages written down
+          if (from < 4) await m.createTable(voiceTexts);
+          // 5: messages in another language
+          if (from < 5) await m.createTable(messageTranslations);
         },
-        beforeOpen: (details) async => customStatement('PRAGMA foreign_keys = ON'),
+        beforeOpen: (details) async {
+          await customStatement('PRAGMA foreign_keys = ON');
+          // (what is deleted is overwritten in the file, not only unlinked)
+          await customStatement('PRAGMA secure_delete = ON');
+        },
       );
 
   /// Empty every table (signed out, or another account's data). [all] false: only what the server sent (its
   /// `reset`), keeping the send queue and whose data it is.
   Future<void> wipe({bool all = true}) => transaction(() async {
         await delete(messages).go();
+        await delete(voiceTexts).go();
+        await delete(messageTranslations).go();
         await delete(profiles).go();
         if (all) {
           await delete(hiddenMessages).go();

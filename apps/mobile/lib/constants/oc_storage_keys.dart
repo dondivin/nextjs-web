@@ -9,6 +9,7 @@ abstract final class OcStorageKeys {
   static const dbKey = 'oc.db.key';       // database encryption key (32 bytes, hex)
   static const deviceKey = 'oc.device.key';   // this phone's private key (P-256, 32 bytes hex): never sent (DeviceKeyService)
   static const deviceKeyOnServer = 'oc.device.keyOnServer';   // '1' once the server has the public half
+  static const appLock = 'oc.app.lock';   // app lock: minutes away before it locks (absent: off)
 
   // preferences
   static const palette = 'oc.theme.palette';
@@ -24,6 +25,11 @@ abstract final class OcStorageKeys {
   static const breakUntil = 'oc.break.until';
   static const awayAt = 'oc.chat.away';
   static const saved = 'oc.chat.saved';
+  static const voiceSpeed = 'oc.chat.voiceSpeed';   // C5: 1.0 · 1.5 · 2.0
   static const recentStickers = 'oc.chat.recentStickers';   // C8: the last 16 stickers I sent
+  static const recentEmoji = 'oc.emoji.recent';   // the last 32 emoji I picked in the tray
+  static const emojiTones = 'oc.emoji.tones';   // the skin tone I chose, per emoji (JSON)
+  static const translateTo = 'oc.translate.to';   // J9: the language messages were last translated into
+  static const voiceTextLang = 'oc.voiceText.lang';   // the language of the last voice message written down
   static const autoPhotos = 'oc.data.photos';   // J11: always / wifi / never   // I5: saved messages, on this phone only (texts are encrypted on the server)   // J2: when the app last went to the background (ISO)   // the end of a break (I7), ISO time
 }

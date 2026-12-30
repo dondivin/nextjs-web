@@ -102,9 +102,9 @@ offline starts. Unknown language → the default one (`locale` in the answer say
   },
   "strings": { "chat.title": "…", … },                            // every UI text in this language (≈ 850 keys)
   "stickers": [{ "name", "url" }],                                 // team stickers (photo editor)
-  "wallpapers": [{ "id", "name", "url", "mode": "cover" | "tile", "dim" }],
+  "wallpapers": [{ "id", "name", "url", "mode": "cover" | "tile", "dim" (percent, 0–70) }],
   "matches": [ … ],                                                // the board's matches, as on the website
-  "theme": { "--c-accent": "#7CC242", … },                         // the TalkBie theme's values (every field)
+  "theme": { "dark": true, "--g": "#0A2140", "--a": "#7CC242", "--ln": "#D6E6FF1F", …, "bubble": "rounded", "wallpaper": "dots" }, // the Navy chat theme in the back office's colours (#RRGGBB or #RRGGBBAA), always readable
   "push": { "web": "<VAPID key>" | null, "native": ["expo" | "fcm" | "apns"] }
 }
 ```
@@ -335,7 +335,7 @@ Accept: text/event-stream
 | `staff` | boolean | I am the team |
 | `canPost` | boolean | Staff, or a member who isn't banned |
 | `canEdit` | boolean | Staff (moderation tools) |
-| `me` | `{ name, email, pmPolicy? }` \| null | My account (`pmPolicy`: members only) |
+| `me` | `{ name, email, pmPolicy?, seen?, readReceipts? }` \| null | My account (`pmPolicy`, `seen`, `readReceipts`: members only) |
 | `rulesAccepted` | boolean | False → show the house-rules gate before the first post / reaction |
 | `perms` | Perms | My rights (§5.2) |
 | `messages` | WireMsg[] | Latest **40** of the lounge **and** latest 40 of **each** board match room (sorted by time) |
@@ -351,7 +351,7 @@ Accept: text/event-stream
 | `myReports` | string[] | Messages I already reported |
 | `receipts` | Receipt[] | The other side's delivered/read positions (§8.7) |
 | `profiles` | `{ [uid]: Profile }` | Profiles of everyone referenced |
-| `peers` | Peer[] | Everyone connected right now (online / room / typing) |
+| `peers` | Peer[] | Everyone connected right now whose presence I may see (`privacy`, §8) (online / room / typing) |
 
 ### 7.2 Events after `hello`
 
@@ -404,6 +404,7 @@ Accept: text/event-stream
 | `rules` | `{}` | `{}` | Accept the house rules (stores `rulesAcceptedAt`). Required before posting / reacting / requests / joining. |
 | `seen` | `{}` | `{}` | Update my "last seen" (call when the app goes to background / closes) |
 | `pm-policy` 🔒 | `{ policy: 'request' \| 'everyone' \| 'nobody' }` | `{ policy }` | Who may start a private chat with me |
+| `privacy` 🔒 | `{ seen?: 'everyone' \| 'contacts' \| 'nobody', readReceipts?: boolean }` | `{ seen, readReceipts }` | Who sees when I'm online / was last here, and read receipts in private chats. **Both ways**: hidden from someone = I don't see theirs either (`contacts` = accepted private chats). The server leaves hidden people out of `peers` / `peersDelta` and sends `lastSeen: 0`; blocked people never see each other; the team sees everyone. Receipts off on either side: a `read` in a private chat is passed on as `delivered`. Groups always show who has read |
 
 **Forgot password (no email — the team approves in the back office):**
 
@@ -417,13 +418,15 @@ Accept: text/event-stream
 
 | Action | Body | → | Notes |
 |---|---|---|---|
-| `send` | `{ text, room? \| dmTo? \| pmTo?, reply?: { id }, clientId? }` | `{ id }` | Target per §4. `text` trimmed, ≤ settings max length. `clientId`: your optimistic id (≤ 40 chars), echoed in the `msg` event. The quote is always rebuilt from the stored message. |
+| `send` | `{ text, room? \| dmTo? \| pmTo?, reply?: { id }, clientId?, preview?: '<url>' }` | `{ id }` | Target per §4. `text` trimmed, ≤ settings max length. `clientId`: your optimistic id (≤ 40 chars), echoed in the `msg` event. The quote is always rebuilt from the stored message. |
 | `image` (multipart) | `file`, `text?`, `room`/`dmTo`/`pmTo`, `clientId?`, `reply?` (JSON string `{"id":"…"}`), `batch?` | `{ id }` | ≤ 10 MB → WebP ≤ 1600 px + ~1 KB blurred `thumb`. `batch` (4–40 chars `[\w-]`): photos picked together = one album: photos 2–10 within 3 min skip slow mode. |
 | `voice` (multipart) | `file`, `duration` (s), `peaks` (JSON array 0–100, ≤ 64), `room`/`dmTo`/`pmTo`, `clientId?`, `reply?` | `{ id }` | `audio/webm` · `ogg` · `mp4` · `x-m4a` · `aac` · `mpeg`; ≤ 4 MB; 0.5 s ≤ duration ≤ voice max (+3 s). iOS: record AAC in `.m4a` (`audio/mp4`). |
 | `react` | `{ id, key, on }` | `{}` | `key` ∈ `goal ⚽ · fire 🔥 · laugh 😂 · clap 👏 · wow 😮`. **One reaction per person per message**: a new one replaces the old. `on:false` removes. |
 | `remove` | `{ id }` | `{}` | Own message (member) or any (staff). Soft delete → `msg` with `deleted: true` to everyone. |
 | `report` 🔒 | `{ id }` | `{}` | Members. Once per message (repeat = silent ok). Reason stored as "other". |
-| `forward` | `{ id, to: string[] }` | `{ sent, failed: [{ to, error }] }` | Up to **5** targets (app ids: `lounge`, `<matchId>`, `g:<id>`, `pm:<uid>`, `support`, `sup:<uid>`). Copies text / picture / voice, marked `fwd`. Allowed if the source room allows forwarding (private chats: Chat settings; groups: room setting; team: always) and the media isn't locked / no-save. Each target is checked like a normal send. Counts once for slow mode. |
+| `pin-message` | `{ id, on }` | `{ pin: number \| null }` | Pins a message for everyone in the chat (`pin` = when). At most **3** per chat: a 4th takes the place of the oldest. Who: both people of an accepted private chat, a group's admins, me in my help chat, the team everywhere. Not for events or calls. Everyone gets the message again (`msg`) with `pin`; its date does not change. |
+| `pins` | `{ room }` (app id) | `{ list, profiles }` | The pinned messages, newest pin first; also those older than what the phone holds. Ask when a chat opens. |
+| `forward` | `{ id \| ids: string[], to: string[] }` | `{ sent, failed: [{ to, error }] }` | `ids`: up to **30** messages of one chat, sent in the chat's order. Up to **5** targets (app ids: `lounge`, `<matchId>`, `g:<id>`, `pm:<uid>`, `support`, `sup:<uid>`). Copies text / picture / voice, marked `fwd`. Allowed if the source room allows forwarding (private chats: Chat settings; groups: room setting; team: always) and the media isn't locked / no-save. Each target is checked like a normal send. Counts once for slow mode. |
 | `history` | `{ room, before }` | `{ list, more, profiles }` | 40 older messages before `before` (ms) of an **app id** room; `more` = there are older ones. Media locked per the room's rule. |
 | `profiles` | `{ ids: string[] }` | `{ profiles }` | ≤ 200 ids; unknown ids are left out → show "Deleted user" |
 
@@ -479,7 +482,7 @@ split by lines / commas). Room colours offered: `ROOM_COLORS` in `src/chat/gradi
 
 | Action | Body | → | Notes |
 |---|---|---|---|
-| `push-subscribe` 🔒 | browser: `{ sub: { endpoint, keys: { p256dh, auth } }, locale }` · app: `{ native: { kind: 'expo' \| 'fcm' \| 'apns', token, platform: 'ios' \| 'android' }, locale }` | `{}` | Only kinds listed in `config.push.native` (else 503 `push.err.off`); a bad token → `push.err.device`. Re-send on every app start and after sign-in (the phone may have changed account; one row per phone). |
+| `push-subscribe` 🔒 | browser: `{ sub: { endpoint, keys: { p256dh, auth } }, locale }` · app: `{ native: { kind: 'expo' \| 'fcm' \| 'apns', token, platform: 'ios' \| 'android', draws? }, locale }` | `{}` | Only kinds listed in `config.push.native` (else 503 `push.err.off`); a bad token → `push.err.device`. Re-send on every app start and after sign-in (the phone may have changed account; one row per phone). |
 | `push-unsubscribe` | browser: `{ endpoint }` · app: `{ native: { kind, token } }` | `{}` | Turn off / sign out (before `logout`) |
 | `push-prefs` 🔒 | `{}` to read · `{ preview: bool }` · `{ mute: { room: 'g:<id>', on: bool } }` | `{ preview, muted: string[] }` | `preview:false` → lock screen says only "New message". Mute: groups/channels only (≤ 200). |
 
@@ -489,10 +492,17 @@ anywhere (also lounge/match rooms, even in a muted group) → you · lounge & ma
 notified for the conversation they have on screen. One notification per conversation (`tag`), newer replaces older.
 Payload sent: `{ title, body, tag, url, icon, ts, id }` (`url` = the deep link of §4). Photos: "📷 Photo", voice: "🎤 Voice message".
 
-**On phones** the notification has `title`, `body` and `data: { room, id, url }`: `room` is the conversation as the app
+**On phones** the notification has `title`, `body` and `data: { kind: 'msg', room, id, url }`: `room` is the conversation as the app
 names it (`support`, `pm:<id>`, `g:<id>`, `sup:<id>`, `lounge`, a match id) → open it on tap. Grouped per conversation
 (APNs `thread-id` / collapse id, Android `tag`). Android channel id: **`messages`** (create it in the app). A phone the
 service reports as gone is forgotten by the server.
+
+**Replying from a notification.** Reply is offered only where the person may write (not in a channel they only read, nor
+in a lounge kept for the team). *iPhone:* the push carries `category: "message"`; the app registers that category with a
+text action. *Android:* a phone that subscribes with `draws: true` gets messages as data only and draws them itself:
+`{ kind: 'msg', room, id, url, title, who, said, reply?, hint?, me, channel, failed, until? }` (`reply` absent = no
+button; `who` empty = text hidden on the lock screen; `until` = when a disappearing message goes, ms). Without `draws` it
+gets a ready-made notification, as before. The reply is an ordinary `send` by the app (`cipher` in encrypted chats).
 
 ### 8.8 Personal stickers
 
@@ -548,7 +558,7 @@ servers before this change). Keep it with the local data.
 
 **Sending once.** These actions take an optional `opId` (8–64 of `A-Z a-z 0-9 _ -`, one per operation, made on the
 phone and kept with it in the outbox): `send`, `image`, `voice`, `sticker-send`, `react`, `edit`, `remove`, `forward`,
-`report`, `profile`, `chat-prefs`, `chat-folders`, `my-teams`, `pm-policy`, `predict` (multipart: an `opId` form field).
+`pin-message`, `report`, `profile`, `chat-prefs`, `chat-folders`, `my-teams`, `pm-policy`, `privacy`, `chat-timer`, `once-open`, `predict` (multipart: an `opId` form field).
 - The first call runs; a retry with the same opId (for example after a timeout) gets the **first answer** with
   `replayed: true` and runs nothing (no second message).
 - A retry while the first is still running: **409** (`chat.err.opBusy`): wait and retry.
@@ -558,10 +568,10 @@ phone and kept with it in the outbox): `send`, `image`, `voice`, `sticker-send`,
 
 ---
 
-### 8.11 Sign-in by code, one device (`auth-*`, `devices`, `security`, `two-step-*`)
+### 8.11 Sign-in by code, one main phone and linked devices (`auth-*`, `devices`, `security`, `two-step-*`)
 
-Like WhatsApp / Telegram: no password to sign in. **One device per account**: signing in on another device signs this
-one out at once.
+Like WhatsApp / Telegram: no password to sign in. An account has **one main phone** and up to **two devices linked to it**
+(see "Linked devices" below). Signing in on another device without linking it signs all the others out at once.
 
 1. `auth-start { email, device: { id, name, platform, app } }` → `{ id, token, via, email, expiresAt, resendIn, device? }`.
    `device.id`: 8–64 of `A-Z a-z 0-9 _ -`, made once when the app is installed and kept (secure storage). `token`: the
@@ -575,7 +585,10 @@ one out at once.
    - `done`: signed in (`token`, `exp`, `name` with `x-oc-client: app`; the website gets the cookie);
    - `password`: the account has a **two-step password** → `auth-password { id, token, password }` (`hint` shown);
      "Forgot?" → `auth-password-forgot` (removed in 7 days unless the signed-in device stops it);
-   - `name`: a **new account** → `auth-name { id, token, name, gradient? }` → signed in.
+   - `name`: a **new account** → `auth-name { id, token, name, gradient? }` → signed in;
+   - `devices` (only when `auth-start` had `device.link: true` and the code came from the main phone): `device` (the main
+     phone), `both`, `max` → `auth-devices { id, token, both }`. `both: true` → signed in, `linked: true`; `false` → only this
+     device, as step 3. `both: false` in the answer: there are `max` linked devices already (asking anyway: 409).
    5 wrong codes end it; a code works 10 minutes; `auth-resend` after a minute (switching to email: at once), 5 sends.
    `auth-status { id, token }` → stage; refused from the other device (`auth-deny`) → 403.
 3. On success the old device gets `signedOut { reason: 'replaced', device }` and its stream closes; its token stops
@@ -607,7 +620,7 @@ registration, the phone has a key that proves who it is; unlike it, the tokens a
 |---|---|
 | First `auth-start` | The phone makes a **P-256 key pair** (`DeviceKeyService`). The private half (32 bytes) stays in the keychain / keystore and is never sent. The public half goes in `device.key`: the point `04 · x · y` (65 bytes), base64url, 87 characters. |
 | Sign-in ends (`auth-verify` / `auth-name` / `auth-password` → `done`) | The key of the challenge becomes the device's `publicKey`; `lastProofAt` starts at 0. The phone remembers that the server has it (`oc.device.keyOnServer`). |
-| A token has run out, or runs out within a day | `session-renew { device, at, sig }`. `sig` = base64url of the 64 bytes `r · s` (ECDSA P-256, SHA-256) over the text `oc-renew:v1:<device>:<at>` (`at` = ms now). No token is sent. The answer is `{ token, exp, name }`; the new session replaces the old one (one device per account). |
+| A token has run out, or runs out within a day | `session-renew { device, at, sig }`. `sig` = base64url of the 64 bytes `r · s` (ECDSA P-256, SHA-256) over the text `oc-renew:v1:<device>:<at>` (`at` = ms now). No token is sent. The answer is `{ token, exp, name }`; the new session replaces this device's old one; the account's other devices keep theirs, and an open stream moves to the new session. |
 | A call answers 401 | The network layer asks `SessionService.renew()` (one renewal at a time), then makes the call **once more**. The live stream renews before it connects, and after a 401. |
 
 Answers of `session-renew`: **401** this phone is no longer the account's device (signed out, replaced by another phone,
@@ -622,6 +635,26 @@ What the key protects against: a copied token is good for at most 3 days, and on
 What it does not: someone who unlocks the phone and uses the app, or who reads the keychain on a rooted / jailbroken
 phone. The key is in secure storage, not in the Secure Enclave / StrongBox (non-exportable hardware keys need a
 platform channel; a later step).
+
+#### Linked devices (a second phone or a tablet)
+
+| Step | What happens |
+|---|---|
+| New device | signs in with `both: true`, then `keys-upload` → `{ n, waiting: true }`. `n` is its number: the main phone is 1, linked ones 2 and up, never given twice. Until it is approved it can't send sealed messages, and nobody is told that it exists. |
+| Main phone | gets the event `deviceLink { id, device }` and a notification; `keys-count.toApprove` says it again at the next start. `devices.others` has its `identityKey`. |
+| Both | show the same 30 digits (`OcLinked.code`, made from both identity keys, the member and `n`). |
+| Main phone | `device-approve { id, identityKey, sig }`; `sig` = its identity key's signature over `oc-link:v1:<uid>:<n>:` + the new identity. 409 when the key changed meanwhile: compare again. |
+| Everyone concerned | event `devicesChanged { uid }` (also in `sync.devicesChanged`). `keys-devices { uids }` → `{ uid, n, identityKey, linkSig }`; an app must ignore a device whose `linkSig` isn't right. |
+| Signing one out | `device-remove { id }`, main phone only → `signedOut { reason: 'removed' }` there. When the main phone signs out, all go (`main`); with a sign-in elsewhere, `replaced`. |
+
+- **Private messages**: `cipher.to` holds a copy for each linked device of the other person and each other device of mine
+  (`"<uid>.<n>": { t, b }`). A copy missing → **409**: ask `keys-devices` again and seal again. Without `to` (an old app) the
+  message is taken; it is sealed for the main phone only, and the other device asks mine for a copy.
+- **Boxes**: `inbox-send` takes `n`; `kind: 'own'` is between my own devices only (copies, history, what I read or deleted).
+- **History**: `file` with `own: 'true'` (kept a day, for this member only); its key goes in an `own` box.
+- **Calls** ring on every device; the others get `callTaken { id }` when one answers.
+- Sign-in codes are shown on the main phone only. Backups are made by the main phone only.
+- `keys-count` / `keys-upload` answer `others`: how many other approved devices I have.
 
 ### 8.12 End-to-end encryption (private chats, encrypted groups)
 
@@ -649,11 +682,12 @@ plain text; it only stores public keys and sealed bytes.
 
 **The phone side** (`lib/services/e2ee_service.dart`, `lib/services/e2ee/`):
 
-- **Address**: one device per member, so every member is `(uid, 1)`. Keys are made at the first sign-in on a phone
+- **Address**: `(uid, n)`: the main phone is `(uid, 1)`, linked devices have the next numbers. Keys are made at the first sign-in on a phone
   (identity, signed pre-key, 100 pre-keys, made in a background isolate) and kept in the encrypted phone database
   (tables `e2ee_store`, `e2ee_plain`); more pre-keys on `keysLow` or below 10. Sign-out wipes them.
 - **What is sealed** (`cipher.b`) is an *envelope*, JSON in UTF-8:
-  `{ v: 1, text, sticker?, image?: F, voice?: F, fwd?: true }`, where an attachment
+  `{ v: 1, text, sticker?, image?: F, voice?: F, preview?: { url, title?, desc?, site?, image?, w?, h? },
+  quote?: { text, kind?, thumb?, dur? }, fwd?: true }` (`quote`: what the answered message said, for a phone without it), where an attachment
   `F = { url, key, sha, thumb?, w?, h?, dur?, peaks? }`. `fwd` = forwarded by the phone.
 - **Attachments**: AES-256-GCM with a fresh 32-byte key per file; the uploaded bytes are `nonce (12) ‖ ciphertext ‖
   tag (16)`; `sha` = SHA-256 hex of those bytes (the `file` call's `sha256`). The receiver downloads, checks `sha`, then
@@ -764,6 +798,24 @@ The phone encrypts its history with a key from a backup password only the member
 previous one → `{ at, size, sha256 }`; `backup-info` → `{ backup: { url, size, at, version, meta, keyCheck, sha256 } |
 null }` (check `sha256` after downloading) (only the owner can download `url`, not even the team); `backup-delete`.
 
+`backup-put` replaces the old backup only once the new file is checked and stored: a failed upload costs nothing.
+
+**What the app puts in it** (`lib/services/backup_service.dart`): only what the server can't give back. Sealed messages
+opened on this phone (with the keys of their attachments), messages deleted for me, saved messages, people hidden in a
+room, the spoiler shield and what I have read. Messages themselves come from `hello` / `history` / `sync` as usual, so a
+restore never brings back one deleted or edited since. Never in it: the phone's Signal keys, tokens, the database key.
+
+**Format, version 1** (`lib/services/backup/oc_backup_file.dart`):
+- Key: scrypt(password, salt of 16 bytes, N = 32768, r = 8, p = 3) → 64 bytes: the first 32 encrypt, the last 32
+  (base64) are `keyCheck`. The password is never sent or kept.
+- `meta`: `{ kdf: "scrypt", n, r, p, salt, messages, app }`. Other settings than these are refused.
+- File: `TBK1` · nonce (12) · AES-256-GCM of gzip(JSON) · tag. JSON: `{ v, uid, at, plains: [[key, id, json, at]], hidden:
+  [[id, room, at]], phone: { saved, hiddenBy, shield, seen } }`. `uid` must be the account's.
+
+**When**: once a day after a sync (over 2 MB: on Wi-Fi only), by hand, and before signing out. The key sits in the
+phone's encrypted database, so a phone that lost its chats has no key and never overwrites a good backup by itself.
+**Restore** is offered after signing in, and at start when a signed-in phone has no chats (app installed again).
+
 ### 8.16 Sync additions
 
 `sync` also returns `stories: true`, `inbox: true`, `calls: true` (fetch them with their own call) and
@@ -780,11 +832,13 @@ null }` (check `sha256` after downloading) (only the owner can download `url`, n
 - Who may send them: as for pictures; a room whose media rule is "none" takes none. In end-to-end encrypted chats send
   them with `file` (kind video / doc) instead. Media clean-up removes them like pictures (`expired: 'video' | 'doc'`),
   media locks apply (`locked.kind`), replies quote them (`reply.kind`).
-- **Link previews**: `link-preview { url }` → `{ preview: { url, title?, desc?, site?, image? } | null }`, fetched by
-  the server and kept a day (the people in the chat never contact the site). Local / private addresses, ports other than
+- **Link previews**: `link-preview { url }` → `{ preview: { url, title?, desc?, site?, image?, w?, h? } | null }`, fetched by
+  the server and kept a day (the people in the chat never contact the site). `image` is the picture itself (WebP data
+  URL, at most 640 px and 40 KB, `w` × `h`): it travels in the message, so receivers load nothing again. Local / private addresses, ports other than
   80 / 443 and non-pages give `null`; 20 a minute per person. Encrypted chats: put the preview inside the sealed
   message. Plain chats: `send { …, preview: '<url>' }` attaches it as `preview` (the address must be in the text;
-  members can't post links in plain chats, so in practice the team).
+  members may send links only in an accepted private chat, the team everywhere). Show a preview only when its `url`
+  is one of the links of the text.
 - **Edit history**: every `edit` keeps the version before (encrypted like the message; for a sealed message, its
   earlier sealed form). `message-edits { id }` → `{ versions: [{ at, text? | cipher? }] }`, newest first, at most 20,
   for anyone who can read the message. Deleting the message deletes them.
@@ -820,6 +874,114 @@ null }` (check `sha256` after downloading) (only the owner can download `url`, n
   the waveform going along (drag to go elsewhere) · send. Sending or deleting removes the file; leaving the chat does too.
 - The length is capped at `config.chat.voiceMax` (the recording is sent at the limit).
 
+### 8.18 Disappearing messages and view-once photos
+
+**Disappearing messages.** `chat-timer { room, seconds, opId? }` → `{ timer }`. `room` is `pm:<uid>` or `g:<id>`;
+`seconds` is 0 (off), 86400, 604800 or 7776000. Either person of an accepted private chat may set it; in a group only its
+admins; channels and the other chats don't have it.
+- `PmRel.timer` and `Group.timer` carry the current value (seconds).
+- Every new message then has `exp` (ms). Messages already sent keep what they had. At `exp` the server erases the text,
+  sealed bytes, files, reactions, pin and earlier versions, and sends the message as `deleted`. **The app must not wait
+  for that**: it stops showing the message at `exp` and erases its own copy, offline too.
+- A change adds a line to the chat: a message with `note: { k: 'timer', s }` (`by` = who did it). Show it in the app's own
+  words; `text` is only for older apps. It is never unread, sends no push, and can't be edited, pinned or forwarded.
+
+**View once.** Only in end-to-end encrypted chats, one photo per message: `send { cipher, file, once: true }` with a `file`
+of kind `image`. In the envelope the photo is `once` (not `image`), its caption is `once.text`, and the envelope's `text`
+tells older apps to update.
+- The message has `once: { by: [uid…], over? }`: who opened it, and whether nobody can any more.
+- `once-open { id, opId }` → `{}` when the photo is opened. Always use the opId `once-<message id>`: when the answer is lost,
+  the same call can be repeated. **403**: the sender or someone outside the chat; **410**: already opened, or over.
+- Download and decrypt first, in memory; call `once-open`; show the photo; then throw the key away.
+- The file is deleted once everyone has opened it, or after 14 days.
+- It can't be edited, pinned or forwarded.
+
+### 8.19 Polls
+
+A poll is a message: `text` is the question (so older apps, notifications and quotes need nothing new) and `poll` the rest:
+`poll: { options?: string[], multi?: true, votes: { [uid]: "1" | "0,2" } }` (0 = the first answer).
+- **Send**: `send { room | pmTo, text, poll: { options, multi? } }`. Question ≤ 250 characters, 2–12 answers of ≤ 100, no two the
+  same. Private chats, groups and channels, by whoever may post there; the lounge and match rooms by the team; not the help chat.
+- **Vote**: `poll-vote { id, choice: [1], opId? }` → `{}`. Always the whole choice; `[]` takes the vote back. More than one answer only
+  with `multi`. Every member of the chat may vote, readers of a channel too. **404**: the poll is gone, or not theirs to see.
+- The message then comes again (`msg` event, `sync`) with every vote. Votes made in the same moment (400 ms) come as one event.
+- Everyone in the chat can see who voted for what: say so where a poll is made.
+- It can't be edited or forwarded, and a poll isn't closed: delete it.
+
+**Encrypted chats.** `send { cipher, poll: { multi? } }`; the envelope's `text` is the question and it has
+`poll: { options, multi?, key }`, where `key` is 32 new bytes in base64. `poll.options` is then absent from the server's message.
+- A vote is `poll-vote { id, sealed }`: base64 of `nonce (12) ‖ ciphertext ‖ tag (16)`, AES-256-GCM with that `key`, over the JSON
+  `{ m: <message id>, u: <my uid>, c: "0,2" }`. Taking it back is `choice: []`.
+- Ignore a vote that doesn't open, or whose `m` / `u` aren't this message and that member.
+- The server knows who voted, not for what.
+
+### 8.20 A location, a contact
+
+Both are messages with a card. `text` is made by the server for older apps; the app draws the card instead of it.
+They can't be edited or forwarded.
+
+- **Location**: `send { room | pmTo, text: "", loc: { lat, lng, acc?, name? } }` → the message has `loc`. Where the author was at that moment,
+  never live. `acc` in metres, `name` ≤ 100 characters (the message rules hold for it). Rounded to about a metre. Private chats, and groups
+  and channels only their members can read (`preview: false`): **403** elsewhere. A tap opens the phone's maps.
+- **Contact**: `send { room | pmTo, text: "", contact: { uid } }` → `contact: { uid }`. Someone on TalkBie: myself, or someone I have an accepted chat
+  with (**404** otherwise). Never a phone number. Private chats, groups and channels. Their name and picture come from `profiles`.
+- **Encrypted chats**: `loc` and `contact` are in the envelope, with the same shape, and not in the `send` call: the server doesn't know.
+  Check them after opening (numbers in range, a member id of 24 hex characters).
+
+### 8.21 Group calls
+
+A voice or video call inside a group (not a channel), for anyone who may write there. Every phone is linked to every other one with WebRTC,
+so sound and picture are encrypted from phone to phone; the server only keeps who is in and passes the details on. At most **8 people** and
+**4 cameras**. One call at a time per group, and per person (one-to-one calls count).
+
+`GroupCall { id, room, kind, by, at, status: live|ended, people: [{ uid, sid, cam, mic }], since?, duration? }`. A `sid` is one visit: it is given on
+the way in and sent with every action. Someone who comes back has a new `sid`, which means a new link.
+
+| Action | → | Notes |
+|---|---|---|
+| `gcall-start { room, kind }` | `{ call, sid, iceServers, profiles }` | goes into the call that is on, if there is one |
+| `gcall-join { id, video? }` | the same | **409** full, or I'm in another call; the camera stays off when 4 are on |
+| `gcall-signal { id, sid, to, toSid, sdp?, sdpType?, candidates? }` | `{ sent }` | to one person; `false`: that visit is over |
+| `gcall-set { id, sid, cam?, mic? }` | `{ call }` | **409**: 4 cameras are on |
+| `gcall-beat { id, sid }` | `{ gone, call? }` | every 20 s; silent for 60 s = taken out |
+| `gcall-leave { id, sid }` | `{}` | the last one out ends it |
+| `gcall-get { id }` | `{ call, profiles }` | opened from the push |
+
+- **Events:** `gcall { call, ring?, profiles }` on every change: replace what is held, drop the links to visits no longer in `people`.
+  `gcallSignal { id, from, sid, toSid, … }`: ignore one meant for an older visit of mine. `hello.gcalls` = the calls that are on in my groups.
+- **Who offers:** the newcomer, to everybody there. Two offers that cross: the lower member id keeps its own. A failed link is always built
+  again from zero, so an offer always means a new link.
+- **Ringing:** only when it starts, in groups of up to 32 people, not for those who muted the group or are blocked. Same push as other
+  calls (`kind: call`) with `from: g:<id>`. Bigger groups see the bar in the chat.
+- **In the chat:** one message with `note { k: "call", id, kind, s, live?, n? }`: `live` while it is on (offer Join), then `s` = seconds talked and
+  `n` = how many took part. Its date never changes.
+- **History:** `calls` also answers `groups`; `calls-delete` takes their ids too.
+
+### 8.22 GIFs (KLIPY)
+
+- **On or off**: `config.gifs` is `{ key }` when the server has a `KLIPY_KEY`, else `null` (no GIF tab). They follow the photos' permission.
+- **Finding one**: the phone asks KLIPY itself (`https://api.klipy.com/api/v1/{key}/gifs/trending` and `/gifs/search?q=`); its rules forbid going
+  through our server, keeping copies, changing the order or mixing in other GIFs. The box says "Search KLIPY" and the tray "Powered by KLIPY".
+  Sent along: the words, the page, the language, a strict content filter. Not sent: `customer_id`, and the optional "shared" call.
+- **Sending**: `send { room | pmTo, text: "", gif: { url, w, h, title? } }` → the message has `gif` and `text: "GIF"` for older apps. **400** when `url` isn't
+  `https://static*.klipy.com/…` (any other address would show a stranger's server who looks at it). Not editable; can be forwarded and saved.
+- **Encrypted chats**: `gif` is in the envelope, with the same shape. Check the address after opening it too.
+- **Privacy**: a GIF loads from KLIPY, so KLIPY sees the internet address of each phone that shows it.
+
+### 8.23 Translation of a message (Google)
+
+- **On or off**: `config.translate` is `{ langs: [{ code, name }] }` when the server has a `GOOGLE_TRANSLATE_KEY`, else `null`. The languages are the ones to
+  translate **into**, named in the asked language.
+- **`translate`** `{ id, to, locale }` → `{ ok, text, from, name }`: the text of message `id` in language `to`; `from` / `name`: the language Google recognised.
+  When `from` is `to`, say that the message is already in that language.
+- **Only in open rooms**: the lounge, match rooms, channels and groups without end-to-end encryption, for someone who may read the room. Private chats, the
+  help chat and encrypted messages are refused (403): there **the phone translates by itself** (Apple's translation on iOS 18 and later, ML Kit on Android).
+- **What Google gets**: the text and the language wanted. Not who wrote it, who asks, or where.
+- **Kept**: each answer 30 days, encrypted with the room's key, for everyone who asks the same; deleted with its message. An edited message is asked again.
+- **Limits**: 30 a minute per person; `TRANSLATE_MONTHLY_CHARS` characters a month for all (500,000, what Google gives free; 0 = no limit).
+- **The app must say it is Google Translate** (Google's rule): "Translated from Kirundi by Google Translate" under the text. The store description or the help
+  must say so too, with a link to https://cloud.google.com/translate.
+
 ## 9. Files: pictures, voice messages, avatars, stickers
 
 | What | URL | Public? |
@@ -852,7 +1014,7 @@ The server refuses (400) — the app should check first for instant feedback (sa
 | Too long | > Chat settings max length (default 400) | `chat.err.tooLong` |
 | Muted | — | `rule.muted` |
 | Slow mode | shared rooms, members only | `rule.slow` (`{s}` seconds) |
-| Links | `http(s)://`, `www.`, `t.me/`, `wa.me/`, `name.com/.net/.org/.io/.bet/.xyz/.me/.co/.ly/.app/.link/.site/.online/.info/.biz/.tv/.gg` | `rule.links` |
+| Links | `http(s)://`, `www.`, `t.me/`, `wa.me/`, `name.com/.net/.org/.io/.bet/.xyz/.me/.co/.ly/.app/.link/.site/.online/.info/.biz/.tv/.gg` | `rule.links`. **Allowed in an accepted private chat** (since 2026-12-27): the links are taken out, then the rules below check the rest (`wa.me/<number>` still counts as a phone number). Sealed chats: only the phone can check. Same examples for both sides: `apps/mobile/test/fixtures/link_rules.json` |
 | Promo codes | "promo code", "bonus code", "ref link", "use my code", "code:"… unless it contains a partner's own promo code | `rule.codes` |
 | Emails | `x@y.z` | `rule.emails` |
 | Phone numbers | ≥ 8 digits in a number-like run | `rule.phones` |
@@ -878,6 +1040,7 @@ The same checks apply to names, private-chat notes, room names/descriptions/rule
 | Avatar / room photo | 5 MB → 512 px |
 | Personal stickers | 60 per account; 5 MB in → 512 px ≤ 100 KB |
 | Forward | 5 chats per forward |
+| Translation by the server | 30 / min per person; 500,000 characters / month for all (`TRANSLATE_MONTHLY_CHARS`) |
 | Private chats | 10 pending requests, 20 requests / 24 h, 7 days before asking again after a decline, note 140 chars |
 | People search | ≥ 2 chars, 20 results |
 | Username | 2–24 chars, unique (case-insensitive), not a team name |
@@ -900,7 +1063,7 @@ These live only in the browser (`engine.ts`), the server knows nothing about the
 
 | Feature | Website behaviour | Storage key (web) |
 |---|---|---|
-| **8 chat themes** | TalkBie (editable by the team), WhatsApp, WhatsApp Dark, Telegram, iMessage, Messenger, Discord, Signal. Names/descriptions: `theme.<id>.name` / `.desc` | `ps_chat_theme` |
+| **8 chat themes** | TalkBie (**Navy** in the app; its colours are the back office's), WhatsApp, WhatsApp Dark, Telegram, iMessage, Messenger, Discord, Signal. Names/descriptions: `theme.<id>.name` / `.desc`. **In the app** under other names (`app.chatTheme.*`, CHAT-MOBILE-SCREENS F7) | `ps_chat_theme` |
 | **Bubble shapes** | theme, classic, curl, pill, card, outline, comic, leaf (not for Discord) | `ps_bubble` |
 | **Wallpaper** | theme · plain · team wallpapers (cover photo or tiled pattern) + **darkness slider 0–80 %** per wallpaper | `ps_wall`, `ps_wall_dim` |
 | **Chat font** | theme · system · Inter · Poppins · Fredoka · Oswald · Exo 2 · Merriweather · Playfair Display · Space Mono · Patrick Hand · Atkinson Hyperlegible | `ps_font` |
@@ -974,7 +1137,7 @@ others newer than that, match events excluded. Send `receipt read` for one-to-on
 | Chat settings | `bannedWords[]` | pre-check |
 | Chat settings → Private chats | `pictures` (off by default), `voice` (on), `forward` (on) | attach / mic / forward in `pm:` chats |
 | Chat settings → Lounge | name, subtitle, description, chat title (per language), `postBy` everyone/team, `mediaView`, `mediaSave` | lounge row/header, composer hidden for members when team-only, media lock |
-| Chat theme page | colours / sizes of the TalkBie theme (`src/chat/theme.ts`) | default theme look |
+| Chat theme page | colours, pattern and bubbles of the app's Navy theme (`src/chat/theme.ts`) | `theme` in the configuration; seen when the app opens or comes back on screen |
 | Member roles | rights per role (§5.2) | buttons shown / hidden |
 | Groups & channels | everything in §5.4, auto-add, order | room list |
 | Stickers, Wallpapers | team stickers, wallpapers (+ default darkness) | photo editor, appearance |
@@ -1020,7 +1183,7 @@ WhatsApp and Telegram are general. Our edge: **we are where the match is**. Ever
 | Pin messages in a group / help chat | ✗ (only room rules are pinned) | [server] `pinned` on room |
 | More reactions (any emoji) | 5 fixed | [server] widen `REACTIONS` set (or allow a curated 20) |
 | Sticker messages (send a sticker alone) | stickers only inside the photo editor | [server] `sticker` message kind |
-| GIFs | ✗ | [server] proxy a GIF provider (Tenor/GIPHY) |
+| GIFs | ✗ | done, from KLIPY (§8.22) |
 | Mentions `@name` with notification | ✗ | [server] parse mentions in `send`, notify like a reply |
 | Threads / topics in big groups | ✗ | [server] |
 | Message search | ✗ (texts are encrypted) | [app] search **downloaded** messages on device; or [server] a separate search index |
@@ -1029,13 +1192,13 @@ WhatsApp and Telegram are general. Our edge: **we are where the match is**. Ever
 | Scheduled messages | ✗ | [server] |
 | Mute any chat (not only groups) for 8 h / 1 week / forever | groups only, no duration | [server] extend `push-prefs` |
 | Archive / pin chats in the list, chat folders | ✗ | [app] (local) |
-| Last-seen privacy, read-receipts off | ✗ | [server] member settings |
+| Last-seen privacy, read-receipts off | ✓ | `privacy` (§8), `LastSeenView` |
 | Block from any message / person card | private chats only | [server] global block list |
-| Link previews | links are banned for members | — (keep for safety; team links could get previews) |
+| Link previews | private chats and the team | `link-preview` |
 | Video messages / files | ✗ | [server] new upload kinds |
 | Multi-device sessions list | ✗ | [server] |
 | Offline send queue | ✗ | [app] queue with `clientId`, retry on reconnect |
-| Auto-translate messages | ✗ | [server] translate on demand (we already have many languages) — big win for an international football crowd |
+| Translate a message | done, one at a time (§8.23) | a whole chat by itself: not built |
 
 ### C. App quality that makes it feel better than the rest
 

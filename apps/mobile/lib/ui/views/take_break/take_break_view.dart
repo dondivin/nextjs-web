@@ -25,7 +25,7 @@ class TakeBreakView extends StackedView<TakeBreakViewModel> {
         OcInset(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(m.t('app.breakTitle'), style: OcType.title.copyWith(color: p.ink)),
           const SizedBox(height: OcSpace.s),
-          Text(m.t('app.breakBody'), style: OcType.body.copyWith(fontWeight: FontWeight.w400, height: 1.45, color: p.inkSoft)),
+          Text(m.t('app.breakBody'), style: OcType.body.copyWith(height: 1.45, color: p.inkSoft)),
         ])),
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           OcInset(Text(m.t('app.breakFor'), style: OcType.label.copyWith(color: p.inkSoft))),

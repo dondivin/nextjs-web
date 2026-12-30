@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -63,16 +64,33 @@ class OcHttpTransport implements OcTransport {
           req.files.add(http.MultipartFile.fromBytes(e.key, e.value.bytes, filename: e.value.filename, contentType: e.value.contentType == null ? null : http.MediaType.parse(e.value.contentType!)));
         }
         return http.Response.fromStream(await _client.send(req));
-      });
+      }, timeout: timeoutFor([for (final f in files.values) f.bytes.length].fold(0, (a, b) => a + b)));
+
+  /// how long a call that carries [bytes] may take: the usual wait, and 1 s more per 25 KB (a slow mobile network)
+  static Duration timeoutFor(int bytes) => OcEnv.callTimeout + Duration(seconds: bytes ~/ (25 * 1024));
+
+  /// The bytes of a file only I may download (my encrypted backup): with my sign-in, and always from the API's own
+  /// address ([url]'s path), so the token never goes anywhere else. [size]: what is expected (sets the wait).
+  Future<Uint8List> getFile(String url, {int size = 0}) async {
+    final path = Uri.parse(url).path;
+    late final Uint8List out;
+    await _send(path, () async {
+      final res = await _client.get(uri(path), headers: headers());
+      if (res.statusCode != 200) return res;
+      out = res.bodyBytes;
+      return http.Response('{}', 200);
+    }, timeout: timeoutFor(size));
+    return out;
+  }
 
   /// the call that asks for a new token: no token sent, and its 401 is its own answer (it never starts a renewal)
   static bool _isRenew(String path) => path.endsWith('/session-renew');
 
-  Future<Map<String, Object?>> _send(String path, Future<http.Response> Function() call, {bool again = false}) async {
+  Future<Map<String, Object?>> _send(String path, Future<http.Response> Function() call, {bool again = false, Duration timeout = OcEnv.callTimeout}) async {
     final hadToken = token() != null && !_isRenew(path);
     http.Response res;
     try {
-      res = await call().timeout(OcEnv.callTimeout);
+      res = await call().timeout(timeout);
     } on TimeoutException {
       throw OcError(status: 0, path: path);
     } on SocketException {
@@ -89,7 +107,7 @@ class OcHttpTransport implements OcTransport {
     if (res.statusCode == 200 && body is Map<String, Object?>) return body;
     if (res.statusCode == 401 && hadToken) {
       final renew = again || onUnauthorized == null ? OcRenew.revoked : await onUnauthorized!();
-      if (renew == OcRenew.renewed) return _send(path, call, again: true);
+      if (renew == OcRenew.renewed) return _send(path, call, again: true, timeout: timeout);
       if (renew == OcRenew.revoked) onSignedOut?.call();
     }
     final message = body is Map && body['error'] is String ? body['error'] as String : null;

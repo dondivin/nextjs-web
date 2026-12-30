@@ -21,7 +21,7 @@ class BlockedView extends StackedView<BlockedViewModel> {
       backLabel: m.t('app.back'),
       title: m.t('app.blockedTitle'),
       children: [
-        OcInset(Text(m.t('app.blockedIntro'), style: OcType.body.copyWith(fontWeight: FontWeight.w400, height: 1.45, color: p.inkSoft))),
+        OcInset(Text(m.t('app.blockedIntro'), style: OcType.body.copyWith(height: 1.45, color: p.inkSoft))),
         if (list.isEmpty)
           Padding(padding: const EdgeInsets.only(top: OcSpace.xl), child: OcEmptyState(icon: Icons.person_off_outlined, title: m.t('app.noBlocked')))
         else

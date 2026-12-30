@@ -89,6 +89,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.runAsync(() => member(folders: [{'id': 'fam', 'name': 'Family', 'rooms': <String>[]}]));
+    await tester.runAsync(settled);
     await tester.pumpWidget(MediaQuery(
       data: const MediaQueryData(size: Size(390, 844), disableAnimations: true),
       child: MaterialApp(theme: OcTheme.build(ocPalettes[ocDefaultPalette]!, OcStyle.values.first), home: const ChatListView()),

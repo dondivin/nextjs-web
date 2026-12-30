@@ -35,7 +35,7 @@ class StartupView extends StackedView<StartupViewModel> {
                 OcProgressBar(color: p.onAction, track: p.onAction.withValues(alpha: .25), label: model.connecting ?? model.siteName),
                 if (model.connecting != null) ...[
                   const SizedBox(height: 12),
-                  ExcludeSemantics(child: Text(model.connecting!, style: OcType.meta.copyWith(color: p.onAction.withValues(alpha: .85)))),
+                  OcArrive(child: ExcludeSemantics(child: Text(model.connecting!, style: OcType.meta.copyWith(color: p.onAction.withValues(alpha: .85))))),
                 ],
               ]),
             ),

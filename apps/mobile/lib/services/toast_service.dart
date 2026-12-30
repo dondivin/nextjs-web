@@ -7,7 +7,12 @@ import '../ui/common/theme/oc_theme.dart';
 import '../ui/common/theme/oc_tokens.dart';
 import '../ui/widgets/common/oc_toast.dart';
 
+/// A chat on the screen: [onScreen] while nothing covers it, and where [say] writes what has to be known.
+typedef OcToastPlace = ({bool Function() onScreen, void Function(String text) say});
+
 /// Short messages over the screen (G2 toasts). View models call [show]; one toast at a time (a new one replaces it).
+/// **Never over a chat** (owner's rule): there a confirmation says nothing (the chat shows what happened) and a problem is
+/// a line over the message box, whichever part of the app says it (a call, a forward, a share).
 class ToastService {
   static const stay = Duration(seconds: 4);
 
@@ -17,8 +22,21 @@ class ToastService {
   /// the last message shown (tests read it)
   String? last;
 
-  void show(String message, {OcToastKind kind = OcToastKind.info, String? action, VoidCallback? onAction}) {
+  final _chats = <OcToastPlace>[];
+  void enterChat(OcToastPlace c) => _chats.add(c);
+  void leaveChat(OcToastPlace c) => _chats.remove(c);
+
+  /// [leaving]: said as the app leaves the screen (signed out): it stays over the next one, also from a chat
+  void show(String message, {OcToastKind kind = OcToastKind.info, String? action, VoidCallback? onAction, bool leaving = false}) {
     last = message;
+    if (!leaving) {
+      for (final c in _chats.reversed) {
+        if (!c.onScreen()) continue;
+        hide();
+        if (kind != OcToastKind.ok) c.say(message);
+        return;
+      }
+    }
     final overlay = StackedService.navigatorKey?.currentState?.overlay;
     if (overlay == null) return;
     hide();

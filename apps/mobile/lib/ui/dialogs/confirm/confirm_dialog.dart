@@ -29,7 +29,7 @@ class ConfirmDialog extends StatelessWidget {
         radius: OcShapes.sheetRadius,
         padding: const EdgeInsets.fromLTRB(OcSpace.xxl, OcSpace.xxl, OcSpace.xxl, OcSpace.l),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (request.title != null) Text(request.title!, style: OcType.heading.copyWith(fontSize: 20, color: p.ink)),
+          if (request.title != null) Text(request.title!, style: OcType.heading.copyWith(color: p.ink)),
           if (request.description != null) ...[
             const SizedBox(height: OcSpace.s),
             Text(request.description!, style: OcType.message.copyWith(color: p.inkSoft)),

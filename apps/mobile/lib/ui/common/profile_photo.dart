@@ -21,7 +21,7 @@ Future<OcUpload?> pickProfilePhoto() async {
   String t(String k) => locator<ConfigService>().t(k);
   final from = await locator<MenuService>().show(
     title: t('profile.photoTitle'),
-    closeLabel: t('app.close'),
+    closeLabel: t('md.close'),
     grid: true,
     actions: [
       OcMenuAction(id: 'library', label: t('profile.fromLibrary'), icon: Icons.photo_library_outlined),

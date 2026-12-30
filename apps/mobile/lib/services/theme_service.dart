@@ -10,6 +10,7 @@ import '../ui/common/theme/oc_palette.dart';
 import '../ui/common/theme/oc_palettes.g.dart';
 import '../ui/common/theme/oc_style.dart';
 import '../ui/common/theme/oc_theme.dart';
+import 'config_service.dart';
 import 'storage_service.dart';
 
 /// The look the person picked (F5 Appearance): a colour theme (with its night version) and a surface style.
@@ -23,6 +24,20 @@ class ThemeService with ListenableServiceMixin {
     } catch (_) {}
     _paletteId.value = _valid(_storage.read(OcStorageKeys.palette)) ?? ocDefaultPalette;
     _style.value = OcStyle.fromId(_storage.read(OcStorageKeys.style) ?? ocDefaultStyle);
+    _config.addListener(_teamColours);
+    _teamColours();
+  }
+
+  final _config = locator<ConfigService>();
+  String? _team;
+
+  /// the Navy chat theme follows the back office (Chat theme page)
+  void _teamColours() {
+    final theme = _config.config?.theme, now = theme == null ? null : jsonEncode(theme);
+    if (now == _team) return;
+    _team = now;
+    OcChatTheme.team = theme == null ? null : OcChatTheme.fromServer(theme);
+    notifyListeners();
   }
 
   final _storage = locator<StorageService>();

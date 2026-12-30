@@ -1,9 +1,10 @@
+import 'links.dart';
+
 /// The message rules, checked on the phone before sending (docs/CHAT-MOBILE-API.md §10; same order as `checkMessage`
 /// in the website's engine.ts). The server checks again. Each check returns the translation key of the problem (and
 /// its values), or null. The team skips every rule except the length. Promo codes are left to the server (the app
 /// doesn't know the partner's own code, which is allowed).
 abstract final class OcMessageRules {
-  static final _links = RegExp(r'(https?://|www\.|t\.me/|wa\.me/|\b[a-z0-9-]{2,}\.(com|net|org|io|bet|xyz|me|co|ly|app|link|site|online|info|biz|tv|gg)\b)', caseSensitive: false);
   static final _email = RegExp(r'[^\s@]+@[^\s@]+\.[^\s@]+');
   static final _phone = RegExp(r'(\+?\d[\d\s().-]{7,}\d)');
   static final _scam = RegExp(
@@ -23,13 +24,15 @@ abstract final class OcMessageRules {
       .replaceAll(RegExp('[^a-z]'), '');
 
   /// [shared]: a room many people read (slow mode and "repeat" apply); [slowLeft]: seconds of slow mode left;
-  /// [lastText] / [lastAt]: my previous message in this room (repeat check).
+  /// [lastText] / [lastAt]: my previous message in this room (repeat check); [links]: web links are allowed there (an
+  /// accepted private chat).
   static (String, Map<String, Object>)? check(
     String text, {
     required int maxLength,
     required bool team,
     bool muted = false,
     bool shared = false,
+    bool links = false,
     int slowLeft = 0,
     List<String> bannedWords = const [],
     String? lastText,
@@ -40,7 +43,8 @@ abstract final class OcMessageRules {
     if (team) return null;
     if (muted) return ('rule.muted', const {});
     if (shared && slowLeft > 0) return ('rule.slow', {'s': slowLeft});
-    if (_links.hasMatch(text)) return ('rule.links', const {});
+    if (!links && OcLinks.has(text)) return ('rule.links', const {});
+    if (links) text = OcLinks.without(text);   // (a link's own numbers aren't a phone number)
     if (_email.hasMatch(text)) return ('rule.emails', const {});
     if (_phone.hasMatch(text) && text.replaceAll(RegExp(r'\D'), '').length >= 8) return ('rule.phones', const {});
     if (_scam.hasMatch(text)) return ('rule.scams', const {});

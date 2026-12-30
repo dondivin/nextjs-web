@@ -48,7 +48,7 @@ class _NameDialogState extends State<NameDialog> {
         radius: OcShapes.sheetRadius,
         padding: const EdgeInsets.fromLTRB(OcSpace.xxl, OcSpace.xxl, OcSpace.xxl, OcSpace.l),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (widget.request.title != null) Text(widget.request.title!, style: OcType.heading.copyWith(fontSize: 20, color: p.ink)),
+          if (widget.request.title != null) Text(widget.request.title!, style: OcType.heading.copyWith(color: p.ink)),
           const SizedBox(height: OcSpace.l),
           OcTextField(key: const Key('name-field'), controller: _text, maxLength: NameDialog.maxLength, autofocus: true, onSubmitted: (_) => _save(), onChanged: (_) => setState(() {})),
           const SizedBox(height: OcSpace.l),

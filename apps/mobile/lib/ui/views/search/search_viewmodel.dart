@@ -126,7 +126,7 @@ class SearchViewModel extends ReactiveViewModel with OcTexts {
     return r == null || r.isPerson ? h.m.text : '$who: ${h.m.text}';
   }
 
-  String hitTime(({String room, ApiMessage m}) h) => chat.listTime(h.m.ts);
+  String hitTime(({String room, ApiMessage m}) h) => chat.listTime(chat.timeOf(h.m));
 
   Future<void> openMessage(({String room, ApiMessage m}) h) async {
     await _remember();

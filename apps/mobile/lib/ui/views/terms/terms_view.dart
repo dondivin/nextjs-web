@@ -21,7 +21,7 @@ class TermsView extends StackedView<TermsViewModel> {
       title: m.title,
       actions: [OcButton(label: m.t('terms.gotIt'), onTap: m.close, expand: true)],
       children: [
-        OcInset(Text(m.t('terms.intro'), style: OcType.message.copyWith(fontSize: 15.5, height: 1.45, color: p.inkSoft))),
+        OcInset(Text(m.t('terms.intro'), style: OcType.message.copyWith(height: 1.45, color: p.inkSoft))),
         if (m.items.isNotEmpty)
           OcInset(
             OcSurface(
@@ -38,10 +38,10 @@ class TermsView extends StackedView<TermsViewModel> {
                         const SizedBox(width: 14),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(m.items[i].title, style: OcType.body.copyWith(fontSize: 16, fontWeight: FontWeight.w600, color: p.ink)),
+                            Text(m.items[i].title, style: OcType.name.copyWith(color: p.ink)),
                             if (m.items[i].body.isNotEmpty) ...[
                               const SizedBox(height: 3),
-                              Text(m.items[i].body, style: OcType.body.copyWith(fontSize: 14.5, fontWeight: FontWeight.w400, height: 1.4, color: p.inkSoft)),
+                              Text(m.items[i].body, style: OcType.small.copyWith(height: 1.4, color: p.inkSoft)),
                             ],
                           ]),
                         ),

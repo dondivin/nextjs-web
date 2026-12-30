@@ -56,7 +56,7 @@ class ReportView extends StackedView<ReportViewModel> {
         OcInset(Column(children: [
           Semantics(header: true, child: Text(m.t('app.reportThanks'), textAlign: TextAlign.center, style: OcType.title.copyWith(color: p.ink))),
           const SizedBox(height: OcSpace.s),
-          Text(m.t('app.reportThanksBody'), textAlign: TextAlign.center, style: OcType.body.copyWith(fontWeight: FontWeight.w400, color: p.inkSoft)),
+          Text(m.t('app.reportThanksBody'), textAlign: TextAlign.center, style: OcType.body.copyWith(color: p.inkSoft)),
         ])),
         OcInset(OcSurface(
           kind: OcSurfaceKind.card,

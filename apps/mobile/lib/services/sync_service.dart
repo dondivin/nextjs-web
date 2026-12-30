@@ -9,9 +9,11 @@ import '../models/oc_error.dart';
 import 'api/generated/api_client.g.dart';
 import 'api/generated/api_models.g.dart';
 import 'api_service.dart';
+import 'config_service.dart';
 import 'db/oc_database.dart';
 import 'db/oc_repositories.dart';
 import 'e2ee_service.dart';
+import 'expiry_service.dart';
 import 'logger_service.dart';
 
 /// What the sync engine did, for ChatService to show.
@@ -86,7 +88,8 @@ class SyncService {
   Future<void>? _running;
   bool _again = false, _stopped = false;
   Timer? _timer;
-  final _inFlight = <String>{};
+  /// what is on its way now, by opId: whoever wants to send it too waits for the same answer
+  final _inFlight = <String, Future<OcSyncEvent>>{};
 
   // ---- the whole run ----
   /// Push the queue, then pull; a call during a run makes one more run after it. Something changed (start-up, back
@@ -142,7 +145,7 @@ class SyncService {
   }
 
   /// Send one queued message now (its first try, or Retry), after the older ones still waiting, so a chat keeps its
-  /// order. Null: not in the queue, or already on its way.
+  /// order. Already on its way (a run took it): waits for that answer. Null: not in the queue.
   Future<OcSyncEvent?> deliver(String clientId) async {
     final all = await _outbox.all();
     final at = all.indexWhere((x) => x.clientId == clientId);
@@ -165,15 +168,18 @@ class SyncService {
     return e;
   }
 
-  Future<OcSyncEvent?> _deliver(OcQueued q) async {
-    if (!_inFlight.add(q.opId)) return null;
+  Future<OcSyncEvent> _deliver(OcQueued q) => _inFlight[q.opId] ??= _try(q);
+
+  Future<OcSyncEvent> _try(OcQueued q) async {
     OcSyncEvent e;
     try {
       final id = await _call(q);
       await _outbox.remove(q.clientId);
       e = OcSent(clientId: q.clientId, room: q.room, id: id, item: q, result: _results.remove(q.opId));
     } on OcError catch (err) {
-      final wait = _retryIn(err, q.attempts);
+      // (409: someone has another device since it was sealed: sealed again for all of them, and sent)
+      final again = err.status == 409 && await _sealAgain(q);
+      final wait = again ? Duration.zero : _retryIn(err, q.attempts);
       await _outbox.missed(q.opId, failed: wait == null, nextAt: wait == null ? 0 : now() + wait.inMilliseconds, error: err.message ?? '${err.status}');
       // (a refused change has no Retry: it leaves the queue and is undone)
       if (wait == null && !q.kind.isMessage) await _outbox.remove(q.clientId);
@@ -186,10 +192,19 @@ class SyncService {
       if (!q.kind.isMessage) await _outbox.remove(q.clientId);
       e = OcRefused(clientId: q.clientId, error: failure, item: q);
     } finally {
-      _inFlight.remove(q.opId);
+      unawaited(_inFlight.remove(q.opId));
     }
     _events.add(e);
     return e;
+  }
+
+  Future<bool> _sealAgain(OcQueued q) async {
+    try {
+      return await locator<E2eeService>().sealAgain(q);
+    } catch (e) {
+      _log.warn('sync: queued message ${q.opId} not sealed again', e);
+      return false;
+    }
   }
 
   /// how long until the next try; null = refused for good (the person decides)
@@ -222,6 +237,7 @@ class SyncService {
         'my-teams' => (await api.myTeams(ApiMyTeamsInput.fromJson(b))).toJson(),
         'chat-folders' => (await api.chatFolders(ApiChatFoldersInput.fromJson(b))).toJson(),
         'pm-policy' => (await api.pmPolicy(ApiPmPolicyInput.fromJson(b))).toJson(),
+        'privacy' => (await api.privacy(ApiPrivacyInput.fromJson(b))).toJson(),
         'profile' => (await api.profile(ApiProfileInput.fromJson(b))).toJson(),
         _ => throw StateError('unknown setting ${q.call}'),
       };
@@ -231,19 +247,26 @@ class SyncService {
     final room = p['room'] as String?, pmTo = p['pmTo'] as String?, dmTo = p['dmTo'] as String?;
     final replyTo = q.replyTo;
     final text = q.text ?? '';
+    // when it was written: it may have waited here (the date of a message never changes)
+    final sentAt = q.kind.isMessage ? q.local.ts : null;
     // end-to-end encrypted: a private chat whose other side has keys, an encrypted group (E2eeService)
     if (q.kind.isMessage) {
       final e2ee = locator<E2eeService>();
       final sealed = await e2ee.sealQueued(q);
+      // (a view-once photo never goes plain: the server would hold it)
+      if (sealed == null && p['once'] == true) throw OcError(status: 422, message: locator<ConfigService>().t('once.err.sealed'));
       if (sealed != null) {
         final id = (await api.send(ApiSendInput(
           text: '',
           room: pmTo == null ? room : null,
           pmTo: pmTo,
           clientId: q.clientId,
+          sentAt: sentAt,
           reply: replyTo == null ? null : ApiSendInputReply(id: replyTo),
           cipher: sealed.cipher,
           file: sealed.fileId,
+          once: p['once'] == true ? true : null,
+          poll: p['poll'] == null ? null : const ApiSendInputPoll(),   // (its answers are sealed)
           opId: q.opId,
         )))
             .id;
@@ -260,6 +283,7 @@ class SyncService {
           pmTo: pmTo,
           dmTo: dmTo,
           clientId: q.clientId,
+          sentAt: '$sentAt',
           reply: replyTo == null ? null : jsonEncode({'id': replyTo}),
           batch: p['batch'] as String?,
           opId: q.opId,
@@ -274,6 +298,7 @@ class SyncService {
           pmTo: pmTo,
           dmTo: dmTo,
           clientId: q.clientId,
+          sentAt: '$sentAt',
           reply: replyTo == null ? null : jsonEncode({'id': replyTo}),
           opId: q.opId,
         ))
@@ -291,6 +316,7 @@ class SyncService {
           pmTo: pmTo,
           dmTo: dmTo,
           clientId: q.clientId,
+          sentAt: '$sentAt',
           reply: replyTo == null ? null : jsonEncode({'id': replyTo}),
           fwd: p['fwd'] == true ? 'true' : null,
           opId: q.opId,
@@ -305,6 +331,7 @@ class SyncService {
           pmTo: pmTo,
           dmTo: dmTo,
           clientId: q.clientId,
+          sentAt: '$sentAt',
           reply: replyTo == null ? null : jsonEncode({'id': replyTo}),
           fwd: p['fwd'] == true ? 'true' : null,
           opId: q.opId,
@@ -317,6 +344,7 @@ class SyncService {
           pmTo: pmTo,
           dmTo: dmTo,
           clientId: q.clientId,
+          sentAt: sentAt,
           reply: replyTo == null ? null : ApiStickerSendInputReply(id: replyTo),
           opId: q.opId,
         )))
@@ -328,6 +356,12 @@ class SyncService {
         final cipher = await locator<E2eeService>().sealEdit(q);
         await api.edit(ApiEditInput(id: p['id'] as String, text: cipher == null ? p['text'] as String : '', cipher: cipher, opId: q.opId));
         return p['id'] as String;
+      case OcOutboxKind.pin:
+        await api.pinMessage(ApiPinMessageInput(id: p['id'] as String, on: p['on'] as bool, opId: q.opId));
+        return p['id'] as String;
+      case OcOutboxKind.vote:
+        await api.pollVote(ApiPollVoteInput(id: p['id'] as String, choice: (p['choice'] as List?)?.cast<int>(), sealed: p['sealed'] as String?, opId: q.opId));
+        return p['id'] as String;
       case OcOutboxKind.setting:
         throw StateError('(sent above)');
       case OcOutboxKind.text:
@@ -337,7 +371,13 @@ class SyncService {
           pmTo: pmTo,
           dmTo: dmTo,
           clientId: q.clientId,
+          sentAt: sentAt,
           reply: replyTo == null ? null : ApiSendInputReply(id: replyTo),
+          preview: (p['preview'] as Map?)?['url'] as String?,
+          poll: p['poll'] is Map ? ApiSendInputPoll.fromJson((p['poll'] as Map).cast<String, Object?>()) : null,
+          loc: p['loc'] is Map ? ApiPlace.fromJson((p['loc'] as Map).cast<String, Object?>()) : null,
+          gif: p['gif'] is Map ? ApiGif.fromJson((p['gif'] as Map).cast<String, Object?>()) : null,
+          contact: p['contact'] is Map ? ApiSendInputContact.fromJson((p['contact'] as Map).cast<String, Object?>()) : null,
           opId: q.opId,
         )))
             .id;
@@ -360,7 +400,7 @@ class SyncService {
       final r = await locator<ApiService>().api.sync(ApiSyncInput(cursor: cursor));
       await _db.transaction(() async {
         if (r.reset == true) await _db.wipe(all: false);
-        await _messages.put(r.messages ?? const []);
+        await _messages.put(r.messages ?? const [], changes: true);
         await _messages.remove([for (final d in r.deleted ?? const <ApiSyncResultDeletedItem>[]) d.id]);
         await _profiles.put(r.profiles ?? const {});
         // (my lists come whole: the kept hello takes them, so the next start shows them)
@@ -380,10 +420,10 @@ class SyncService {
   /// A `hello` from the stream: keep its messages and people. Another account's data is dropped first (true then).
   /// Its cursor is taken only when there is none yet: an older one still has changes to catch up.
   /// The `hello` itself is kept too (the list shown at the next start, before the stream answers).
-  Future<bool> adoptHello(ApiHelloEvent h) {
+  Future<bool> adoptHello(ApiHelloEvent h) async {
     final uid = h.uid;
-    if (uid == null) return Future.value(false);
-    return _db.transaction(() async {
+    if (uid == null) return false;
+    final changed = await _db.transaction(() async {
       final other = await _state.owner() != uid;
       if (other) {
         await _db.wipe();
@@ -400,6 +440,8 @@ class SyncService {
       if (h.cursor != null && await _state.cursor() == null) await _state.setCursor(h.cursor!);
       return other;
     });
+    if (changed) await locator<ExpiryService>().forgetFiles();
+    return changed;
   }
 
   /// the last `hello` kept for [uid] (with the lists `sync` changed since), and when it came; null: none
@@ -427,5 +469,6 @@ class SyncService {
   Future<void> forget() async {
     stop();
     await _db.wipe();
+    await locator<ExpiryService>().forgetFiles();
   }
 }

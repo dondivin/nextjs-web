@@ -30,7 +30,7 @@ class OcEmptyState extends StatelessWidget {
           if (ghost) _Ghost(icon: icon) else Container(width: 72, height: 72, decoration: BoxDecoration(color: p.soft, shape: BoxShape.circle), child: Icon(icon, size: 32, color: p.inkSoft)),
           SizedBox(height: ghost ? OcSpace.xxl : OcSpace.l),
           Text(title, textAlign: TextAlign.center, style: OcType.heading.copyWith(color: p.ink)),
-          if (text != null) ...[const SizedBox(height: OcSpace.s), Text(text!, textAlign: TextAlign.center, style: OcType.body.copyWith(fontWeight: FontWeight.w400, color: p.inkSoft))],
+          if (text != null) ...[const SizedBox(height: OcSpace.s), Text(text!, textAlign: TextAlign.center, style: OcType.body.copyWith(color: p.inkSoft))],
           if (action != null) ...[const SizedBox(height: OcSpace.xl), OcButton(label: action!, onTap: onAction, kind: OcButtonKind.soft)],
         ]),
       ),

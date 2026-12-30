@@ -1,6 +1,7 @@
-import type { CollectionAfterChangeHook, CollectionAfterDeleteHook } from 'payload'
-import { broadcast, broadcastMsg, dropUid, nobodyListening, toStaff, toUid } from './hub'
-import { pmMembers, relView } from './pm'
+import type { CollectionAfterChangeHook, CollectionAfterDeleteHook, Payload, PayloadRequest } from 'payload'
+import type { ChatMessage } from '../payload-types'
+import { broadcast, broadcastMsg, dropUid, nobodyListening, toStaff, toUid, setPrivacy } from './hub'
+import { bothViews, pmMembers } from './pm'
 import { groupIdOf, memberUids, roomVisibility } from './groups'
 import { mediaPolicy } from './media-policy'
 import { activeMatches, clearChatCache, imagesFor, mutedMap, myReports, profilesFor, reportCounts, toWire } from './data'
@@ -29,47 +30,52 @@ export const onStaffChange: CollectionAfterChangeHook = async ({ doc, previousDo
 export const onMessageChange: CollectionAfterChangeHook = async ({ doc, req, operation }) => {
   // the change log first: devices that are offline now catch up from it (sync)
   await logChange(req.payload, String(doc.room || 'lounge'), 'msg', String(doc.id))
-  if (nobodyListening()) return doc
+  await tellMessage(req.payload, doc, operation, req)
+  return doc
+}
+
+/** A message as it is now, to everyone in its chat who is connected. */
+export async function tellMessage(payload: Payload, doc: ChatMessage, operation: 'create' | 'update' = 'update', req?: PayloadRequest) {
+  if (nobodyListening()) return
   try {
-    const m = toWire(doc, await imagesFor(req.payload, [doc], req))
+    const m = toWire(doc, await imagesFor(payload, [doc], req))
     const gid = groupIdOf(m.room)
     if (gid) {
-      const room = await req.payload.findByID({ collection: 'chat-rooms', id: gid, depth: 0, overrideAccess: true, disableErrors: true, req })
-      if (!room) return doc
-      const profiles = operation === 'create' ? await profilesFor(req.payload, [m.by, m.reply?.by], req) : undefined
+      const room = await payload.findByID({ collection: 'chat-rooms', id: gid, depth: 0, overrideAccess: true, disableErrors: true, req })
+      if (!room) return
+      const profiles = operation === 'create' ? await profilesFor(payload, [m.by, m.reply?.by], req) : undefined
       // open rooms are readable by everyone; the others only by their members and the team
-      const members = [...(await memberUids(req.payload, gid, req))], { vis, preview } = roomVisibility(room)
+      const members = [...(await memberUids(payload, gid, req))], { vis, preview } = roomVisibility(room)
       // non-members get it live only where they may read it: "read before joining" on, and the room visible to them
       const to = { staff: true, uids: members, all: preview && vis === 'public', signedIn: preview && vis === 'members' }
-      const policy = await mediaPolicy(req.payload)
+      const policy = await mediaPolicy(payload)
       // every client gets the message as they may see it (media locked / no saving per the room's rule)
       broadcastMsg({ base: { profiles }, m, policy, to, group: { id: gid, members } })
-      return doc
+      return
     }
     const pair = pmMembers(m.room)
     if (m.room.startsWith('pm:')) {
-      if (pair) broadcast({ type: 'msg', m, profiles: operation === 'create' ? await profilesFor(req.payload, [m.by, m.reply?.by], req) : undefined }, { uids: [...pair] })
-      return doc
+      if (pair) broadcast({ type: 'msg', m, profiles: operation === 'create' ? await profilesFor(payload, [m.by, m.reply?.by], req) : undefined }, { uids: [...pair] })
+      return
     }
     const dmMember = m.room.startsWith('dm:') ? m.room.slice(3) : null
-    const profiles = operation === 'create' ? await profilesFor(req.payload, [m.by, m.reply?.by], req) : undefined
+    const profiles = operation === 'create' ? await profilesFor(payload, [m.by, m.reply?.by], req) : undefined
     // direct chats only go to that member and to staff; room messages go to everyone (media per the lounge's rule)
     if (dmMember) broadcast({ type: 'msg', m, profiles }, { staff: true, uids: [dmMember] })
-    else broadcastMsg({ base: { profiles }, m, policy: await mediaPolicy(req.payload) })
+    else broadcastMsg({ base: { profiles }, m, policy: await mediaPolicy(payload) })
     if (dmMember && operation === 'create') {
-      const member = await req.payload.findByID({ collection: 'members', id: dmMember, depth: 0, overrideAccess: true, disableErrors: true, req })
+      const member = await payload.findByID({ collection: 'members', id: dmMember, depth: 0, overrideAccess: true, disableErrors: true, req })
       broadcast(
-        { type: 'thread', uid: dmMember, info: { lastTs: m.ts, lastText: m.text.slice(0, 140), photo: !m.text && !!m.image, lastBy: m.by, lastSeen: member?.lastSeenAt ? Date.parse(member.lastSeenAt) : 0 }, profiles: await profilesFor(req.payload, [dmMember], req) },
+        { type: 'thread', uid: dmMember, info: { lastTs: m.ts, lastText: m.text.slice(0, 140), photo: !m.text && !!m.image, lastBy: m.by, lastSeen: member?.lastSeenAt ? Date.parse(member.lastSeenAt) : 0 }, profiles: await profilesFor(payload, [dmMember], req) },
         toStaff,
       )
     }
   } catch (e) {
-    req.payload.logger.error({ err: e, msg: '[chat] message broadcast failed' })
+    payload.logger.error({ err: e, msg: '[chat] message broadcast failed' })
   }
-  return doc
 }
 
-const ME_FIELDS = ['displayName', 'email', 'pmPolicy', 'chatPins', 'chatArchive', 'chatFolders', 'teams', 'avatarGradient', 'storyMuted', 'storyHidden'] as const
+const ME_FIELDS = ['displayName', 'email', 'pmPolicy', 'chatPins', 'chatArchive', 'chatFolders', 'teams', 'avatarGradient', 'storyMuted', 'storyHidden', 'seenPolicy', 'readReceipts'] as const
 export const onMemberChange: CollectionAfterChangeHook = async ({ doc, previousDoc, req, operation }) => {
   // my own settings changed (any of my devices): log it for the others (sync → me)
   if (operation === 'update' && (ME_FIELDS.some((f) => JSON.stringify(doc[f]) !== JSON.stringify(previousDoc?.[f])) || relKey(doc.avatar) !== relKey(previousDoc?.avatar))) {
@@ -137,10 +143,14 @@ export const onRequestChange: CollectionAfterChangeHook = async ({ doc, req }) =
   await logChange(req.payload, 'u:' + from, 'rel', to)
   await logChange(req.payload, 'u:' + to, 'rel', from)
   if (nobodyListening()) return doc
+  const is = doc.status === 'accepted' ? 'contact' as const : doc.status === 'blocked' ? 'blocked' as const : null
+  setPrivacy(from, { pair: { uid: to, is } })   // (who sees whom online)
+  setPrivacy(to, { pair: { uid: from, is } })
   try {
     const profiles = await profilesFor(req.payload, [from, to], req)
+    const views = await bothViews(req.payload, [doc], req)
     for (const [me, other] of [[from, to], [to, from]]) {
-      broadcast({ type: 'pm', uid: other, rel: relView(doc, me) || { uid: other, status: 'none' }, profiles }, toUid(me))
+      broadcast({ type: 'pm', uid: other, rel: views.find((v) => v.of === me)?.rel || { uid: other, status: 'none' }, profiles }, toUid(me))
     }
   } catch (e) {
     req.payload.logger.error({ err: e, msg: '[chat] request broadcast failed' })
@@ -155,6 +165,8 @@ export const onRequestDelete: CollectionAfterDeleteHook = async ({ doc, req }) =
   await logChange(req.payload, 'u:' + from, 'rel', to)
   await logChange(req.payload, 'u:' + to, 'rel', from)
   if (nobodyListening()) return doc
+  setPrivacy(from, { pair: { uid: to, is: null } })
+  setPrivacy(to, { pair: { uid: from, is: null } })
   broadcast({ type: 'pm', uid: to, rel: { uid: to, status: 'none' } }, toUid(from))
   broadcast({ type: 'pm', uid: from, rel: { uid: from, status: 'none' } }, toUid(to))
   return doc

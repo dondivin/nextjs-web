@@ -1,4 +1,4 @@
-import { themeCss, themeValues } from '@/chat/theme'
+import { navyTheme } from '@/chat/theme'
 import { getPayload } from 'payload'
 import config from '@payload-config'
 import { en } from './strings'
@@ -112,7 +112,6 @@ export async function loadSite(locale: string) {
       pushKey: pushPublicKey(),   // (null when the keys or the web-push package are missing: the chat doesn't offer it)
     },
     apiBase: '/chat-api',
-    adminOrigin: adminOrigin(),
     // our own stickers for the photo editor (back office → Stickers)
     stickers: stickerRes.docs.filter((d) => d.image && typeof d.image === 'object' && d.image.url).map((d) => ({ name: d.name, url: (d.image as { url: string }).url })),
     // chat wallpapers (back office → Wallpapers)
@@ -138,14 +137,7 @@ export async function loadSite(locale: string) {
     year: new Date().getFullYear(),
   }
 
-  // the default chat theme's changes made in the back office (a checked <style> rule, '' when none)
-  const themeStyle = themeCss(chat.chatTheme)
-  // the same changes as values (colours, sizes, choices: every field, defaults filled in) for the mobile app
-  const chatTheme = themeValues(chat.chatTheme)
-  return { cfg, initial, extras, languages, language, defaultLocale: def, themeStyle, chatTheme }
-}
-
-/** this server's own public origin (the back office lives here): NEXT_PUBLIC_SERVER_URL, '' when not set (same address as the site) */
-function adminOrigin() {
-  try { return process.env.NEXT_PUBLIC_SERVER_URL ? new URL(process.env.NEXT_PUBLIC_SERVER_URL).origin : '' } catch { return '' }
+  // the Navy chat theme of the mobile app, in the colours of the back office's Chat theme page
+  const chatTheme = navyTheme(chat.chatTheme).theme
+  return { cfg, initial, extras, languages, language, defaultLocale: def, chatTheme }
 }

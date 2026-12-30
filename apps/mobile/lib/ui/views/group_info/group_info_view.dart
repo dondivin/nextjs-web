@@ -30,7 +30,7 @@ class GroupInfoView extends StackedView<GroupInfoViewModel> {
                 child: Column(children: [
                   Icon(icon, color: p.action, size: 22),
                   const SizedBox(height: 4),
-                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(fontSize: 12.5, color: p.ink)),
+                  FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: OcType.tiny.copyWith(color: p.ink))),
                 ]),
               ),
             ),
@@ -58,7 +58,7 @@ class GroupInfoView extends StackedView<GroupInfoViewModel> {
               : OcPressable(onTap: m.openPhoto, label: m.t('rooms.photoView'), child: OcAvatar(name: m.name, gradient: m.gradient, photo: m.photo, size: 100)),
         ),
         Column(children: [
-          Semantics(header: true, child: Text(m.name, textAlign: TextAlign.center, style: OcType.title.copyWith(fontSize: 24, color: p.ink))),
+          Semantics(header: true, child: Text(m.name, textAlign: TextAlign.center, style: OcType.title.copyWith(color: p.ink))),
           const SizedBox(height: 4),
           Text('${m.subtitle} · ${m.howToJoin}', textAlign: TextAlign.center, style: OcType.meta.copyWith(color: p.inkSoft)),
           if (m.encrypted) ...[
@@ -79,18 +79,24 @@ class GroupInfoView extends StackedView<GroupInfoViewModel> {
           card(Padding(
             padding: const EdgeInsets.all(OcSpace.l),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (m.description.isNotEmpty) Text(m.description, style: OcType.body.copyWith(fontWeight: FontWeight.w400, height: 1.45, color: p.ink)),
+              if (m.description.isNotEmpty) Text(m.description, style: OcType.body.copyWith(height: 1.45, color: p.ink)),
               if (m.description.isNotEmpty && m.rules.isNotEmpty) const SizedBox(height: OcSpace.m),
               if (m.rules.isNotEmpty) ...[
-                Text(m.t('groups.rulesTitle'), style: OcType.meta.copyWith(fontWeight: FontWeight.w600, color: p.inkSoft)),
+                Text(m.t('groups.rulesTitle'), style: OcType.meta.copyWith(fontWeight: FontWeight.w700, color: p.inkSoft)),
                 const SizedBox(height: 4),
-                Text(m.rules, style: OcType.body.copyWith(fontWeight: FontWeight.w400, height: 1.45, color: p.ink)),
+                Text(m.rules, style: OcType.body.copyWith(height: 1.45, color: p.ink)),
               ],
             ]),
           )),
         if (m.member)
           card(Column(children: [
             OcSwitchRow(title: m.t('app.muteGroup'), value: m.muted, onChanged: m.isBusy ? null : m.setMuted),
+            Divider(height: 1, color: p.line),
+            OcListRow(key: const Key('group-wallpaper'), leading: Icon(Icons.wallpaper_rounded, color: p.ink), title: m.t('app.themeWall'), trailing: Icon(Icons.chevron_right_rounded, color: p.inkSoft), onTap: m.openWallpaper),
+            if (m.showTimer) ...[
+              Divider(height: 1, color: p.line),
+              OcListRow(key: const Key('group-timer'), leading: Icon(Icons.timer_outlined, color: p.ink), title: m.t('timer.title'), subtitle: m.timer, trailing: Icon(Icons.chevron_right_rounded, color: p.inkSoft), onTap: m.openTimer),
+            ],
             if (m.hasQuestions) ...[Divider(height: 1, color: p.line), OcListRow(leading: Icon(Icons.list_alt_rounded, color: p.ink), title: m.t('app.answersTitle'), trailing: Icon(Icons.chevron_right_rounded, color: p.inkSoft), onTap: m.answers)],
           ])),
         if (m.members.isNotEmpty) ...[

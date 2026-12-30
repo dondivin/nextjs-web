@@ -14,8 +14,13 @@ import 'photo_editor_viewmodel.dart';
 
 /// C7 Photo editor: ✕ · crop · text · stickers · draw over the photo; colours (draw, text) or the sticker tray under
 /// it; then the caption and Send. Gives back the edited photo and caption (Navigator result).
+/// It moves like WhatsApp's (the owner's exception to "no motion", for the photo editor): the bars arrive, tools and
+/// trays slide in and out, things pop onto the photo, and the bars fade while a finger draws or drags.
 class PhotoEditorView extends StackedView<PhotoEditorViewModel> {
-  PhotoEditorView({super.key, required this.photo, this.caption = ''});
+  PhotoEditorView({super.key, required this.photo, this.caption = '', this.canOnce = false});
+
+  /// the chat is end-to-end encrypted: the photo can be sent to be opened once
+  final bool canOnce;
 
   final OcPickedPhoto photo;
   final String caption;
@@ -30,6 +35,12 @@ class PhotoEditorView extends StackedView<PhotoEditorViewModel> {
     return data?.buffer.asUint8List();
   }
 
+  /// waits until the canvas is drawn in its last state, then says how big it is
+  Future<Size> _settle() async {
+    await WidgetsBinding.instance.endOfFrame;
+    return (_canvas.currentContext?.findRenderObject() as RenderBox?)?.size ?? const Size(1, 1);
+  }
+
   @override
   Widget builder(BuildContext context, PhotoEditorViewModel m, Widget? child) {
     final p = context.oc;
@@ -40,117 +51,180 @@ class PhotoEditorView extends StackedView<PhotoEditorViewModel> {
             onTap: onTap,
             selected: on,
             label: label,
-            child: Container(width: 44, height: 44, decoration: BoxDecoration(color: on ? Colors.white : Colors.white24, shape: BoxShape.circle), child: Icon(icon, color: on ? p.action : Colors.white, size: 22)),
+            child: AnimatedContainer(
+              duration: context.motion(OcMotion.swap),
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(color: on ? Colors.white : Colors.white24, shape: BoxShape.circle),
+              child: TweenAnimationBuilder<Color?>(
+                tween: ColorTween(end: on ? p.action : Colors.white),
+                duration: context.motion(OcMotion.swap),
+                builder: (_, c, _) => Icon(icon, color: c, size: 22),
+              ),
+            ),
           ),
         );
+    // the bars get out of the way while a finger draws or drags
+    Widget bar(Widget child) => IgnorePointer(
+          ignoring: m.touching,
+          child: AnimatedOpacity(opacity: m.touching ? 0 : 1, duration: context.motion(OcMotion.swap), child: child),
+        );
     final img = m.image;
+    final drawing = m.tool == EditTool.draw;
     return Scaffold(
       backgroundColor: Colors.black,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
         child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(OcSpace.s, OcSpace.s, OcSpace.m, OcSpace.s),
-            child: Row(children: [
-              IconButton(key: const Key('editor-close'), tooltip: m.t('md.close'), onPressed: m.close, icon: const Icon(Icons.close_rounded, color: Colors.white)),
-              const Spacer(),
-              if (m.tool == EditTool.draw && m.layers.isNotEmpty) tool(Icons.undo_rounded, m.t('app.edit.undo'), m.undo),
-              tool(Icons.crop_rounded, m.t('app.edit.crop'), m.openCrop, key: const Key('editor-crop')),
-              tool(Icons.title_rounded, m.t('app.edit.text'), m.addText, key: const Key('editor-text')),
-              tool(Icons.emoji_emotions_outlined, m.t('app.edit.stickers'), () => m.setTool(EditTool.sticker), on: m.tool == EditTool.sticker, key: const Key('editor-stickers')),
-              tool(Icons.edit_outlined, m.t('app.edit.draw'), () => m.setTool(EditTool.draw), on: m.tool == EditTool.draw, key: const Key('editor-draw')),
-            ]),
+          OcArrive(
+            rise: -OcMotion.arriveRise,
+            child: bar(Padding(
+              padding: const EdgeInsets.fromLTRB(OcSpace.s, OcSpace.s, OcSpace.m, OcSpace.s),
+              child: Row(children: [
+                IconButton(key: const Key('editor-close'), tooltip: m.t('md.close'), onPressed: m.close, icon: const Icon(Icons.close_rounded, color: Colors.white)),
+                const Spacer(),
+                OcSwap.grow(child: drawing && m.layers.isNotEmpty ? tool(Icons.undo_rounded, m.t('app.edit.undo'), m.undo, key: const Key('editor-undo')) : null),
+                tool(Icons.crop_rounded, m.t('app.edit.crop'), m.openCrop, key: const Key('editor-crop')),
+                tool(Icons.title_rounded, m.t('app.edit.text'), m.addText, key: const Key('editor-text')),
+                tool(Icons.emoji_emotions_outlined, m.t('app.edit.stickers'), () => m.setTool(EditTool.sticker), on: m.tool == EditTool.sticker, key: const Key('editor-stickers')),
+                tool(Icons.edit_outlined, m.t('app.edit.draw'), () => m.setTool(EditTool.draw), on: drawing, key: const Key('editor-draw')),
+              ]),
+            )),
           ),
           Expanded(
             child: Center(
-              child: img == null
-                  ? const CircularProgressIndicator(color: Colors.white)
-                  : Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: OcSpace.s),
-                      child: LayoutBuilder(builder: (context, box) {
-                        return ClipRRect(
-                          borderRadius: OcShapes.r(OcShapes.cardRadius),
-                          child: RepaintBoundary(
-                            key: _canvas,
-                            child: LayoutBuilder(builder: (context, inner) {
-                              Offset norm(Offset o, Size s) => Offset((o.dx / s.width).clamp(0, 1), (o.dy / s.height).clamp(0, 1));
-                              final canvas = OcPhotoCanvas(
-                                image: img,
-                                crop: m.crop,
-                                layers: m.layers,
-                                selected: m.selected,
-                                onSelect: m.select,
-                                onMove: m.tool == EditTool.draw ? null : m.moved,
-                                onRemove: m.remove,
-                                removeLabel: m.t('app.edit.remove'),
-                              );
-                              if (m.tool != EditTool.draw) return GestureDetector(onTap: () => m.select(null), child: canvas);
-                              return LayoutBuilder(builder: (context, _) {
-                                return GestureDetector(
-                                  key: const Key('editor-pad'),
-                                  onPanStart: (d) {
-                                    final s = (context.findRenderObject() as RenderBox).size;
-                                    m.strokeStart(norm(d.localPosition, s));
-                                  },
-                                  onPanUpdate: (d) {
-                                    final s = (context.findRenderObject() as RenderBox).size;
-                                    m.strokeTo(norm(d.localPosition, s));
-                                  },
-                                  onPanEnd: (_) => m.strokeEnd(),
-                                  child: canvas,
-                                );
-                              });
-                            }),
-                          ),
-                        );
-                      }),
-                    ),
+              // the photo grows into its place once it is read
+              child: AnimatedSwitcher(
+                duration: context.motion(OcMotion.fade),
+                switchInCurve: OcMotion.curve,
+                transitionBuilder: (child, t) => FadeTransition(opacity: t, child: ScaleTransition(scale: Tween(begin: .92, end: 1.0).animate(t), child: child)),
+                child: img == null ? const CircularProgressIndicator(color: Colors.white) : _photo(m, img),
+              ),
             ),
           ),
-          if (m.tool == EditTool.sticker)
-            _StickerTray(m)
-          else if (m.tool == EditTool.draw || m.selected != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: OcSpace.m),
-              child: OcColorDots(colors: PhotoEditorViewModel.colors, selected: m.color, onPick: m.pickColor, labelOf: m.colorLabel),
-            ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(OcSpace.l, OcSpace.s, OcSpace.l, OcSpace.m),
-            child: Row(children: [
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  decoration: BoxDecoration(color: Colors.white12, borderRadius: OcShapes.r(23)),
-                  child: TextField(
-                    key: const Key('editor-caption'),
-                    controller: m.caption,
-                    style: OcType.message.copyWith(color: Colors.white),
-                    maxLines: 3,
-                    minLines: 1,
-                    decoration: InputDecoration(border: InputBorder.none, hintText: m.t('app.edit.caption'), hintStyle: OcType.message.copyWith(color: Colors.white54)),
+          bar(OcSwap(
+            child: m.tool == EditTool.sticker
+                ? _StickerTray(m)
+                : drawing || m.selected != null
+                    ? Padding(
+                        key: const ValueKey('colours'),
+                        padding: const EdgeInsets.symmetric(vertical: OcSpace.m),
+                        child: OcColorDots(colors: PhotoEditorViewModel.colors, selected: m.color, onPick: m.pickColor, labelOf: m.colorLabel),
+                      )
+                    : null,
+          )),
+          bar(OcSwap(
+            child: m.once
+                ? Padding(
+                    key: const ValueKey('once'),
+                    padding: const EdgeInsets.fromLTRB(OcSpace.l, OcSpace.s, OcSpace.l, 0),
+                    child: Text(m.t('once.toggleOn'), key: const Key('once-on'), textAlign: TextAlign.center, style: OcType.meta.copyWith(color: Colors.white)),
+                  )
+                : null,
+          )),
+          OcArrive(
+            child: bar(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(OcSpace.l, OcSpace.s, OcSpace.l, OcSpace.m),
+                child: Row(children: [
+                  Expanded(
+                    child: Container(
+                      padding: EdgeInsets.only(left: 16, right: canOnce ? 2 : 16),
+                      decoration: BoxDecoration(color: Colors.white12, borderRadius: OcShapes.r(23)),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                        Expanded(
+                          child: TextField(
+                            key: const Key('editor-caption'),
+                            controller: m.caption,
+                            style: OcType.message.copyWith(color: Colors.white),
+                            maxLines: 3,
+                            minLines: 1,
+                            decoration: InputDecoration(border: InputBorder.none, hintText: m.t('app.edit.caption'), hintStyle: OcType.message.copyWith(color: Colors.white54)),
+                          ),
+                        ),
+                        if (canOnce)
+                          Semantics(
+                            button: true,
+                            toggled: m.once,
+                            label: m.t('once.toggle'),
+                            excludeSemantics: true,
+                            child: GestureDetector(
+                              key: const Key('editor-once'),
+                              behavior: HitTestBehavior.opaque,
+                              onTap: m.toggleOnce,
+                              child: SizedBox(width: 48, height: 48, child: Center(child: OcSwap.grow(resize: false, child: Icon(m.once ? Icons.looks_one_rounded : Icons.looks_one_outlined, key: ValueKey(m.once), size: 28, color: Colors.white)))),
+                            ),
+                          ),
+                      ]),
+                    ),
                   ),
-                ),
+                  const SizedBox(width: OcSpace.s),
+                  OcPressable(
+                    key: const Key('editor-send'),
+                    onTap: img == null || m.isBusy
+                        ? null
+                        : () => m.send(_capture, _settle),
+                    label: m.t('chat.sendAria'),
+                    child: Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(color: p.action, shape: BoxShape.circle),
+                      child: Center(
+                          child: OcSwap.grow(
+                            resize: false,
+                            child: m.isBusy
+                                ? SizedBox.square(key: const ValueKey('busy'), dimension: 22, child: CircularProgressIndicator(strokeWidth: 2, color: p.onAction))
+                                : Icon(Icons.arrow_upward_rounded, key: const ValueKey('send'), color: p.onAction),
+                          ),
+                        ),
+                    ),
+                  ),
+                ]),
               ),
-              const SizedBox(width: OcSpace.s),
-              OcPressable(
-                key: const Key('editor-send'),
-                onTap: img == null || m.isBusy
-                    ? null
-                    : () {
-                        final s = (_canvas.currentContext?.findRenderObject() as RenderBox?)?.size ?? const Size(1, 1);
-                        m.send(_capture, s);
-                      },
-                label: m.t('chat.sendAria'),
-                child: Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(color: p.action, shape: BoxShape.circle),
-                  child: m.isBusy ? Padding(padding: const EdgeInsets.all(15), child: CircularProgressIndicator(strokeWidth: 2, color: p.onAction)) : Icon(Icons.arrow_upward_rounded, color: p.onAction),
-                ),
-              ),
-            ]),
+            ),
           ),
         ]),
+      ),
+    );
+  }
+
+  /// the photo with what is on it: this is what gets saved. One tree for every tool, so nothing on it starts over.
+  Widget _photo(PhotoEditorViewModel m, ui.Image img) {
+    final drawing = m.tool == EditTool.draw;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: OcSpace.s),
+      child: ClipRRect(
+        borderRadius: OcShapes.r(OcShapes.cardRadius),
+        child: RepaintBoundary(
+          key: _canvas,
+          child: LayoutBuilder(builder: (context, _) {
+            Offset at(Offset o) {
+              final s = (context.findRenderObject() as RenderBox).size;
+              return Offset((o.dx / s.width).clamp(0, 1), (o.dy / s.height).clamp(0, 1));
+            }
+
+            return GestureDetector(
+              key: const Key('editor-pad'),
+              onTap: drawing ? null : () => m.select(null),
+              onPanStart: drawing ? (d) => m.strokeStart(at(d.localPosition)) : null,
+              onPanUpdate: drawing ? (d) => m.strokeTo(at(d.localPosition)) : null,
+              onPanEnd: drawing ? (_) => m.strokeEnd() : null,
+              onPanCancel: drawing ? m.strokeEnd : null,
+              child: OcPhotoCanvas(
+                image: img,
+                crop: m.crop,
+                layers: m.layers,
+                selected: m.selected,
+                still: m.still,
+                onSelect: m.select,
+                onMove: drawing ? null : m.moved,
+                onMoveEnd: m.moveEnd,
+                onRemove: m.remove,
+                removeLabel: m.t('app.edit.remove'),
+              ),
+            );
+          }),
+        ),
       ),
     );
   }
@@ -164,7 +238,7 @@ class PhotoEditorView extends StackedView<PhotoEditorViewModel> {
 
 /// C8 the sticker tray: the team's stickers, then mine (+ makes one from a photo; hold one of mine to remove it).
 class _StickerTray extends StatelessWidget {
-  const _StickerTray(this.m);
+  const _StickerTray(this.m) : super(key: const ValueKey('stickers'));
   final PhotoEditorViewModel m;
 
   @override

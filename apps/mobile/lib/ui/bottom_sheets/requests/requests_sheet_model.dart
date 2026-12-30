@@ -65,16 +65,7 @@ class RequestsSheetModel extends ReactiveViewModel with OcTexts {
     answering = r.uid;
     rebuildUi();
     try {
-      await chat.respond(r.uid, action);
-      final who = name(r.uid);
-      locator<ToastService>().show(
-        switch (action) {
-          ApiChatRespondInputAction.accept => t('pm.acceptedMine', {'name': who}),
-          ApiChatRespondInputAction.block => t('pm.blockedMine', {'name': who}),
-          _ => t('pm.declinedMine'),
-        },
-        kind: OcToastKind.ok,
-      );
+      await chat.respond(r.uid, action);   // (the person leaves the list: no toast)
     } on OcError catch (e) {
       locator<ToastService>().show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
     } finally {

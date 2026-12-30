@@ -18,9 +18,11 @@ class ArchivedView extends StackedView<ArchivedViewModel> {
       return OcChatRow(
         avatar: OcAvatar(name: pic.name, gradient: pic.gradient, photo: pic.photo, online: pic.online, size: 52),
         title: row.room.title,
+        lead: row.previewKind == OcPreviewKind.draft ? m.t('app.draft') : null,
         preview: row.preview,
         time: m.time(row),
         unread: row.unread,
+        marked: row.marked,
         ticks: row.tick,
         muted: row.muted,
         semanticsLabel: row.room.title,

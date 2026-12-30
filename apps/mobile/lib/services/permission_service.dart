@@ -1,11 +1,15 @@
+import 'dart:io';
+
 import 'package:permission_handler/permission_handler.dart' as ph;
 import 'package:stacked_services/stacked_services.dart';
 
 import '../app/app.locator.dart';
 import '../app/app.router.dart';
+import 'place_service.dart';
+import 'voice_text_service.dart';
 
 /// What the app asks the phone for (J6).
-enum OcPermission { camera, microphone, photos, notifications }
+enum OcPermission { camera, microphone, photos, notifications, location, speech }
 
 /// How a permission stands.
 enum OcPermissionState {
@@ -26,6 +30,9 @@ class PermissionService {
         OcPermission.microphone => ph.Permission.microphone,
         OcPermission.photos => ph.Permission.photos,
         OcPermission.notifications => ph.Permission.notification,
+        OcPermission.location => ph.Permission.locationWhenInUse,
+        // (Android's recogniser wants the microphone's permission, also to read a file; iPhone: our own code)
+        OcPermission.speech => ph.Permission.microphone,
       };
 
   OcPermissionState _state(ph.PermissionStatus s) => switch (s) {
@@ -34,10 +41,22 @@ class PermissionService {
         _ => OcPermissionState.ask,
       };
 
-  Future<OcPermissionState> status(OcPermission p) async => _state(await _of(p).status);
+  Future<OcPermissionState> status(OcPermission p) async => _ours(p) ? _iPhone(p) : _approximate(p, _state(await _of(p).status));
 
   /// the phone's own question; what came of it
-  Future<OcPermissionState> request(OcPermission p) async => _state(await _of(p).request());
+  Future<OcPermissionState> request(OcPermission p) async => _ours(p) ? _iPhone(p, ask: true) : _approximate(p, _state(await _of(p).request()));
+
+  bool _ours(OcPermission p) => (p == OcPermission.location || p == OcPermission.speech) && Platform.isIOS;
+  Future<OcPermissionState> _iPhone(OcPermission p, {bool ask = false}) async =>
+      switch (p == OcPermission.speech ? await locator<VoiceTextService>().iPhonePermission(ask: ask) : await locator<PlaceService>().iPhonePermission(ask: ask)) {
+        'granted' => OcPermissionState.granted,
+        'ask' => OcPermissionState.ask,
+        _ => OcPermissionState.blocked,
+      };
+
+  /// Android 12+: only an approximate place allowed. The plugin calls that refused; for a message it is enough.
+  Future<OcPermissionState> _approximate(OcPermission p, OcPermissionState s) async =>
+      p == OcPermission.location && s != OcPermissionState.granted && await locator<PlaceService>().allowed() ? OcPermissionState.granted : s;
 
   /// the app's page in the phone's Settings
   Future<bool> openSettings() => ph.openAppSettings();

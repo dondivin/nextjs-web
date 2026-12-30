@@ -1,0 +1,782 @@
+import 'dart:async';
+
+import 'package:stacked/stacked.dart';
+import 'package:stacked_services/stacked_services.dart';
+
+import '../app/app.locator.dart';
+import '../app/app.router.dart';
+import '../models/oc_error.dart';
+import 'api/generated/api_client.g.dart';
+import 'api/generated/api_models.g.dart';
+import 'api_service.dart';
+import 'call_audio.dart';
+import 'call_engine.dart';
+import 'call_service.dart';
+import 'call_tones.dart';
+import 'chat_service.dart';
+import 'config_service.dart';
+import 'data_service.dart';
+import 'group_call_engine.dart';
+import 'live_service.dart';
+import 'e2ee_service.dart';
+import 'logger_service.dart';
+import 'oc_ring.dart';
+import 'toast_service.dart';
+
+/// Where I am in a group call.
+enum OcGroupPhase {
+  /// it rings here
+  ringing,
+
+  /// going in
+  joining,
+
+  /// in it
+  active,
+
+  /// over for me (the screen says so, then closes)
+  ended,
+}
+
+/// My link to one person in the call.
+class OcGroupLink {
+  OcGroupLink(this.sid, {required this.out});
+
+  /// their visit this link belongs to
+  final String sid;
+
+  /// I make the offers of this link (I came in after them)
+  bool out;
+  bool connected = false;
+
+  /// they are talking now
+  bool talking = false;
+
+  /// the link is weak
+  bool poor = false;
+
+  /// my offer is out, no answer yet
+  bool offered = false;
+  Timer? again;
+}
+
+/// The group call on this phone.
+class OcGroupCall with OcCallSound {
+  OcGroupCall(this.info, {required this.phase});
+
+  /// the call as the server last told it
+  ApiGroupCall info;
+  OcGroupPhase phase;
+
+  /// my visit (set once I'm in)
+  String sid = '';
+  bool muted = false, cam = false;
+
+  /// it rang on the phone's own call screen (from a push)
+  bool system = false;
+
+  /// someone else has been in it with me
+  bool met = false;
+
+  /// no connection: trying to get back in
+  bool lost = false;
+  final links = <String, OcGroupLink>{};
+
+  /// the text of the last moment (why it ended)
+  String? end;
+
+  bool get video => info.kind == ApiMessageCallKind.video;
+  @override
+  bool get pictures => cam || info.people.any((p) => p.cam);
+}
+
+/// How long things take in a group call (tests make them short).
+class OcGroupTimes {
+  /// a ring gives up
+  Duration ringFor = const Duration(seconds: 45);
+
+  /// telling the server I'm still here (it takes a silent phone out after a minute)
+  Duration beatEvery = const Duration(seconds: 20);
+
+  /// my offer had no answer: another one
+  Duration answerWithin = const Duration(seconds: 10);
+
+  /// a dropped link may come back by itself for this long
+  Duration dropAfter = const Duration(seconds: 4);
+
+  /// they should have offered: I do it
+  Duration takeOver = const Duration(seconds: 25);
+
+  /// alone in the call: out
+  Duration aloneFor = const Duration(minutes: 3);
+
+  /// no connection: out
+  Duration lostFor = const Duration(seconds: 90);
+}
+
+/// Voice and video calls inside a group: which are on ([on]), ringing, going in and out, and one direct link to each
+/// person in the call ([OcGroupEngine]). The server keeps who is in it (src/chat/group-calls.ts).
+///
+/// Who offers: the one who comes in offers to everybody already there. A link that fails is made again from nothing by
+/// the same side (never repaired), so an offer always means "a new link".
+class GroupCallService with ListenableServiceMixin, OcCallAudio {
+  GroupCallService({OcGroupEngine Function()? engine}) : _makeEngine = engine ?? WebrtcGroupEngine.new {
+    listenToReactiveValues([_version]);
+  }
+
+  final OcGroupEngine Function() _makeEngine;
+  OcGroupEngine? engine;
+
+  /// the call here, or null
+  OcGroupCall? current;
+
+  /// the calls that are on in my groups, by room (`g:<id>`)
+  final on = <String, ApiGroupCall>{};
+
+  /// how many people fit in, and how many cameras (as the server says it: src/chat/group-calls.ts)
+  static const maxPeople = 8, maxCameras = 4;
+
+  /// phones ring in groups of up to this many people
+  static const ringsUpTo = 32;
+
+  final times = OcGroupTimes();
+
+  final _version = ReactiveValue<int>(0);
+  final _log = locator<LoggerService>();
+  CallService get _calls => locator<CallService>();
+  ChatService get _chat => locator<ChatService>();
+  OcApi get _api => locator<ApiService>().api;
+  NavigationService get _nav => locator<NavigationService>();
+  String _t(String k) => locator<ConfigService>().t(k);
+  void _toast(String text) => locator<ToastService>().show(text);
+
+  bool get busy => current != null && current!.phase != OcGroupPhase.ended;
+  bool has(String id) => current?.info.id == id;
+
+  @override
+  OcCallSound? get soundCall => current;
+  @override
+  OcSoundEngine? get soundEngine => engine;
+  @override
+  void soundChanged() => _changed();
+  @override
+  LoggerService get soundLog => _log;
+
+  /// Draw again; the ringtone and the phone's screen follow the call (shared with one-to-one calls, which are never on
+  /// at the same time).
+  void _changed() {
+    _version.value++;
+    if (_calls.current != null) return;
+    final c = current, live = c != null && c.phase != OcGroupPhase.ended && c.phase != OcGroupPhase.ringing;
+    unawaited(_calls.tones.play(c?.phase == OcGroupPhase.ringing && !c!.system ? OcTone.ringtone : OcTone.none));
+    unawaited(_calls.screen.apply(near: live && !c.pictures && c.audio == OcAudioKind.earpiece, awake: live && c.pictures));
+    final talking = live && c.phase == OcGroupPhase.active;
+    _calls.away(!live
+        ? null
+        : (
+            name: _chat.rooms.where((r) => r.id == c.info.room).firstOrNull?.title ?? _t('gcall.short'),
+            text: _t(talking ? 'gcall.on' : 'calls.connecting'),
+            channel: _t('gcall.on'),
+            since: talking ? c.info.since ?? 0 : 0,
+          ));
+  }
+
+  StreamSubscription<ApiStreamEvent>? _sub;
+  StreamSubscription<void>? _netSub;
+  Timer? _ring, _beat, _alone, _quality;
+  DateTime? _lostSince;
+
+  void attach() {
+    if (_sub != null) return;
+    _sub = locator<LiveService>().events.listen(_onEvent);
+    _netSub = locator<DataService>().networkChanged.listen((_) => _networkChanged());
+  }
+
+  void reset() {
+    unawaited(_sub?.cancel());
+    unawaited(_netSub?.cancel());
+    _sub = null;
+    _netSub = null;
+    _stop();
+    current = null;
+    on.clear();
+    _changed();
+  }
+
+  void _onEvent(ApiStreamEvent e) {
+    switch (e) {
+      case ApiHelloEvent(:final gcalls):
+        on
+          ..clear()
+          ..addAll({for (final c in gcalls ?? const <ApiGroupCall>[]) c.room: c});
+        final c = current;
+        if (c != null && c.phase == OcGroupPhase.active) unawaited(_sendBeat());   // (what I missed meanwhile)
+        if (c != null && c.phase == OcGroupPhase.ringing && on[c.info.room]?.id != c.info.id) _finish();
+        _changed();
+      case ApiGroupCallEvent(:final call, :final ring, :final profiles):
+        _chat.profiles.addAll(profiles);
+        _heard(call);
+        if (ring == true) _rings(call);
+      case ApiCallTakenEvent(:final id):
+        if (has(id) && current?.phase == OcGroupPhase.ringing) _finish();   // (I went in on another device)
+      case ApiGroupCallSignalEvent():
+        unawaited(_signal(e));
+      default:
+    }
+  }
+
+  /// The server told who is in a call now.
+  void _heard(ApiGroupCall call) {
+    if (call.status == ApiGroupCallStatus.live) {
+      on[call.room] = call;
+    } else if (on[call.room]?.id == call.id) {
+      on.remove(call.room);
+    }
+    final c = current;
+    if (c != null && c.info.id == call.id && c.phase != OcGroupPhase.ended) {
+      c.info = call;
+      if (call.status == ApiGroupCallStatus.ended) {
+        _finish();
+        unawaited(_calls.refresh());
+      } else {
+        _sync();
+      }
+    }
+    _changed();
+  }
+
+  // ---- ringing ----
+  /// A call started in one of my groups: ring here, unless I'm in a call (it still shows in the chat).
+  void _rings(ApiGroupCall call) {
+    if (_calls.busy || call.status != ApiGroupCallStatus.live || locator<E2eeService>().unapproved) return;
+    _startRinging(call);
+    unawaited(_nav.navigateToGroupCallView());
+  }
+
+  void _startRinging(ApiGroupCall call, {bool system = false}) {
+    current = OcGroupCall(call, phase: OcGroupPhase.ringing)..system = system;
+    _ring?.cancel();
+    _ring = Timer(times.ringFor, () {
+      if (current?.phase == OcGroupPhase.ringing) _finish();
+    });
+    _changed();
+  }
+
+  /// The phone's own call screen rings for it (a push). False: it is over, or I'm in another call.
+  Future<bool> rungFromPush(String id) async {
+    if (has(id)) {
+      if (current!.phase != OcGroupPhase.ringing) return false;
+      current!.system = true;
+      _changed();
+      return true;
+    }
+    if (!_calls.busy) {
+      try {
+        final got = await _api.gcallGet(ApiGcallGetInput(id: id));
+        _chat.profiles.addAll(got.profiles);
+        if (has(id)) return current!.phase == OcGroupPhase.ringing;   // (the stream said it meanwhile)
+        if (got.call.status == ApiGroupCallStatus.live && !_calls.busy) {
+          on[got.call.room] = got.call;
+          _startRinging(got.call, system: true);
+          return true;
+        }
+      } catch (err, s) {
+        _log.error('group calls: the rung call could not be read', err, s);
+      }
+    }
+    unawaited(OcRing.end(id));
+    return false;
+  }
+
+  /// The app came to the front while the phone's own screen rang: ring on the app's screen.
+  void ringHere() {
+    final c = current;
+    if (c == null || !c.system || c.phase != OcGroupPhase.ringing) return;
+    c.system = false;
+    _changed();
+    showScreen();
+  }
+
+  Future<void> acceptRung(String id) async {
+    if (!await rungFromPush(id)) return;
+    showScreen();
+    await accept();
+  }
+
+  void declineRung(String id) {
+    if (has(id)) decline();
+  }
+
+  Future<void> endedOnPhone(String id) async {
+    if (!has(id)) return;
+    if (current!.phase == OcGroupPhase.ringing) return decline();
+    await leave();
+  }
+
+  void showScreen() {
+    if (_nav.currentRoute != Routes.groupCallView) unawaited(_nav.navigateToGroupCallView());
+  }
+
+  /// Go into the call ringing here.
+  Future<void> accept() async {
+    final c = current;
+    if (c == null || c.phase != OcGroupPhase.ringing) return;
+    final cam = c.video;
+    if (!await _calls.allowed(cam)) return decline();
+    if (current != c || c.phase != OcGroupPhase.ringing) return;
+    if (!c.system) unawaited(OcRing.end(c.info.id));
+    await _enter(c, cam: cam, ask: () => _join(c.info.id, cam));
+  }
+
+  /// Not now: only this phone stops ringing, the call goes on.
+  void decline() => _finish();
+
+  // ---- going in ----
+  /// Start a call in the group [room], or go into the one that is on.
+  Future<void> start(String room, {required bool video}) async {
+    if (_calls.busy) return _toast(_t('calls.err.inCall'));
+    if (!await _calls.allowed(video) || _calls.busy) return;
+    final kind = video ? ApiMessageCallKind.video : ApiMessageCallKind.voice;
+    final c = current = OcGroupCall(
+      on[room] ?? ApiGroupCall(id: '', room: room, kind: kind, by: _chat.uid, at: DateTime.now().millisecondsSinceEpoch, status: ApiGroupCallStatus.live, people: const []),
+      phase: OcGroupPhase.joining,
+    );
+    unawaited(_nav.navigateToGroupCallView());
+    await _enter(c, cam: video, ask: () async {
+      final r = await _api.gcallStart(ApiGcallStartInput(room: room, kind: kind));
+      return (call: r.call, sid: r.sid, ice: r.iceServers, profiles: r.profiles);
+    });
+  }
+
+  /// Go into the call that is on in [room]; with my camera in a video call.
+  Future<void> join(String room) async {
+    final call = on[room];
+    if (call != null) await start(room, video: call.kind == ApiMessageCallKind.video);
+  }
+
+  Future<({ApiGroupCall call, String sid, List<ApiIceServer> ice, Map<String, ApiProfile> profiles})> _join(String id, bool video) async {
+    final r = await _api.gcallJoin(ApiGcallJoinInput(id: id, video: video));
+    return (call: r.call, sid: r.sid, ice: r.iceServers, profiles: r.profiles);
+  }
+
+  Future<void> _enter(OcGroupCall c, {required bool cam, required Future<({ApiGroupCall call, String sid, List<ApiIceServer> ice, Map<String, ApiProfile> profiles})> Function() ask}) async {
+    _ring?.cancel();
+    c
+      ..phase = OcGroupPhase.joining
+      ..cam = cam
+      ..speaker = cam;
+    _changed();
+    try {
+      final r = await ask();
+      _chat.profiles.addAll(r.profiles);
+      if (current != c || c.phase == OcGroupPhase.ended) {
+        // (left while going in: the server is told, or I would stay in it)
+        return _tellLeft(r.call.id, r.sid);
+      }
+      c
+        ..info = r.call
+        ..sid = r.sid;
+      on[r.call.room] = r.call;
+      final e = _listenTo(_makeEngine());
+      // (no room for one more camera: in with the sound only)
+      c.cam = _me(c)?.cam ?? false;
+      await e.open(ice: r.ice, video: c.cam);
+      if (current != c || c.phase == OcGroupPhase.ended) return e.close();
+      e.setMuted(c.muted);
+      c.phase = OcGroupPhase.active;
+      if (c.system) unawaited(OcRing.connected(c.info.id));
+      unawaited(readOutputs());
+      _beat?.cancel();
+      _beat = Timer.periodic(times.beatEvery, (_) => unawaited(_sendBeat()));
+      _watch();
+      _offerAll(c);
+      _sync();
+      _changed();
+    } on OcError catch (err) {
+      if (current == c) {
+        _finish();
+        _toast(err.message ?? _t('calls.failed'));
+      }
+    } catch (err, s) {
+      _log.error('group calls: could not go in', err, s);
+      if (current == c) {
+        if (c.sid.isNotEmpty) _tellLeft(c.info.id, c.sid);
+        _finish(_t('calls.failed'));
+      }
+    }
+  }
+
+  ApiGroupCallPerson? _me(OcGroupCall c) {
+    for (final p in c.info.people) {
+      if (p.uid == _chat.uid && (c.sid.isEmpty || p.sid == c.sid)) return p;
+    }
+    return null;
+  }
+
+  /// everybody in the call but me, first come first
+  List<ApiGroupCallPerson> others(OcGroupCall c) => [for (final p in c.info.people) if (p.uid != _chat.uid) p];
+
+  /// I just came in: a link to everybody who is there.
+  void _offerAll(OcGroupCall c) {
+    for (final p in others(c)) {
+      c.links[p.uid]?.again?.cancel();
+      c.links[p.uid] = OcGroupLink(p.sid, out: true);
+      unawaited(_offer(c, p.uid));
+    }
+  }
+
+  // ---- the links ----
+  OcGroupEngine _listenTo(OcGroupEngine e) {
+    engine = e;
+    e
+      ..onOutputs = (() => unawaited(readOutputs()))
+      ..onPictures = _changed
+      ..onCandidate = ((uid, cand) {
+        (_outgoing[uid] ??= []).add(cand);
+        _sendTimer ??= Timer(const Duration(milliseconds: 120), _sendCandidates);
+      })
+      ..onLink = _onLink;
+    return e;
+  }
+
+  final _outgoing = <String, List<ApiIceCandidate>>{};
+  Timer? _sendTimer;
+  void _sendCandidates() {
+    _sendTimer = null;
+    final c = current;
+    if (c == null) return _outgoing.clear();
+    for (final e in _outgoing.entries) {
+      final link = c.links[e.key];
+      if (link == null) continue;
+      for (var i = 0; i < e.value.length; i += 20) {
+        unawaited(_send(c, e.key, link, candidates: e.value.skip(i).take(20).toList()));
+      }
+    }
+    _outgoing.clear();
+  }
+
+  Future<void> _send(OcGroupCall c, String uid, OcGroupLink link, {String? sdp, ApiCallSdpEventSdpType? type, List<ApiIceCandidate>? candidates}) async {
+    try {
+      await _api.gcallSignal(ApiGcallSignalInput(id: c.info.id, sid: c.sid, to: uid, toSid: link.sid, sdp: sdp, sdpType: type, candidates: candidates));
+    } catch (err) {
+      _log.warn('group calls: a signal was not sent ($err)');   // (a link that doesn't come up is made again)
+    }
+  }
+
+  bool _holds(OcGroupCall c, String uid, OcGroupLink link) => current == c && c.phase == OcGroupPhase.active && c.links[uid] == link;
+
+  /// A new link to [uid]: my offer, again every [times.answerWithin] until it stands or they are gone.
+  Future<void> _offer(OcGroupCall c, String uid) async {
+    final link = c.links[uid], e = engine;
+    if (link == null || e == null || !_holds(c, uid, link)) return;
+    link
+      ..connected = false
+      ..out = true
+      ..offered = true;
+    link.again?.cancel();
+    link.again = Timer(times.answerWithin, () => unawaited(_offer(c, uid)));
+    try {
+      _outgoing.remove(uid);
+      final sdp = await e.offer(uid);
+      if (_holds(c, uid, link)) await _send(c, uid, link, sdp: sdp, type: ApiCallSdpEventSdpType.offer);
+    } catch (err, s) {
+      if (_holds(c, uid, link)) _log.error('group calls: no link could be made', err, s);
+    }
+  }
+
+  Future<void> _signal(ApiGroupCallSignalEvent s) async {
+    final c = current, e = engine;
+    if (c == null || e == null || c.info.id != s.id || s.toSid != c.sid || c.phase != OcGroupPhase.active) return;
+    var link = c.links[s.from];
+    try {
+      if (s.sdp != null && s.sdpType == ApiCallSdpEventSdpType.offer) {
+        // both offered at once: the one whose id comes first keeps its offer
+        if (link != null && link.sid == s.sid && link.offered && (_chat.uid ?? '').compareTo(s.from) < 0) return;
+        link?.again?.cancel();
+        link = c.links[s.from] = OcGroupLink(s.sid, out: false);
+        _waitFor(c, s.from, link);
+        _changed();
+        _outgoing.remove(s.from);
+        final answer = await e.answer(s.from, s.sdp!);
+        if (_holds(c, s.from, link)) await _send(c, s.from, link, sdp: answer, type: ApiCallSdpEventSdpType.answer);
+      } else if (link != null && link.sid == s.sid) {
+        if (s.sdp != null && link.offered) {
+          link.offered = false;
+          await e.accept(s.from, s.sdp!);
+        }
+      }
+      if (s.candidates != null && c.links[s.from]?.sid == s.sid) await e.addCandidates(s.from, s.candidates!);
+    } catch (err, st) {
+      _log.error('group calls: a signal could not be used', err, st);
+    }
+  }
+
+  /// Their side makes the offers: wait for one, and make it myself if none comes for long.
+  void _waitFor(OcGroupCall c, String uid, OcGroupLink link) {
+    link.again?.cancel();
+    link.again = Timer(times.takeOver, () {
+      if (_holds(c, uid, link) && !link.connected) unawaited(_offer(c, uid));
+    });
+  }
+
+  void _onLink(String uid, OcCallLink state) {
+    final c = current, link = c?.links[uid];
+    if (c == null || link == null) return;
+    switch (state) {
+      case OcCallLink.connected:
+        link
+          ..connected = true
+          ..offered = false;
+        link.again?.cancel();
+        c.met = true;
+      case OcCallLink.lost || OcCallLink.failed:
+        link
+          ..connected = false
+          ..talking = false;
+        link.again?.cancel();
+        // (a short drop often comes back by itself)
+        if (link.out) {
+          link.again = Timer(state == OcCallLink.failed ? Duration.zero : times.dropAfter, () {
+            if (_holds(c, uid, link) && !link.connected) unawaited(_offer(c, uid));
+          });
+        } else {
+          _waitFor(c, uid, link);
+        }
+      case OcCallLink.connecting:
+    }
+    _changed();
+  }
+
+  /// This phone moved to another network: every link is made again from here.
+  void _networkChanged() {
+    final c = current;
+    if (c == null || c.phase != OcGroupPhase.active) return;
+    for (final uid in [...c.links.keys]) {
+      final link = c.links[uid]!;
+      link.again?.cancel();
+      link.connected = false;
+      link.again = Timer(const Duration(milliseconds: 600), () => unawaited(_offer(c, uid)));
+    }
+    _changed();
+  }
+
+  /// Follow who is in the call: links to people who left (or came back) go; a newcomer offers to me.
+  void _sync() {
+    final c = current;
+    if (c == null || c.phase != OcGroupPhase.active) return;
+    final there = {for (final p in others(c)) p.uid: p.sid};
+    if (there.isNotEmpty) c.met = true;
+    for (final uid in [...c.links.keys]) {
+      final link = c.links[uid]!;
+      if (there[uid] == link.sid) continue;
+      link.again?.cancel();
+      c.links.remove(uid);
+      _outgoing.remove(uid);
+      unawaited(engine?.drop(uid));
+    }
+    for (final e in there.entries) {
+      if (c.links.containsKey(e.key)) continue;
+      _waitFor(c, e.key, c.links[e.key] = OcGroupLink(e.value, out: false));
+    }
+    // nobody else: don't keep a microphone open for long
+    if (there.isEmpty) {
+      _alone ??= Timer(times.aloneFor, () => unawaited(leave(say: _t('gcall.closedAlone'))));
+    } else {
+      _alone?.cancel();
+      _alone = null;
+    }
+  }
+
+  // ---- staying in ----
+  bool _beating = false;
+  Future<void> _sendBeat() async {
+    final c = current;
+    if (c == null || c.phase != OcGroupPhase.active || _beating) return;
+    _beating = true;
+    try {
+      final r = await _api.gcallBeat(ApiGcallBeatInput(id: c.info.id, sid: c.sid));
+      if (current != c || c.phase != OcGroupPhase.active) return;
+      if (r.gone) {
+        await _comeBack(c);
+      } else if (r.call != null) {
+        _heard(r.call!);
+      }
+      _lostSince = null;
+      if (c.lost) {
+        c.lost = false;
+        _changed();
+      }
+    } on OcError catch (err) {
+      if (current != c) return;
+      if (err.offline) {
+        _lostSince ??= DateTime.now();
+        c.lost = true;
+        _changed();
+        if (DateTime.now().difference(_lostSince!) >= times.lostFor) await leave(say: _t('gcall.lost'));
+      } else {
+        await leave(say: err.message ?? _t('calls.ended'));   // (over, or I'm no longer in the group)
+      }
+    } catch (err, s) {
+      _log.error('group calls: checking in failed', err, s);
+    } finally {
+      _beating = false;
+    }
+  }
+
+  /// The server took me out (no connection for a minute): in again, with new links.
+  Future<void> _comeBack(OcGroupCall c) async {
+    final r = await _join(c.info.id, c.cam);
+    if (current != c || c.phase != OcGroupPhase.active) return _tellLeft(r.call.id, r.sid);
+    c
+      ..sid = r.sid
+      ..info = r.call;
+    final cam = _me(c)?.cam ?? false;
+    if (cam != c.cam) {
+      c.cam = cam;
+      await engine?.setCamera(cam);
+    }
+    if (c.muted) unawaited(_say(c, mic: false));
+    _offerAll(c);
+    _sync();
+    _changed();
+  }
+
+  /// Every second: who talks, and which links are weak.
+  void _watch() {
+    _quality?.cancel();
+    var looking = false;
+    _quality = Timer.periodic(const Duration(seconds: 1), (_) async {
+      final c = current, e = engine;
+      if (c == null || e == null || c.phase != OcGroupPhase.active || looking) return;
+      looking = true;
+      try {
+        final all = await e.quality();
+        var moved = false;
+        for (final q in all.entries) {
+          final link = c.links[q.key];
+          if (link == null) continue;
+          final talking = link.connected && (q.value.level ?? 0) > .02, poor = link.connected && ((q.value.rtt ?? 0) > .45 || (q.value.loss ?? 0) > .08);
+          if (talking != link.talking || poor != link.poor) moved = true;
+          link
+            ..talking = talking
+            ..poor = poor;
+        }
+        if (moved) _changed();
+      } catch (_) {
+      } finally {
+        looking = false;
+      }
+    });
+  }
+
+  // ---- in the call ----
+  void toggleMute() {
+    final c = current;
+    if (c == null) return;
+    c.muted = !c.muted;
+    engine?.setMuted(c.muted);
+    _changed();
+    if (c.phase == OcGroupPhase.active) unawaited(_say(c, mic: !c.muted));
+  }
+
+  Future<void> _say(OcGroupCall c, {bool? mic, bool? cam}) async {
+    try {
+      final r = await _api.gcallSet(ApiGcallSetInput(id: c.info.id, sid: c.sid, mic: mic, cam: cam));
+      if (current == c) _heard(r.call);
+    } catch (err) {
+      _log.warn('group calls: my microphone or camera was not told ($err)');
+    }
+  }
+
+  bool _switching = false;
+
+  /// My camera on or off. On: only when the server has room for one more picture.
+  Future<void> toggleCamera() async {
+    final c = current;
+    if (c == null || c.phase != OcGroupPhase.active || _switching) return;
+    _switching = true;
+    try {
+      if (c.cam) {
+        c.cam = false;
+        _changed();
+        await engine?.setCamera(false);
+        await _say(c, cam: false);
+      } else {
+        if (!await _calls.allowed(true) || current != c) return;
+        final r = await _api.gcallSet(ApiGcallSetInput(id: c.info.id, sid: c.sid, cam: true));
+        if (current != c) return;
+        try {
+          await engine?.setCamera(true);
+        } catch (err, s) {
+          _log.error('group calls: the camera did not start', err, s);
+          _toast(_t('calls.needCamera'));
+          return _say(c, cam: false);
+        }
+        c.cam = true;
+        _heard(r.call);
+        await soundForPictures();
+      }
+    } on OcError catch (err) {
+      _toast(err.message ?? _t('calls.failed'));
+    } catch (err, s) {
+      _log.error('group calls: the camera could not be switched', err, s);
+    } finally {
+      _switching = false;
+      _changed();
+    }
+  }
+
+  Future<void> flip() async => engine?.flip();
+
+  /// Leave; the call goes on for the others.
+  Future<void> leave({String? say}) async {
+    final c = current;
+    if (c == null || c.phase == OcGroupPhase.ended) return;
+    if (c.sid.isNotEmpty) _tellLeft(c.info.id, c.sid);
+    _finish();
+    if (say != null) _toast(say);
+  }
+
+  void _tellLeft(String id, String sid) {
+    unawaited(_api.gcallLeave(ApiGcallLeaveInput(id: id, sid: sid)).then((_) => _calls.refresh(), onError: (Object err) {
+      _log.warn('group calls: leaving was not told ($err)');   // (the server takes a silent phone out)
+    }));
+  }
+
+  void _stop() {
+    for (final t in [_ring, _beat, _alone, _quality, _sendTimer]) {
+      t?.cancel();
+    }
+    _ring = _beat = _alone = _quality = _sendTimer = null;
+    _lostSince = null;
+    _outgoing.clear();
+    outputs = const [];
+    for (final l in current?.links.values ?? const <OcGroupLink>[]) {
+      l.again?.cancel();
+    }
+    final e = engine;
+    engine = null;
+    unawaited(e?.close());
+  }
+
+  /// Over for me: stop the media, say so a moment, then the screen closes.
+  void _finish([String? why]) {
+    final c = current;
+    if (c == null || c.phase == OcGroupPhase.ended) return;
+    final rang = c.phase == OcGroupPhase.ringing;
+    _stop();
+    c
+      ..phase = OcGroupPhase.ended
+      ..end = why;
+    if (c.info.id.isNotEmpty) unawaited(OcRing.end(c.info.id));
+    _changed();
+    void gone() {
+      if (current != c) return;
+      current = null;
+      _changed();
+    }
+
+    // (a ring that stops leaves at once: there was no call to say goodbye to)
+    rang ? gone() : Timer(const Duration(milliseconds: 1000), gone);
+  }
+}

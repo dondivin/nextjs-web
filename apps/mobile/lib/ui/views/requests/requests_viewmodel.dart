@@ -50,12 +50,11 @@ class RequestsViewModel extends ReactiveViewModel with OcTexts {
   String? busyWith;
 
   /// answer / withdraw / unblock, with the person's buttons waiting and a toast after
-  Future<void> answer(String uid, ApiChatRespondInputAction a, String done) async {
+  Future<void> answer(String uid, ApiChatRespondInputAction a) async {
     busyWith = uid;
     rebuildUi();
     try {
-      await chat.respond(uid, a);
-      _toast.show(done, kind: OcToastKind.ok);
+      await chat.respond(uid, a);   // (the person leaves the list: no toast)
     } on OcError catch (e) {
       _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
     } finally {
@@ -64,9 +63,9 @@ class RequestsViewModel extends ReactiveViewModel with OcTexts {
     }
   }
 
-  Future<void> accept(ApiPmRel r) => answer(r.uid, ApiChatRespondInputAction.accept, t('pm.acceptedMine', {'name': name(r.uid)}));
-  Future<void> decline(ApiPmRel r) => answer(r.uid, ApiChatRespondInputAction.decline, t('pm.declinedMine'));
-  Future<void> withdraw(ApiPmRel r) => answer(r.uid, ApiChatRespondInputAction.cancel, t('pm.cancelledMine'));
+  Future<void> accept(ApiPmRel r) => answer(r.uid, ApiChatRespondInputAction.accept);
+  Future<void> decline(ApiPmRel r) => answer(r.uid, ApiChatRespondInputAction.decline);
+  Future<void> withdraw(ApiPmRel r) => answer(r.uid, ApiChatRespondInputAction.cancel);
 
   Future<void> open(String uid) => locator<NavigationService>().navigateToPersonView(uid: uid);
 }

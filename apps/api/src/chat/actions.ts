@@ -2,12 +2,18 @@ import * as chat from './service'
 import { predict, predictions } from './predictions'
 import { myTeams, teams } from './teams'
 import { sync } from './sync'
+import { deviceApprove, deviceRemove } from './devices'
 import * as auth from './auth'
 import * as e2ee from './e2ee'
 import * as st from './stories'
 import * as calls from './calls'
+import * as gcalls from './group-calls'
 import * as backup from './backup'
+import { pollVote } from './polls'
 import { linkPreview } from './preview'
+import { translate } from './translate'
+import { privacy } from './privacy'
+import { chatTimer, onceOpen } from './timers'
 
 /** The JSON actions of POST /chat-api/<action> (the route adds sign-in / sign-out and the multipart uploads: SPECIAL_ACTIONS). */
 type Handler = (ctx: chat.Ctx, body: Record<string, unknown>) => Promise<Record<string, unknown>>
@@ -20,6 +26,7 @@ export const ACTIONS: Record<string, Handler> = {
   edit: chat.edit,
   'message-edits': chat.messageEdits,
   'link-preview': linkPreview,
+  translate,
   mute: chat.mute,
   rules: chat.acceptRules,
   presence: chat.presence,
@@ -44,6 +51,11 @@ export const ACTIONS: Record<string, Handler> = {
   'room-members': chat.roomMembers,
   'room-info': chat.roomInfo,
   history: chat.history,
+  'pin-message': chat.pinMessage,
+  pins: chat.pins,
+  'chat-timer': chatTimer,
+  'once-open': onceOpen,
+  'poll-vote': pollVote,
   'room-color': chat.roomColor,
   'room-member': chat.roomMember,
   'room-invite': chat.roomInvite,
@@ -53,6 +65,7 @@ export const ACTIONS: Record<string, Handler> = {
   'push-prefs': chat.pushPrefs,
   forward: chat.forward,
   'pm-policy': chat.pmPolicy,
+  privacy,
   'chat-prefs': chat.chatPrefs,
   'chat-folders': chat.chatFolders,
   predict,
@@ -61,7 +74,7 @@ export const ACTIONS: Record<string, Handler> = {
   teams,
   'my-teams': myTeams,
   'delete-account': chat.deleteAccount,
-  // sign-in by code, one device (src/chat/auth.ts): the steps that sign in are in AUTH_SESSION_ACTIONS
+  // sign-in by code (src/chat/auth.ts), linked devices (src/chat/devices.ts): the steps that sign in are in AUTH_SESSION_ACTIONS
   'auth-start': auth.authStart,
   'auth-resend': auth.authResend,
   'auth-status': auth.authStatus,
@@ -70,6 +83,8 @@ export const ACTIONS: Record<string, Handler> = {
   'device-key-set': auth.deviceKeySet,
   'auth-deny': auth.authDeny,
   devices: auth.devices,
+  'device-approve': deviceApprove,
+  'device-remove': deviceRemove,
   security: auth.security,
   'two-step-set': auth.twoStepSet,
   'two-step-off': auth.twoStepOff,
@@ -78,6 +93,7 @@ export const ACTIONS: Record<string, Handler> = {
   'keys-upload': e2ee.keysUpload,
   'keys-count': e2ee.keysCount,
   'keys-get': e2ee.keysGet,
+  'keys-devices': e2ee.keysDevices,
   'inbox-send': e2ee.inboxSend,
   inbox: e2ee.inbox,
   'inbox-ack': e2ee.inboxAck,
@@ -102,6 +118,14 @@ export const ACTIONS: Record<string, Handler> = {
   'call-end': calls.callEnd,
   calls: calls.calls,
   'calls-delete': calls.callsDelete,
+  // calls in a group (src/chat/group-calls.ts)
+  'gcall-start': gcalls.gcallStart,
+  'gcall-join': gcalls.gcallJoin,
+  'gcall-get': gcalls.gcallGet,
+  'gcall-signal': gcalls.gcallSignal,
+  'gcall-set': gcalls.gcallSet,
+  'gcall-beat': gcalls.gcallBeat,
+  'gcall-leave': gcalls.gcallLeave,
   // encrypted backup (src/chat/backup.ts; uploading is multipart)
   'backup-info': backup.backupInfo,
   'backup-delete': backup.backupDelete,
@@ -112,6 +136,7 @@ export const AUTH_SESSION_ACTIONS: Record<string, Handler> = {
   'auth-verify': auth.authVerify,
   'auth-password': auth.authPassword,
   'auth-name': auth.authName,
+  'auth-devices': auth.authDevices,
   'session-renew': auth.sessionRenew,   // a new token from the device's proof (no code)
 }
 

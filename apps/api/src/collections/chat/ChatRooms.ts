@@ -37,6 +37,7 @@ export const ChatRooms: CollectionConfig = {
     { name: 'allowForward', type: 'checkbox', defaultValue: true, admin: { description: 'Its messages can be forwarded to other chats' } },
     { name: 'memberContact', type: 'checkbox', defaultValue: false, admin: { description: 'Members can open each other\'s profile and start a private chat from the group (off: they see only the admins)' } },
     { name: 'mediaSave', type: 'checkbox', defaultValue: true, admin: { description: 'Allow saving them (screenshots can never be prevented)' } },
+    { name: 'timer', type: 'number', defaultValue: 0, admin: { readOnly: true, description: 'Disappearing messages: new ones go after this many seconds (0 = they stay)' } },
     { name: 'name', type: 'text', required: true, maxLength: 60 },
     { name: 'description', type: 'textarea', maxLength: 300 },
     { name: 'rules', type: 'textarea', maxLength: 1000, admin: { description: 'Room rules, shown at the top of the room (on top of the site’s house rules)' } },

@@ -120,7 +120,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  if (widget.title != null) Text(widget.title!, style: OcType.body.copyWith(fontWeight: FontWeight.w600, color: Colors.white)),
+                                  if (widget.title != null) Text(widget.title!, style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: Colors.white)),
                                   if (widget.subtitle != null) Text(widget.subtitle!, style: OcType.meta.copyWith(color: Colors.white70)),
                                 ],
                               ),

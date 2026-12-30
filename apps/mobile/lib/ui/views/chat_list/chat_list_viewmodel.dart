@@ -91,7 +91,8 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
 
   Object get selectedTab => folder != null && chat.folders.any((f) => f.id == folder) ? folder! : filter;
 
-  bool get loading => !chat.ready && !onBreak;
+  /// nothing to show yet: the first chats are being kept on the phone and read back (only right after signing in)
+  bool get loading => !chat.listReady && !onBreak;
 
   // ---- I7 on a break: chats paused, nobody sees me online ----
   final _break = locator<BreakService>();
@@ -325,7 +326,10 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
         chat.isPinned(r.id)
             ? OcMenuAction(id: 'unpin', label: t('app.unpin'), icon: Icons.push_pin_rounded)
             : OcMenuAction(id: 'pin', label: t('app.pin'), icon: Icons.push_pin_outlined),
-      if (row.unread > 0) OcMenuAction(id: 'read', label: t('app.markRead'), icon: Icons.done_rounded),
+      if (row.isUnread)
+        OcMenuAction(id: 'read', label: t('app.markRead'), icon: Icons.done_rounded)
+      else if (!r.isMatch && chat.canClear(r.id))
+        OcMenuAction(id: 'unread', label: t('app.markUnread'), icon: Icons.mark_chat_unread_outlined),
       if (g != null && g.status == ApiGroupStatus.member)
         row.muted
             ? OcMenuAction(id: 'unmute', label: t('push.unmuteGroup'), icon: Icons.notifications_active_outlined)
@@ -334,7 +338,9 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
         chat.isArchived(r.id)
             ? OcMenuAction(id: 'unarchive', label: t('app.unarchive'), icon: Icons.unarchive_outlined)
             : OcMenuAction(id: 'archive', label: t('app.archive'), icon: Icons.archive_outlined),
+      OcMenuAction(id: 'wallpaper', label: t('app.themeWall'), icon: Icons.wallpaper_rounded),
       if (chat.canFile(r)) OcMenuAction(id: 'folder', label: t('app.moveToFolder'), hint: chat.folderOf(r.id)?.name, icon: Icons.folder_outlined),
+      if (!r.isMatch && chat.canClear(r.id)) OcMenuAction(id: 'clear', label: t('app.clearChat'), icon: Icons.cleaning_services_outlined, danger: true),
       if (g != null && g.status == ApiGroupStatus.member && !g.isOwner && !chat.canEdit) OcMenuAction(id: 'leave', label: t('groups.leave'), icon: Icons.logout_rounded, danger: true),
     ];
     if (options.isEmpty) return;
@@ -345,12 +351,26 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
         await _guard(() => chat.setPin(r.id, res == 'pin'));
       case 'folder':
         await moveToFolder(r);
+      case 'wallpaper':
+        await locator<NavigationService>().navigateToWallpaperView(room: r.id);
       case 'archive':
-        if (await _guard(() => chat.setArchive(r.id, true))) _toast.show(t('app.archivedDone'), kind: OcToastKind.ok);
+        await _guard(() => chat.setArchive(r.id, true));   // (it leaves the list: no toast)
       case 'unarchive':
         await _guard(() => chat.setArchive(r.id, false));
       case 'read':
         await chat.markSeen(r.id);
+      case 'unread':
+        await chat.markUnread(r.id);
+      case 'clear':
+        final sure = await _dialogs.showCustomDialog(
+          variant: DialogType.confirm,
+          title: t('app.clearChatConfirm', {'name': r.title}),
+          description: t('app.clearChatText'),
+          mainButtonTitle: t('app.clearChat'),
+          secondaryButtonTitle: t('search.cancel'),
+          data: true,
+        );
+        if (sure?.confirmed == true) await chat.clearChat(r.id);   // (the row says it: no toast)
       case 'mute':
       case 'unmute':
         await _guard(() => chat.setMuted(r.id, res == 'mute'));
@@ -426,6 +446,37 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
     return c.duration > 0 ? '$dir · ${OcFormat.duration(c.duration)}' : dir;
   }
 
+  /// the Calls tab: one-to-one and group calls together, newest first
+  List<OcCallRow> get callRows => [
+        for (final c in callHistory)
+          OcCallRow(id: c.id, who: person(c.withValue), at: c.at, line: callLine(c), missed: missedCall(c), out: c.out, video: c.kind == ApiMessageCallKind.video, call: c),
+        for (final g in calls.groupHistory)
+          OcCallRow(
+            id: g.id,
+            who: _groupPicture(g),
+            at: g.at,
+            line: g.missed ? t('gcall.missed') : (g.duration > 0 ? '${t('gcall.short')} · ${OcFormat.duration(g.duration)}' : t('gcall.short')),
+            missed: g.missed,
+            out: g.by == chat.uid,
+            video: g.kind == ApiMessageCallKind.video,
+            group: g,
+          ),
+      ]..sort((a, b) => b.at - a.at);
+
+  OcRoom? _roomOf(String id) => chat.rooms.where((r) => r.id == id).firstOrNull;
+  OcRoomPicture _groupPicture(ApiGroupCallInfo g) {
+    final r = _roomOf(g.room);
+    // (a group I left: the call stays in my history, without its name)
+    return r == null ? (name: t(g.kind == ApiMessageCallKind.video ? 'gcall.video' : 'gcall.voice'), gradient: null, photo: null, online: false) : chat.roomPicture(r);
+  }
+
+  /// a tap on a call: call this person back; a group's call opens its chat (calling again is asked there)
+  Future<void> openCall(OcCallRow c) async {
+    if (c.call != null) return callBack(c.call!);
+    final r = _roomOf(c.group!.room);
+    if (r != null) await _nav.navigateToConversationView(roomId: r.id);
+  }
+
   /// New call: my contacts, to call one
   void newCall() => _nav.navigateToNewCallView();
 
@@ -433,12 +484,24 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
   void callBack(ApiCallInfo c) => calls.start(c.withValue, video: c.kind == ApiMessageCallKind.video);
 
   /// a call row held down: remove it from my history
-  Future<void> callActions(ApiCallInfo c) async {
+  Future<void> callActions(OcCallRow c) async {
     final id = await _menus.show(
-      title: person(c.withValue).name,
+      title: c.who.name,
       actions: [OcMenuAction(id: 'remove', label: t('calls.remove'), icon: Icons.delete_outline_rounded, danger: true)],
       closeLabel: t('md.close'),
     );
     if (id == 'remove') await calls.remove([c.id]);
   }
+}
+
+/// One line of the Calls tab: a call with one person ([call]) or in a group ([group]).
+class OcCallRow {
+  const OcCallRow({required this.id, required this.who, required this.at, required this.line, required this.missed, required this.out, required this.video, this.call, this.group});
+
+  final String id, line;
+  final OcRoomPicture who;
+  final int at;
+  final bool missed, out, video;
+  final ApiCallInfo? call;
+  final ApiGroupCallInfo? group;
 }

@@ -12,6 +12,8 @@ import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
 import 'oc_emoji.dart';
 import 'oc_pressable.dart';
+import 'oc_edit_motion.dart';
+import 'oc_wallpaper.dart';
 
 /// The ticks of my message: ✓ sent, ✓✓ delivered, ✓✓ in the action colour read, a clock while sending.
 class OcTickIcon extends StatelessWidget {
@@ -50,7 +52,7 @@ class OcDayChip extends StatelessWidget {
           kind: OcSurfaceKind.card,
           radius: 13,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-          child: Text(text, style: OcType.meta.copyWith(fontSize: 13, color: context.oc.inkSoft)),
+          child: Text(text, style: OcType.tiny.copyWith(color: context.oc.inkSoft)),
         ),
       ),
     ),
@@ -70,7 +72,7 @@ class OcSystemNote extends StatelessWidget {
     final label = Text(
       text,
       textAlign: TextAlign.center,
-      style: OcType.meta.copyWith(fontSize: 13, color: p.inkSoft),
+      style: OcType.tiny.copyWith(color: p.inkSoft),
     );
     return Center(
       child: Padding(
@@ -111,7 +113,7 @@ class OcNewDivider extends StatelessWidget {
           Expanded(child: Divider(color: p.action.withValues(alpha: .4))),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: OcSpace.s),
-            child: Text(text, style: OcType.label.copyWith(color: p.action)),
+            child: OcOnWall.plate(context, Text(text, style: OcType.label.copyWith(color: p.action))),
           ),
           Expanded(child: Divider(color: p.action.withValues(alpha: .4))),
         ],
@@ -190,7 +192,7 @@ class OcEventRow extends StatelessWidget {
                     detail,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: OcType.body.copyWith(fontSize: 14, fontWeight: FontWeight.w600, color: fg),
+                    style: OcType.small.copyWith(fontWeight: FontWeight.w700, color: fg),
                   ),
                 ),
               ],
@@ -266,12 +268,12 @@ class _OcTypingRowState extends State<OcTypingRow> with SingleTickerProviderStat
             ),
             const SizedBox(width: 8),
             Flexible(
-              child: Text(
+              child: OcOnWall.plate(context, Text(
                 widget.text,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: OcType.meta.copyWith(color: p.action, fontWeight: FontWeight.w500),
-              ),
+                style: OcType.meta.copyWith(color: p.action),
+              )),
             ),
           ],
         ),
@@ -280,58 +282,85 @@ class _OcTypingRowState extends State<OcTypingRow> with SingleTickerProviderStat
   }
 }
 
-/// The quoted message inside a bubble (a reply): a bar, the name, one line. Tap: jump to it.
+/// The message being answered, inside a bubble and over the message box: a stripe, the name, a small icon and its text,
+/// and its picture at the edge. Tap: jump to it.
 class OcReplyQuote extends StatelessWidget {
-  const OcReplyQuote({super.key, required this.name, required this.text, this.mine = false, this.icon, this.onTap});
+  const OcReplyQuote({super.key, required this.name, required this.text, this.mine = false, this.icon, this.image, this.thumb, this.onTap});
 
   final String name;
   final String text;
 
   /// inside my bubble: my colours
   final bool mine;
+
+  /// what it was: photo, voice message, video, document, link…
   final IconData? icon;
+
+  /// its picture, when this phone has it; [thumb] (a small `data:` copy) until it shows, or in its place
+  final ImageProvider? image;
+  final String? thumb;
   final VoidCallback? onTap;
+
+  static const _pic = 58.0;
 
   @override
   Widget build(BuildContext context) {
     final p = context.oc;
-    final ink = mine ? p.myText : p.ink;
-    final box = Container(
-        padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
-        decoration: BoxDecoration(
-          color: (mine ? p.myText : p.ink).withValues(alpha: .08),
-          borderRadius: OcShapes.r(10),
-          border: Border(left: BorderSide(color: mine ? p.myText.withValues(alpha: .7) : p.action, width: 3)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
+    final ink = mine ? p.myText : p.ink, accent = mine ? p.myText : p.action;
+    final small = OcPhotoView.thumbImage(thumb);
+    final hasPic = image != null || small != null;
+    final box = ClipRRect(
+      borderRadius: OcShapes.r(12),
+      child: ColoredBox(
+        color: ink.withValues(alpha: .07),
+        child: Stack(
           children: [
-            Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: OcType.meta.copyWith(fontWeight: FontWeight.w700, color: mine ? ink : p.action),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icon != null) ...[Icon(icon, size: 15, color: ink.withValues(alpha: .75)), const SizedBox(width: 4)],
-                Flexible(
-                  child: Text(
-                    text,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: OcType.meta.copyWith(color: ink.withValues(alpha: .8)),
+            Container(
+              constraints: BoxConstraints(minHeight: hasPic ? _pic : 0),
+              padding: EdgeInsets.fromLTRB(14, 7, hasPic ? _pic + 10 : 12, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(fontWeight: FontWeight.w700, color: accent)),
+                  const SizedBox(height: 1),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (icon != null) ...[Icon(icon, size: 16, color: ink.withValues(alpha: .75)), const SizedBox(width: 4)],
+                      Flexible(
+                        child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(color: ink.withValues(alpha: .8))),
+                      ),
+                    ],
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
+            Positioned(left: 0, top: 0, bottom: 0, width: 4, child: ColoredBox(color: accent)),
+            if (hasPic) Positioned(right: 0, top: 0, bottom: 0, width: _pic, child: _picture(small)),
           ],
         ),
-      );
+      ),
+    );
     // (without a tap it is plain text, not a switched-off button: no fading)
     return onTap == null ? box : OcPressable(onTap: onTap, scale: .98, child: box);
+  }
+
+  Widget _picture(ImageProvider? small) {
+    final low = small == null
+        ? const SizedBox.shrink()
+        : Image(image: small, fit: BoxFit.cover, gaplessPlayback: true, excludeFromSemantics: true, errorBuilder: (_, _, _) => const SizedBox.shrink());
+    if (image == null) return KeyedSubtree(key: const Key('quote-picture'), child: low);
+    return Image(
+      key: const Key('quote-picture'),
+      image: image!,
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      excludeFromSemantics: true,
+      frameBuilder: (_, child, frame, sync) => sync || frame != null ? child : low,
+      errorBuilder: (_, _, _) => low,
+    );
   }
 }
 
@@ -407,7 +436,7 @@ class _OcReactionsState extends State<OcReactions> {
                       OcEmoji(reaction: r.key, emoji: r.emoji, size: 17, play: OcEmojiPlay.once, shot: _shots[r.key] ?? 0),
                       if (r.count > 1) ...[
                         const SizedBox(width: 4),
-                        Text('${r.count}', style: OcType.label.copyWith(fontSize: 12.5, color: r.mine ? p.action : p.ink)),
+                        Text('${r.count}', style: OcType.label.copyWith(color: r.mine ? p.action : p.ink)),
                       ],
                     ],
                   ),
@@ -435,7 +464,7 @@ class _ReactionChip extends StatefulWidget {
 }
 
 class _ReactionChipState extends State<_ReactionChip> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 420), value: widget.pop ? 0 : 1);
+  late final _c = AnimationController(vsync: this, duration: OcMotion.zoom, value: widget.pop ? 0 : 1);
   bool _fromZero = false;
 
   @override
@@ -468,7 +497,7 @@ class _ReactionChipState extends State<_ReactionChip> with SingleTickerProviderS
     builder: (context, child) {
       final t = _c.value;
       // new: grows from nothing past its size and settles; changed: a quick swell and back
-      final s = _fromZero ? Curves.elasticOut.transform(t).clamp(0.0, 1.4) : 1 + .28 * math.sin(math.pi * t);
+      final s = _fromZero ? OcMotion.springy.transform(t) : 1 + .28 * math.sin(math.pi * t);
       return Transform.scale(scale: s, child: child);
     },
     child: widget.child,
@@ -511,14 +540,14 @@ class _OcReactionBurstState extends State<OcReactionBurst> with SingleTickerProv
       builder: (context, _) {
         final t = _c.value;
         if (widget.emoji == null || t == 0 || t == 1) return const SizedBox.shrink();
-        final grow = Curves.elasticOut.transform((t / .55).clamp(0.0, 1.0));
+        final grow = OcMotion.springy.transform((t / .4).clamp(0.0, 1.0));
         final fade = t < .6 ? 1.0 : 1 - (t - .6) / .4;
         return Opacity(
           opacity: fade.clamp(0.0, 1.0),
           child: Transform.translate(
             offset: Offset(0, -28 * Curves.easeOut.transform(t)),
             child: Transform.rotate(
-              angle: .18 * math.sin(math.pi * 2 * t) * (1 - t),
+              angle: .08 * math.sin(math.pi * 2 * t) * (1 - t),
               child: Transform.scale(
                 scale: .3 + .9 * grow,
                 child: OcEmoji(reaction: widget.reaction ?? '', emoji: widget.emoji!, size: 68, play: OcEmojiPlay.once, shot: widget.shot),
@@ -571,12 +600,19 @@ class OcPhotoView extends StatelessWidget {
     );
   }
 
+  /// the last pictures read from messages: the same one again is the same image, not decoded at each redraw
+  static final _read = <String, MemoryImage>{};
+
   static ImageProvider? thumbImage(String? thumb) {
     if (thumb == null) return null;
+    final had = _read.remove(thumb);
+    if (had != null) return _read[thumb] = had;   // (used last: dropped last)
     final i = thumb.indexOf('base64,');
     if (i < 0) return null;
     try {
-      return MemoryImage(base64Decode(thumb.substring(i + 7)));
+      final made = MemoryImage(base64Decode(thumb.substring(i + 7)));
+      if (_read.length >= 60) _read.remove(_read.keys.first);
+      return _read[thumb] = made;
     } catch (_) {
       return null;
     }
@@ -662,6 +698,38 @@ class OcPhotoView extends StatelessWidget {
   }
 }
 
+/// A voice message with what it says under it, once the phone wrote it down ([text]), or why it couldn't ([problem]). The
+/// words unfold and fold with the bubble.
+class OcVoiceWords extends StatelessWidget {
+  const OcVoiceWords({super.key, required this.voice, this.text, this.problem, this.mine = false});
+
+  final Widget voice;
+  final String? text, problem;
+  final bool mine;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.oc, look = context.ocLook, words = text ?? problem;
+    final style = text != null
+        ? look.message(OcType.message.copyWith(color: mine ? p.myText : p.ink))
+        : OcType.meta.copyWith(color: mine ? p.myText.withValues(alpha: .8) : p.inkSoft);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      voice,
+      OcSwap(
+        from: const Offset(0, -.15),
+        child: words == null
+            ? null
+            : Padding(
+                key: ValueKey(words),
+                padding: const EdgeInsets.fromLTRB(2, 6, 2, 0),
+                child: SizedBox(width: 260, child: Semantics(liveRegion: true, child: Text(words, style: style))),
+              ),
+      ),
+    ]);
+  }
+}
+
+
 /// A voice message: play / pause, the waveform of its peaks, the length. [onPlay] null: playing isn't available.
 /// While it is the one the player holds, [position] drives it: the bars it has played fill in, the time counts up, and
 /// a tap or a drag on the waveform goes there ([onSeek], 0–1).
@@ -678,7 +746,15 @@ class OcVoiceView extends StatefulWidget {
     this.seconds = 0,
     this.onSeek,
     this.width = 220,
+    this.speed,
+    this.speedLabel,
+    this.onSpeed,
   });
+
+  /// "1.5×": how fast it plays, a button to change it (only on the one in the player: null elsewhere)
+  final String? speed;
+  final String? speedLabel;
+  final VoidCallback? onSpeed;
 
   /// its width: a fixed one in a bubble, `double.infinity` where it fills the bar it is in
   final double width;
@@ -768,13 +844,37 @@ class _OcVoiceViewState extends State<OcVoiceView> {
         ),
         const SizedBox(width: 10),
         Expanded(child: wave(progress)),
+        if (widget.speed != null) ...[
+          const SizedBox(width: 6),
+          OcPressable(
+            key: const Key('voice-speed'),
+            onTap: widget.onSpeed,
+            label: widget.speedLabel,
+            child: SizedBox(
+              height: 38,
+              child: Center(
+                widthFactor: 1,
+                child: Container(
+                  width: 42,
+                  height: 24,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: fg.withValues(alpha: .14), borderRadius: OcShapes.r(12)),
+                  child: ExcludeSemantics(child: Text(widget.speed!, maxLines: 1, style: OcType.label.copyWith(color: fg))),
+                ),
+              ),
+            ),
+          ),
+        ],
         const SizedBox(width: 8),
         SizedBox(
-          width: 34,
+          // (as wide as the phone's text size makes it: never on two lines)
+          width: MediaQuery.textScalerOf(context).scale(34),
           child: Text(
             time,
+            maxLines: 1,
+            softWrap: false,
             textAlign: TextAlign.end,
-            style: OcType.meta.copyWith(fontSize: 12, color: fg.withValues(alpha: .75), fontFeatures: const [FontFeature.tabularFigures()]),
+            style: OcType.tiny.copyWith(color: fg.withValues(alpha: .75), fontFeatures: const [FontFeature.tabularFigures()]),
           ),
         ),
       ],
@@ -796,6 +896,85 @@ class _OcVoiceViewState extends State<OcVoiceView> {
               ),
       ),
     );
+  }
+}
+
+/// The preview of a link: the page's picture, title, a line of text and the site. Everything is inside the message (the
+/// sender's side had it fetched once): this phone loads nothing. A wide picture takes the whole width of the bubble,
+/// a small one sits at the start. [compact]: over the message box, while writing.
+class OcLinkCard extends StatelessWidget {
+  const OcLinkCard({super.key, required this.title, this.text, this.site, this.image, this.width, this.height, this.mine = false, this.compact = false, this.onTap});
+
+  final String title;
+  final String? text;
+
+  /// "bbc.com"
+  final String? site;
+
+  /// `data:image/webp;base64,…`, and its size in pixels
+  final String? image;
+  final int? width, height;
+  final bool mine, compact;
+  final VoidCallback? onTap;
+
+  /// wide enough to be shown across the bubble
+  static bool isWide(int? w, int? h) => w != null && h != null && h > 0 && w >= 300 && w / h >= 1.2;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.oc;
+    final ink = mine ? p.myText : p.ink, soft = mine ? p.myMeta : p.inkSoft;
+    final pic = OcPhotoView.thumbImage(image);
+    final wide = !compact && pic != null && isWide(width, height);
+    final side = compact ? 72.0 : 84.0;
+    Widget? picture = pic == null
+        ? null
+        : Image(key: const Key('link-picture'), image: pic, fit: BoxFit.cover, gaplessPlayback: true, excludeFromSemantics: true, errorBuilder: (_, _, _) => const SizedBox.shrink());
+    // (no picture: over the message box, the link sign says what this is)
+    if (picture == null && compact) picture = Center(child: Icon(Icons.link_rounded, size: 26, color: soft));
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(title, maxLines: compact ? 1 : 2, overflow: TextOverflow.ellipsis, style: OcType.small.copyWith(fontWeight: FontWeight.w700, height: 1.2, color: ink)),
+        if (text?.isNotEmpty ?? false)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(text!, maxLines: compact || !wide && picture != null ? 1 : 2, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(height: 1.25, color: soft)),
+          ),
+        if (site?.isNotEmpty ?? false)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(site!, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.tiny.copyWith(height: 1.25, color: soft)),
+          ),
+      ],
+    );
+    final Widget inside;
+    if (wide) {
+      inside = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // (its shape is known before it is drawn: nothing jumps)
+          AspectRatio(aspectRatio: (width! / height!).clamp(1.2, 2.2), child: picture),
+          Padding(padding: const EdgeInsets.fromLTRB(12, 9, 12, 10), child: words),
+        ],
+      );
+    } else {
+      inside = Stack(
+        children: [
+          Container(
+            constraints: BoxConstraints(minHeight: picture == null ? 0 : side),
+            padding: EdgeInsets.fromLTRB(picture == null ? 12 : side + 11, 8, 12, 9),
+            child: words,
+          ),
+          if (picture != null) Positioned(left: 0, top: 0, bottom: 0, width: side, child: picture),
+        ],
+      );
+    }
+    final card = ClipRRect(borderRadius: OcShapes.r(compact ? 12 : 14), child: ColoredBox(color: ink.withValues(alpha: .07), child: inside));
+    return onTap == null ? card : OcPressable(key: const Key('link-card'), onTap: onTap, scale: 1, child: card);
   }
 }
 
@@ -911,7 +1090,7 @@ class OcDocView extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(fontWeight: FontWeight.w600, color: fg)),
+                    Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: fg)),
                     const SizedBox(height: 2),
                     Text(detail, style: OcType.meta.copyWith(color: fg.withValues(alpha: .7))),
                   ],
@@ -961,7 +1140,7 @@ class OcCallLine extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(fontWeight: FontWeight.w600, color: missed ? p.bad : fg)),
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: missed ? p.bad : fg)),
                 const SizedBox(height: 2),
                 Row(children: [
                   Icon(arrow, size: 14, color: missed ? p.bad : fg.withValues(alpha: .7)),
@@ -971,6 +1150,42 @@ class OcCallLine extends StatelessWidget {
               ]),
             ),
           ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// A view-once photo in its bubble: never the picture, only what can be done with it ("View photo") or what became of
+/// it ("Opened"). [ready]: it can be opened, once; [done]: opened or too late.
+class OcOnceLine extends StatelessWidget {
+  const OcOnceLine({super.key, required this.text, this.ready = false, this.done = false, this.mine = false, this.onTap});
+
+  final String text;
+  final bool ready, done, mine;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.oc;
+    final fg = mine ? p.myText : p.ink, soft = mine ? p.myText.withValues(alpha: .7) : p.inkSoft;
+    return Semantics(
+      button: onTap != null,
+      label: text,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 150, minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(done ? Icons.radio_button_unchecked_rounded : Icons.looks_one_outlined, size: 26, color: ready ? p.action : soft),
+              const SizedBox(width: 10),
+              Flexible(child: Text(text, style: OcType.body.copyWith(fontWeight: ready ? FontWeight.w700 : FontWeight.w500, color: ready ? fg : soft))),
+            ]),
+          ),
         ),
       ),
     );

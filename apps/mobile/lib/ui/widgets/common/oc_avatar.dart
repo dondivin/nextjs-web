@@ -34,7 +34,7 @@ class OcAvatar extends StatelessWidget {
       decoration: BoxDecoration(shape: BoxShape.circle, color: g == null ? p.action : null, gradient: g),
       child: Text(
         OcFormat.initials(name),
-        style: TextStyle(color: g == null ? p.onAction : Colors.white, fontSize: size * .33, fontWeight: FontWeight.w600, height: 1),
+        style: TextStyle(color: g == null ? p.onAction : Colors.white, fontSize: size * .33, fontWeight: FontWeight.w700, height: 1),
       ),
     );
     if (photo != null) {

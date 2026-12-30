@@ -33,7 +33,7 @@ class RoomFormView extends StackedView<RoomFormViewModel> {
       gap: 0,
       actions: [OcButton(label: m.creating ? m.t('rooms.create') : m.t('rooms.save'), busy: m.isBusy, onTap: m.save, expand: true)],
       children: [
-        if (m.creating) OcInset(Text(m.chat.canEdit ? m.t('rooms.newIntroTeam') : m.t('rooms.newIntro'), style: OcType.body.copyWith(fontWeight: FontWeight.w400, color: p.inkSoft))),
+        if (m.creating) OcInset(Text(m.chat.canEdit ? m.t('rooms.newIntroTeam') : m.t('rooms.newIntro', {'n': m.chat.perms?.maxRooms ?? 0}), style: OcType.body.copyWith(color: p.inkSoft))),
         if (m.kinds.length > 1 && !(m.e2ee && !m.creating)) ...[
           section(m.t('rooms.kind')),
           OcInset(Column(children: [

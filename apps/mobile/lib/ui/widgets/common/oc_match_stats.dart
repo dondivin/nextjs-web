@@ -63,7 +63,7 @@ class OcStatRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.oc;
     final share = homeShare.clamp(0.0, 1.0);
-    Widget value(String v, bool lead) => Text(v, style: OcType.meta.copyWith(fontSize: 14.5, color: p.ink, fontWeight: lead ? FontWeight.w700 : FontWeight.w500));
+    Widget value(String v, bool lead) => Text(v, style: OcType.meta.copyWith(color: p.ink, fontWeight: lead ? FontWeight.w700 : FontWeight.w500));
     Widget bar(double part, Color c, {required bool right}) => Expanded(
           child: Container(
             height: 5,
@@ -118,7 +118,7 @@ class OcPitch extends StatelessWidget {
               height: 32,
               alignment: Alignment.center,
               decoration: BoxDecoration(color: c, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
-              child: Text(x.number?.toString() ?? '', style: OcType.label.copyWith(color: Colors.white, fontSize: 12)),
+              child: Text(x.number?.toString() ?? '', style: OcType.badge.copyWith(color: Colors.white)),
             ),
             const SizedBox(height: 2),
             Text(
@@ -126,7 +126,7 @@ class OcPitch extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: OcType.label.copyWith(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w600),
+              style: OcType.badge.copyWith(color: Colors.white),
             ),
           ]),
         );
@@ -214,8 +214,8 @@ class OcTimelineRow extends StatelessWidget {
       crossAxisAlignment: right ? CrossAxisAlignment.start : CrossAxisAlignment.end,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(title, textAlign: right ? TextAlign.start : TextAlign.end, style: OcType.body.copyWith(fontWeight: FontWeight.w600, color: tint ?? p.ink)),
-        if (text != null && text!.isNotEmpty) Text(text!, textAlign: right ? TextAlign.start : TextAlign.end, style: OcType.meta.copyWith(fontSize: 12.5, color: p.inkSoft)),
+        Text(title, textAlign: right ? TextAlign.start : TextAlign.end, style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: tint ?? p.ink)),
+        if (text != null && text!.isNotEmpty) Text(text!, textAlign: right ? TextAlign.start : TextAlign.end, style: OcType.tiny.copyWith(color: p.inkSoft)),
       ],
     );
     return Semantics(
@@ -235,10 +235,14 @@ class OcTimelineRow extends StatelessWidget {
                   height: 44,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(color: p.card, shape: BoxShape.circle, border: Border.all(color: p.line)),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  // ("90+3'" and big system text: it gets smaller to stay in the circle)
+                  child: Padding(
+                    padding: const EdgeInsets.all(3),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Column(mainAxisSize: MainAxisSize.min, children: [
                     if (goal) Icon(Icons.adjust_rounded, size: 13, color: p.action),
-                    Text(clock, style: OcType.label.copyWith(fontSize: clock.length > 4 ? 10 : 11.5, color: p.ink)),
-                  ]),
+                    Text(clock, style: OcType.badge.copyWith(color: p.ink)),
+                  ])),
+                  ),
                 ),
               ),
             ]),
@@ -269,11 +273,12 @@ class OcOddCell extends StatelessWidget {
         height: 64,
         alignment: Alignment.center,
         decoration: BoxDecoration(color: won ? p.action : p.soft, borderRadius: OcShapes.r(OcShapes.softRadius)),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(label, style: OcType.meta.copyWith(fontSize: 12.5, color: ink)),
+        padding: const EdgeInsets.all(4),
+        child: FittedBox(fit: BoxFit.scaleDown, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(label, style: OcType.tiny.copyWith(color: ink)),
           const SizedBox(height: 2),
           Text(odd, style: OcType.score(20).copyWith(color: ink)),
-        ]),
+        ])),
       ),
     );
   }

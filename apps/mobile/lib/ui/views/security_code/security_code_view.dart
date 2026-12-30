@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stacked/stacked.dart';
 
-import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
@@ -33,36 +32,14 @@ class SecurityCodeView extends StackedView<SecurityCodeViewModel> {
             width: 64,
             height: 64,
             decoration: BoxDecoration(color: (m.verified ? p.ok : p.action).withValues(alpha: .14), shape: BoxShape.circle),
-            child: Icon(m.verified ? Icons.verified_user_rounded : Icons.lock_outline_rounded, size: 30, color: m.verified ? p.ok : p.action),
+            child: OcChange.pop(value: m.verified, child: Icon(m.verified ? Icons.verified_user_rounded : Icons.lock_outline_rounded, size: 30, color: m.verified ? p.ok : p.action)),
           ),
         ),
-        Text(m.name, textAlign: TextAlign.center, style: OcType.title.copyWith(fontSize: 22, color: p.ink)),
+        Text(m.name, textAlign: TextAlign.center, style: OcType.heading.copyWith(color: p.ink)),
         if (m.loading)
-          const Center(child: Padding(padding: EdgeInsets.all(OcSpace.xl), child: CircularProgressIndicator()))
+          OcInset(OcCodeWaiting(text: m.t('md.loading')))
         else if (groups.isNotEmpty)
-          OcInset(OcSurface(
-            kind: OcSurfaceKind.card,
-            radius: 22,
-            padding: const EdgeInsets.all(OcSpace.l),
-            child: Wrap(
-              alignment: WrapAlignment.center,
-              spacing: OcSpace.m,
-              runSpacing: OcSpace.s,
-              children: [
-                for (final g in groups)
-                  Text(
-                    g,
-                    style: OcType.body.copyWith(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 1.5,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      color: p.ink,
-                    ),
-                  ),
-              ],
-            ),
-          )),
+          OcInset(OcCodeCard(groups: groups)),
         if (!m.loading && groups.isNotEmpty)
           OcInset(OcButton(
             label: m.verified ? m.t('e2ee.verified') : m.t('e2ee.markVerified'),

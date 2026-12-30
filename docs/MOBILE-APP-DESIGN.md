@@ -158,9 +158,12 @@ exist only as night twins (not separate swatches). A "follow the phone" light/da
 (#87394), Warm earth (#87405), Sunset (#87409). The style boards (folders 2–7) are drawn in these 5, one row each,
 light only — candidates for comparison. They are **not** in the app's picker. Adding them is the owner's call.
 
-**Open question for the owner:** the website's chat colours are set in the back office (`chatTheme`, sent to the app in
-`GET /chat-api/config` → `theme`). Should the "TalkBie" theme in the app follow those values, or stay fixed as in the
-design? Until answered: fixed values from `tokens.json`.
+**Navy follows the back office** (owner, 30 Dec 2026): the "Chat theme" page sets the Navy chat theme. The server sends the
+whole palette as `theme` of `GET /chat-api/config`; `ThemeService` puts it in `OcChatTheme.team`. `tokens.json` holds the
+default, used when the server's can't be read. The app's own three themes don't follow it.
+
+**Chat themes** (`tokens.json` → `chat_themes`, generated into `oc_chat_themes.g.dart`): the same 17 colours for one chat, plus `--tk` (read ticks) and `--wp` (paper under the
+drawings), a bubble shape and a wallpaper. `OcChatSkin(look:)` puts a chat in its look; inside it `context.oc` is the chat's. A name in its owner's colour goes through `ocLegible`.
 
 ### 4.3 The 6 surface styles (picker on F5, `data-st`)
 
@@ -191,9 +194,11 @@ my bubble, dock, action button). Screens must never branch on the style themselv
 
 - Text: **Sofia Sans** 400–700 (Google Fonts; bundle the files in the app, don't download at runtime).
 - Display: **Sofia Sans Extra Condensed** 700–800 for scores, match minutes, big numbers.
-- Scale (Foundations board G5): Display 34/600 · Title 24/600 (screen titles 28/600, letter-spacing −0.02 em) ·
-  Message **16.5/400** · Meta 13.5 (times in **tabular figures**). Most used sizes in the screens: 16.5, 13.5, 13, 14,
-  16, 14.5, 15, 17. Weight 600 dominates; 400 for body text.
+- Scale: **bigger and heavier than the G5 board** (owner, 2026-12-29: "like WhatsApp"). Sofia Sans draws smaller and thinner than Roboto and
+  SF at the same number, so the numbers are higher: Display 36/800 · big 30/700 · title 26/700 · heading 21/700 · name (people, chats) 19.5/700 ·
+  settings row 18.5/600 · **message 18.5/500** · button 18/700 · body 18/500 · preview 17/500 · meta 15.5/500 (times in **tabular figures**) ·
+  tiny 14.5/500 · label 14.5/700 · badge 12/700. Nothing is thinner than 500. No screen sets its own size: use `OcType`
+  (`test/unit/type_scale_test.dart` fails otherwise). The fonts are declared in `pubspec.yaml`, so each weight uses its own letters.
 - F8 "Appearance, font" lets the user scale the chat text: apply as a factor on message text, respect the OS text size.
 
 ### 4.5 Shapes, sizes, layout
@@ -207,19 +212,46 @@ my bubble, dock, action button). Screens must never branch on the style themselv
 
 ### 4.6 Motion (board N1, `tokens.json` → `motion`)
 
+> **New work has motion wherever it is needed** (owner, 2026-12-29; replaces the "no motion" rule of 2026-12-26). The **photo editor** moves like WhatsApp's, with its
+> crop page and the story editor. All of that is in `widgets/common/oc_edit_motion.dart`.
+
 One curve everywhere: `cubic-bezier(.2,.8,.2,1)` (Flutter: `Cubic(0.2, 0.8, 0.2, 1)`). Springs only on what you touch;
 loops only for what is live. **Reduce motion turns everything off** (`MediaQuery.disableAnimations`).
 
 | Motion | Spec |
 |---|---|
-| Press (every button and row) | 180 ms, scale .93 |
-| Arrive (sections of a screen) | 600 ms, rise 14 px, sections 70 ms apart |
+| Press (every button and row) | 180 ms, scale .93, at most 8 points |
+| Arrive (sections of a screen that doesn't slide in) | 600 ms, rise 14 px, sections 70 ms apart |
 | Send (new bubble) | 500 ms, spring on the sender |
 | Story timer | 5 s linear per card, pauses on hold |
 | Next person (stories) | 550 ms cube turn |
 | Score / poll sticker | 700 ms, lands at −3° |
 | Reaction burst (fire to a room) | 1600 ms, drift ±50 px |
 | Sheet (menus, pickers from below) | 450 ms, slide from 100 % |
+
+**What makes motion feel wrong** (owner, 2026-12-30; `test/widgets/motion_feel_test.dart` measures it frame by frame):
+
+- **One movement at a time.** A page or sheet that slides in has its content on it, still (`context.pageComingIn`). Pieces arrive one after another only on a page
+  that doesn't slide (welcome: `OcArrive.onFade`); what loads later still arrives.
+- **Nothing jumps.** The message box stands still between the keyboard and the tray (`OcTrayHost`); the chat moves up for a new message (`OcPop`), and for who is writing.
+- **Nothing races past.** A tab, a quoted message or the newest message far away: straight there.
+- **No shaking or mechanical curves:** no `Curves.elastic…`/`bounce…`; pages from below use `ocSlideUp`, the first pages `ocFade` (`common/oc_transitions.dart`).
+- A pressed thing gets at most 8 points smaller (`OcMotion.pressMost`), however wide. The look of the chats (sliders) changes at once; colours of a theme blend.
+
+Shared pieces, so no screen builds its own (`widgets/common/`):
+
+| Piece | Use |
+|---|---|
+| `OcPage` → `OcSections` | the parts of a page arrive one after another; a part that comes later moves in, the rest stays still. Every page on `OcPage` has it |
+| `OcArrive`, `OcPop`, `OcSwap`, `OcPlop` | one thing arriving; a new message; a bar coming and going; something landing |
+| `OcChange`, `OcMark` | one word, number or icon turning into another; a ring turning into its tick |
+| `OcPulse` | rings, only while something is really going on |
+
+`test/widgets/motion_test.dart` fails when a new page has no motion. The lock page and the view-once photo **cover at once**; only leaving them is soft.
+
+**The tray under the message box** (smile button): Emoji · GIF · Recent · Match day · Mine, as high as the keyboard it replaces. `EmojiTray` (every emoji, recent ones,
+search in English and French, skin tones by holding) is also the story editor's. Its list is `assets/emojis.json`, made by `tool/gen_emojis.py`; what the phone can't
+draw is left out. While searching, the bars over the chat make room.
 
 ### 4.7 Gestures and haptics (board N2)
 
@@ -280,7 +312,7 @@ server needed) · ❌ needs new backend work (not started).
 | B6 row actions | 🟡 | mute ✅ (`mute`); **pin and archive a chat ❌** (could be app-local first) |
 | C1 rooms (match, Lounge, private, group, channel, help) | ✅ | `send`, `history`, stream `msg`, `presence`, `seen`, `receipt` |
 | C1s/C1m sending and media states | ✅ | optimistic `clientId`, upload endpoints |
-| C2 message menu (theirs: Reply, Forward, Copy, Translate, Save, Report · mine C2m: Reply, Edit, Copy, Pin, Message info, Delete) | 🟡 | reply ✅, react ✅, forward ✅, delete ✅ (`remove`), report ✅, copy 📱, message info 🟡 (C14), **edit ❌** (no `edit` action), **pin a message ❌**, translate ❌ (J9), save ❌ (I5) |
+| C2 message menu (theirs: Reply, Forward, Copy, Translate, Save, Report · mine C2m: Reply, Edit, Copy, Pin, Message info, Delete) | 🟡 | reply ✅, react ✅, forward ✅, delete ✅ (`remove`), report ✅, copy 📱, message info 🟡 (C14), **edit ❌** (no `edit` action), **pin a message ❌**, translate ✅ (J9), save ❌ (I5) |
 | C3 reply bar, C4 composer, C5 voice, C6 photos, C7 editor, C8 stickers, C9 viewer | ✅ / 📱 | uploads `image` / `voice` / `sticker`; editor and crop are app-side; personal stickers `stickers` |
 | C10 forward | ✅ | `forward` |
 | C11, C12 match header, events, stats, line-ups, timeline, odds | ✅ | `match-api/detail` → `details` (stats, line-ups, events from API-Football); check fields per screen |
@@ -311,8 +343,8 @@ server needed) · ❌ needs new backend work (not started).
 | J5 delete account | ❌ | |
 | J6 permission primer / denied | 📱 | |
 | J7 shared media, J8 search in a chat | ❌ | need server queries (by type, by text — texts are encrypted at rest, see `docs/ENCRYPTION.md`) |
-| J9 translated messages | ❌ | translation service |
-| J10 security | ✅ | two-step password (on / change / off, stop a pending removal), this phone + earlier devices (one device per account: no sessions to end), blocked, delete account; "Lock the app" of the design not built (needs a fingerprint / face package) |
+| J9 translated messages | ✅ | `TranslateService`; phone in private and encrypted chats, Google in open rooms (API §8.23). The header's "translate the whole chat" is not built |
+| J10 security | ✅ | two-step password (on / change / off, stop a pending removal), this device, my other devices (approve a new one by its code, sign one out; from the main phone only) + earlier devices, blocked, delete account; "Lock the app" of the design not built (needs a fingerprint / face package) |
 | J11 data and storage | 📱 | |
 | J12 update needed | 🟡 | add a minimum app version to `config` |
 | J14 share my profile | 🟡 | needs a public profile link / deep link |
@@ -419,6 +451,8 @@ tool/gen_tokens.*             tokens.json → ui/common/theme/oc_colors.g.dart
   another screen's state. Shared state belongs in a service.
 - Navigation, dialogs, sheets and toasts only through `NavigationService`, `DialogService`, `BottomSheetService`,
   `SnackbarService` (custom-styled to G2 toasts), so ViewModels stay testable.
+- **No toast over a chat** (owner's rule): `ToastService` leaves confirmations out while a chat is on top and gives problems to it as a line over the
+  message box (`OcChatNote`). Nothing to do in new code; a guard test keeps `.show(` out of the conversation page.
 - Anything two ViewModels need goes into a service or `utils/` first (the foundations rule).
 - Variant screens (`A4e`, `C1s`, `G4`, `G4e`) are states of one View + ViewModel, not separate routes.
 
@@ -540,7 +574,7 @@ if it ever must react to a specific error, add an `code` field on the server fir
    the owner adds**: J6 permission primer / denied (permission_handler; Settings link), J11 data and storage
    (path_provider, connectivity_plus), J12 update required (package_info_plus, url_launcher + a minimum app version in
    `config`).
-   **Server additions done 2026-12-14**: edit message (`edit`, own text messages within 48 h, "edited" by the time;
+   **Server additions done 2026-12-14**: edit message (`edit`, own text messages within 1 h (48 h until 2026-12-27), "edited" by the time;
    Edit in the message menu puts the text in the composer), pin / archive (`chat-prefs`, kept on the account in
    `hello.me`; up to 5 pins on top; archived chats under "Archived (n)" with their own list; not match rooms), delete
    account J5 (`delete-account` with "DELETE"; the members' delete hook passes owned rooms to an admin or the longest
@@ -624,7 +658,7 @@ if it ever must react to a specific error, add an `code` field on the server fir
 1. Where the Flutter project lives (proposal: `apps/mobile/` in this repo, outside the pnpm workspace), app id / bundle
    id, minimum iOS / Android versions. *(Owner said they will give the start
    instructions.)*
-2. Should the app's "TalkBie" theme follow the back-office chat colours (`config.theme`)? (4.2)
+2. ~~Should a theme follow the back-office chat colours?~~ Yes: Navy (30 Dec 2026, 4.2)
 3. Should the 5 board palettes become extra themes? (4.2)
 4. Which ❌ features of section 6 are in the first release?
 5. FCM for iOS too, or raw APNs tokens? (both work on the server)

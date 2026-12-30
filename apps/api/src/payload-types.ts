@@ -88,6 +88,8 @@ export interface Config {
     'chat-attachments': ChatAttachment;
     'chat-message-edits': ChatMessageEdit;
     'link-previews': LinkPreview;
+    'chat-translations': ChatTranslation;
+    'translate-usage': TranslateUsage;
     stickers: Sticker;
     'member-stickers': MemberSticker;
     wallpapers: Wallpaper;
@@ -108,6 +110,7 @@ export interface Config {
     'story-media': StoryMedia;
     'story-files': StoryFile;
     calls: Call;
+    'group-calls': GroupCall;
     backups: Backup;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -136,6 +139,8 @@ export interface Config {
     'chat-attachments': ChatAttachmentsSelect<false> | ChatAttachmentsSelect<true>;
     'chat-message-edits': ChatMessageEditsSelect<false> | ChatMessageEditsSelect<true>;
     'link-previews': LinkPreviewsSelect<false> | LinkPreviewsSelect<true>;
+    'chat-translations': ChatTranslationsSelect<false> | ChatTranslationsSelect<true>;
+    'translate-usage': TranslateUsageSelect<false> | TranslateUsageSelect<true>;
     stickers: StickersSelect<false> | StickersSelect<true>;
     'member-stickers': MemberStickersSelect<false> | MemberStickersSelect<true>;
     wallpapers: WallpapersSelect<false> | WallpapersSelect<true>;
@@ -156,6 +161,7 @@ export interface Config {
     'story-media': StoryMediaSelect<false> | StoryMediaSelect<true>;
     'story-files': StoryFilesSelect<false> | StoryFilesSelect<true>;
     calls: CallsSelect<false> | CallsSelect<true>;
+    'group-calls': GroupCallsSelect<false> | GroupCallsSelect<true>;
     backups: BackupsSelect<false> | BackupsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -605,6 +611,14 @@ export interface Member {
    */
   pmPolicy?: ('request' | 'everyone' | 'nobody') | null;
   /**
+   * Who sees when this member is online or was last here (they choose it in the app; the team always sees it)
+   */
+  seenPolicy?: ('everyone' | 'contacts' | 'nobody') | null;
+  /**
+   * Private chats: the other person sees when their messages were read (and the other way round)
+   */
+  readReceipts?: boolean | null;
+  /**
    * Chats pinned to the top of the list (app ids, at most 5)
    */
   chatPins?:
@@ -687,9 +701,13 @@ export interface Member {
     | boolean
     | null;
   /**
-   * The device signed in now (Chat → Devices)
+   * The main phone signed in now (Chat → Devices)
    */
   activeDevice?: string | null;
+  /**
+   * Linked devices so far: their numbers are never given again (src/chat/devices.ts)
+   */
+  deviceCount?: number | null;
   twoStepHash?: string | null;
   /**
    * Hint for the two-step password (set by the member)
@@ -783,6 +801,10 @@ export interface ChatMessage {
   staffAuthor?: (string | null) | User;
   clientId?: string | null;
   /**
+   * When its author wrote it (their phone's time)
+   */
+  sentAt?: string | null;
+  /**
    * Can be empty when the message is a picture
    */
   text?: string | null;
@@ -845,6 +867,78 @@ export interface ChatMessage {
     | number
     | boolean
     | null;
+  /**
+   * A line about the chat itself { k: timer or call, s: seconds }
+   */
+  note?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Disappearing message: erased then
+   */
+  expiresAt?: string | null;
+  /**
+   * Its content was erased (disappearing message)
+   */
+  erasedAt?: string | null;
+  /**
+   * A view-once photo
+   */
+  once?: boolean | null;
+  /**
+   * Members who opened it
+   */
+  onceBy?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * View-once photo: can be opened until then (empty: opened by everyone, or over)
+   */
+  onceUntil?: string | null;
+  /**
+   * A poll { multi: several answers allowed, n: how many answers }
+   */
+  poll?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Its answers (JSON list)
+   */
+  pollOptions?: string | null;
+  /**
+   * Who chose what { memberId: "0,2" } (sealed in encrypted chats)
+   */
+  pollVotes?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * A place { loc }, a person { contact } or a GIF { gif } (JSON)
+   */
+  card?: string | null;
   /**
    * Its picture / voice message was removed by the media clean-up (Chat settings)
    */
@@ -911,6 +1005,10 @@ export interface ChatMessage {
     | number
     | boolean
     | null;
+  /**
+   * Pinned at the top of its chat (since when)
+   */
+  pinnedAt?: string | null;
   /**
    * When the author last changed the text
    */
@@ -1128,6 +1226,10 @@ export interface ChatRequest {
    */
   note?: string | null;
   respondedAt?: string | null;
+  /**
+   * Disappearing messages: new ones go after this many seconds (0 = they stay)
+   */
+  timer?: number | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1157,6 +1259,10 @@ export interface ChatRoom {
    * Allow saving them (screenshots can never be prevented)
    */
   mediaSave?: boolean | null;
+  /**
+   * Disappearing messages: new ones go after this many seconds (0 = they stay)
+   */
+  timer?: number | null;
   name: string;
   description?: string | null;
   /**
@@ -1324,6 +1430,39 @@ export interface LinkPreview {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "chat-translations".
+ */
+export interface ChatTranslation {
+  id: string;
+  /**
+   * <message>:<language>
+   */
+  slot: string;
+  message: string;
+  room: string;
+  /**
+   * When the message was written or last edited: another one is translated again
+   */
+  version: string;
+  from?: string | null;
+  text?: string | null;
+  at: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "translate-usage".
+ */
+export interface TranslateUsage {
+  id: string;
+  month: string;
+  chars?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "stickers".
  */
 export interface Sticker {
@@ -1410,7 +1549,9 @@ export interface PushSubscription {
   token?: string | null;
   voip?: string | null;
   platform?: ('ios' | 'android') | null;
+  draws?: boolean | null;
   locale?: string | null;
+  device?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1502,7 +1643,11 @@ export interface AuthChallenge {
    * Where the code was sent
    */
   via: 'email' | 'device';
-  stage: 'code' | 'password' | 'name' | 'done' | 'denied' | 'expired';
+  stage: 'code' | 'password' | 'name' | 'devices' | 'done' | 'denied' | 'expired';
+  /**
+   * The asking app can be used next to the phone already signed in
+   */
+  canLink?: boolean | null;
   codeHash?: string | null;
   /**
    * The sign-in link of the email (its secret part, hashed)
@@ -1554,10 +1699,18 @@ export interface MemberDevice {
    */
   lastProofAt?: number | null;
   active?: boolean | null;
+  /**
+   * 1 = the main phone, 2 and up = linked to it
+   */
+  n?: number | null;
+  /**
+   * Linked devices only: approved on the main phone?
+   */
+  link?: ('waiting' | 'ok') | null;
   signedInAt?: string | null;
   lastSeenAt?: string | null;
   signedOutAt?: string | null;
-  endReason?: ('signout' | 'replaced' | 'team') | null;
+  endReason?: ('signout' | 'replaced' | 'team' | 'removed' | 'main') | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1568,7 +1721,12 @@ export interface MemberDevice {
 export interface E2EeIdentity {
   id: string;
   member: string | Member;
+  n?: number | null;
   deviceId: string;
+  /**
+   * Linked devices: the main phone's signature of this identity (base64). None: not approved yet
+   */
+  linkSig?: string | null;
   registrationId: number;
   /**
    * Public key, base64
@@ -1613,8 +1771,13 @@ export interface E2EePrekey {
 export interface E2EeInbox {
   id: string;
   to: string | Member;
+  /**
+   * Which device of theirs
+   */
+  toN?: number | null;
   from: string | Member;
-  kind: 'senderkey' | 'session' | 'story' | 'other';
+  fromN?: number | null;
+  kind: 'senderkey' | 'session' | 'story' | 'own' | 'other';
   /**
    * The group it is about (g:<id>), for sender keys
    */
@@ -1812,6 +1975,81 @@ export interface Call {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "group-calls".
+ */
+export interface GroupCall {
+  id: string;
+  key: string;
+  room: string;
+  starter?: (string | null) | Member;
+  kind: 'voice' | 'video';
+  status: 'live' | 'ended';
+  /**
+   * Who is in it now: [{ uid, sid, cam, mic, beat }]
+   */
+  live?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Member ids who took part
+   */
+  joined?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Member ids whose phone rang
+   */
+  rung?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * When a second person came in
+   */
+  talkedAt?: string | null;
+  endedAt?: string | null;
+  /**
+   * Seconds talked
+   */
+  duration?: number | null;
+  /**
+   * Its line in the group chat (message id)
+   */
+  line?: string | null;
+  /**
+   * Members who removed it from their history
+   */
+  hiddenFor?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "backups".
  */
 export interface Backup {
@@ -1958,6 +2196,14 @@ export interface PayloadLockedDocument {
         value: string | LinkPreview;
       } | null)
     | ({
+        relationTo: 'chat-translations';
+        value: string | ChatTranslation;
+      } | null)
+    | ({
+        relationTo: 'translate-usage';
+        value: string | TranslateUsage;
+      } | null)
+    | ({
         relationTo: 'stickers';
         value: string | Sticker;
       } | null)
@@ -2036,6 +2282,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'calls';
         value: string | Call;
+      } | null)
+    | ({
+        relationTo: 'group-calls';
+        value: string | GroupCall;
       } | null)
     | ({
         relationTo: 'backups';
@@ -2285,6 +2535,8 @@ export interface MembersSelect<T extends boolean = true> {
   rulesAcceptedAt?: T;
   lastSeenAt?: T;
   pmPolicy?: T;
+  seenPolicy?: T;
+  readReceipts?: T;
   chatPins?: T;
   storyMuted?: T;
   storyHidden?: T;
@@ -2294,6 +2546,7 @@ export interface MembersSelect<T extends boolean = true> {
   pushPreview?: T;
   pushMuted?: T;
   activeDevice?: T;
+  deviceCount?: T;
   twoStepHash?: T;
   twoStepHint?: T;
   twoStepResetAt?: T;
@@ -2325,6 +2578,7 @@ export interface ChatMessagesSelect<T extends boolean = true> {
   author?: T;
   staffAuthor?: T;
   clientId?: T;
+  sentAt?: T;
   text?: T;
   image?: T;
   voice?: T;
@@ -2335,6 +2589,16 @@ export interface ChatMessagesSelect<T extends boolean = true> {
   preview?: T;
   story?: T;
   call?: T;
+  note?: T;
+  expiresAt?: T;
+  erasedAt?: T;
+  once?: T;
+  onceBy?: T;
+  onceUntil?: T;
+  poll?: T;
+  pollOptions?: T;
+  pollVotes?: T;
+  card?: T;
   mediaExpired?: T;
   isMod?: T;
   forwarded?: T;
@@ -2352,6 +2616,7 @@ export interface ChatMessagesSelect<T extends boolean = true> {
       };
   reactions?: T;
   lastReact?: T;
+  pinnedAt?: T;
   editedAt?: T;
   deleted?: T;
   deletedBy?: T;
@@ -2429,6 +2694,7 @@ export interface ChatRequestsSelect<T extends boolean = true> {
   blockedBy?: T;
   note?: T;
   respondedAt?: T;
+  timer?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2442,6 +2708,7 @@ export interface ChatRoomsSelect<T extends boolean = true> {
   allowForward?: T;
   memberContact?: T;
   mediaSave?: T;
+  timer?: T;
   name?: T;
   description?: T;
   rules?: T;
@@ -2583,6 +2850,31 @@ export interface LinkPreviewsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "chat-translations_select".
+ */
+export interface ChatTranslationsSelect<T extends boolean = true> {
+  slot?: T;
+  message?: T;
+  room?: T;
+  version?: T;
+  from?: T;
+  text?: T;
+  at?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "translate-usage_select".
+ */
+export interface TranslateUsageSelect<T extends boolean = true> {
+  month?: T;
+  chars?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "stickers_select".
  */
 export interface StickersSelect<T extends boolean = true> {
@@ -2652,7 +2944,9 @@ export interface PushSubscriptionsSelect<T extends boolean = true> {
   token?: T;
   voip?: T;
   platform?: T;
+  draws?: T;
   locale?: T;
+  device?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2720,6 +3014,7 @@ export interface AuthChallengesSelect<T extends boolean = true> {
   appVersion?: T;
   via?: T;
   stage?: T;
+  canLink?: T;
   codeHash?: T;
   linkHash?: T;
   codeBox?: T;
@@ -2746,6 +3041,8 @@ export interface MemberDevicesSelect<T extends boolean = true> {
   publicKey?: T;
   lastProofAt?: T;
   active?: T;
+  n?: T;
+  link?: T;
   signedInAt?: T;
   lastSeenAt?: T;
   signedOutAt?: T;
@@ -2759,7 +3056,9 @@ export interface MemberDevicesSelect<T extends boolean = true> {
  */
 export interface E2EeIdentitiesSelect<T extends boolean = true> {
   member?: T;
+  n?: T;
   deviceId?: T;
+  linkSig?: T;
   registrationId?: T;
   identityKey?: T;
   signedPreKey?: T;
@@ -2785,7 +3084,9 @@ export interface E2EePrekeysSelect<T extends boolean = true> {
  */
 export interface E2EeInboxSelect<T extends boolean = true> {
   to?: T;
+  toN?: T;
   from?: T;
+  fromN?: T;
   kind?: T;
   room?: T;
   body?: T;
@@ -2911,6 +3212,27 @@ export interface CallsSelect<T extends boolean = true> {
   endedBy?: T;
   offer?: T;
   early?: T;
+  hiddenFor?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "group-calls_select".
+ */
+export interface GroupCallsSelect<T extends boolean = true> {
+  key?: T;
+  room?: T;
+  starter?: T;
+  kind?: T;
+  status?: T;
+  live?: T;
+  joined?: T;
+  rung?: T;
+  talkedAt?: T;
+  endedAt?: T;
+  duration?: T;
+  line?: T;
   hiddenFor?: T;
   updatedAt?: T;
   createdAt?: T;

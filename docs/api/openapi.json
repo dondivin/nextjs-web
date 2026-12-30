@@ -500,7 +500,7 @@
             }
           },
           "400": {
-            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `auth.err.generic` — Something went wrong. Try again.\n- `auth.err.handle` — A username has 3 to 20 letters, numbers or _ and starts with a letter.\n- `auth.err.nameNotAllowed` — That name isn’t allowed. Pick another one.\n- `auth.err.username` — Pick a name of 2 to 24 letters or numbers (spaces, dots, dashes and _ allowed inside).\n- `auth.err.usernameTaken` — Someone already has this username. Try another one.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `auth.err.generic` — Something went wrong. Try again.\n- `auth.err.handle` — A username has 3 to 20 letters, numbers or _ and starts with a letter.\n- `auth.err.nameNotAllowed` — That name isn’t allowed. Pick another one.\n- `auth.err.username` — Pick a name of 2 to 24 letters or numbers (spaces, dots, dashes and _ allowed inside).\n- `auth.err.usernameTaken` — Someone already has this username. Try another one.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links can only be sent in private chats.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -1395,6 +1395,76 @@
         }
       }
     },
+    "/chat-api/privacy": {
+      "post": {
+        "tags": [
+          "Account and sign-in"
+        ],
+        "summary": "Last seen, online and read receipts",
+        "operationId": "privacy",
+        "description": "Signed-in member.\n\nBoth work both ways: hide yours and you don't see theirs. The server leaves hidden people out of `peers` / `peersDelta` and gives `lastSeen` 0; a `read` receipt becomes `delivered` when either side has them off. Groups always tell who has read; the team always sees who is online. `hello.me` carries both.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/locale"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrivacyInput"
+              },
+              "example": {
+                "seen": "contacts"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `Bad request` — the body is not valid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Body is not JSON. `error` is the translated text of one of:\n- `Unsupported content type` — send content-type: application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. `error` is the translated text of one of:\n- `auth.err.generic`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/chat-api/forgot": {
       "post": {
         "tags": [
@@ -1730,7 +1800,7 @@
             }
           },
           "400": {
-            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `chat.sendFailed` — Message not sent. Check your connection.\n- `e2ee.err.sealedOnly` — This group is end-to-end encrypted: update the app to write here.\n- `rooms.err.blockedWord` — This group doesn’t allow one of the words in your message.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `chat.sendFailed` — Message not sent. Check your connection.\n- `e2ee.err.sealedOnly` — This group is end-to-end encrypted: update the app to write here.\n- `rooms.err.blockedWord` — This group doesn’t allow one of the words in your message.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links can only be sent in private chats.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -1837,7 +1907,7 @@
             }
           },
           "400": {
-            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `auth.err.photoType` — That file can’t be used as a photo. Try a JPG or PNG.\n- `chat.err.imageTooBig` — That picture is too big. Pick one under 10 MB.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `e2ee.err.sealedOnly` — This group is end-to-end encrypted: update the app to write here.\n- `rooms.err.blockedWord` — This group doesn’t allow one of the words in your message.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.",
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `auth.err.photoType` — That file can’t be used as a photo. Try a JPG or PNG.\n- `chat.err.imageTooBig` — That picture is too big. Pick one under 10 MB.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `e2ee.err.sealedOnly` — This group is end-to-end encrypted: update the app to write here.\n- `rooms.err.blockedWord` — This group doesn’t allow one of the words in your message.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links can only be sent in private chats.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1857,7 +1927,7 @@
             }
           },
           "403": {
-            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.imagesDmOnly` — Pictures can only be sent in your chat with the partner team.\n- `chat.err.loungeTeam` — Only the team posts in the lounge.\n- `chat.err.mediaOff` — Pictures and voice messages are turned off in this group.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.pmPicturesOff` — Pictures can’t be sent in private chats.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `groups.err.channel` — Only the team posts in this channel.\n- `groups.err.channelOwned` — Only the admins of this channel post here.\n- `groups.err.join` — Join this group to post.\n- `pm.err.notAccepted` — You can only message this person after they accept your chat request.\n- `Forbidden` — an upload from another website (Origin header)",
+            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.loungeTeam` — Only the team posts in the lounge.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat\n- `groups.err.channel` — Only the team posts in this channel.\n- `groups.err.channelOwned` — Only the admins of this channel post here.\n- `groups.err.join` — Join this group to post.\n- `pm.err.notAccepted` — You can only message this person after they accept your chat request.\n- `Forbidden` — an upload from another website (Origin header)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2048,7 +2118,7 @@
             }
           },
           "400": {
-            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `chat.err.voiceShort` — That voice message is too short.\n- `chat.err.voiceTooLong` — That voice message is too long.\n- `chat.err.voiceType` — That recording can’t be used. Try again.\n- `e2ee.err.sealedOnly` — This group is end-to-end encrypted: update the app to write here.\n- `rooms.err.blockedWord` — This group doesn’t allow one of the words in your message.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.",
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `chat.err.voiceShort` — That voice message is too short.\n- `chat.err.voiceTooLong` — That voice message is too long.\n- `chat.err.voiceType` — That recording can’t be used. Try again.\n- `e2ee.err.sealedOnly` — This group is end-to-end encrypted: update the app to write here.\n- `rooms.err.blockedWord` — This group doesn’t allow one of the words in your message.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links can only be sent in private chats.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2150,7 +2220,7 @@
             }
           },
           "400": {
-            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.sticker` — That sticker isn’t available.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `e2ee.err.sealedOnly` — This group is end-to-end encrypted: update the app to write here.\n- `rooms.err.blockedWord` — This group doesn’t allow one of the words in your message.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.sticker` — That sticker isn’t available.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `e2ee.err.sealedOnly` — This group is end-to-end encrypted: update the app to write here.\n- `rooms.err.blockedWord` — This group doesn’t allow one of the words in your message.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links can only be sent in private chats.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -2324,12 +2394,413 @@
         }
       }
     },
+    "/chat-api/chat-timer": {
+      "post": {
+        "tags": [
+          "Messages"
+        ],
+        "summary": "Disappearing messages: how long new messages stay in a chat",
+        "operationId": "chatTimer",
+        "description": "Signed in (member or team).\n\nEither person of a private chat; in a group its admins (not channels). New messages get `exp`; those already sent stay. Everyone gets a line in the chat (`note`) and the new time (`pm` / `groups` event).\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/locale"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatTimerInput"
+              },
+              "example": {
+                "room": "pm:<uid>",
+                "seconds": 604800
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatTimerResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `Bad request` — the body is not valid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Body is not JSON. `error` is the translated text of one of:\n- `Unsupported content type` — send content-type: application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. `error` is the translated text of one of:\n- `auth.err.generic`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat-api/once-open": {
+      "post": {
+        "tags": [
+          "Messages"
+        ],
+        "summary": "Open a view-once photo (one time)",
+        "operationId": "onceOpen",
+        "description": "Signed-in member.\n\nFirst download and decrypt the photo, then call this, and show the photo only when it answers ok. 410: already opened, or over. When everyone has opened it (a private chat: the other person) the file and the sealed message are erased. The sender can't open it.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/locale"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnceOpenInput"
+              },
+              "example": {
+                "id": "<messageId>"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnceOpenResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `Bad request` — the body is not valid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Body is not JSON. `error` is the translated text of one of:\n- `Unsupported content type` — send content-type: application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. `error` is the translated text of one of:\n- `auth.err.generic`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat-api/poll-vote": {
+      "post": {
+        "tags": [
+          "Messages"
+        ],
+        "summary": "Vote in a poll, change my vote or take it back",
+        "operationId": "pollVote",
+        "description": "Signed-in member.\n\nMembers of the chat. One answer unless the poll has `multi`. The message comes again (`msg` event, `sync`) with the new `poll.votes`; votes close together arrive as one.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/locale"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PollVoteInput"
+              },
+              "example": {
+                "id": "<messageId>",
+                "choice": [
+                  1
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PollVoteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `Bad request` — the body is not valid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Body is not JSON. `error` is the translated text of one of:\n- `Unsupported content type` — send content-type: application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. `error` is the translated text of one of:\n- `auth.err.generic`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat-api/pin-message": {
+      "post": {
+        "tags": [
+          "Messages"
+        ],
+        "summary": "Pin a message at the top of its chat, or take it down",
+        "operationId": "pinMessage",
+        "description": "Signed in (member or team).\n\nFor everyone in the chat. Who: both people of a private chat, a member in the help chat, a group's or channel's admins, the team. At most 3: a new one takes the place of the oldest. The message comes again (`msg` event, `sync`) with `pin`. Not calls or match events.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/locale"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PinMessageInput"
+              },
+              "example": {
+                "id": "<messageId>",
+                "on": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PinMessageResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `Bad request` — the body is not valid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first / wrong email or password. `error` is the translated text of one of:\n- `chat.signInToJoin` — Sign in to join in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Gone, hidden or unknown. `error` is the translated text of one of:\n- `chat.quoteGone` — That message is no longer in the chat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Body is not JSON. `error` is the translated text of one of:\n- `Unsupported content type` — send content-type: application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. `error` is the translated text of one of:\n- `auth.err.generic`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat-api/pins": {
+      "post": {
+        "tags": [
+          "Messages"
+        ],
+        "summary": "The pinned messages of a chat",
+        "operationId": "pins",
+        "description": "Anyone (also signed out).\n\nAsk when a chat opens: a pinned message may be older than what the phone holds.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/locale"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PinsInput"
+              },
+              "example": {
+                "room": "<room>"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PinsResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `Bad request` — the body is not valid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.notAllowed` — You can’t do that here.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Body is not JSON. `error` is the translated text of one of:\n- `Unsupported content type` — send content-type: application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. `error` is the translated text of one of:\n- `auth.err.generic`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/chat-api/edit": {
       "post": {
         "tags": [
           "Messages"
         ],
-        "summary": "Change the text of my message (within 48 hours)",
+        "summary": "Change the text of my message (within an hour)",
         "operationId": "edit",
         "description": "Signed in (member or team).\n\nNot forwarded copies or match events. Everyone gets the message again as a `msg` event with `edited`. The version before is kept (`message-edits`); a link preview goes when its link is no longer in the text.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
         "parameters": [
@@ -2363,7 +2834,7 @@
             }
           },
           "400": {
-            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `chat.sendFailed` — Message not sent. Check your connection.\n- `rooms.err.blockedWord` — This group doesn’t allow one of the words in your message.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `chat.sendFailed` — Message not sent. Check your connection.\n- `rooms.err.blockedWord` — This group doesn’t allow one of the words in your message.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links can only be sent in private chats.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -2383,7 +2854,7 @@
             }
           },
           "403": {
-            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.editTooLate` — Messages can only be changed for 48 hours.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat",
+            "description": "Not allowed. `error` is the translated text of one of:\n- `chat.err.editTooLate` — You can only edit a message within an hour of sending it.\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.gate.readOnly` — You can read along. Posting isn’t enabled for your account.\n- `chat.mutedToast` — A moderator has muted you in this chat",
             "content": {
               "application/json": {
                 "schema": {
@@ -2394,6 +2865,84 @@
           },
           "404": {
             "description": "Gone, hidden or unknown. `error` is the translated text of one of:\n- `chat.quoteGone` — That message is no longer in the chat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Body is not JSON. `error` is the translated text of one of:\n- `Unsupported content type` — send content-type: application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. `error` is the translated text of one of:\n- `auth.err.generic`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat-api/translate": {
+      "post": {
+        "tags": [
+          "Messages"
+        ],
+        "summary": "A message of an open room in another language",
+        "operationId": "translate",
+        "description": "Signed in (member or team).\n\nBy Google: show \"Google Translate\" with it. Only the lounge, match rooms, channels and groups without end-to-end encryption; private chats, the help chat and encrypted groups → 403 (the phone translates those itself). 30 a minute per person; a monthly limit for everyone → 429.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/locale"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TranslateInput"
+              },
+              "example": {
+                "id": "<messageId>",
+                "to": "en",
+                "locale": "en"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranslateResult"
+                },
+                "example": {
+                  "ok": true,
+                  "text": "Who is going to the bar on 5th?",
+                  "from": "rn",
+                  "name": "Kirundi"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `Bad request` — the body is not valid JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -2512,7 +3061,7 @@
         ],
         "summary": "Preview of a link (title, description, small picture)",
         "operationId": "linkPreview",
-        "description": "Signed in (member or team).\n\nFetched by the server (never by the people in the chat) and kept a day. Private / local addresses, other ports and non-pages give null. At most 20 a minute. In encrypted chats the phone puts the preview inside the sealed message; elsewhere `send` with `preview: \"<url>\"` attaches it (the address must be in the text; members can't post links in plain chats, so this is mostly the team).\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "description": "Signed in (member or team).\n\nFetched by the server (never by the people in the chat) and kept a day. Private / local addresses, other ports and non-pages give null. At most 20 a minute. In encrypted chats the phone puts the preview inside the sealed message; elsewhere `send` with `preview: \"<url>\"` attaches it (the address must be in the text; members may send links only in an accepted private chat, the team everywhere).\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
         "parameters": [
           {
             "$ref": "#/components/parameters/locale"
@@ -2798,7 +3347,7 @@
             }
           },
           "400": {
-            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `e2ee.err.forward` — Encrypted messages are forwarded from the phone.\n- `e2ee.err.sealedOnly` — This group is end-to-end encrypted: update the app to write here.\n- `fwd.err.media` — This picture or voice message can’t be forwarded.\n- `fwd.err.none` — Pick at least one chat.\n- `rooms.err.blockedWord` — This group doesn’t allow one of the words in your message.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `e2ee.err.forward` — Encrypted messages are forwarded from the phone.\n- `e2ee.err.sealedOnly` — This group is end-to-end encrypted: update the app to write here.\n- `fwd.err.media` — This picture or voice message can’t be forwarded.\n- `fwd.err.none` — Pick at least one chat.\n- `rooms.err.blockedWord` — This group doesn’t allow one of the words in your message.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links can only be sent in private chats.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -2877,7 +3426,7 @@
         ],
         "summary": "Ask for a sign-in code",
         "operationId": "authStart",
-        "description": "Anyone (also signed out).\n\nOne device per account: if another device is signed in, the code appears there (event `authCode`, a notification), else it goes by email. The same answer for any email (accounts are not revealed). 6 a hour per email.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "description": "Anyone (also signed out).\n\nOne main phone per account: if another device is signed in, the code appears there (event `authCode`, a notification), else it goes by email. The same answer for any email (accounts are not revealed). 6 a hour per email.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
         "security": [
           {},
           {
@@ -3114,7 +3663,7 @@
         ],
         "summary": "Check the code",
         "operationId": "authVerify",
-        "description": "Anyone (also signed out).\n\n5 wrong codes (or links) end it. The email has the code and a link to the same challenge: Android App Links / iOS Universal Links open the app with it; the app sends the link here. `done`: signed in; the other device is signed out at once (`signedOut`), its notifications and encryption keys go.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "description": "Anyone (also signed out).\n\n5 wrong codes (or links) end it. The email has the code and a link to the same challenge: Android App Links / iOS Universal Links open the app with it; the app sends the link here. `done`: signed in; the other device is signed out at once (`signedOut`), its notifications and encryption keys go. `devices` (only when the code was shown on the main phone and `device.link` was sent): ask \"both, or only this one?\" and send `auth-devices`.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
         "security": [
           {},
           {
@@ -3397,6 +3946,229 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthNameResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `Bad request` — the body is not valid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Body is not JSON. `error` is the translated text of one of:\n- `Unsupported content type` — send content-type: application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. `error` is the translated text of one of:\n- `auth.err.generic`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat-api/auth-devices": {
+      "post": {
+        "tags": [
+          "Sign-in by code and devices"
+        ],
+        "summary": "Use both devices, or only this one (signs in)",
+        "operationId": "authDevices",
+        "description": "Anyone (also signed out).\n\nAfter `next: devices`. 409: too many linked devices, or the main phone signed out meanwhile.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/locale"
+          },
+          {
+            "$ref": "#/components/parameters/client"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthDevicesInput"
+              },
+              "example": {
+                "id": "<id>",
+                "token": "<token>",
+                "both": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthDevicesResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `Bad request` — the body is not valid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Body is not JSON. `error` is the translated text of one of:\n- `Unsupported content type` — send content-type: application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. `error` is the translated text of one of:\n- `auth.err.generic`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat-api/device-approve": {
+      "post": {
+        "tags": [
+          "Sign-in by code and devices"
+        ],
+        "summary": "Main phone: approve a linked device",
+        "operationId": "deviceApprove",
+        "description": "Signed-in member.\n\nAfter the person compared the 30 digits both devices show. Contacts then get `devicesChanged` and check the signature.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/locale"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceApproveInput"
+              },
+              "example": {
+                "id": "<id>",
+                "identityKey": "<identityKey>",
+                "sig": "<sig>"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceApproveResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `Bad request` — the body is not valid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Body is not JSON. `error` is the translated text of one of:\n- `Unsupported content type` — send content-type: application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. `error` is the translated text of one of:\n- `auth.err.generic`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat-api/device-remove": {
+      "post": {
+        "tags": [
+          "Sign-in by code and devices"
+        ],
+        "summary": "Main phone: sign a linked device out",
+        "operationId": "deviceRemove",
+        "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/locale"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceRemoveInput"
+              },
+              "example": {
+                "id": "<id>"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRemoveResult"
                 }
               }
             }
@@ -3734,7 +4506,7 @@
         "tags": [
           "Sign-in by code and devices"
         ],
-        "summary": "This device and the earlier ones",
+        "summary": "This device, the others signed in, the earlier ones",
         "operationId": "devices",
         "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
         "parameters": [
@@ -4080,7 +4852,7 @@
         ],
         "summary": "Publish my keys (identity, signed pre-key, one-time pre-keys)",
         "operationId": "keysUpload",
-        "description": "Signed-in member.\n\nOnly from the device signed in. A new identity drops the old pre-keys and tells contacts (`keyChanged`).\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "description": "Signed-in member.\n\nEach device its own. A new identity drops its old pre-keys; the main phone's tells contacts (`keyChanged`) and signs linked devices out; a linked device's asks the main phone to approve it (`deviceLink`).\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
         "parameters": [
           {
             "$ref": "#/components/parameters/locale"
@@ -4172,6 +4944,76 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/KeysCountResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `Bad request` — the body is not valid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Body is not JSON. `error` is the translated text of one of:\n- `Unsupported content type` — send content-type: application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. `error` is the translated text of one of:\n- `auth.err.generic`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat-api/keys-devices": {
+      "post": {
+        "tags": [
+          "End-to-end encryption"
+        ],
+        "summary": "Which devices members have",
+        "operationId": "keysDevices",
+        "description": "Signed-in member.\n\nUses nothing up. Only devices their main phone approved. An identity that differs from the one kept: start a new session.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/locale"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeysDevicesInput"
+              },
+              "example": {
+                "uids": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeysDevicesResult"
                 }
               }
             }
@@ -5929,6 +6771,503 @@
         }
       }
     },
+    "/chat-api/gcall-start": {
+      "post": {
+        "tags": [
+          "Calls"
+        ],
+        "summary": "Start a call in a group, or go into the one that is on",
+        "operationId": "gcallStart",
+        "description": "Signed-in member.\n\nMembers get `gcall`; phones ring in groups of up to 32. The newcomer makes a WebRTC offer to everyone already in `call.people`.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/locale"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GcallStartInput"
+              },
+              "example": {
+                "room": "<room>",
+                "kind": "voice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GcallStartResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `Bad request` — the body is not valid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Body is not JSON. `error` is the translated text of one of:\n- `Unsupported content type` — send content-type: application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. `error` is the translated text of one of:\n- `auth.err.generic`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat-api/gcall-join": {
+      "post": {
+        "tags": [
+          "Calls"
+        ],
+        "summary": "Go into a group call",
+        "operationId": "gcallJoin",
+        "description": "Signed-in member.\n\n409: full (8 people), or I am in another call. 410: over.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/locale"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GcallJoinInput"
+              },
+              "example": {
+                "id": "<id>"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GcallJoinResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `Bad request` — the body is not valid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Body is not JSON. `error` is the translated text of one of:\n- `Unsupported content type` — send content-type: application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. `error` is the translated text of one of:\n- `auth.err.generic`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat-api/gcall-get": {
+      "post": {
+        "tags": [
+          "Calls"
+        ],
+        "summary": "A group call as it is now",
+        "operationId": "gcallGet",
+        "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/locale"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GcallGetInput"
+              },
+              "example": {
+                "id": "<id>"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GcallGetResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `Bad request` — the body is not valid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Body is not JSON. `error` is the translated text of one of:\n- `Unsupported content type` — send content-type: application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. `error` is the translated text of one of:\n- `auth.err.generic`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat-api/gcall-signal": {
+      "post": {
+        "tags": [
+          "Calls"
+        ],
+        "summary": "Pass WebRTC details to one person in the call",
+        "operationId": "gcallSignal",
+        "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/locale"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GcallSignalInput"
+              },
+              "example": {
+                "id": "<id>",
+                "sid": "<sid>",
+                "to": "<to>",
+                "toSid": "<toSid>"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GcallSignalResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `Bad request` — the body is not valid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Body is not JSON. `error` is the translated text of one of:\n- `Unsupported content type` — send content-type: application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. `error` is the translated text of one of:\n- `auth.err.generic`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat-api/gcall-set": {
+      "post": {
+        "tags": [
+          "Calls"
+        ],
+        "summary": "My camera or microphone went on or off",
+        "operationId": "gcallSet",
+        "description": "Signed-in member.\n\n409: 4 cameras are on already.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/locale"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GcallSetInput"
+              },
+              "example": {
+                "id": "<id>",
+                "sid": "<sid>"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GcallSetResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `Bad request` — the body is not valid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Body is not JSON. `error` is the translated text of one of:\n- `Unsupported content type` — send content-type: application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. `error` is the translated text of one of:\n- `auth.err.generic`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat-api/gcall-beat": {
+      "post": {
+        "tags": [
+          "Calls"
+        ],
+        "summary": "I am still in the call (every 20 s)",
+        "operationId": "gcallBeat",
+        "description": "Signed-in member.\n\nA phone silent for 60 s is taken out.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/locale"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GcallBeatInput"
+              },
+              "example": {
+                "id": "<id>",
+                "sid": "<sid>"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GcallBeatResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `Bad request` — the body is not valid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Body is not JSON. `error` is the translated text of one of:\n- `Unsupported content type` — send content-type: application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. `error` is the translated text of one of:\n- `auth.err.generic`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat-api/gcall-leave": {
+      "post": {
+        "tags": [
+          "Calls"
+        ],
+        "summary": "Leave (the last one out ends it)",
+        "operationId": "gcallLeave",
+        "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/locale"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GcallLeaveInput"
+              },
+              "example": {
+                "id": "<id>",
+                "sid": "<sid>"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GcallLeaveResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `Bad request` — the body is not valid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Body is not JSON. `error` is the translated text of one of:\n- `Unsupported content type` — send content-type: application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. `error` is the translated text of one of:\n- `auth.err.generic`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/chat-api/backup-put": {
       "post": {
         "tags": [
@@ -6641,7 +7980,7 @@
             }
           },
           "400": {
-            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.notAllowed` — You can’t do that here.\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links can only be sent in private chats.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -7413,7 +8752,7 @@
             }
           },
           "400": {
-            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `e2ee.err.groupKind` — Only a private group (join by request or invite, not public) can be encrypted.\n- `rooms.err.name` — Give the group a name of 2 to 60 characters.\n- `rooms.err.q.choice` — Pick one of the choices.\n- `rooms.err.q.long` — Answers can be up to {n} characters.\n- `rooms.err.q.max` — A group can have up to {n} questions.\n- `rooms.err.q.options` — Question {n} needs 2 to 12 different choices.\n- `rooms.err.q.required` — Answer the required questions.\n- `rooms.err.q.text` — Question {n} needs a text of 2 to 120 characters.\n- `rooms.err.q.words` — Question {n} contains a word that isn’t allowed.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `e2ee.err.groupKind` — Only a private group (join by request or invite, not public) can be encrypted.\n- `rooms.err.name` — Give the group a name of 2 to 60 characters.\n- `rooms.err.q.choice` — Pick one of the choices.\n- `rooms.err.q.long` — Answers can be up to {n} characters.\n- `rooms.err.q.max` — A group can have up to {n} questions.\n- `rooms.err.q.options` — Question {n} needs 2 to 12 different choices.\n- `rooms.err.q.required` — Answer the required questions.\n- `rooms.err.q.text` — Question {n} needs a text of 2 to 120 characters.\n- `rooms.err.q.words` — Question {n} contains a word that isn’t allowed.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links can only be sent in private chats.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -7521,7 +8860,7 @@
             }
           },
           "400": {
-            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `e2ee.err.groupKind` — Only a private group (join by request or invite, not public) can be encrypted.\n- `rooms.err.name` — Give the group a name of 2 to 60 characters.\n- `rooms.err.q.choice` — Pick one of the choices.\n- `rooms.err.q.long` — Answers can be up to {n} characters.\n- `rooms.err.q.max` — A group can have up to {n} questions.\n- `rooms.err.q.options` — Question {n} needs 2 to 12 different choices.\n- `rooms.err.q.required` — Answer the required questions.\n- `rooms.err.q.text` — Question {n} needs a text of 2 to 120 characters.\n- `rooms.err.q.words` — Question {n} contains a word that isn’t allowed.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links aren’t allowed in the chat.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `chat.err.tooLong` — Messages can be up to {n} characters.\n- `e2ee.err.groupKind` — Only a private group (join by request or invite, not public) can be encrypted.\n- `rooms.err.name` — Give the group a name of 2 to 60 characters.\n- `rooms.err.q.choice` — Pick one of the choices.\n- `rooms.err.q.long` — Answers can be up to {n} characters.\n- `rooms.err.q.max` — A group can have up to {n} questions.\n- `rooms.err.q.options` — Question {n} needs 2 to 12 different choices.\n- `rooms.err.q.required` — Answer the required questions.\n- `rooms.err.q.text` — Question {n} needs a text of 2 to 120 characters.\n- `rooms.err.q.words` — Question {n} contains a word that isn’t allowed.\n- `rule.caps` — Please don’t write in ALL CAPS.\n- `rule.codes` — Only the official promo code can be shared here.\n- `rule.emails` — Email addresses aren’t allowed in the chat.\n- `rule.language` — Keep it respectful. That language isn’t allowed.\n- `rule.links` — Links can only be sent in private chats.\n- `rule.phones` — Phone numbers aren’t allowed in the chat.\n- `rule.scams` — Paid tips, fixed matches and money requests aren’t allowed.\n- `rule.spam` — That looks like spam.\n- `Bad request` — the body is not valid JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -9415,7 +10754,11 @@
           },
           "ts": {
             "type": "integer",
-            "description": "sent at (milliseconds since 1970)"
+            "description": "when it reached the server; never changes (order, unread, receipts, edit limit) (milliseconds since 1970)"
+          },
+          "sentAt": {
+            "type": "integer",
+            "description": "when its author wrote it, on their phone: shown to the author instead of `ts` (it may have waited for the network); never changes (milliseconds since 1970)"
           },
           "room": {
             "type": "string",
@@ -9535,13 +10878,21 @@
               },
               "image": {
                 "type": "string",
-                "description": "small picture (data URL)"
+                "description": "its picture (WebP data URL, ≤ 40 KB): inside the message, so nobody loads the page again"
+              },
+              "w": {
+                "type": "integer",
+                "description": "width of the picture in pixels"
+              },
+              "h": {
+                "type": "integer",
+                "description": "height of the picture"
               }
             },
             "required": [
               "url"
             ],
-            "description": "preview of the first link in the text (fetched by the server)"
+            "description": "preview of the first link in the text (fetched once by the server, for the sender)"
           },
           "expired": {
             "type": "string",
@@ -9604,6 +10955,10 @@
           "sticker": {
             "type": "string",
             "description": "a sticker sent on its own: draw this picture (about 140 px), no bubble"
+          },
+          "pin": {
+            "type": "integer",
+            "description": "pinned at the top of its chat, since when: show it in the bar under the chat's header (newest pin first) (milliseconds since 1970)"
           },
           "edited": {
             "type": "integer",
@@ -9670,6 +11025,76 @@
             ],
             "description": "its encrypted attachment: download, then open it with the key inside the sealed message"
           },
+          "exp": {
+            "type": "integer",
+            "description": "disappearing message: when it goes. Drop it at that moment, also offline (the server erases it and sends `deleted`) (milliseconds since 1970)"
+          },
+          "once": {
+            "type": "object",
+            "properties": {
+              "by": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "member ids who opened it"
+              },
+              "over": {
+                "type": "boolean",
+                "description": "its file is gone: opened by everyone, or 14 days old"
+              }
+            },
+            "required": [
+              "by"
+            ],
+            "description": "a view-once photo (sealed): show a \"View photo\" line, never the picture; open it with `once-open`"
+          },
+          "poll": {
+            "type": "object",
+            "properties": {
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "the answers; absent in an encrypted chat (inside the sealed message)"
+              },
+              "multi": {
+                "type": "boolean",
+                "description": "several answers allowed"
+              },
+              "votes": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "member id → what they chose: \"1\" or \"0,2\" (0 = the first answer); in an encrypted chat a sealed vote, API §8.12"
+              }
+            },
+            "required": [
+              "votes"
+            ],
+            "description": "a poll: `text` is the question. Vote with `poll-vote`"
+          },
+          "loc": {
+            "$ref": "#/components/schemas/Place"
+          },
+          "contact": {
+            "type": "object",
+            "properties": {
+              "uid": {
+                "type": "string",
+                "description": "member id"
+              }
+            },
+            "required": [
+              "uid"
+            ],
+            "description": "someone on TalkBie, sent as a card: show their picture and name (`profiles`), a tap opens their page. `text` is their name, for older apps"
+          },
+          "gif": {
+            "$ref": "#/components/schemas/Gif"
+          },
           "story": {
             "type": "object",
             "properties": {
@@ -9735,6 +11160,47 @@
               "status"
             ],
             "description": "a call between the two people of this private chat: draw \"Voice call · 3:12\", \"Missed video call\"… (`by` is the caller)"
+          },
+          "note": {
+            "type": "object",
+            "properties": {
+              "k": {
+                "type": "string",
+                "enum": [
+                  "timer",
+                  "call"
+                ]
+              },
+              "s": {
+                "type": "integer",
+                "description": "timer: 86400 · 604800 · 7776000, 0 = off; call: seconds talked, 0 while it is on or when nobody came"
+              },
+              "id": {
+                "type": "string",
+                "description": "call: its id (gcall-join)"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "voice",
+                  "video"
+                ],
+                "description": "call"
+              },
+              "live": {
+                "type": "boolean",
+                "description": "call: it is on now: offer to join"
+              },
+              "n": {
+                "type": "integer",
+                "description": "call that ended: how many took part"
+              }
+            },
+            "required": [
+              "k",
+              "s"
+            ],
+            "description": "not a message: a line about the chat (\"Ana turned on disappearing messages\"; `by` did it). Draw it in the middle, no bubble; it is not unread. `text` is a fallback"
           }
         },
         "required": [
@@ -9898,6 +11364,10 @@
           "lastSeen": {
             "type": "integer",
             "description": "their last seen (milliseconds since 1970)"
+          },
+          "timer": {
+            "type": "integer",
+            "description": "disappearing messages: new ones go after this many seconds (absent = off)"
           }
         },
         "required": [
@@ -9926,6 +11396,19 @@
               "nobody"
             ],
             "description": "members only"
+          },
+          "seen": {
+            "type": "string",
+            "enum": [
+              "everyone",
+              "contacts",
+              "nobody"
+            ],
+            "description": "members: who sees when I am online or was last here"
+          },
+          "readReceipts": {
+            "type": "boolean",
+            "description": "members: read receipts in private chats"
           },
           "pinned": {
             "type": "array",
@@ -9984,6 +11467,55 @@
           "sport"
         ],
         "description": "A team known from the matches (J1)."
+      },
+      "Gif": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "its file at KLIPY (https://static*.klipy.com/…, animated WebP): load it from there, never copy it"
+          },
+          "w": {
+            "type": "integer"
+          },
+          "h": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string",
+            "description": "what it shows, for screen readers"
+          }
+        },
+        "required": [
+          "url",
+          "w",
+          "h"
+        ],
+        "description": "a GIF of KLIPY (API §8.22). The message's `text` is \"GIF\", for older apps"
+      },
+      "Place": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "acc": {
+            "type": "integer",
+            "description": "metres around it"
+          },
+          "name": {
+            "type": "string",
+            "description": "street or place, ≤ 100"
+          }
+        },
+        "required": [
+          "lat",
+          "lng"
+        ],
+        "description": "a place, as it was at that moment (never live): a tap opens the phone's maps. The message's `text` is its name and a map link, for older apps"
       },
       "PredictionMatch": {
         "type": "object",
@@ -10483,6 +12015,10 @@
             "type": "boolean",
             "description": "its messages can be forwarded"
           },
+          "timer": {
+            "type": "integer",
+            "description": "disappearing messages: new ones go after this many seconds (absent = off)"
+          },
           "contact": {
             "type": "boolean",
             "description": "members can open each other's profile and message each other from the group (off by default)"
@@ -10574,6 +12110,17 @@
           "d": {
             "type": "string",
             "description": "sender's device id (set by the server)"
+          },
+          "n": {
+            "type": "integer",
+            "description": "sender's device number (set by the server; none: 1)"
+          },
+          "to": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CipherCopy"
+            },
+            "description": "\"<uid>.<n>\" → the copy for that device: the other person's linked devices and my own others. `b` is for the other person's main phone. Send it, even empty, to say this app knows linked devices (409 when a device is missing: ask `keys-devices` again). Not in groups (one sender key per device)."
           }
         },
         "required": [
@@ -10582,6 +12129,26 @@
           "b"
         ],
         "description": "An end-to-end encrypted message: only the phones can open it. `text` is then \"\"."
+      },
+      "CipherCopy": {
+        "type": "object",
+        "properties": {
+          "t": {
+            "type": "string",
+            "enum": [
+              "pre",
+              "msg"
+            ]
+          },
+          "b": {
+            "type": "string",
+            "description": "sealed for one device, base64"
+          }
+        },
+        "required": [
+          "t",
+          "b"
+        ]
       },
       "Device": {
         "type": "object",
@@ -10640,12 +12207,19 @@
             "enum": [
               "signout",
               "replaced",
-              "team"
-            ]
+              "team",
+              "removed",
+              "main"
+            ],
+            "description": "removed = signed out from the main phone; main = the main phone signed out"
           },
           "active": {
             "type": "boolean",
             "description": "signed in now"
+          },
+          "main": {
+            "type": "boolean",
+            "description": "the main phone"
           }
         },
         "required": [
@@ -10659,6 +12233,75 @@
           "endReason",
           "active"
         ]
+      },
+      "OtherDevice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "platform": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "ios",
+              "android",
+              "web"
+            ]
+          },
+          "app": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "signedInAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": " (milliseconds since 1970)"
+          },
+          "lastSeenAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": " (milliseconds since 1970)"
+          },
+          "n": {
+            "type": "integer",
+            "description": "its number: 1 = the main phone"
+          },
+          "waiting": {
+            "type": "boolean",
+            "description": "linked, not approved yet"
+          },
+          "identityKey": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "base64: to work out the 30 digits and sign it"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "platform",
+          "app",
+          "signedInAt",
+          "lastSeenAt",
+          "n",
+          "waiting",
+          "identityKey"
+        ],
+        "description": "Another device signed in to my account."
       },
       "DeviceInput": {
         "type": "object",
@@ -10683,6 +12326,10 @@
             "type": "string",
             "description": "app version"
           },
+          "link": {
+            "type": "boolean",
+            "description": "this app can be used next to the phone already signed in (`next: devices`)"
+          },
           "key": {
             "type": "string",
             "description": "the public key of this device (a P-256 point, 65 bytes: 04 · x · y, base64url). Made on the phone, the private half never leaves it. With it the phone gets new tokens by `session-renew`, no code."
@@ -10702,9 +12349,10 @@
             "enum": [
               "done",
               "password",
-              "name"
+              "name",
+              "devices"
             ],
-            "description": "done = signed in (token below) · password = ask the two-step password (auth-password) · name = new account, ask a username (auth-name)"
+            "description": "devices = both or only this one (auth-devices) · done = signed in (token below) · password = ask the two-step password (auth-password) · name = new account, ask a username (auth-name)"
           },
           "hint": {
             "type": [
@@ -10735,6 +12383,37 @@
           "isNew": {
             "type": "boolean",
             "description": "the account was just made"
+          },
+          "device": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "platform": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "platform"
+            ],
+            "description": "the main phone signed in now (`next: devices`)"
+          },
+          "both": {
+            "type": "boolean",
+            "description": "false: too many linked devices, only \"use this one\" is left"
+          },
+          "max": {
+            "type": "integer",
+            "description": "linked devices allowed"
+          },
+          "linked": {
+            "type": "boolean",
+            "description": "linked to the main phone"
           }
         },
         "required": [
@@ -10747,6 +12426,14 @@
         "properties": {
           "uid": {
             "type": "string"
+          },
+          "n": {
+            "type": "integer",
+            "description": "device number (none: 1)"
+          },
+          "linkSig": {
+            "type": "string",
+            "description": "n > 1: the main phone's signature of this identity (device-approve): check it, or don't use the bundle"
           },
           "deviceId": {
             "type": "string"
@@ -10825,12 +12512,17 @@
             "type": "string",
             "description": "member id"
           },
+          "n": {
+            "type": "integer",
+            "description": "which device of theirs (none: 1)"
+          },
           "kind": {
             "type": "string",
             "enum": [
               "senderkey",
               "session",
               "story",
+              "own",
               "other"
             ]
           },
@@ -11189,6 +12881,147 @@
           "at",
           "duration"
         ]
+      },
+      "GroupCallPerson": {
+        "type": "object",
+        "properties": {
+          "uid": {
+            "type": "string"
+          },
+          "sid": {
+            "type": "string",
+            "description": "this visit: a new one means a new link"
+          },
+          "cam": {
+            "type": "boolean",
+            "description": "camera on"
+          },
+          "mic": {
+            "type": "boolean",
+            "description": "false: muted"
+          }
+        },
+        "required": [
+          "uid",
+          "sid",
+          "cam",
+          "mic"
+        ]
+      },
+      "GroupCall": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "room": {
+            "type": "string",
+            "description": "g:<roomId>"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "voice",
+              "video"
+            ]
+          },
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "who started it"
+          },
+          "at": {
+            "type": "integer",
+            "description": "started (milliseconds since 1970)"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "live",
+              "ended"
+            ]
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupCallPerson"
+            },
+            "description": "who is in it now, first come first (≤ 8, 4 cameras)"
+          },
+          "since": {
+            "type": "integer",
+            "description": "a second person came in: the timer (milliseconds since 1970)"
+          },
+          "duration": {
+            "type": "integer",
+            "description": "ended: seconds talked"
+          }
+        },
+        "required": [
+          "id",
+          "room",
+          "kind",
+          "by",
+          "at",
+          "status",
+          "people"
+        ],
+        "description": "A call in a group."
+      },
+      "GroupCallInfo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "room": {
+            "type": "string",
+            "description": "g:<roomId>"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "voice",
+              "video"
+            ]
+          },
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "who started it"
+          },
+          "at": {
+            "type": "integer",
+            "description": " (milliseconds since 1970)"
+          },
+          "duration": {
+            "type": "integer",
+            "description": "seconds; 0 = nobody came"
+          },
+          "joined": {
+            "type": "integer",
+            "description": "how many took part"
+          },
+          "missed": {
+            "type": "boolean",
+            "description": "it rang here and I did not go in"
+          }
+        },
+        "required": [
+          "id",
+          "room",
+          "kind",
+          "by",
+          "at",
+          "duration",
+          "joined",
+          "missed"
+        ],
+        "description": "A group call in my history."
       },
       "IceServer": {
         "type": "object",
@@ -11653,7 +13486,7 @@
           },
           "dim": {
             "type": "number",
-            "description": "darkening 0–1"
+            "description": "darkening in percent, 0–70"
           }
         },
         "required": [
@@ -11872,6 +13705,13 @@
               "$ref": "#/components/schemas/Peer"
             },
             "description": "everyone connected now"
+          },
+          "gcalls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupCall"
+            },
+            "description": "calls that are on in my groups (absent: none)"
           },
           "cursor": {
             "type": "integer",
@@ -12236,8 +14076,11 @@
           "reason": {
             "type": "string",
             "enum": [
-              "replaced"
-            ]
+              "replaced",
+              "removed",
+              "main"
+            ],
+            "description": "replaced by another phone · signed out from the main phone · the main phone signed out"
           },
           "device": {
             "type": "object",
@@ -12307,6 +14150,77 @@
         ],
         "description": "A contact's encryption identity changed (new device): new session, and show \"security code changed\"."
       },
+      "DevicesChangedEvent": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "devicesChanged"
+          },
+          "uid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "uid"
+        ],
+        "description": "A contact (or I) linked a device or signed one out: ask `keys-devices` before sealing the next message."
+      },
+      "DeviceLinkEvent": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "deviceLink"
+          },
+          "id": {
+            "type": "string",
+            "description": "device id"
+          },
+          "device": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "platform": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "platform"
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "device"
+        ],
+        "description": "Main phone: a device waits for my approval (`devices`, `device-approve`, `device-remove`)."
+      },
+      "CallTakenEvent": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "callTaken"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "description": "I answered this call on another device: stop ringing."
+      },
       "KeysLowEvent": {
         "type": "object",
         "properties": {
@@ -12345,6 +14259,10 @@
               "string",
               "null"
             ]
+          },
+          "n": {
+            "type": "integer",
+            "description": "for which of my devices"
           }
         },
         "required": [
@@ -12579,6 +14497,78 @@
         ],
         "description": "The call ended."
       },
+      "GroupCallEvent": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "gcall"
+          },
+          "call": {
+            "$ref": "#/components/schemas/GroupCall"
+          },
+          "ring": {
+            "type": "boolean",
+            "description": "ring: it just started in a small group"
+          },
+          "profiles": {
+            "$ref": "#/components/schemas/Profiles"
+          }
+        },
+        "required": [
+          "type",
+          "call",
+          "profiles"
+        ],
+        "description": "A group call started, ended, or someone came in, left, or changed camera or microphone. Replace what I hold; drop links to people (or visits) no longer in it."
+      },
+      "GroupCallSignalEvent": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "gcallSignal"
+          },
+          "id": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "sid": {
+            "type": "string",
+            "description": "their visit"
+          },
+          "toSid": {
+            "type": "string",
+            "description": "mine: ignore one for an older visit"
+          },
+          "sdp": {
+            "type": "string"
+          },
+          "sdpType": {
+            "type": "string",
+            "enum": [
+              "offer",
+              "answer"
+            ]
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IceCandidate"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "from",
+          "sid",
+          "toSid"
+        ],
+        "description": "WebRTC details from one person of the group call."
+      },
       "ErrorEvent": {
         "type": "object",
         "properties": {
@@ -12653,6 +14643,15 @@
             "$ref": "#/components/schemas/KeyChangedEvent"
           },
           {
+            "$ref": "#/components/schemas/DevicesChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/DeviceLinkEvent"
+          },
+          {
+            "$ref": "#/components/schemas/CallTakenEvent"
+          },
+          {
             "$ref": "#/components/schemas/KeysLowEvent"
           },
           {
@@ -12683,6 +14682,12 @@
             "$ref": "#/components/schemas/CallEndEvent"
           },
           {
+            "$ref": "#/components/schemas/GroupCallEvent"
+          },
+          {
+            "$ref": "#/components/schemas/GroupCallSignalEvent"
+          },
+          {
             "$ref": "#/components/schemas/ErrorEvent"
           }
         ],
@@ -12708,6 +14713,9 @@
             "signedOut": "#/components/schemas/SignedOutEvent",
             "security": "#/components/schemas/SecurityEvent",
             "keyChanged": "#/components/schemas/KeyChangedEvent",
+            "devicesChanged": "#/components/schemas/DevicesChangedEvent",
+            "deviceLink": "#/components/schemas/DeviceLinkEvent",
+            "callTaken": "#/components/schemas/CallTakenEvent",
             "keysLow": "#/components/schemas/KeysLowEvent",
             "e2eeInbox": "#/components/schemas/E2eeInboxEvent",
             "stories": "#/components/schemas/StoriesEvent",
@@ -12718,6 +14726,8 @@
             "callIce": "#/components/schemas/CallIceEvent",
             "callSdp": "#/components/schemas/CallSdpEvent",
             "callEnd": "#/components/schemas/CallEndEvent",
+            "gcall": "#/components/schemas/GroupCallEvent",
+            "gcallSignal": "#/components/schemas/GroupCallSignalEvent",
             "error": "#/components/schemas/ErrorEvent"
           }
         }
@@ -13311,6 +15321,57 @@
           "policy"
         ]
       },
+      "PrivacyInput": {
+        "type": "object",
+        "properties": {
+          "seen": {
+            "type": "string",
+            "enum": [
+              "everyone",
+              "contacts",
+              "nobody"
+            ],
+            "description": "who sees when I am online, typing or was last here"
+          },
+          "readReceipts": {
+            "type": "boolean",
+            "description": "private chats: tell when I have read"
+          },
+          "opId": {
+            "type": "string",
+            "description": "run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running"
+          }
+        }
+      },
+      "PrivacyResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "seen": {
+            "type": "string",
+            "enum": [
+              "everyone",
+              "contacts",
+              "nobody"
+            ]
+          },
+          "readReceipts": {
+            "type": "boolean"
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "this opId had already run: the first answer"
+          }
+        },
+        "required": [
+          "ok",
+          "seen",
+          "readReceipts"
+        ]
+      },
       "ForgotInput": {
         "type": "object",
         "properties": {
@@ -13473,12 +15534,60 @@
             "type": "string",
             "description": "your optimistic id, echoed in the `msg` event"
           },
+          "sentAt": {
+            "type": "integer",
+            "description": "ms: when it was written on the phone (it may have waited for the network); shown to its author instead of `ts`"
+          },
+          "preview": {
+            "type": "string",
+            "description": "a link of the text whose preview goes with the message (`link-preview`)"
+          },
           "cipher": {
             "$ref": "#/components/schemas/Cipher"
           },
           "file": {
             "type": "string",
             "description": "an encrypted attachment's id (`file`), with `cipher`"
+          },
+          "once": {
+            "type": "boolean",
+            "description": "with `cipher` and `file` (kind image): a view-once photo"
+          },
+          "poll": {
+            "type": "object",
+            "properties": {
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "2–12 answers, ≤ 100 characters, no two the same; absent with `cipher` (they are inside it)"
+              },
+              "multi": {
+                "type": "boolean",
+                "description": "several answers allowed"
+              }
+            },
+            "description": "a poll: `text` is the question (≤ 250)"
+          },
+          "loc": {
+            "$ref": "#/components/schemas/Place"
+          },
+          "contact": {
+            "type": "object",
+            "properties": {
+              "uid": {
+                "type": "string",
+                "description": "myself, or someone I chat with"
+              }
+            },
+            "required": [
+              "uid"
+            ],
+            "description": "a TalkBie contact (API §8.20)"
+          },
+          "gif": {
+            "$ref": "#/components/schemas/Gif"
           },
           "opId": {
             "type": "string",
@@ -13537,6 +15646,10 @@
           },
           "clientId": {
             "type": "string"
+          },
+          "sentAt": {
+            "type": "string",
+            "description": "ms: when it was written on the phone"
           },
           "reply": {
             "type": "string",
@@ -13620,6 +15733,10 @@
           "clientId": {
             "type": "string"
           },
+          "sentAt": {
+            "type": "string",
+            "description": "ms: when it was written on the phone"
+          },
           "reply": {
             "type": "string",
             "description": "JSON: {\"id\":\"…\"}"
@@ -13690,6 +15807,10 @@
           "clientId": {
             "type": "string"
           },
+          "sentAt": {
+            "type": "string",
+            "description": "ms: when it was written on the phone"
+          },
           "reply": {
             "type": "string",
             "description": "JSON: {\"id\":\"…\"}"
@@ -13756,6 +15877,10 @@
           "clientId": {
             "type": "string"
           },
+          "sentAt": {
+            "type": "string",
+            "description": "ms: when it was written on the phone"
+          },
           "reply": {
             "type": "string"
           },
@@ -13817,6 +15942,10 @@
           },
           "clientId": {
             "type": "string"
+          },
+          "sentAt": {
+            "type": "integer",
+            "description": "ms: when it was written on the phone (it may have waited for the network); shown to its author instead of `ts`"
           },
           "opId": {
             "type": "string",
@@ -13898,6 +16027,200 @@
           "ok"
         ]
       },
+      "ChatTimerInput": {
+        "type": "object",
+        "properties": {
+          "room": {
+            "type": "string",
+            "description": "pm:<uid> · g:<id>"
+          },
+          "seconds": {
+            "type": "integer",
+            "description": "0 (off) · 86400 · 604800 · 7776000"
+          },
+          "opId": {
+            "type": "string",
+            "description": "run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running"
+          }
+        },
+        "required": [
+          "room",
+          "seconds"
+        ]
+      },
+      "ChatTimerResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "timer": {
+            "type": "integer",
+            "description": "as it is now"
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "this opId had already run: the first answer"
+          }
+        },
+        "required": [
+          "ok",
+          "timer"
+        ]
+      },
+      "OnceOpenInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "opId": {
+            "type": "string",
+            "description": "run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "OnceOpenResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "this opId had already run: the first answer"
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "PollVoteInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "choice": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "the answers I choose, all of them (0 = the first); [] takes my vote back"
+          },
+          "sealed": {
+            "type": "string",
+            "description": "an encrypted poll: my vote, sealed with the poll's key (API §8.12)"
+          },
+          "opId": {
+            "type": "string",
+            "description": "run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "PollVoteResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "this opId had already run: the first answer"
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "PinMessageInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "opId": {
+            "type": "string",
+            "description": "run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running"
+          }
+        },
+        "required": [
+          "id",
+          "on"
+        ]
+      },
+      "PinMessageResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "pin": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "since when; null = not pinned (milliseconds since 1970)"
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "this opId had already run: the first answer"
+          }
+        },
+        "required": [
+          "ok",
+          "pin"
+        ]
+      },
+      "PinsInput": {
+        "type": "object",
+        "properties": {
+          "room": {
+            "type": "string",
+            "description": "app conversation id"
+          }
+        },
+        "required": [
+          "room"
+        ]
+      },
+      "PinsResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Message"
+            },
+            "description": "newest pin first"
+          },
+          "profiles": {
+            "$ref": "#/components/schemas/Profiles"
+          }
+        },
+        "required": [
+          "ok",
+          "list",
+          "profiles"
+        ]
+      },
       "EditInput": {
         "type": "object",
         "properties": {
@@ -13943,6 +16266,54 @@
         "required": [
           "ok",
           "edited"
+        ]
+      },
+      "TranslateInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "message id"
+          },
+          "to": {
+            "type": "string",
+            "description": "a `code` of `config.translate.langs`"
+          },
+          "locale": {
+            "type": "string",
+            "description": "the language of `name`"
+          }
+        },
+        "required": [
+          "id",
+          "to"
+        ]
+      },
+      "TranslateResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "text": {
+            "type": "string",
+            "description": "the translation"
+          },
+          "from": {
+            "type": "string",
+            "description": "the language it was in, as Google sees it (\"rn\"); \"\" when unknown"
+          },
+          "name": {
+            "type": "string",
+            "description": "that language's name in `locale`"
+          }
+        },
+        "required": [
+          "ok",
+          "text",
+          "from",
+          "name"
         ]
       },
       "MessageEditsInput": {
@@ -14031,7 +16402,15 @@
               },
               "image": {
                 "type": "string",
-                "description": "small WebP data URL"
+                "description": "WebP data URL, at most 640 px and 40 KB"
+              },
+              "w": {
+                "type": "integer",
+                "description": "width of the picture"
+              },
+              "h": {
+                "type": "integer",
+                "description": "height of the picture"
               }
             },
             "required": [
@@ -14130,7 +16509,16 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "string"
+            "type": "string",
+            "description": "one message"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "or several of the same chat, in the order to send them",
+            "maxItems": 30
           },
           "to": {
             "type": "array",
@@ -14146,7 +16534,6 @@
           }
         },
         "required": [
-          "id",
           "to"
         ]
       },
@@ -14158,7 +16545,8 @@
             "const": true
           },
           "sent": {
-            "type": "integer"
+            "type": "integer",
+            "description": "copies made (messages × chats)"
           },
           "failed": {
             "type": "array",
@@ -14166,7 +16554,8 @@
               "type": "object",
               "properties": {
                 "to": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "\"\" = that message can't be forwarded at all"
                 },
                 "error": {
                   "type": "string"
@@ -14357,7 +16746,8 @@
             "enum": [
               "code",
               "password",
-              "name"
+              "name",
+              "devices"
             ]
           },
           "via": {
@@ -14414,7 +16804,8 @@
             "enum": [
               "done",
               "password",
-              "name"
+              "name",
+              "devices"
             ]
           },
           "hint": {
@@ -14429,6 +16820,33 @@
               "null"
             ],
             "description": " (milliseconds since 1970)"
+          },
+          "device": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "platform": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "platform"
+            ],
+            "description": "the main phone signed in now (`next: devices`)"
+          },
+          "both": {
+            "type": "boolean",
+            "description": "false: too many linked devices, only \"use this one\" is left"
+          },
+          "max": {
+            "type": "integer",
+            "description": "linked devices allowed"
           },
           "token": {
             "type": "string"
@@ -14477,8 +16895,36 @@
           "next": {
             "type": "string",
             "enum": [
-              "done"
+              "done",
+              "devices"
             ]
+          },
+          "device": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "platform": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "platform"
+            ],
+            "description": "the main phone signed in now (`next: devices`)"
+          },
+          "both": {
+            "type": "boolean",
+            "description": "false: too many linked devices, only \"use this one\" is left"
+          },
+          "max": {
+            "type": "integer",
+            "description": "linked devices allowed"
           },
           "token": {
             "type": "string"
@@ -14590,6 +17036,116 @@
         "required": [
           "ok",
           "next"
+        ]
+      },
+      "AuthDevicesInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          },
+          "both": {
+            "type": "boolean",
+            "description": "true: this device is linked to the main phone; false: it replaces it"
+          }
+        },
+        "required": [
+          "id",
+          "token",
+          "both"
+        ]
+      },
+      "AuthDevicesResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "next": {
+            "type": "string",
+            "enum": [
+              "done"
+            ]
+          },
+          "token": {
+            "type": "string"
+          },
+          "exp": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "linked": {
+            "type": "boolean",
+            "description": "linked: publish my keys, then wait for the main phone (`device-approve`)"
+          }
+        },
+        "required": [
+          "ok",
+          "next"
+        ]
+      },
+      "DeviceApproveInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "device id"
+          },
+          "identityKey": {
+            "type": "string",
+            "description": "the identity I signed, base64"
+          },
+          "sig": {
+            "type": "string",
+            "description": "XEdDSA signature (64 bytes, base64) by my identity key over the text `oc-link:v1:<uid>:<n>:` followed by its identity key (33 bytes)"
+          }
+        },
+        "required": [
+          "id",
+          "identityKey",
+          "sig"
+        ]
+      },
+      "DeviceApproveResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "DeviceRemoveInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "device id"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "DeviceRemoveResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
         ]
       },
       "AuthRequestsInput": {
@@ -14771,6 +17327,17 @@
               }
             ]
           },
+          "others": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OtherDevice"
+            },
+            "description": "signed in too"
+          },
+          "max": {
+            "type": "integer",
+            "description": "linked devices allowed"
+          },
           "history": {
             "type": "array",
             "items": {
@@ -14782,6 +17349,8 @@
         "required": [
           "ok",
           "current",
+          "others",
+          "max",
           "history"
         ]
       },
@@ -14995,6 +17564,25 @@
           },
           "max": {
             "type": "integer"
+          },
+          "n": {
+            "type": "integer",
+            "description": "this device's number: 1 = the main phone"
+          },
+          "waiting": {
+            "type": "boolean",
+            "description": "linked, not approved by the main phone yet"
+          },
+          "others": {
+            "type": "integer",
+            "description": "how many other devices of mine there are (approved)"
+          },
+          "toApprove": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "main phone: the id of a device waiting for its approval"
           }
         },
         "required": [
@@ -15002,7 +17590,9 @@
           "identity",
           "preKeys",
           "signedPreKeyId",
-          "max"
+          "max",
+          "n",
+          "waiting"
         ]
       },
       "KeysCountInput": {
@@ -15030,6 +17620,25 @@
           },
           "max": {
             "type": "integer"
+          },
+          "n": {
+            "type": "integer",
+            "description": "this device's number: 1 = the main phone"
+          },
+          "waiting": {
+            "type": "boolean",
+            "description": "linked, not approved by the main phone yet"
+          },
+          "others": {
+            "type": "integer",
+            "description": "how many other devices of mine there are (approved)"
+          },
+          "toApprove": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "main phone: the id of a device waiting for its approval"
           }
         },
         "required": [
@@ -15037,7 +17646,69 @@
           "identity",
           "preKeys",
           "signedPreKeyId",
-          "max"
+          "max",
+          "n",
+          "waiting"
+        ]
+      },
+      "KeysDevicesInput": {
+        "type": "object",
+        "properties": {
+          "uids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "≤ 201; me too: my other devices"
+          },
+          "room": {
+            "type": "string",
+            "description": "g:<id> for an encrypted group"
+          }
+        },
+        "required": [
+          "uids"
+        ]
+      },
+      "KeysDevicesResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "uid": {
+                  "type": "string"
+                },
+                "n": {
+                  "type": "integer",
+                  "description": "1 = the main phone"
+                },
+                "identityKey": {
+                  "type": "string",
+                  "description": "base64"
+                },
+                "linkSig": {
+                  "type": "string",
+                  "description": "n > 1: the main phone's signature of this identity: check it, or leave the device out"
+                }
+              },
+              "required": [
+                "uid",
+                "n",
+                "identityKey"
+              ]
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "devices"
         ]
       },
       "KeysGetInput": {
@@ -15052,6 +17723,14 @@
               "type": "string"
             },
             "description": "≤ 50 (a group's members)"
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "<uid>.<n>"
+            },
+            "description": "≤ 150: these devices instead of the main phones; check `linkSig` of n > 1"
           },
           "room": {
             "type": "string",
@@ -15092,14 +17771,20 @@
           "to": {
             "type": "string"
           },
+          "n": {
+            "type": "integer",
+            "description": "which device of theirs (1)"
+          },
           "kind": {
             "type": "string",
             "enum": [
               "senderkey",
               "session",
               "story",
+              "own",
               "other"
-            ]
+            ],
+            "description": "own: for another device of mine"
           },
           "room": {
             "type": "string",
@@ -15224,6 +17909,10 @@
           "room": {
             "type": "string",
             "description": "or an encrypted group: g:<id>"
+          },
+          "own": {
+            "type": "string",
+            "description": "\"true\", instead of pmTo / room: for my other devices (the chats a new device gets), kept a day"
           },
           "opId": {
             "type": "string",
@@ -16041,6 +18730,13 @@
               "$ref": "#/components/schemas/CallInfo"
             }
           },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupCallInfo"
+            },
+            "description": "group calls of the same stretch of time"
+          },
           "more": {
             "type": "boolean"
           },
@@ -16084,6 +18780,293 @@
         "required": [
           "ok",
           "removed"
+        ]
+      },
+      "GcallStartInput": {
+        "type": "object",
+        "properties": {
+          "room": {
+            "type": "string",
+            "description": "g:<roomId>: a group I may write in (not a channel)"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "voice",
+              "video"
+            ]
+          }
+        },
+        "required": [
+          "room",
+          "kind"
+        ]
+      },
+      "GcallStartResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "call": {
+            "$ref": "#/components/schemas/GroupCall"
+          },
+          "sid": {
+            "type": "string",
+            "description": "my visit: send it with every gcall action"
+          },
+          "iceServers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IceServer"
+            }
+          },
+          "profiles": {
+            "$ref": "#/components/schemas/Profiles"
+          }
+        },
+        "required": [
+          "ok",
+          "call",
+          "sid",
+          "iceServers",
+          "profiles"
+        ]
+      },
+      "GcallJoinInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "video": {
+            "type": "boolean",
+            "description": "with my camera (off when 4 are on already)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "GcallJoinResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "call": {
+            "$ref": "#/components/schemas/GroupCall"
+          },
+          "sid": {
+            "type": "string"
+          },
+          "iceServers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IceServer"
+            }
+          },
+          "profiles": {
+            "$ref": "#/components/schemas/Profiles"
+          }
+        },
+        "required": [
+          "ok",
+          "call",
+          "sid",
+          "iceServers",
+          "profiles"
+        ]
+      },
+      "GcallGetInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "GcallGetResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "call": {
+            "$ref": "#/components/schemas/GroupCall"
+          },
+          "profiles": {
+            "$ref": "#/components/schemas/Profiles"
+          }
+        },
+        "required": [
+          "ok",
+          "call",
+          "profiles"
+        ]
+      },
+      "GcallSignalInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sid": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string",
+            "description": "member id"
+          },
+          "toSid": {
+            "type": "string",
+            "description": "their visit"
+          },
+          "sdp": {
+            "type": "string"
+          },
+          "sdpType": {
+            "type": "string",
+            "enum": [
+              "offer",
+              "answer"
+            ]
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IceCandidate"
+            },
+            "description": "≤ 20"
+          }
+        },
+        "required": [
+          "id",
+          "sid",
+          "to",
+          "toSid"
+        ]
+      },
+      "GcallSignalResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "sent": {
+            "type": "boolean",
+            "description": "false: they left or came back with a new visit"
+          }
+        },
+        "required": [
+          "ok",
+          "sent"
+        ]
+      },
+      "GcallSetInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sid": {
+            "type": "string"
+          },
+          "cam": {
+            "type": "boolean"
+          },
+          "mic": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "sid"
+        ]
+      },
+      "GcallSetResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "call": {
+            "$ref": "#/components/schemas/GroupCall"
+          }
+        },
+        "required": [
+          "ok",
+          "call"
+        ]
+      },
+      "GcallBeatInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sid"
+        ]
+      },
+      "GcallBeatResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "gone": {
+            "type": "boolean",
+            "description": "this visit is over: join again if the call is on"
+          },
+          "call": {
+            "$ref": "#/components/schemas/GroupCall"
+          }
+        },
+        "required": [
+          "ok",
+          "gone"
+        ]
+      },
+      "GcallLeaveInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sid"
+        ]
+      },
+      "GcallLeaveResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
         ]
       },
       "BackupPutForm": {
@@ -16341,6 +19324,14 @@
               "description": "member id"
             },
             "description": "their encryption identity changed: start new sessions"
+          },
+          "devicesChanged": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "member id"
+            },
+            "description": "their linked devices changed (me too): ask `keys-devices`"
           },
           "calls": {
             "type": "boolean",
@@ -17307,6 +20298,10 @@
               "voip": {
                 "type": "string",
                 "description": "iPhones with kind apns: the PushKit (VoIP) token; incoming calls then ring through CallKit even when the app is closed (server: APNS_VOIP=on)"
+              },
+              "draws": {
+                "type": "boolean",
+                "description": "Android: the app draws message notifications itself, with a Reply button: they come as data only (docs/CHAT-MOBILE-API.md §8.7). Without it they come ready-made"
               }
             },
             "required": [
@@ -17650,6 +20645,54 @@
               "$ref": "#/components/schemas/Wallpaper"
             }
           },
+          "gifs": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "description": "for api.klipy.com, asked by the app itself (API §8.22)"
+              }
+            },
+            "required": [
+              "key"
+            ],
+            "description": "null: no GIFs"
+          },
+          "translate": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "langs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "in this language"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "name"
+                  ]
+                },
+                "description": "what `translate` can translate into"
+              }
+            },
+            "required": [
+              "langs"
+            ],
+            "description": "null: this server translates nothing (API §8.23)"
+          },
           "matches": {
             "type": "array",
             "items": {
@@ -17661,11 +20704,10 @@
             "additionalProperties": {
               "type": [
                 "string",
-                "number",
                 "boolean"
               ]
             },
-            "description": "the TalkBie chat theme set in the back office (field → value)"
+            "description": "the Navy chat theme in the colours of the back office: colour tokens (--g, --i, --mb… as #RRGGBB or #RRGGBBAA), dark, bubble, wallpaper"
           },
           "push": {
             "$ref": "#/components/schemas/PushInfo"
@@ -17865,6 +20907,41 @@
             "additionalProperties": {
               "type": "string"
             }
+          },
+          "msg": {
+            "type": "object",
+            "properties": {
+              "who": {
+                "type": "string"
+              },
+              "said": {
+                "type": "string"
+              },
+              "reply": {
+                "type": "boolean"
+              },
+              "draws": {
+                "type": "boolean"
+              },
+              "expiresAt": {
+                "type": "integer",
+                "description": "ms, when it disappears"
+              },
+              "words": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "who",
+              "said",
+              "reply",
+              "draws",
+              "words"
+            ],
+            "description": "chat messages: what the phone draws (Reply only when `reply`)"
           }
         },
         "required": [

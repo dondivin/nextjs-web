@@ -38,6 +38,13 @@ class PersonViewModel extends ReactiveViewModel with OcTexts {
     rebuildUi();
   }
 
+  /// (the same chat as [openChat])
+  Future<void> openWallpaper() async => _nav.navigateToWallpaperView(room: chat.canEdit ? OcRoomIds.sup(uid) : OcRoomIds.pm(uid));
+
+  bool get showTimer => chat.hasTimer(OcRoomIds.pm(uid));
+  String get timer => chat.timerLabel(chat.timerOf(OcRoomIds.pm(uid)));
+  Future<void> openTimer() async => _nav.navigateToTimerView(room: OcRoomIds.pm(uid));
+
   ApiProfile? get profile => chat.profiles[uid];
   String get name => chat.nameOf(uid);
 
@@ -55,8 +62,8 @@ class PersonViewModel extends ReactiveViewModel with OcTexts {
   String get presence {
     if (relation == OcRelation.me) return '';
     if (online) return t('pm.onlineNow');
-    final seen = chat.rels[uid]?.lastSeen;
-    if (seen == null || seen <= 0) return '';
+    final seen = chat.lastSeenOf(uid);
+    if (seen == null) return '';
     final d = DateTime.fromMillisecondsSinceEpoch(seen), now = DateTime.now();
     return t('chat.lastSeen', {'day': OcFormat.day(d, now, today: t('time.todayLower'), yesterday: t('time.yesterdayLower')), 'time': OcFormat.time(d)});
   }
@@ -95,10 +102,10 @@ class PersonViewModel extends ReactiveViewModel with OcTexts {
   }
 
   // ---- actions ----
-  Future<void> _guard(Future<void> Function() work, {String? done}) async {
+  // (no "done" toast: the page shows the new state itself, its chip and its card, like WhatsApp; only errors are told)
+  Future<void> _guard(Future<void> Function() work) async {
     try {
       await runBusyFuture(work(), throwException: true);
-      if (done != null) _toast.show(done, kind: OcToastKind.ok);
     } on OcError catch (e) {
       _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
     }
@@ -122,14 +129,14 @@ class PersonViewModel extends ReactiveViewModel with OcTexts {
 
   /// D2: the note (a dialog), then the request
   Future<void> askToChat() async {
-    final r = await locator<DialogService>().showCustomDialog(variant: DialogType.sendRequest, title: t('pm.send'), data: uid);
-    if (r?.confirmed == true) _toast.show(t('pm.sent', {'name': name}), kind: OcToastKind.ok);
+    await locator<DialogService>().showCustomDialog(variant: DialogType.sendRequest, title: t('pm.send'), data: uid);
+    rebuildUi();   // ("Request sent" shows on the page)
   }
 
-  Future<void> cancelRequest() => _guard(() => chat.respond(uid, ApiChatRespondInputAction.cancel), done: t('pm.cancelledMine'));
-  Future<void> accept() => _guard(() => chat.respond(uid, ApiChatRespondInputAction.accept), done: t('pm.acceptedMine', {'name': name}));
-  Future<void> decline() => _guard(() => chat.respond(uid, ApiChatRespondInputAction.decline), done: t('pm.declinedMine'));
-  Future<void> unblock() => _guard(() => chat.respond(uid, ApiChatRespondInputAction.unblock), done: t('pm.unblockedMine', {'name': name}));
+  Future<void> cancelRequest() => _guard(() => chat.respond(uid, ApiChatRespondInputAction.cancel));
+  Future<void> accept() => _guard(() => chat.respond(uid, ApiChatRespondInputAction.accept));
+  Future<void> decline() => _guard(() => chat.respond(uid, ApiChatRespondInputAction.decline));
+  Future<void> unblock() => _guard(() => chat.respond(uid, ApiChatRespondInputAction.unblock));
 
   Future<void> block() async {
     final ok = await locator<DialogService>().showCustomDialog(
@@ -139,7 +146,7 @@ class PersonViewModel extends ReactiveViewModel with OcTexts {
       secondaryButtonTitle: t('search.cancel'),
       data: true,
     );
-    if (ok?.confirmed == true) await _guard(() => chat.respond(uid, ApiChatRespondInputAction.block), done: t('pm.blockedMine', {'name': name}));
+    if (ok?.confirmed == true) await _guard(() => chat.respond(uid, ApiChatRespondInputAction.block));
   }
 
   /// the picture, full screen

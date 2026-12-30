@@ -99,7 +99,7 @@ void main() {
       x.code.field('code').text = '123456';
       x.code.typed('123456');
       await pumpEventQueue();
-      expect(x.server.calls.last.$2, {'id': 'ch1', 'token': 'sec1', 'code': '123456'});
+      expect(x.server.calls.lastWhere((c) => c.$1 == '/chat-api/auth-verify').$2, {'id': 'ch1', 'token': 'sec1', 'code': '123456'});
       expect(locator<SessionService>().token, 'tok-Ana Test');
       expect(locator<SessionService>().flow, isNull);
       expect(locator<ToastService>().last, contains('Ana Test'));
@@ -151,7 +151,7 @@ void main() {
       x.server.on('/chat-api/auth-verify', (b) => {'ok': true, 'next': 'done', ...session('Ana Test')});
       locator<DeepLinkService>().handle(Uri.parse('https://oddsclub.test/signin#ch1.secret'));
       await pumpEventQueue();
-      expect(x.server.calls.last.$2, {'id': 'ch1', 'token': 'sec1', 'link': 'https://oddsclub.test/signin#ch1.secret'});
+      expect(x.server.calls.lastWhere((c) => c.$1 == '/chat-api/auth-verify').$2, {'id': 'ch1', 'token': 'sec1', 'link': 'https://oddsclub.test/signin#ch1.secret'});
       expect(x.nav.last, 'clear ${Routes.chatListView}');
       x.code.dispose();
       locator<DeepLinkService>().handle(Uri.parse('https://oddsclub.test/signin#other.link'));
@@ -180,7 +180,7 @@ void main() {
       x.server.on('/chat-api/auth-password', (b) => {'ok': true, 'next': 'done', ...session('Ana Test')});
       p.field('password').text = 'rex2026';
       await p.submitPassword();
-      expect(x.server.calls.last.$2, {'id': 'ch1', 'token': 'sec1', 'password': 'rex2026'});
+      expect(x.server.calls.lastWhere((c) => c.$1 == '/chat-api/auth-password').$2, {'id': 'ch1', 'token': 'sec1', 'password': 'rex2026'});
       expect(x.nav.last, 'clear ${Routes.chatListView}');
       x.code.dispose();
     });

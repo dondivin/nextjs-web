@@ -33,7 +33,7 @@ async function shrink(file: File, mode: Mode): Promise<File> {
   } catch { return file }
 }
 
-/** How it looks behind messages (navy = the default chat theme's background, used for the darkening). */
+/** How it looks behind messages. */
 function Preview({ url, mode, dim }: { url: string; mode: Mode; dim: number }) {
   return (
     <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-[#0D2747]"
@@ -78,7 +78,7 @@ export function WallpapersView({ rows }: { rows: WallpaperRow[] }) {
   }
   return (
     <>
-      <PageHeader title="Wallpapers" description="Backgrounds people can choose for the chat (palette button → theme → bubbles → Wallpaper). “Theme default” and “Plain” are always offered; yours come after, in this order. Photos fill the background; patterns repeat. Darken keeps messages readable (it mixes in the chat theme’s background colour).">
+      <PageHeader title="Wallpapers" description="Backgrounds people can choose for the chat in the app (Theme and wallpaper → Photos), after their own photo, in this order. Photos fill the background; patterns repeat. Darken keeps messages readable (it mixes in the chat theme’s background colour).">
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => pattern.current?.click()} disabled={uploading}><Grid3x3 />Upload pattern</Button>
           <Button onClick={() => photo.current?.click()} disabled={uploading}>{uploading ? <Loader2 className="animate-spin" /> : <Upload />}Upload photos</Button>

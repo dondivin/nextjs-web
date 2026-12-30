@@ -9,7 +9,6 @@ import 'package:oddsclub/app/app.locator.dart';
 import 'package:oddsclub/main.dart' as app;
 import 'package:oddsclub/services/config_service.dart';
 import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/ui/common/theme/oc_type.dart';
 
 import 'package:oddsclub/ui/views/account/account_view.dart';
 
@@ -29,7 +28,6 @@ void main() {
   }
 
   testWidgets('start and account screens against the dev API', (tester) async {
-    OcType.useGoogleFonts = false;   // no font downloads during the test (bundle the .ttf files for the app)
     await app.main();
     // A3 Welcome (or home when a sign-in is kept from a previous run)
     await until(tester, find.byWidgetPredicate((w) => w is Text && (w.data == t('app.dock.chats') || w.data == t('app.getStarted'))));

@@ -33,7 +33,7 @@ void main() {
     final x = await member();
     x.server.on('/chat-api/forward', (b) => {'sent': (b['to'] as List).length, 'failed': <Object?>[]});
     final from = locator<ChatService>().messages('lounge').first;
-    final m = ForwardViewModel(message: from);
+    final m = ForwardViewModel(messages: [from]);
     expect(m.rooms.map((r) => r.id), isNot(contains('lounge')));   // (not where it comes from)
     m.toggle(m.rooms.first.id);
     await m.send();

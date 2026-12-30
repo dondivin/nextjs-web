@@ -365,12 +365,12 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
                 const SizedBox(width: OcSpace.s),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(m.name(widget.uid), maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(color: Colors.white, fontWeight: FontWeight.w600)),
+                    Text(m.name(widget.uid), maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
                     Text(m.ago(item), style: OcType.meta.copyWith(color: Colors.white.withValues(alpha: .8))),
                   ]),
                 ),
                 IconButton(
-                  tooltip: m.t('chat.more'),
+                  tooltip: m.t('chat.moreActions'),
                   onPressed: () => _menu(item),
                   icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
                 ),
@@ -405,7 +405,7 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
                         _resume();
                       },
                       icon: const Icon(Icons.visibility_outlined, color: Colors.white),
-                      label: Text(m.t('stories.views', {'n': item.views ?? 0}), style: OcType.body.copyWith(color: Colors.white, fontWeight: FontWeight.w600)),
+                      label: Text(m.t('stories.views', {'n': item.views ?? 0}), style: OcType.body.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
                     )
                   else if (canReply) ...[
                     Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
@@ -452,7 +452,7 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
                       ),
                       const SizedBox(width: OcSpace.s),
                       IconButton.filled(
-                        tooltip: m.t('chat.send'),
+                        tooltip: m.t('fwd.send'),
                         style: IconButton.styleFrom(backgroundColor: p.action, minimumSize: const Size.square(48)),
                         onPressed: () => _send(item),
                         icon: Icon(Icons.send_rounded, color: p.onAction),

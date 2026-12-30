@@ -2,7 +2,10 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../../common/theme/oc_theme.dart';
+import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
+import '../../widgets/common/oc_edit_motion.dart';
 
 /// Something put on a photo or video in the story editor: a text or an emoji sticker. Where it is ([at], a fraction of
 /// the picture, its centre), how big ([scale]) and how turned ([turn], radians) change with the fingers.
@@ -44,14 +47,6 @@ const ocStoryColors = [
   Color(0xFF0090FF),
   Color(0xFF8E4EC6),
   Color(0xFFD6409F),
-];
-
-/// The emoji offered as stickers.
-const ocStoryEmoji = [
-  '😀', '😂', '🤣', '😍', '🥰', '😘', '😎', '🤩', '🥳', '😇', '🙃', '😉', '😜', '🤔', '🤗', '😴', '😭', '😡', '🤯', '😱', //
-  '👍', '👎', '👏', '🙌', '🙏', '💪', '✌️', '🤞', '👋', '🤝', '❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '💯', '🔥', '✨', //
-  '⭐', '🌟', '⚡', '🎉', '🎊', '🎁', '🎂', '🍕', '🍔', '🍟', '🍿', '☕', '🍺', '🥂', '⚽', '🏆', '🥇', '🎯', '🎮', '🎵', //
-  '📸', '🎬', '📍', '✈️', '🚗', '🏖️', '🌍', '🌙', '☀️', '🌈', '🌸', '🌹', '🍀', '🐶', '🐱', '🦁', '🐼', '🦋', '👀', '💬', //
 ];
 
 /// black or white, whichever reads on [c]
@@ -113,7 +108,7 @@ class OcStrokesPainter extends CustomPainter {
 /// One layer on the picture: drag it, pinch it bigger or smaller, turn it with two fingers; tap a text to change it.
 /// [onMoving] tells where the finger is (global) while it moves, null when it lets go.
 class OcStoryLayerView extends StatefulWidget {
-  const OcStoryLayerView({super.key, required this.layer, required this.area, this.onTap, required this.onMoving, required this.onDropped, this.enabled = true});
+  const OcStoryLayerView({super.key, required this.layer, required this.area, this.onTap, required this.onMoving, required this.onDropped, this.enabled = true, this.overBin = false, this.still = false});
 
   final OcStoryLayer layer;
 
@@ -125,6 +120,12 @@ class OcStoryLayerView extends StatefulWidget {
   /// let go at [Offset] (global)
   final ValueChanged<Offset> onDropped;
   final bool enabled;
+
+  /// held over the bin: it gets small, ready to fall in
+  final bool overBin;
+
+  /// the picture is being saved: it stands in its last place
+  final bool still;
 
   @override
   State<OcStoryLayerView> createState() => _OcStoryLayerViewState();
@@ -173,9 +174,17 @@ class _OcStoryLayerViewState extends State<OcStoryLayerView> {
                   widget.onDropped(_last);
                 }
               : null,
-          child: Transform.rotate(
-            angle: l.turn,
-            child: Transform.scale(scale: l.scale, child: Padding(padding: const EdgeInsets.all(8), child: child)),
+          child: OcPlop(
+            still: widget.still,
+            child: AnimatedScale(
+              scale: widget.overBin ? .35 : 1,
+              duration: context.motion(OcMotion.swap),
+              curve: OcMotion.curve,
+              child: Transform.rotate(
+                angle: l.turn,
+                child: Transform.scale(scale: l.scale, child: Padding(padding: const EdgeInsets.all(8), child: child)),
+              ),
+            ),
           ),
         ),
       ),

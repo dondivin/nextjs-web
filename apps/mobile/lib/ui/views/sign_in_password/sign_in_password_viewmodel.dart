@@ -1,4 +1,8 @@
+import 'package:stacked_services/stacked_services.dart';
+
 import '../../../app/app.locator.dart';
+import '../../../app/app.router.dart';
+import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/session_service.dart';
 import '../../../services/start_service.dart';
 import '../../../services/toast_service.dart';
@@ -25,8 +29,10 @@ class SignInPasswordViewModel extends OcFormModel {
   bool check() => keep('password', value('password').isEmpty ? 'auth.err.password' : null);
 
   Future<void> submitPassword() async {
-    if (!await submit(() => _session.twoStep(value('password')))) return;
+    var next = ApiAuthStepNext.unknown;
+    if (!await submit(() async => next = await _session.twoStep(value('password')))) return;
     field('password').clear();
+    if (next == ApiAuthStepNext.devices) return locator<NavigationService>().navigateToSignInDevicesView();
     locator<ToastService>().show(t('auth.welcome', {'name': _session.name ?? ''}), kind: OcToastKind.ok);
     await locator<StartService>().signedIn();
   }

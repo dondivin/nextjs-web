@@ -43,9 +43,10 @@ class OcThemePreview extends StatelessWidget {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.topLeft,
-                child: SizedBox(
+                // (a small picture of the app, not text to read: the phone's text size doesn't change it)
+                child: MediaQuery.withNoTextScaling(child: SizedBox(
                   width: 140,
-                  height: 112,
+                  height: 120,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -95,7 +96,7 @@ class OcThemePreview extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
+                )),
               ),
             ),
           ),

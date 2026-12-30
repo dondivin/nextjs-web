@@ -36,5 +36,8 @@ class ApiService {
     if (res.statusCode != 200) throw http.ClientException('download failed (${res.statusCode})', Uri.parse(url));
     return res.bodyBytes;
   };
+
+  /// the bytes of a file only I may download, with my sign-in (my encrypted backup); tests replace it
+  late Future<Uint8List> Function(String url, {int size}) downloadMine = (url, {int size = 0}) => (transport as OcHttpTransport).getFile(url, size: size);
 }
  

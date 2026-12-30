@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		0C438821D36DF6011F8C8454 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 691796A500681CC0200F8F7C /* Pods_Runner.framework */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
+		2EC6734ADE60C2CB8B389418 /* TalkBieShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 3788ED53D8C263226EE8D822 /* TalkBieShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
 		5B32A68518C14AA856A83219 /* SampleHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A150CD834ECF37777FC8B6D2 /* SampleHandler.swift */; };
@@ -18,10 +19,16 @@
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		9BB93FA9DCA2AE8BDBA0E89F /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6DBD1C67E6CC23C21BEF3C2A /* Foundation.framework */; };
+		A3D0F17C52E84B6E9B7C1D01 /* Notices.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3D0F17C52E84B6E9B7C1D02 /* Notices.swift */; };
 		AE81AF1B4DDD3D60F6C77B64 /* TalkBieScreen.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 34ACB19238E1735136238F12 /* TalkBieScreen.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		CCD591CCA46C59D9628048F7 /* CallPip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B0C82219B4DBC70672AAD9A /* CallPip.swift */; };
+		D4A794F38F5FA9CB4A63176D /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 979D5A52D88E7D8653D82FE7 /* ShareViewController.swift */; };
 		DF29AD9892D643F99F5BD319 /* ReplayKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6ADB84557B1FAB9559F10A08 /* ReplayKit.framework */; };
 		F19CDD9A502CEA018856EDD1 /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FB3A7538E1458B9C74B7C6E4 /* Pods_RunnerTests.framework */; };
+		FCFED4B02D0769D85F8B7646 /* Shares.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5159B51C5D1C354013CF2068 /* Shares.swift */; };
+		FCFED4B02D0769D85F8B7747 /* Places.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5159B51C5D1C354013CF2169 /* Places.swift */; };
+		A1C37E5B40D24F6E9B8A7D11 /* VoiceText.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C37E5B40D24F6E9B8A7D12 /* VoiceText.swift */; };
+		A1C37E5B40D24F6E9B8A7D21 /* Translate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C37E5B40D24F6E9B8A7D22 /* Translate.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -38,6 +45,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 4992981F8DE03C1116749950;
 			remoteInfo = TalkBieScreen;
+		};
+		FF049E21488E8EC55219A1A8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F521F0F5CF313319DDE0F400;
+			remoteInfo = TalkBieShare;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -59,6 +73,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				AE81AF1B4DDD3D60F6C77B64 /* TalkBieScreen.appex in Embed Foundation Extensions */,
+				2EC6734ADE60C2CB8B389418 /* TalkBieShare.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -72,11 +87,18 @@
 		331C807B294A618700263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
 		331C8081294A63A400263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		34ACB19238E1735136238F12 /* TalkBieScreen.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TalkBieScreen.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		3788ED53D8C263226EE8D822 /* TalkBieShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TalkBieShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = AppFrameworkInfo.plist; path = Flutter/AppFrameworkInfo.plist; sourceTree = "<group>"; };
 		3C5B85B8B9D538C6462A186D /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
+		411049A9DA28CE9D6EB491F6 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		5159B51C5D1C354013CF2068 /* Shares.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Shares.swift; sourceTree = "<group>"; };
+		5159B51C5D1C354013CF2169 /* Places.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Places.swift; sourceTree = "<group>"; };
+		A1C37E5B40D24F6E9B8A7D12 /* VoiceText.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VoiceText.swift; sourceTree = "<group>"; };
+		A1C37E5B40D24F6E9B8A7D22 /* Translate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Translate.swift; sourceTree = "<group>"; };
 		5D54CE793E1427B2513BA4FC /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
 		6498DC476AAE00DEB1101496 /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
 		691796A500681CC0200F8F7C /* Pods_Runner.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Runner.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		69F882B4E570510B0ED80E9D /* TalkBieShare.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = TalkBieShare.entitlements; sourceTree = "<group>"; };
 		6ADB84557B1FAB9559F10A08 /* ReplayKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ReplayKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/ReplayKit.framework; sourceTree = DEVELOPER_DIR; };
 		6DBD1C67E6CC23C21BEF3C2A /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
@@ -86,12 +108,14 @@
 		953B939AB8AD22D6005B1A75 /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Flutter/Debug.xcconfig; sourceTree = "<group>"; };
 		9740EEB31CF90195004384FC /* Generated.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Generated.xcconfig; path = Flutter/Generated.xcconfig; sourceTree = "<group>"; };
+		979D5A52D88E7D8653D82FE7 /* ShareViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
 		97C146EE1CF9000F007C117D /* Runner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Runner.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		97C146FB1CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
 		97C146FD1CF9000F007C117D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A150CD834ECF37777FC8B6D2 /* SampleHandler.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SampleHandler.swift; sourceTree = "<group>"; };
+		A3D0F17C52E84B6E9B7C1D02 /* Notices.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Notices.swift; sourceTree = "<group>"; };
 		C768A67003A38135F400DAE7 /* AVKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/AVKit.framework; sourceTree = DEVELOPER_DIR; };
 		D0936F788AB75AF70D1C6C8F /* Pods-RunnerTests.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.profile.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.profile.xcconfig"; sourceTree = "<group>"; };
 		E9E264817309E0C456A6CB34 /* Pods-Runner.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"; sourceTree = "<group>"; };
@@ -100,6 +124,13 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		6CD53EF3F5D6DA7E621CBC42 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		97C146EB1CF9000F007C117D /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -137,6 +168,17 @@
 			path = RunnerTests;
 			sourceTree = "<group>";
 		};
+		446F39BD2C33F0D88D2FF104 /* TalkBieShare */ = {
+			isa = PBXGroup;
+			children = (
+				979D5A52D88E7D8653D82FE7 /* ShareViewController.swift */,
+				411049A9DA28CE9D6EB491F6 /* Info.plist */,
+				69F882B4E570510B0ED80E9D /* TalkBieShare.entitlements */,
+			);
+			name = TalkBieShare;
+			path = TalkBieShare;
+			sourceTree = "<group>";
+		};
 		968AF0A4E7E18B9211030496 /* Pods */ = {
 			isa = PBXGroup;
 			children = (
@@ -172,6 +214,7 @@
 				968AF0A4E7E18B9211030496 /* Pods */,
 				AA8B1F9A1F888C8A9D1FFEAD /* Frameworks */,
 				F4FC9CBB7A90A4691FA5EB2C /* TalkBieScreen */,
+				446F39BD2C33F0D88D2FF104 /* TalkBieShare */,
 			);
 			sourceTree = "<group>";
 		};
@@ -181,6 +224,7 @@
 				97C146EE1CF9000F007C117D /* Runner.app */,
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
 				34ACB19238E1735136238F12 /* TalkBieScreen.appex */,
+				3788ED53D8C263226EE8D822 /* TalkBieShare.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -197,6 +241,11 @@
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 				7B0C82219B4DBC70672AAD9A /* CallPip.swift */,
+				A3D0F17C52E84B6E9B7C1D02 /* Notices.swift */,
+				5159B51C5D1C354013CF2068 /* Shares.swift */,
+				5159B51C5D1C354013CF2169 /* Places.swift */,
+				A1C37E5B40D24F6E9B8A7D12 /* VoiceText.swift */,
+				A1C37E5B40D24F6E9B8A7D22 /* Translate.swift */,
 			);
 			path = Runner;
 			sourceTree = "<group>";
@@ -290,11 +339,29 @@
 			);
 			dependencies = (
 				4BEEF64F5D8F909395EA3BEC /* PBXTargetDependency */,
+				9ABC5412738CB41A604D3F2E /* PBXTargetDependency */,
 			);
 			name = Runner;
 			productName = Runner;
 			productReference = 97C146EE1CF9000F007C117D /* Runner.app */;
 			productType = "com.apple.product-type.application";
+		};
+		F521F0F5CF313319DDE0F400 /* TalkBieShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9EA2B72DDD1BC10049360492 /* Build configuration list for PBXNativeTarget "TalkBieShare" */;
+			buildPhases = (
+				D583BB8F5D35D136F9A223B3 /* Sources */,
+				6CD53EF3F5D6DA7E621CBC42 /* Frameworks */,
+				C3D0AC6E17DC4335805EC7EE /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TalkBieShare;
+			productName = TalkBieShare;
+			productReference = 3788ED53D8C263226EE8D822 /* TalkBieShare.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -332,6 +399,7 @@
 				97C146ED1CF9000F007C117D /* Runner */,
 				331C8080294A63A400263BE5 /* RunnerTests */,
 				4992981F8DE03C1116749950 /* TalkBieScreen */,
+				F521F0F5CF313319DDE0F400 /* TalkBieShare */,
 			);
 		};
 /* End PBXProject section */
@@ -359,6 +427,13 @@
 				3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */,
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C3D0AC6E17DC4335805EC7EE /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -500,6 +575,19 @@
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				CCD591CCA46C59D9628048F7 /* CallPip.swift in Sources */,
+				A3D0F17C52E84B6E9B7C1D01 /* Notices.swift in Sources */,
+				FCFED4B02D0769D85F8B7646 /* Shares.swift in Sources */,
+				FCFED4B02D0769D85F8B7747 /* Places.swift in Sources */,
+				A1C37E5B40D24F6E9B8A7D11 /* VoiceText.swift in Sources */,
+				A1C37E5B40D24F6E9B8A7D21 /* Translate.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D583BB8F5D35D136F9A223B3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D4A794F38F5FA9CB4A63176D /* ShareViewController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -516,6 +604,12 @@
 			name = TalkBieScreen;
 			target = 4992981F8DE03C1116749950 /* TalkBieScreen */;
 			targetProxy = 94BE9E022FDBBB960C462F7F /* PBXContainerItemProxy */;
+		};
+		9ABC5412738CB41A604D3F2E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = TalkBieShare;
+			target = F521F0F5CF313319DDE0F400 /* TalkBieShare */;
+			targetProxy = FF049E21488E8EC55219A1A8 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -693,6 +787,34 @@
 			};
 			name = Profile;
 		};
+		584F01DDF40AE5BD8EF42338 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9740EEB31CF90195004384FC /* Generated.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = TalkBieShare/TalkBieShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEVELOPMENT_TEAM = CNRD25AWR9;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = TalkBieShare/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.talkbie.app.TalkBieShare;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		97C147031CF9000F007C117D /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -851,6 +973,35 @@
 			};
 			name = Release;
 		};
+		98430C3FC182ADFBD875A541 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9740EEB31CF90195004384FC /* Generated.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = TalkBieShare/TalkBieShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEVELOPMENT_TEAM = CNRD25AWR9;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = TalkBieShare/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.talkbie.app.TalkBieShare;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 		EC475776AE1E786A6E0334A4 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 9740EEB31CF90195004384FC /* Generated.xcconfig */;
@@ -878,6 +1029,35 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
+		};
+		F1817C496516F0CEC484D2C5 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9740EEB31CF90195004384FC /* Generated.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = TalkBieShare/TalkBieShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEVELOPMENT_TEAM = CNRD25AWR9;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = TalkBieShare/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.talkbie.app.TalkBieShare;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Profile;
 		};
 		F5CA993C30A11B67D762F163 /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -937,6 +1117,16 @@
 				97C147061CF9000F007C117D /* Debug */,
 				97C147071CF9000F007C117D /* Release */,
 				249021D4217E4FDB00AE95B9 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		9EA2B72DDD1BC10049360492 /* Build configuration list for PBXNativeTarget "TalkBieShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				98430C3FC182ADFBD875A541 /* Release */,
+				584F01DDF40AE5BD8EF42338 /* Debug */,
+				F1817C496516F0CEC484D2C5 /* Profile */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

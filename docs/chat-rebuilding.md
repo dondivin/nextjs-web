@@ -1935,7 +1935,7 @@ The rebuild must keep, store locally and synchronise these working features:
   are removed from the app. The **website keeps guests** (reading the lounge and match rooms), so the server keeps
   supporting signed-out readers; only the app drops them.
 - **The team:** help-chat inbox, report counts, mute / unmute members, delete any message, remove from groups.
-- **Message features:** replies, reactions (one per person), forwarding (≤ 5 chats), editing (48 h), deleting, reports
+- **Message features:** replies, reactions (one per person), forwarding (≤ 5 chats), editing (1 h), deleting, reports
   with a reason, pinned / archived chats, folders, saved messages (on the phone), mentions, stickers (team and own,
   in photos and as messages), photos with editor and albums, voice messages, media retention (expired files),
   slow mode, house rules acceptance, read / delivered receipts, typing and presence.

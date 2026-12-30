@@ -19,8 +19,8 @@ import 'toast_service.dart';
 /// Sign-in security on the phone that is signed in (docs/CHAT-MOBILE-API.md §8.11):
 /// - `authCode`: someone is signing in to this account on another device: show the code, with "It wasn't me"
 ///   (`auth-deny`);
-/// - `signedOut { reason: replaced }`: this account signed in on another device (one device per account): this phone
-///   is signed out at once, and says why.
+/// - `signedOut { reason }`: this device is signed out at once, and says why: the account moved to another one
+///   (`replaced`), or the main phone signed this one (`removed`) or itself (`main`) out.
 /// And J10 Security: the two-step password (on, change, off, stop a pending removal) and the devices.
 class SecurityService with ListenableServiceMixin {
   SecurityService() {
@@ -36,7 +36,7 @@ class SecurityService with ListenableServiceMixin {
   /// the two-step password as the server has it (null until [load])
   ApiSecurityResult? get state => _state.value;
 
-  /// this phone and the earlier devices (null until [load])
+  /// this device, my others and the earlier ones (null until [load])
   ApiDevicesResult? get devices => _devices.value;
 
   /// a pending "forgot my two-step password": when it will be removed
@@ -81,7 +81,7 @@ class SecurityService with ListenableServiceMixin {
 
   void _onEvent(ApiStreamEvent e) {
     if (e is ApiAuthCodeEvent) unawaited(_showCode(e));
-    if (e is ApiSignedOutEvent) unawaited(_replaced(e));
+    if (e is ApiSignedOutEvent) unawaited(_out(e));
   }
 
   Future<void> _showCode(ApiAuthCodeEvent e) async {
@@ -103,10 +103,18 @@ class SecurityService with ListenableServiceMixin {
     }
   }
 
-  Future<void> _replaced(ApiSignedOutEvent e) async {
+  Future<void> _out(ApiSignedOutEvent e) async {
     final session = locator<SessionService>();
     if (!session.signedIn) return;
-    locator<ToastService>().show(_t('auth.replaced', {'device': e.device.name}), kind: OcToastKind.info);
+    locator<ToastService>().show(
+      switch (e.reason) {
+        ApiSignedOutEventReason.removed => _t('app.devices.outByMain'),
+        ApiSignedOutEventReason.main => _t('app.devices.outWithMain'),
+        _ => _t('auth.replaced', {'device': e.device.name}),
+      },
+      kind: OcToastKind.info,
+      leaving: true,
+    );
     await session.ended();   // (the token already stopped working: no logout call)
     await locator<StartService>().signedOut();
   }

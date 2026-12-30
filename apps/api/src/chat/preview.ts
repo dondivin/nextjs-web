@@ -10,22 +10,29 @@
  *  - every address the name resolves to is checked at connection time (the connection uses the checked address, so a
  *    DNS answer can't change in between): private, loopback, link-local, multicast, carrier NAT, documentation and
  *    reserved ranges are refused, IPv4 and IPv6 (and IPv4 inside IPv6);
- *  - at most 3 redirects, each checked the same way; 5 s in all; HTML only; at most 512 KB read (the picture: 2 MB);
+ *  - at most 3 redirects, each checked the same way; 7 s for the page, 6 s for its picture; HTML only; read up to the
+ *    end of its <head>, at most 1.5 MB once unpacked (YouTube has its tags after 800 KB); the picture: 4 MB;
  *  - the picture is re-encoded (sharp) to a small WebP kept inside the preview: no address of it is passed on.
  */
 import type { Payload } from 'payload'
 import http from 'http'
 import https from 'https'
+import zlib from 'zlib'
 import { BlockList, isIP } from 'net'
 import { lookup as dnsLookup } from 'dns'
 import sharp from 'sharp'
 import type { LinkPreview } from './data'
+import { holdsLink } from './links'
+import { perMinute } from './rate'
 import { ChatError, type Ctx } from './service'
 
-const TIMEOUT_MS = 5000
-const HTML_MAX = 512 * 1024
-const IMAGE_MAX = 2 * 1024 * 1024
+const TIMEOUT_MS = 7000
+const PICTURE_TIMEOUT_MS = 6000
+const HTML_MAX = 1536 * 1024
+const IMAGE_MAX = 4 * 1024 * 1024
 const REDIRECTS = 3
+const PICTURE_MAX = 40 * 1024   // it travels inside the message (a sealed message holds at most 96 KB)
+const PICTURE_SIZES = [[640, 62], [480, 55], [320, 50]] as const
 const KEEP_MS = 24 * 3600e3
 const KEEP_FAILED_MS = 10 * 60e3   // a page that gave nothing is tried again after 10 minutes
 const UA = 'Mozilla/5.0 (compatible; TalkBiePreview/1.0)'
@@ -84,31 +91,52 @@ export function cleanUrl(raw: unknown): URL | null {
 }
 
 type Got = { status: number; type: string; body: Buffer; url: URL }
-/** one GET, no redirect following, at most `max` bytes (the rest is not read) */
-function getOnce(u: URL, max: number, accept: string, deadline: number): Promise<Got & { location?: string }> {
+/** one GET, no redirect following, at most `max` bytes unpacked; `until`: stop once this text went by (the rest is not read) */
+function getOnce(u: URL, max: number, accept: string, deadline: number, until?: string): Promise<Got & { location?: string }> {
   return new Promise((resolve, reject) => {
     const left = deadline - Date.now()
     if (left <= 0) return reject(new Error('timeout'))
     const mod = u.protocol === 'https:' ? https : http
-    const req = mod.request(u, { method: 'GET', lookup: safeLookup as never, headers: { 'user-agent': UA, accept, 'accept-language': 'en,fr;q=0.8' }, timeout: left }, (res) => {
+    const req = mod.request(u, { method: 'GET', lookup: safeLookup as never, headers: { 'user-agent': UA, accept, 'accept-language': 'en,fr;q=0.8', 'accept-encoding': 'gzip, br' }, timeout: left }, (res) => {
       const status = res.statusCode || 0
       const type = String(res.headers['content-type'] || '').split(';')[0].trim().toLowerCase()
       if (status >= 300 && status < 400) { res.resume(); return resolve({ status, type, body: Buffer.alloc(0), url: u, location: String(res.headers.location || '') }) }
       const parts: Buffer[] = []
-      let n = 0
-      res.on('data', (c: Buffer) => { n += c.length; parts.push(c); if (n >= max) { res.destroy(); resolve({ status, type, body: Buffer.concat(parts).subarray(0, max), url: u }) } })
-      res.on('end', () => resolve({ status, type, body: Buffer.concat(parts), url: u }))
-      res.on('error', reject)
+      let n = 0, tail = '', over = false
+      const enc = String(res.headers['content-encoding'] || '').toLowerCase()
+      const src = enc === 'gzip' || enc === 'x-gzip' ? res.pipe(zlib.createGunzip()) : enc === 'br' ? res.pipe(zlib.createBrotliDecompress()) : res
+      const done = () => {
+        if (over) return
+        over = true
+        clearTimeout(timer)
+        resolve({ status, type, body: Buffer.concat(parts).subarray(0, max), url: u })
+        res.destroy()
+      }
+      const fail = (e: Error) => { if (!over) { over = true; clearTimeout(timer); res.destroy(); reject(e) } }
+      // (the request's own timeout only counts silence: a page dripping slowly ends here)
+      const timer = setTimeout(() => fail(new Error('timeout')), Math.max(1, deadline - Date.now()))
+      src.on('data', (c: Buffer) => {
+        if (over) return
+        n += c.length; parts.push(c)
+        if (n >= max) return done()
+        if (!until) return
+        const now = tail + c.toString('latin1').toLowerCase()
+        if (now.includes(until)) return done()
+        tail = now.slice(-until.length)
+      })
+      src.on('end', done)
+      src.on('error', fail)
+      res.on('error', fail)
     })
     req.on('timeout', () => req.destroy(new Error('timeout')))
     req.on('error', reject)
     req.end()
   })
 }
-async function safeGet(start: URL, max: number, accept: string, deadline: number): Promise<Got> {
+async function safeGet(start: URL, max: number, accept: string, deadline: number, until?: string): Promise<Got> {
   let u = start
   for (let i = 0; i <= REDIRECTS; i++) {
-    const r = await getOnce(u, max, accept, deadline)
+    const r = await getOnce(u, max, accept, deadline, until)
     if (!r.location) return r
     const next = cleanUrl(new URL(r.location, u).toString())
     if (!next) throw new Error('bad redirect')
@@ -152,29 +180,35 @@ async function smallPicture(src: string | undefined, base: URL, deadline: number
   try {
     const r = await safeGet(u, IMAGE_MAX, 'image/*', deadline)
     if (r.status !== 200 || !r.type.startsWith('image/') || r.type === 'image/svg+xml' || r.body.length >= IMAGE_MAX) return undefined
-    const out = await sharp(r.body, { limitInputPixels: 25_000_000, animated: false }).rotate().resize(240, 240, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 55 }).toBuffer()
-    return out.length < 40 * 1024 ? 'data:image/webp;base64,' + out.toString('base64') : undefined
+    // wide enough for the full width of a bubble; a busy picture gets smaller until it fits in the message
+    for (const [side, quality] of PICTURE_SIZES) {
+      const { data, info } = await sharp(r.body, { limitInputPixels: 25_000_000, animated: false }).rotate().resize(side, side, { fit: 'inside', withoutEnlargement: true }).webp({ quality }).toBuffer({ resolveWithObject: true })
+      if (data.length < PICTURE_MAX) return { image: 'data:image/webp;base64,' + data.toString('base64'), w: info.width, h: info.height }
+    }
+    return undefined
   } catch { return undefined }
 }
 
 /** fetch and read a page (no cache); null when it gives nothing to show */
 export async function fetchPreview(u: URL): Promise<LinkPreview | null> {
   const deadline = Date.now() + TIMEOUT_MS
-  const r = await safeGet(u, HTML_MAX, 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1', deadline)
+  const r = await safeGet(u, HTML_MAX, 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1', deadline, '</head')
   if (r.status !== 200 || !(r.type === 'text/html' || r.type === 'application/xhtml+xml')) return null
   const h = parseHead(r.body.toString('utf8'))
   if (!h.title && !h.desc) return null
-  const image = await smallPicture(h.image, r.url, deadline + 2000)
-  return { url: u.toString(), title: h.title, desc: h.desc, site: h.site || r.url.hostname.replace(/^www\./, ''), ...(image ? { image } : {}) }
+  const picture = await smallPicture(h.image, r.url, Date.now() + PICTURE_TIMEOUT_MS)
+  return { url: u.toString(), title: h.title, desc: h.desc, site: h.site || r.url.hostname.replace(/^www\./, ''), ...(picture || {}) }
 }
 
 const inflight = new Map<string, Promise<LinkPreview | null>>()
-/** a preview from the day's cache, else fetched now (one fetch per address at a time); null when there is none */
-export async function previewFor(payload: Payload, u: URL): Promise<LinkPreview | null> {
+/** a preview from the day's cache, else fetched now (one fetch per address at a time); null when there is none.
+ *  `mayFetch`: asked only when the page must be fetched (one already in the cache costs nothing). */
+export async function previewFor(payload: Payload, u: URL, mayFetch: () => boolean = () => true): Promise<LinkPreview | null> {
   const key = u.toString()
   const hit = await payload.find({ collection: 'link-previews', where: { url: { equals: key } }, limit: 1, depth: 0, overrideAccess: true })
   const row = hit.docs[0]
   if (row && Date.now() - Date.parse(String(row.fetchedAt)) < (row.ok ? KEEP_MS : KEEP_FAILED_MS)) return row.ok ? (row.data as LinkPreview) : null
+  if (!mayFetch()) return null
   let p = inflight.get(key)
   if (!p) {
     p = fetchPreview(u).catch(() => null)
@@ -196,15 +230,7 @@ export async function dropOldPreviews(payload: Payload) {
 }
 
 /* a few previews a minute per person (each one makes the server fetch a page) */
-const recent = new Map<string, number[]>()
-const PER_MINUTE = 20
-function allow(uid: string) {
-  const now = Date.now(), list = (recent.get(uid) || []).filter((t) => now - t < 60e3)
-  if (list.length >= PER_MINUTE) return false
-  list.push(now); recent.set(uid, list)
-  if (recent.size > 5000) for (const [k, v] of recent) if (!v.length || now - v[v.length - 1] > 60e3) recent.delete(k)
-  return true
-}
+const allow = perMinute(20)
 
 /** `link-preview` {url} → { preview: {…} | null } */
 export async function linkPreview(ctx: Ctx, b: Record<string, unknown>) {
@@ -218,7 +244,9 @@ export async function linkPreview(ctx: Ctx, b: Record<string, unknown>) {
 /** for `send`: the preview of `want` when that address is in the text (else none) */
 export async function previewForSend(ctx: Ctx, text: string, want: unknown): Promise<LinkPreview | undefined> {
   const u = cleanUrl(want)
-  if (!u || !text.includes(typeof want === 'string' ? want.trim() : '')) return undefined
-  if (!ctx.viewer.uid || !allow(ctx.viewer.uid)) return undefined
-  return (await previewFor(ctx.payload, u)) || undefined
+  if (!u || !holdsLink(text, u.toString())) return undefined
+  const uid = ctx.viewer.uid
+  if (!uid) return undefined
+  // (the composer already had it fetched: the message takes it from the cache, the page isn't loaded again)
+  return (await previewFor(ctx.payload, u, () => allow(uid))) || undefined
 }

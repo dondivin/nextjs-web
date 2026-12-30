@@ -14,10 +14,12 @@ import 'package:oddsclub/ui/common/theme/oc_palettes.g.dart';
 import 'package:oddsclub/ui/common/theme/oc_style.dart';
 import 'package:oddsclub/ui/common/theme/oc_theme.dart';
 import 'package:oddsclub/ui/views/account/account_view.dart';
+import 'package:oddsclub/ui/views/app_lock/app_lock_view.dart';
 import 'package:oddsclub/ui/views/appearance/appearance_view.dart';
 import 'package:oddsclub/ui/views/edit_profile/edit_profile_view.dart';
 import 'package:oddsclub/ui/views/edit_profile/edit_profile_viewmodel.dart';
 import 'package:oddsclub/ui/views/language/language_view.dart';
+import 'package:oddsclub/ui/views/last_seen/last_seen_view.dart';
 import 'package:oddsclub/ui/views/notification_settings/notification_settings_view.dart';
 import 'package:oddsclub/ui/views/who_can_message/who_can_message_view.dart';
 import 'package:oddsclub/utils/validators.dart';
@@ -40,7 +42,7 @@ void main() {
   test('the chat look: kept on the phone, read back, bad values fall back', () async {
     await member();
     final theme = locator<ThemeService>();
-    await theme.setLook(const OcChatLook(bubble: OcBubbleShape.pill, textScale: 1.2, wallpaper: OcWallpaper.dots, dimAtNight: false, font: OcChatFont.readable));
+    await theme.setLook(const OcChatLook(bubble: OcBubbleShape.pill, textScale: 1.2, wall: OcWall.pattern(OcWallpaper.dots), dimAtNight: false, font: OcChatFont.readable));
     expect(OcChatLook.fromJson({'b': 'pill', 's': 1.2, 'w': 'dots', 'd': false, 'f': 'readable'}), theme.look);
     expect(locator<StorageService>().read(OcStorageKeys.look), contains('pill'));
     expect(ThemeService().look.bubble, OcBubbleShape.pill, reason: 'a new start reads it back');
@@ -137,6 +139,8 @@ void main() {
       const AccountView(),
       const EditProfileView(),
       const WhoCanMessageView(),
+      const LastSeenView(),
+      const AppLockView(),
       const NotificationSettingsView(),
       for (var s = 1; s <= 4; s++) AppearanceView(step: s),
       const LanguageView(),
@@ -146,7 +150,7 @@ void main() {
         for (final s in screens) {
           await tester.pumpWidget(MediaQuery(
             data: const MediaQueryData(size: Size(390, 844), disableAnimations: true),
-            child: MaterialApp(theme: OcTheme.build(ocPalettes[palette]!, style, look: const OcChatLook(wallpaper: OcWallpaper.stripes, bubble: OcBubbleShape.square)), home: s),
+            child: MaterialApp(theme: OcTheme.build(ocPalettes[palette]!, style, look: const OcChatLook(wall: OcWall.pattern(OcWallpaper.stripes), bubble: OcBubbleShape.square)), home: s),
           ));
           await tester.pump();
           expect(tester.takeException(), isNull, reason: '${s.runtimeType} $palette ${style.id}');

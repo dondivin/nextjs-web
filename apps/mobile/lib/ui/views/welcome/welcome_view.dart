@@ -37,7 +37,7 @@ class WelcomeView extends StackedView<WelcomeViewModel> {
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Icon(Icons.language_rounded, size: 17, color: p.ink),
                     const SizedBox(width: 6),
-                    ConstrainedBox(constraints: const BoxConstraints(maxWidth: 120), child: Text(m.language, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(fontSize: 14, color: p.ink))),
+                    ConstrainedBox(constraints: const BoxConstraints(maxWidth: 120), child: Text(m.language, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.small.copyWith(color: p.ink))),
                   ]),
                 ),
               ),
@@ -48,9 +48,9 @@ class WelcomeView extends StackedView<WelcomeViewModel> {
         const SizedBox(height: OcSpace.xl),
         // (each line of the title arrives after the one above; a `__em__` stays inside its line)
         for (final (i, line) in m.raw('app.welcomeTitle').split('\n').indexed)
-          OcInset(OcArrive(index: i, child: OcRichText(line, style: OcScreenTitle.heroStyle(p.ink), emColor: p.action))),
+          OcInset(OcArrive.onFade(index: i, child: OcRichText(line, style: OcScreenTitle.heroStyle(p.ink), emColor: p.action))),
         const SizedBox(height: OcSpace.m),
-        OcInset(OcArrive(index: m.raw('app.welcomeTitle').split('\n').length, child: Text(m.t('app.welcomeIntro'), style: OcScreenTitle.heroIntro(p.inkSoft)))),
+        OcInset(OcArrive.onFade(index: m.raw('app.welcomeTitle').split('\n').length, child: Text(m.t('app.welcomeIntro'), style: OcScreenTitle.heroIntro(p.inkSoft)))),
       ],
     );
   }

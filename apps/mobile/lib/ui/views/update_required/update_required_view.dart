@@ -51,7 +51,7 @@ class UpdateRequiredView extends StackedView<UpdateRequiredViewModel> {
           OcInset(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Semantics(header: true, child: Text(m.t('app.update.title'), style: OcType.title.copyWith(color: p.ink))),
             const SizedBox(height: OcSpace.s),
-            Text(m.t('app.update.body'), style: OcType.body.copyWith(fontWeight: FontWeight.w400, color: p.inkSoft)),
+            Text(m.t('app.update.body'), style: OcType.body.copyWith(color: p.inkSoft)),
           ])),
         ],
       ),

@@ -10,6 +10,8 @@ import 'package:oddsclub/ui/common/theme/oc_style.dart';
 import 'package:oddsclub/ui/common/theme/oc_theme.dart';
 import 'package:oddsclub/ui/views/conversation/conversation_view.dart';
 import 'package:oddsclub/ui/views/conversation/conversation_viewmodel.dart';
+import 'package:oddsclub/ui/views/conversation/gif_tray.dart';
+import 'package:oddsclub/ui/views/emoji_tray/emoji_tray.dart';
 import 'package:oddsclub/ui/widgets/common/widgets.dart';
 
 import '../helpers/oc_test_services.dart';
@@ -73,6 +75,15 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
     await tester.pump();
     expect(find.byKey(const Key('chat-stickers')), findsOneWidget);
+    // the emoji come first, then GIFs, then the stickers
+    expect(find.byType(EmojiTray), findsOneWidget);
+    await tester.tap(find.text(t('gif.label')).last);
+    await tester.pump();
+    expect(find.byType(GifTray), findsOneWidget);
+    await tester.ensureVisible(find.text(t('app.stickers.team')).last);
+    await tester.pump();
+    await tester.tap(find.text(t('app.stickers.team')).last);
+    await tester.pump();
     expect(find.byType(OcStickerTile), findsWidgets);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());

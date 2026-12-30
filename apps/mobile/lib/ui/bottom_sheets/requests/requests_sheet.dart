@@ -50,7 +50,7 @@ class RequestsSheet extends StatelessWidget {
                             const SizedBox(width: OcSpace.m),
                             Expanded(
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Text(m.name(r.uid), style: OcType.body.copyWith(fontSize: 16, fontWeight: FontWeight.w600, color: p.ink)),
+                                Text(m.name(r.uid), style: OcType.name.copyWith(color: p.ink)),
                                 Text(m.note(r), maxLines: 3, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(color: p.inkSoft)),
                               ]),
                             ),

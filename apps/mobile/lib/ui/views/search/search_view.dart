@@ -137,9 +137,12 @@ class SearchView extends StackedView<SearchViewModel> {
                 ),
               ),
             Expanded(
-              child: ListView(
-                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.only(bottom: OcSpace.xxxl),
+              child: OcSections(
+                builder: (context, pieces) => ListView(
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.only(bottom: OcSpace.xxxl),
+                  children: pieces,
+                ),
                 children: children,
               ),
             ),
@@ -169,8 +172,10 @@ class _RoomResult extends StatelessWidget {
           : OcAvatar(name: room.title, gradient: g?.gradient ?? pic?.gradient, photo: m.photoOf(g?.photo ?? pic?.avatarUrl), online: row.online, size: 44),
       title: room.title,
       highlight: m.q,
+      lead: row.previewKind == OcPreviewKind.draft ? m.t('app.draft') : null,
       preview: row.preview,
       unread: row.unread,
+      marked: row.marked,
       onTap: () => m.openRoom(room),
     );
   }

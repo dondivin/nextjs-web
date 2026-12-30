@@ -188,6 +188,13 @@ class StoryService with ListenableServiceMixin {
     unawaited(_openSealed());
   }
 
+  /// the keys kept here of the encrypted stories shown now, for a new device of mine (DevicesService)
+  Future<Map<String, String>> keysHere() async => {
+        for (final a in _feed)
+          for (final i in a.items)
+            if (i.sealed == true) i.id: ?await _kept.read(_keyName(i.id)),
+      };
+
   /// open every encrypted story of the feed whose keys are here (one at a time; quietly retried after the next feed)
   Future<void> _openSealed() async {
     for (final a in [..._feed]) {

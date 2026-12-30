@@ -1,14 +1,18 @@
 import 'package:stacked/stacked.dart';
 import 'package:stacked_services/stacked_services.dart';
 
+import '../../../app/app.dialogs.dart';
 import '../../../app/app.locator.dart';
 import '../../../app/app.router.dart';
 import '../../../constants/oc_env.dart';
 import '../../../models/chat_room.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/api_service.dart';
+import '../../../services/backup_service.dart';
 import '../../../services/break_service.dart';
+import '../../../services/app_lock_service.dart';
 import '../../../services/chat_service.dart';
+import '../../../services/devices_service.dart';
 import '../../../services/config_service.dart';
 import '../../../services/session_service.dart';
 import '../../../services/start_service.dart';
@@ -27,7 +31,7 @@ class AccountViewModel extends ReactiveViewModel with OcTexts {
   final _nav = locator<NavigationService>();
 
   @override
-  List<ListenableServiceMixin> get listenableServices => [chat, _session, _theme, _config, _break];
+  List<ListenableServiceMixin> get listenableServices => [chat, _session, _theme, _config, _break, _backup];
 
   String get name => _session.name ?? '';
   String get email => chat.me?.email ?? '';
@@ -50,8 +54,15 @@ class AccountViewModel extends ReactiveViewModel with OcTexts {
 
   void editProfile() => _nav.navigateToEditProfileView();
   void theme() => _nav.navigateToAppearanceView(step: 1);
-  void bubbles() => _nav.navigateToAppearanceView(step: 2);
+  void bubbles() => _nav.navigateToAppearanceView(step: 3);
+  void wallpaper() => _nav.navigateToWallpaperView();
   void languages() => _nav.navigateToLanguageView();
+  String get lockValue => t(locator<AppLockService>().on ? 'app.security.on' : 'app.security.off');
+  Future<void> appLock() async {
+    await _nav.navigateToAppLockView();
+    rebuildUi();
+  }
+  void lastSeen() => _nav.navigateToLastSeenView();
   void whoCanMessage() => _nav.navigateToWhoCanMessageView();
   void requestsScreen() => _nav.navigateToRequestsView();
   void blockedScreen() => _nav.navigateToBlockedView();
@@ -74,6 +85,11 @@ class AccountViewModel extends ReactiveViewModel with OcTexts {
   void gallery() => _nav.navigateToFoundationsView();
 
   void deleteAccount() => _nav.navigateToDeleteAccountView();
+  // ---- chat backup ----
+  final _backup = locator<BackupService>();
+  String? get backupValue => _backup.on ? t('app.security.on') : null;
+  void backupScreen() => _nav.navigateToBackupView();
+
   void dataScreen() => _nav.navigateToDataStorageView();
   void securityScreen() => _nav.navigateToSecurityView();
 
@@ -90,8 +106,33 @@ class AccountViewModel extends ReactiveViewModel with OcTexts {
   void savedScreen() => _nav.navigateToSavedView();
 
   Future<void> signOut() async {
+    // the main phone takes the others with it
+    final devices = locator<DevicesService>();
+    if (devices.several && !devices.linked) {
+      final r = await locator<DialogService>().showCustomDialog(
+        variant: DialogType.confirm,
+        title: t('app.devices.leaveTitle'),
+        description: t('app.devices.leaveText'),
+        mainButtonTitle: t('auth.signOut'),
+        secondaryButtonTitle: t('search.cancel'),
+        data: true,
+      );
+      if (r?.confirmed != true) return;
+    }
+    // signing out empties this phone: private chats must be in a backup first, or the member says so
+    if (!await runBusyFuture(_backup.safeToLeave())) {
+      final r = await locator<DialogService>().showCustomDialog(
+        variant: DialogType.confirm,
+        title: t('app.backup.outTitle'),
+        description: t('app.backup.outText'),
+        mainButtonTitle: t('auth.signOut'),
+        secondaryButtonTitle: t('search.cancel'),
+        data: true,
+      );
+      if (r?.confirmed != true) return;
+    }
     await runBusyFuture(_session.signOut());
-    locator<ToastService>().show(t('auth.signedOut'), kind: OcToastKind.ok);
+    locator<ToastService>().show(t('auth.signedOut'), kind: OcToastKind.ok, leaving: true);
     await locator<StartService>().signedOut();
   }
 }

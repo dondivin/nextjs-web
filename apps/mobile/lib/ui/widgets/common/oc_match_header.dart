@@ -31,7 +31,7 @@ class OcMatchHeader extends StatelessWidget {
     Widget team(String name, String? logo, {required bool right}) => Expanded(
           child: Row(mainAxisAlignment: right ? MainAxisAlignment.end : MainAxisAlignment.start, children: [
             if (!right) ...[OcCrest(team: name, logo: logo, size: 30), const SizedBox(width: 8)],
-            Flexible(child: Text(name, maxLines: 2, textAlign: right ? TextAlign.end : TextAlign.start, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(fontWeight: FontWeight.w600, color: p.ink))),
+            Flexible(child: Text(name, maxLines: 2, textAlign: right ? TextAlign.end : TextAlign.start, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: p.ink))),
             if (right) ...[const SizedBox(width: 8), OcCrest(team: name, logo: logo, size: 30)],
           ]),
         );
@@ -56,7 +56,7 @@ class OcMatchHeader extends StatelessWidget {
                 decoration: BoxDecoration(color: live ? p.bad : p.soft, borderRadius: OcShapes.r(6)),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   if (live) ...[const OcLiveDot(size: 5, color: Colors.white), const SizedBox(width: 4)],
-                  Text(status, style: OcType.label.copyWith(fontSize: 11.5, color: live ? Colors.white : p.inkSoft)),
+                  Text(status, style: OcType.badge.copyWith(color: live ? Colors.white : p.inkSoft)),
                 ]),
               ),
             ]),

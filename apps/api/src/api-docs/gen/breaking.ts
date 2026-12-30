@@ -6,7 +6,8 @@
  *  - a call removed, or a new required query parameter;
  *  - a request: a new required field, a field's type changed, an allowed value removed;
  *  - an answer (and every shape it uses): a field removed, made optional, made nullable, or its type changed.
- * Only reported (safe for the generated Dart client): a new call, a new optional field, a new allowed value in an answer
+ * Only reported (safe for the generated Dart client): an answer that keeps some of its possible types (or a request that
+ * takes one more), a new call, a new optional field, a new allowed value in an answer
  * (the Dart enums have an `unknown` value for that), a request field removed (the server ignores what it doesn't know).
  */
 type S = Record<string, unknown> & { $ref?: string; type?: string | string[]; properties?: Record<string, S>; required?: string[]; items?: S; additionalProperties?: S | boolean; enum?: unknown[]; anyOf?: S[]; oneOf?: S[]; allOf?: S[] }
@@ -35,7 +36,7 @@ export function breakingChanges(base: Spec, next: Spec): Change[] {
     const tb = types(b).filter((t) => !t.startsWith('ref:')), tn = types(n).filter((t) => !t.startsWith('ref:'))
     if (mode === 'res' && !tb.includes('null') && tn.includes('null')) add(true, where, 'can now be null')
     const pb = tb.filter((t) => t !== 'null'), pn = tn.filter((t) => t !== 'null')
-    if (pb.length && pn.length && pb.join() !== pn.join()) add(true, where, `type ${pb.join('|')} → ${pn.join('|')}`)
+    if (pb.length && pn.length && pb.join() !== pn.join()) add(!(mode === 'res' ? pn.every((t) => pb.includes(t)) : pb.every((t) => pn.includes(t))), where, `type ${pb.join('|')} → ${pn.join('|')}`)
     const rb = resolve(base, nonNull(b)), rn = resolve(next, nonNull(n))
     if (!rb || !rn) return
     if (Array.isArray(rb.enum) && Array.isArray(rn.enum)) {

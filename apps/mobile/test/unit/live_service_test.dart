@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -53,5 +54,19 @@ void main() {
       live.stop();
     }, (e, s) => errors.add(e));
     expect(errors, isEmpty);
+  });
+
+  test('started without its screen (a reply from a notification): no stream, so nobody sees me online, until it is opened', () async {
+    await setUpServices();
+    final srv = StreamServer();
+    final live = LiveService(client: srv.client)..startedOffScreen();
+    addTearDown(() => WidgetsBinding.instance.removeObserver(live));
+    live.start();
+    await pumpEventQueue();
+    expect(srv.opened, isEmpty);
+    live.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await pumpEventQueue();
+    expect(srv.opened, hasLength(1));
+    live.stop();
   });
 }

@@ -37,7 +37,7 @@ class CatchUpView extends StackedView<CatchUpViewModel> {
                   Expanded(child: Text(m.score(x.room), maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: p.ink))),
                 ]),
                 const SizedBox(height: OcSpace.s),
-                Text(m.matchLine(x), style: OcType.body.copyWith(fontWeight: FontWeight.w400, color: p.inkSoft)),
+                Text(m.matchLine(x), style: OcType.body.copyWith(color: p.inkSoft)),
                 const SizedBox(height: OcSpace.m),
                 Wrap(spacing: OcSpace.s, runSpacing: OcSpace.s, children: [
                   OcButton(label: m.t('app.jumpTo', {'min': OcFormat.minute(m.firstGoal(x))}), onTap: () => m.jump(x.room, m.firstGoal(x))),

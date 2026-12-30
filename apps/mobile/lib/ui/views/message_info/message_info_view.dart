@@ -43,7 +43,7 @@ class MessageInfoView extends StackedView<MessageInfoViewModel> {
       backLabel: m.t('app.back'),
       title: m.t('app.info'),
       children: [
-        if (msg != null) OcInset(OcBubble(mine: true, text: msg.text.isEmpty ? m.chat.messagePreview(msg) : msg.text, time: OcFormat.timeMs(msg.ts), tick: m.tick)),
+        if (msg != null) OcInset(OcBubble(mine: true, text: msg.text.isEmpty ? m.chat.messagePreview(msg) : msg.text, time: OcFormat.timeMs(m.chat.timeOf(msg)), tick: m.tick)),
         if (m.readers.isNotEmpty) list(m.t('app.readBy', {'n': m.readers.length}), m.readers, read: true),
         if (m.deliveredOnly.isNotEmpty) list(m.t('app.deliveredTo', {'n': m.deliveredOnly.length}), m.deliveredOnly, read: false),
         if (m.people.isEmpty) OcInset(Text(m.t('app.notDelivered'), style: OcType.body.copyWith(color: p.inkSoft))),

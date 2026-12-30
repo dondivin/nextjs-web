@@ -11,4 +11,7 @@ class OcFeatures {
 
   /// The Calls tab of the bottom menu (the history, calling back).
   static const calls = true;
+
+  /// App lock (Face ID, fingerprint, passcode).
+  static const appLock = true;
 }

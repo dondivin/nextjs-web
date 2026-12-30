@@ -7,21 +7,32 @@ abstract final class OcMotion {
   /// cubic-bezier(.2,.8,.2,1): the one curve of the app
   static const curve = Cubic(.2, .8, .2, 1);
 
-  /// a springy curve for things that land (bubbles, chips, toggles)
+  /// a springy curve for things that land (bubbles, chips, toggles): a little past its place, once. Never
+  /// `Curves.elasticOut`: in the short times used here its waves are a shake.
   static const springy = Cubic(.2, 1.3, .4, 1);
   static const press = Duration(milliseconds: 180);
   static const pressScale = .93;
+
+  /// the most a pressed thing gets smaller, in points: a wide button or row doesn't visibly shrink away from its edges
+  static const pressMost = 8.0;
   static const arrive = Duration(milliseconds: 600);
   static const arriveRise = 14.0;
   static const arriveStagger = Duration(milliseconds: 70);
   static const send = Duration(milliseconds: 500);
 
-  /// a new message in the list: it rises and grows into its place
+  /// a new message in the list: the chat moves up for it while it grows into its place
   static const pop = Duration(milliseconds: 240);
-  static const popRise = 10.0;
+  static const popFrom = .94;
 
   /// a button turning into another (the microphone and Send)
   static const swap = Duration(milliseconds: 180);
+
+  /// back from the crop page: the picture closes in on the part that was kept; a quarter turn
+  static const zoom = Duration(milliseconds: 380);
+  static const turn = Duration(milliseconds: 280);
+
+  /// something making room for the next thing
+  static const leave = Duration(milliseconds: 90);
   static const sheet = Duration(milliseconds: 450);
   static const fade = Duration(milliseconds: 350);
   static const colour = Duration(milliseconds: 250);

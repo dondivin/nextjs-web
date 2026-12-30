@@ -1,40 +1,85 @@
 import 'package:flutter/material.dart';
 import 'package:stacked/stacked.dart';
+import 'package:stacked_services/stacked_services.dart';
 
 import '../../../app/app.locator.dart';
+import '../../../app/app.router.dart';
+import '../../../models/space.dart';
 import '../../../services/data_service.dart';
 import '../../../services/menu_service.dart';
+import '../../../services/space_service.dart';
+import '../../../utils/format.dart';
 import '../../common/oc_form_model.dart';
+import '../../common/oc_space_labels.dart';
 import '../../widgets/common/oc_message_menu.dart';
 
-/// J11 Data and storage: the space the app's files take (Clear), and when chat photos load by themselves.
-class DataStorageViewModel extends ReactiveViewModel with OcTexts {
+/// J11 Data and storage: the space the app takes and what makes it up, the chats by size (a tap: free space there),
+/// temporary files (Clear), and when chat photos load by themselves.
+class DataStorageViewModel extends ReactiveViewModel with OcTexts, OcSpaceLabels {
   final data = locator<DataService>();
+  final _space = locator<SpaceService>();
 
   @override
-  List<ListenableServiceMixin> get listenableServices => [data];
+  List<ListenableServiceMixin> get listenableServices => [data, chat];
 
-  int? bytes;
+  /// null: still being measured
+  OcPhoneSpace? space;
 
   Future<void> load() async {
-    bytes = await data.cacheSize().catchError((Object _) => 0);
-    rebuildUi();
+    try {
+      space = await _space.measure();
+    } catch (_) {
+      space ??= const OcPhoneSpace(rooms: [], temp: 0, other: 0);
+    }
+    if (!disposed) rebuildUi();
   }
 
   /// "12.4 MB"
-  String get size {
-    final b = bytes;
-    if (b == null) return '…';
-    if (b < 1024 * 1024) return '${(b / 1024).toStringAsFixed(0)} KB';
-    if (b < 1024 * 1024 * 1024) return '${(b / 1024 / 1024).toStringAsFixed(1)} MB';
-    return '${(b / 1024 / 1024 / 1024).toStringAsFixed(2)} GB';
+  String get size => space == null ? '…' : OcFormat.size(space!.bytes);
+  String get tempSize => space == null ? '…' : OcFormat.size(space!.temp);
+
+  List<(String, int)> get parts {
+    final s = space;
+    return [
+      if (s != null) ...[
+        for (final k in OcFileKind.values) (kindLabel(k), s.of(k)),
+        (t('app.data.messages'), s.text),
+        // (temporary files, stories, files waiting to be sent)
+        (t('app.data.other'), s.temp + s.other + s.rooms.fold(0, (n, r) => n + r.waiting)),
+      ],
+    ];
   }
 
-  Future<void> clear() async {
-    await runBusyFuture(data.clearCache());
+  // ---- the chats ----
+  static const few = 10;
+  bool _all = false;
+  int get chats => space?.rooms.length ?? 0;
+  bool get canShowAll => !_all && chats > few;
+  void showAll() {
+    _all = true;
+    rebuildUi();
+  }
+
+  List<OcRoomSpace> get rooms => _all ? space?.rooms ?? const [] : [...?space?.rooms.take(few)];
+
+  /// "Videos 3 · Photos 12", what takes the most first
+  String detail(OcRoomSpace r) {
+    final kinds = r.files.entries.toList()..sort((a, b) => b.value.bytes.compareTo(a.value.bytes));
+    final list = [for (final e in kinds) '${kindLabel(e.key)} ${e.value.count}'];
+    return list.isEmpty ? t('app.data.textOnly') : list.join(' · ');
+  }
+
+  Future<void> open(OcRoomSpace r) async {
+    await locator<NavigationService>().navigateToRoomSpaceView(room: r.room);
     await load();
   }
 
+  Future<void> clear() async {
+    await runBusyFuture(_space.clear());
+    await load();
+  }
+
+  // ---- photos ----
   String label(OcAutoLoad v) => t('app.data.${v.name}');
 
   Future<void> pickPhotos() async {

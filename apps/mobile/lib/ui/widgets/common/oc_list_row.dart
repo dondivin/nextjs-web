@@ -34,17 +34,20 @@ class OcListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.oc;
+    final setting = leading == null || leading is Icon;
     final row = Padding(
       padding: const EdgeInsets.symmetric(horizontal: OcSpace.screen, vertical: 9),
       child: Row(children: [
         if (leading != null) ...[leading!, const SizedBox(width: 14)],
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(fontSize: 16.5, fontWeight: FontWeight.w600, color: danger ? p.bad : p.ink)),
+            // a picture: somebody's name, on one line; an icon or nothing: a line of settings, which wraps when it's long
+            Text(title, maxLines: setting ? 2 : 1, overflow: TextOverflow.ellipsis,
+              style: (setting ? OcType.row : OcType.name).copyWith(color: danger ? p.bad : p.ink)),
             if (subtitle != null)
               Padding(
                 padding: const EdgeInsets.only(top: 2),
-                child: Text(subtitle!, maxLines: subtitleLines, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(fontWeight: bold ? FontWeight.w600 : FontWeight.w400, color: bold ? p.ink : p.inkSoft)),
+                child: Text(subtitle!, maxLines: subtitleLines, overflow: TextOverflow.ellipsis, style: OcType.small.copyWith(fontWeight: bold ? FontWeight.w700 : FontWeight.w500, color: bold ? p.ink : p.inkSoft)),
               ),
           ]),
         ),

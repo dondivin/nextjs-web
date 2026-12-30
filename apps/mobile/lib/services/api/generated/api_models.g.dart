@@ -74,6 +74,17 @@ enum ApiCipherT {
   static ApiCipherT fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
 }
 
+enum ApiCipherCopyT {
+  pre('pre'),
+  msg('msg'),
+  /// A value this app doesn't know yet (sent by a newer server).
+  unknown('');
+
+  const ApiCipherCopyT(this.wire);
+  final String wire;
+  static ApiCipherCopyT fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
+}
+
 enum ApiMessageFileKind {
   image('image'),
   voice('voice'),
@@ -125,6 +136,17 @@ enum ApiMessageCallStatus {
   static ApiMessageCallStatus fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
 }
 
+enum ApiMessageNoteK {
+  timer('timer'),
+  call('call'),
+  /// A value this app doesn't know yet (sent by a newer server).
+  unknown('');
+
+  const ApiMessageNoteK(this.wire);
+  final String wire;
+  static ApiMessageNoteK fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
+}
+
 /// who may start a private chat with them (absent = ask first)
 enum ApiProfilePm {
   everyone('everyone'),
@@ -162,6 +184,19 @@ enum ApiMePmPolicy {
   const ApiMePmPolicy(this.wire);
   final String wire;
   static ApiMePmPolicy fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
+}
+
+/// members: who sees when I am online or was last here
+enum ApiMeSeen {
+  everyone('everyone'),
+  contacts('contacts'),
+  nobody('nobody'),
+  /// A value this app doesn't know yet (sent by a newer server).
+  unknown('');
+
+  const ApiMeSeen(this.wire);
+  final String wire;
+  static ApiMeSeen fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
 }
 
 enum ApiPredictionMatchMine {
@@ -287,10 +322,13 @@ enum ApiDevicePlatform {
   static ApiDevicePlatform fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
 }
 
+/// removed = signed out from the main phone; main = the main phone signed out
 enum ApiDeviceEndReason {
   signout('signout'),
   replaced('replaced'),
   team('team'),
+  removed('removed'),
+  main('main'),
   /// A value this app doesn't know yet (sent by a newer server).
   unknown('');
 
@@ -299,11 +337,12 @@ enum ApiDeviceEndReason {
   static ApiDeviceEndReason fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
 }
 
-/// done = signed in (token below) · password = ask the two-step password (auth-password) · name = new account, ask a username (auth-name)
+/// devices = both or only this one (auth-devices) · done = signed in (token below) · password = ask the two-step password (auth-password) · name = new account, ask a username (auth-name)
 enum ApiAuthStepNext {
   done('done'),
   password('password'),
   nameValue('name'),
+  devices('devices'),
   /// A value this app doesn't know yet (sent by a newer server).
   unknown('');
 
@@ -316,6 +355,7 @@ enum ApiInboxItemKind {
   senderkey('senderkey'),
   session('session'),
   story('story'),
+  own('own'),
   other('other'),
   /// A value this app doesn't know yet (sent by a newer server).
   unknown('');
@@ -369,6 +409,17 @@ enum ApiCallInfoStatus {
   static ApiCallInfoStatus fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
 }
 
+enum ApiGroupCallStatus {
+  live('live'),
+  ended('ended'),
+  /// A value this app doesn't know yet (sent by a newer server).
+  unknown('');
+
+  const ApiGroupCallStatus(this.wire);
+  final String wire;
+  static ApiGroupCallStatus fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
+}
+
 enum ApiMatchStatus {
   upcoming('upcoming'),
   live('live'),
@@ -416,8 +467,11 @@ enum ApiPushInfoNativeItem {
   static ApiPushInfoNativeItem fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
 }
 
+/// replaced by another phone · signed out from the main phone · the main phone signed out
 enum ApiSignedOutEventReason {
   replaced('replaced'),
+  removed('removed'),
+  main('main'),
   /// A value this app doesn't know yet (sent by a newer server).
   unknown('');
 
@@ -543,6 +597,7 @@ enum ApiAuthStatusResultStage {
   code('code'),
   password('password'),
   nameValue('name'),
+  devices('devices'),
   /// A value this app doesn't know yet (sent by a newer server).
   unknown('');
 
@@ -553,12 +608,23 @@ enum ApiAuthStatusResultStage {
 
 enum ApiAuthPasswordResultNext {
   done('done'),
+  devices('devices'),
   /// A value this app doesn't know yet (sent by a newer server).
   unknown('');
 
   const ApiAuthPasswordResultNext(this.wire);
   final String wire;
   static ApiAuthPasswordResultNext fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
+}
+
+enum ApiAuthNameResultNext {
+  done('done'),
+  /// A value this app doesn't know yet (sent by a newer server).
+  unknown('');
+
+  const ApiAuthNameResultNext(this.wire);
+  final String wire;
+  static ApiAuthNameResultNext fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
 }
 
 enum ApiCallStartResultStatus {
@@ -918,9 +984,9 @@ class ApiMessageDoc {
       };
 }
 
-/// preview of the first link in the text (fetched by the server)
+/// preview of the first link in the text (fetched once by the server, for the sender)
 class ApiMessagePreview {
-  const ApiMessagePreview({required this.url, this.title, this.desc, this.site, this.image});
+  const ApiMessagePreview({required this.url, this.title, this.desc, this.site, this.image, this.w, this.h});
 
   factory ApiMessagePreview.fromJson(Map<String, Object?> json) => ApiMessagePreview(
       url: _req(json, 'url', 'ApiMessagePreview') as String,
@@ -928,6 +994,8 @@ class ApiMessagePreview {
       desc: json['desc'] == null ? null : json['desc'] as String,
       site: json['site'] == null ? null : json['site'] as String,
       image: json['image'] == null ? null : json['image'] as String,
+      w: json['w'] == null ? null : (json['w'] as num).toInt(),
+      h: json['h'] == null ? null : (json['h'] as num).toInt(),
       );
 
   /// the link
@@ -936,8 +1004,12 @@ class ApiMessagePreview {
   final String? desc;
   /// site name
   final String? site;
-  /// small picture (data URL)
+  /// its picture (WebP data URL, ≤ 40 KB): inside the message, so nobody loads the page again
   final String? image;
+  /// width of the picture in pixels
+  final int? w;
+  /// height of the picture
+  final int? h;
 
   Map<String, Object?> toJson() => {
         'url': url,
@@ -945,6 +1017,8 @@ class ApiMessagePreview {
         if (desc != null) 'desc': desc,
         if (site != null) 'site': site,
         if (image != null) 'image': image,
+        if (w != null) 'w': w,
+        if (h != null) 'h': h,
       };
 }
 
@@ -988,14 +1062,34 @@ class ApiMessageLr {
       };
 }
 
+class ApiCipherCopy {
+  const ApiCipherCopy({required this.t, required this.b});
+
+  factory ApiCipherCopy.fromJson(Map<String, Object?> json) => ApiCipherCopy(
+      t: ApiCipherCopyT.fromJson(_req(json, 't', 'ApiCipherCopy') as String),
+      b: _req(json, 'b', 'ApiCipherCopy') as String,
+      );
+
+  final ApiCipherCopyT t;
+  /// sealed for one device, base64
+  final String b;
+
+  Map<String, Object?> toJson() => {
+        't': t.wire,
+        'b': b,
+      };
+}
+
 /// An end-to-end encrypted message: only the phones can open it. `text` is then "".
 class ApiCipher {
-  const ApiCipher({required this.t, required this.b, this.d});
+  const ApiCipher({required this.t, required this.b, this.d, this.n, this.to});
 
   factory ApiCipher.fromJson(Map<String, Object?> json) => ApiCipher(
       t: ApiCipherT.fromJson(_req(json, 't', 'ApiCipher') as String),
       b: _req(json, 'b', 'ApiCipher') as String,
       d: json['d'] == null ? null : json['d'] as String,
+      n: json['n'] == null ? null : (json['n'] as num).toInt(),
+      to: json['to'] == null ? null : (json['to'] as Map<String, Object?>).map((k, v) => MapEntry(k, ApiCipherCopy.fromJson(v as Map<String, Object?>))),
       );
 
   /// pre = first message of a session (PreKey), msg = later ones, skm = a group message (Sender Key)
@@ -1004,12 +1098,18 @@ class ApiCipher {
   final String b;
   /// sender's device id (set by the server)
   final String? d;
+  /// sender's device number (set by the server; none: 1)
+  final int? n;
+  /// "<uid>.<n>" → the copy for that device: the other person's linked devices and my own others. `b` is for the other person's main phone. Send it, even empty, to say this app knows linked devices (409 when a device is missing: ask `keys-devices` again). Not in groups (one sender key per device).
+  final Map<String, ApiCipherCopy>? to;
 
   Map<String, Object?> toJson() => {
         'v': 1,
         't': t.wire,
         'b': b,
         if (d != null) 'd': d,
+        if (n != null) 'n': n,
+        if (to != null) 'to': to!.map((k, e) => MapEntry(k, e.toJson())),
       };
 }
 
@@ -1037,6 +1137,118 @@ class ApiMessageFile {
         if (size != null) 'size': size,
         if (kind != null) 'kind': kind!.wire,
         if (sha256 != null) 'sha256': sha256,
+      };
+}
+
+/// a view-once photo (sealed): show a "View photo" line, never the picture; open it with `once-open`
+class ApiMessageOnce {
+  const ApiMessageOnce({required this.by, this.over});
+
+  factory ApiMessageOnce.fromJson(Map<String, Object?> json) => ApiMessageOnce(
+      by: (_req(json, 'by', 'ApiMessageOnce') as List<Object?>).map((e) => e as String).toList(),
+      over: json['over'] == null ? null : json['over'] as bool,
+      );
+
+  /// member ids who opened it
+  final List<String> by;
+  /// its file is gone: opened by everyone, or 14 days old
+  final bool? over;
+
+  Map<String, Object?> toJson() => {
+        'by': by,
+        if (over != null) 'over': over,
+      };
+}
+
+/// a poll: `text` is the question. Vote with `poll-vote`
+class ApiMessagePoll {
+  const ApiMessagePoll({this.options, this.multi, required this.votes});
+
+  factory ApiMessagePoll.fromJson(Map<String, Object?> json) => ApiMessagePoll(
+      options: json['options'] == null ? null : (json['options'] as List<Object?>).map((e) => e as String).toList(),
+      multi: json['multi'] == null ? null : json['multi'] as bool,
+      votes: (_req(json, 'votes', 'ApiMessagePoll') as Map<String, Object?>).map((k, v) => MapEntry(k, v as String)),
+      );
+
+  /// the answers; absent in an encrypted chat (inside the sealed message)
+  final List<String>? options;
+  /// several answers allowed
+  final bool? multi;
+  /// member id → what they chose: "1" or "0,2" (0 = the first answer); in an encrypted chat a sealed vote, API §8.12
+  final Map<String, String> votes;
+
+  Map<String, Object?> toJson() => {
+        if (options != null) 'options': options,
+        if (multi != null) 'multi': multi,
+        'votes': votes,
+      };
+}
+
+/// a place, as it was at that moment (never live): a tap opens the phone's maps. The message's `text` is its name and a map link, for older apps
+class ApiPlace {
+  const ApiPlace({required this.lat, required this.lng, this.acc, this.name});
+
+  factory ApiPlace.fromJson(Map<String, Object?> json) => ApiPlace(
+      lat: (_req(json, 'lat', 'ApiPlace') as num).toDouble(),
+      lng: (_req(json, 'lng', 'ApiPlace') as num).toDouble(),
+      acc: json['acc'] == null ? null : (json['acc'] as num).toInt(),
+      name: json['name'] == null ? null : json['name'] as String,
+      );
+
+  final double lat;
+  final double lng;
+  /// metres around it
+  final int? acc;
+  /// street or place, ≤ 100
+  final String? name;
+
+  Map<String, Object?> toJson() => {
+        'lat': lat,
+        'lng': lng,
+        if (acc != null) 'acc': acc,
+        if (name != null) 'name': name,
+      };
+}
+
+/// someone on TalkBie, sent as a card: show their picture and name (`profiles`), a tap opens their page. `text` is their name, for older apps
+class ApiMessageContact {
+  const ApiMessageContact({required this.uid});
+
+  factory ApiMessageContact.fromJson(Map<String, Object?> json) => ApiMessageContact(
+      uid: _req(json, 'uid', 'ApiMessageContact') as String,
+      );
+
+  /// member id
+  final String uid;
+
+  Map<String, Object?> toJson() => {
+        'uid': uid,
+      };
+}
+
+/// a GIF of KLIPY (API §8.22). The message's `text` is "GIF", for older apps
+class ApiGif {
+  const ApiGif({required this.url, required this.w, required this.h, this.title});
+
+  factory ApiGif.fromJson(Map<String, Object?> json) => ApiGif(
+      url: _req(json, 'url', 'ApiGif') as String,
+      w: (_req(json, 'w', 'ApiGif') as num).toInt(),
+      h: (_req(json, 'h', 'ApiGif') as num).toInt(),
+      title: json['title'] == null ? null : json['title'] as String,
+      );
+
+  /// its file at KLIPY (https://static*.klipy.com/…, animated WebP): load it from there, never copy it
+  final String url;
+  final int w;
+  final int h;
+  /// what it shows, for screen readers
+  final String? title;
+
+  Map<String, Object?> toJson() => {
+        'url': url,
+        'w': w,
+        'h': h,
+        if (title != null) 'title': title,
       };
 }
 
@@ -1093,15 +1305,51 @@ class ApiMessageCall {
       };
 }
 
+/// not a message: a line about the chat ("Ana turned on disappearing messages"; `by` did it). Draw it in the middle, no bubble; it is not unread. `text` is a fallback
+class ApiMessageNote {
+  const ApiMessageNote({required this.k, required this.s, this.id, this.kind, this.live, this.n});
+
+  factory ApiMessageNote.fromJson(Map<String, Object?> json) => ApiMessageNote(
+      k: ApiMessageNoteK.fromJson(_req(json, 'k', 'ApiMessageNote') as String),
+      s: (_req(json, 's', 'ApiMessageNote') as num).toInt(),
+      id: json['id'] == null ? null : json['id'] as String,
+      kind: json['kind'] == null ? null : ApiMessageCallKind.fromJson(json['kind'] as String),
+      live: json['live'] == null ? null : json['live'] as bool,
+      n: json['n'] == null ? null : (json['n'] as num).toInt(),
+      );
+
+  final ApiMessageNoteK k;
+  /// timer: 86400 · 604800 · 7776000, 0 = off; call: seconds talked, 0 while it is on or when nobody came
+  final int s;
+  /// call: its id (gcall-join)
+  final String? id;
+  /// call
+  final ApiMessageCallKind? kind;
+  /// call: it is on now: offer to join
+  final bool? live;
+  /// call that ended: how many took part
+  final int? n;
+
+  Map<String, Object?> toJson() => {
+        'k': k.wire,
+        's': s,
+        if (id != null) 'id': id,
+        if (kind != null) 'kind': kind!.wire,
+        if (live != null) 'live': live,
+        if (n != null) 'n': n,
+      };
+}
+
 /// A message as the app receives it (stream `msg` and `hello`, `history`, `groups`, `thread`).
 class ApiMessage {
-  const ApiMessage({required this.id, this.by, required this.text, required this.ts, required this.room, this.reply, required this.reactions, this.image, this.voice, this.video, this.doc, this.preview, this.expired, this.locked, this.nosave, this.mod, this.deleted, this.clientId, this.fwd, this.sticker, this.edited, this.up, this.lr, this.ev, this.cipher, this.file, this.story, this.call});
+  const ApiMessage({required this.id, this.by, required this.text, required this.ts, this.sentAt, required this.room, this.reply, required this.reactions, this.image, this.voice, this.video, this.doc, this.preview, this.expired, this.locked, this.nosave, this.mod, this.deleted, this.clientId, this.fwd, this.sticker, this.pin, this.edited, this.up, this.lr, this.ev, this.cipher, this.file, this.exp, this.once, this.poll, this.loc, this.contact, this.gif, this.story, this.call, this.note});
 
   factory ApiMessage.fromJson(Map<String, Object?> json) => ApiMessage(
       id: _req(json, 'id', 'ApiMessage') as String,
       by: json['by'] == null ? null : json['by'] as String,
       text: _req(json, 'text', 'ApiMessage') as String,
       ts: (_req(json, 'ts', 'ApiMessage') as num).toInt(),
+      sentAt: json['sentAt'] == null ? null : (json['sentAt'] as num).toInt(),
       room: _req(json, 'room', 'ApiMessage') as String,
       reply: json['reply'] == null ? null : ApiReplyRef.fromJson(json['reply'] as Map<String, Object?>),
       reactions: (_req(json, 'reactions', 'ApiMessage') as Map<String, Object?>).map((k, v) => MapEntry(k, (v as Map<String, Object?>).map((k, v) => MapEntry(k, v as bool)))),
@@ -1118,14 +1366,22 @@ class ApiMessage {
       clientId: json['clientId'] == null ? null : json['clientId'] as String,
       fwd: json['fwd'] == null ? null : json['fwd'] as bool,
       sticker: json['sticker'] == null ? null : json['sticker'] as String,
+      pin: json['pin'] == null ? null : (json['pin'] as num).toInt(),
       edited: json['edited'] == null ? null : (json['edited'] as num).toInt(),
       up: json['up'] == null ? null : (json['up'] as num).toInt(),
       lr: json['lr'] == null ? null : ApiMessageLr.fromJson(json['lr'] as Map<String, Object?>),
       ev: json['ev'] == null ? null : ApiMatchEvent.fromJson(json['ev'] as Map<String, Object?>),
       cipher: json['cipher'] == null ? null : ApiCipher.fromJson(json['cipher'] as Map<String, Object?>),
       file: json['file'] == null ? null : ApiMessageFile.fromJson(json['file'] as Map<String, Object?>),
+      exp: json['exp'] == null ? null : (json['exp'] as num).toInt(),
+      once: json['once'] == null ? null : ApiMessageOnce.fromJson(json['once'] as Map<String, Object?>),
+      poll: json['poll'] == null ? null : ApiMessagePoll.fromJson(json['poll'] as Map<String, Object?>),
+      loc: json['loc'] == null ? null : ApiPlace.fromJson(json['loc'] as Map<String, Object?>),
+      contact: json['contact'] == null ? null : ApiMessageContact.fromJson(json['contact'] as Map<String, Object?>),
+      gif: json['gif'] == null ? null : ApiGif.fromJson(json['gif'] as Map<String, Object?>),
       story: json['story'] == null ? null : ApiMessageStory.fromJson(json['story'] as Map<String, Object?>),
       call: json['call'] == null ? null : ApiMessageCall.fromJson(json['call'] as Map<String, Object?>),
+      note: json['note'] == null ? null : ApiMessageNote.fromJson(json['note'] as Map<String, Object?>),
       );
 
   /// message id (MongoDB ObjectId, 24 hex characters)
@@ -1134,8 +1390,10 @@ class ApiMessage {
   final String? by;
   /// "" for a picture / voice message without caption
   final String text;
-  /// sent at (milliseconds since 1970)
+  /// when it reached the server; never changes (order, unread, receipts, edit limit) (milliseconds since 1970)
   final int ts;
+  /// when its author wrote it, on their phone: shown to the author instead of `ts` (it may have waited for the network); never changes (milliseconds since 1970)
+  final int? sentAt;
   /// STORED conversation id (lounge, a match id, g:<id>, pm:<a>:<b>, dm:<memberId>): convert to the app id, API §4
   final String room;
   final ApiReplyRef? reply;
@@ -1147,7 +1405,7 @@ class ApiMessage {
   final ApiMessageVideo? video;
   /// a document (PDF, office, text…): show a file card
   final ApiMessageDoc? doc;
-  /// preview of the first link in the text (fetched by the server)
+  /// preview of the first link in the text (fetched once by the server, for the sender)
   final ApiMessagePreview? preview;
   /// the file was removed by the media clean-up: show "Photo expired"
   final ApiReplyRefKind? expired;
@@ -1165,6 +1423,8 @@ class ApiMessage {
   final bool? fwd;
   /// a sticker sent on its own: draw this picture (about 140 px), no bubble
   final String? sticker;
+  /// pinned at the top of its chat, since when: show it in the bar under the chat's header (newest pin first) (milliseconds since 1970)
+  final int? pin;
   /// its text was changed by the author (when): show "edited" (milliseconds since 1970)
   final int? edited;
   /// last change of this message, any field: when two copies meet (stream, sync, history, the phone), keep the one with the highest `up` (milliseconds since 1970)
@@ -1175,16 +1435,29 @@ class ApiMessage {
   final ApiCipher? cipher;
   /// its encrypted attachment: download, then open it with the key inside the sealed message
   final ApiMessageFile? file;
+  /// disappearing message: when it goes. Drop it at that moment, also offline (the server erases it and sends `deleted`) (milliseconds since 1970)
+  final int? exp;
+  /// a view-once photo (sealed): show a "View photo" line, never the picture; open it with `once-open`
+  final ApiMessageOnce? once;
+  /// a poll: `text` is the question. Vote with `poll-vote`
+  final ApiMessagePoll? poll;
+  final ApiPlace? loc;
+  /// someone on TalkBie, sent as a card: show their picture and name (`profiles`), a tap opens their page. `text` is their name, for older apps
+  final ApiMessageContact? contact;
+  final ApiGif? gif;
   /// an answer to a story: show the story above the text
   final ApiMessageStory? story;
   /// a call between the two people of this private chat: draw "Voice call · 3:12", "Missed video call"… (`by` is the caller)
   final ApiMessageCall? call;
+  /// not a message: a line about the chat ("Ana turned on disappearing messages"; `by` did it). Draw it in the middle, no bubble; it is not unread. `text` is a fallback
+  final ApiMessageNote? note;
 
   Map<String, Object?> toJson() => {
         'id': id,
         'by': by,
         'text': text,
         'ts': ts,
+        if (sentAt != null) 'sentAt': sentAt,
         'room': room,
         'reply': reply?.toJson(),
         'reactions': reactions,
@@ -1201,14 +1474,22 @@ class ApiMessage {
         if (clientId != null) 'clientId': clientId,
         if (fwd != null) 'fwd': fwd,
         if (sticker != null) 'sticker': sticker,
+        if (pin != null) 'pin': pin,
         if (edited != null) 'edited': edited,
         if (up != null) 'up': up,
         if (lr != null) 'lr': lr!.toJson(),
         if (ev != null) 'ev': ev!.toJson(),
         if (cipher != null) 'cipher': cipher!.toJson(),
         if (file != null) 'file': file!.toJson(),
+        if (exp != null) 'exp': exp,
+        if (once != null) 'once': once!.toJson(),
+        if (poll != null) 'poll': poll!.toJson(),
+        if (loc != null) 'loc': loc!.toJson(),
+        if (contact != null) 'contact': contact!.toJson(),
+        if (gif != null) 'gif': gif!.toJson(),
         if (story != null) 'story': story!.toJson(),
         if (call != null) 'call': call!.toJson(),
+        if (note != null) 'note': note!.toJson(),
       };
 }
 
@@ -1322,7 +1603,7 @@ class ApiPerson {
 
 /// My relation with another member (private chats).
 class ApiPmRel {
-  const ApiPmRel({required this.uid, required this.status, this.id, this.note, this.at, this.lastSeen});
+  const ApiPmRel({required this.uid, required this.status, this.id, this.note, this.at, this.lastSeen, this.timer});
 
   factory ApiPmRel.fromJson(Map<String, Object?> json) => ApiPmRel(
       uid: _req(json, 'uid', 'ApiPmRel') as String,
@@ -1331,6 +1612,7 @@ class ApiPmRel {
       note: json['note'] == null ? null : json['note'] as String,
       at: json['at'] == null ? null : (json['at'] as num).toInt(),
       lastSeen: json['lastSeen'] == null ? null : (json['lastSeen'] as num).toInt(),
+      timer: json['timer'] == null ? null : (json['timer'] as num).toInt(),
       );
 
   /// the other member (MongoDB ObjectId, 24 hex characters)
@@ -1344,6 +1626,8 @@ class ApiPmRel {
   final int? at;
   /// their last seen (milliseconds since 1970)
   final int? lastSeen;
+  /// disappearing messages: new ones go after this many seconds (absent = off)
+  final int? timer;
 
   Map<String, Object?> toJson() => {
         'uid': uid,
@@ -1352,6 +1636,7 @@ class ApiPmRel {
         if (note != null) 'note': note,
         if (at != null) 'at': at,
         if (lastSeen != null) 'lastSeen': lastSeen,
+        if (timer != null) 'timer': timer,
       };
 }
 
@@ -1377,12 +1662,14 @@ class ApiFolder {
 }
 
 class ApiMe {
-  const ApiMe({required this.name, this.email, this.pmPolicy, this.pinned, this.archived, this.folders, this.teams});
+  const ApiMe({required this.name, this.email, this.pmPolicy, this.seen, this.readReceipts, this.pinned, this.archived, this.folders, this.teams});
 
   factory ApiMe.fromJson(Map<String, Object?> json) => ApiMe(
       name: _req(json, 'name', 'ApiMe') as String,
       email: json['email'] == null ? null : json['email'] as String,
       pmPolicy: json['pmPolicy'] == null ? null : ApiMePmPolicy.fromJson(json['pmPolicy'] as String),
+      seen: json['seen'] == null ? null : ApiMeSeen.fromJson(json['seen'] as String),
+      readReceipts: json['readReceipts'] == null ? null : json['readReceipts'] as bool,
       pinned: json['pinned'] == null ? null : (json['pinned'] as List<Object?>).map((e) => e as String).toList(),
       archived: json['archived'] == null ? null : (json['archived'] as List<Object?>).map((e) => e as String).toList(),
       folders: json['folders'] == null ? null : (json['folders'] as List<Object?>).map((e) => ApiFolder.fromJson(e as Map<String, Object?>)).toList(),
@@ -1393,6 +1680,10 @@ class ApiMe {
   final String? email;
   /// members only
   final ApiMePmPolicy? pmPolicy;
+  /// members: who sees when I am online or was last here
+  final ApiMeSeen? seen;
+  /// members: read receipts in private chats
+  final bool? readReceipts;
   /// members: chats pinned to the top (app ids, newest pin first)
   final List<String>? pinned;
   /// members: archived chats (app ids)
@@ -1406,6 +1697,8 @@ class ApiMe {
         'name': name,
         'email': email,
         if (pmPolicy != null) 'pmPolicy': pmPolicy!.wire,
+        if (seen != null) 'seen': seen!.wire,
+        if (readReceipts != null) 'readReceipts': readReceipts,
         if (pinned != null) 'pinned': pinned,
         if (archived != null) 'archived': archived,
         if (folders != null) 'folders': folders!.map((e) => e.toJson()).toList(),
@@ -1724,7 +2017,7 @@ class ApiRoomMedia {
 
 /// A group or channel as this viewer sees it.
 class ApiGroup {
-  const ApiGroup({required this.id, required this.name, required this.description, required this.rules, required this.kind, required this.join, this.gradient, this.photo, required this.members, this.requests, required this.status, required this.canRead, required this.canPost, required this.isAdmin, required this.isOwner, required this.owned, required this.media, required this.vis, required this.preview, required this.forward, this.contact, required this.questions, required this.answered, this.myAnswers, this.badges, this.bannedWords, this.e2ee});
+  const ApiGroup({required this.id, required this.name, required this.description, required this.rules, required this.kind, required this.join, this.gradient, this.photo, required this.members, this.requests, required this.status, required this.canRead, required this.canPost, required this.isAdmin, required this.isOwner, required this.owned, required this.media, required this.vis, required this.preview, required this.forward, this.timer, this.contact, required this.questions, required this.answered, this.myAnswers, this.badges, this.bannedWords, this.e2ee});
 
   factory ApiGroup.fromJson(Map<String, Object?> json) => ApiGroup(
       id: _req(json, 'id', 'ApiGroup') as String,
@@ -1747,6 +2040,7 @@ class ApiGroup {
       vis: ApiGroupVis.fromJson(_req(json, 'vis', 'ApiGroup') as String),
       preview: _req(json, 'preview', 'ApiGroup') as bool,
       forward: _req(json, 'forward', 'ApiGroup') as bool,
+      timer: json['timer'] == null ? null : (json['timer'] as num).toInt(),
       contact: json['contact'] == null ? null : json['contact'] as bool,
       questions: (_req(json, 'questions', 'ApiGroup') as List<Object?>).map((e) => ApiQuestion.fromJson(e as Map<String, Object?>)).toList(),
       answered: _req(json, 'answered', 'ApiGroup') as bool,
@@ -1784,6 +2078,8 @@ class ApiGroup {
   final bool preview;
   /// its messages can be forwarded
   final bool forward;
+  /// disappearing messages: new ones go after this many seconds (absent = off)
+  final int? timer;
   /// members can open each other's profile and message each other from the group (off by default)
   final bool? contact;
   final List<ApiQuestion> questions;
@@ -1819,6 +2115,7 @@ class ApiGroup {
         'vis': vis.wire,
         'preview': preview,
         'forward': forward,
+        if (timer != null) 'timer': timer,
         if (contact != null) 'contact': contact,
         'questions': questions.map((e) => e.toJson()).toList(),
         'answered': answered,
@@ -1830,7 +2127,7 @@ class ApiGroup {
 }
 
 class ApiDevice {
-  const ApiDevice({required this.id, required this.name, this.platform, this.app, this.signedInAt, this.lastSeenAt, this.signedOutAt, this.endReason, required this.active});
+  const ApiDevice({required this.id, required this.name, this.platform, this.app, this.signedInAt, this.lastSeenAt, this.signedOutAt, this.endReason, required this.active, this.main});
 
   factory ApiDevice.fromJson(Map<String, Object?> json) => ApiDevice(
       id: _req(json, 'id', 'ApiDevice') as String,
@@ -1842,6 +2139,7 @@ class ApiDevice {
       signedOutAt: json['signedOutAt'] == null ? null : (json['signedOutAt'] as num).toInt(),
       endReason: json['endReason'] == null ? null : ApiDeviceEndReason.fromJson(json['endReason'] as String),
       active: _req(json, 'active', 'ApiDevice') as bool,
+      main: json['main'] == null ? null : json['main'] as bool,
       );
 
   /// device id (made by the app)
@@ -1856,9 +2154,12 @@ class ApiDevice {
   final int? lastSeenAt;
   ///  (milliseconds since 1970)
   final int? signedOutAt;
+  /// removed = signed out from the main phone; main = the main phone signed out
   final ApiDeviceEndReason? endReason;
   /// signed in now
   final bool active;
+  /// the main phone
+  final bool? main;
 
   Map<String, Object?> toJson() => {
         'id': id,
@@ -1870,17 +2171,63 @@ class ApiDevice {
         'signedOutAt': signedOutAt,
         'endReason': endReason?.wire,
         'active': active,
+        if (main != null) 'main': main,
+      };
+}
+
+/// Another device signed in to my account.
+class ApiOtherDevice {
+  const ApiOtherDevice({required this.id, required this.name, this.platform, this.app, this.signedInAt, this.lastSeenAt, required this.n, required this.waiting, this.identityKey});
+
+  factory ApiOtherDevice.fromJson(Map<String, Object?> json) => ApiOtherDevice(
+      id: _req(json, 'id', 'ApiOtherDevice') as String,
+      name: _req(json, 'name', 'ApiOtherDevice') as String,
+      platform: json['platform'] == null ? null : ApiDevicePlatform.fromJson(json['platform'] as String),
+      app: json['app'] == null ? null : json['app'] as String,
+      signedInAt: json['signedInAt'] == null ? null : (json['signedInAt'] as num).toInt(),
+      lastSeenAt: json['lastSeenAt'] == null ? null : (json['lastSeenAt'] as num).toInt(),
+      n: (_req(json, 'n', 'ApiOtherDevice') as num).toInt(),
+      waiting: _req(json, 'waiting', 'ApiOtherDevice') as bool,
+      identityKey: json['identityKey'] == null ? null : json['identityKey'] as String,
+      );
+
+  final String id;
+  final String name;
+  final ApiDevicePlatform? platform;
+  final String? app;
+  ///  (milliseconds since 1970)
+  final int? signedInAt;
+  ///  (milliseconds since 1970)
+  final int? lastSeenAt;
+  /// its number: 1 = the main phone
+  final int n;
+  /// linked, not approved yet
+  final bool waiting;
+  /// base64: to work out the 30 digits and sign it
+  final String? identityKey;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'name': name,
+        'platform': platform?.wire,
+        'app': app,
+        'signedInAt': signedInAt,
+        'lastSeenAt': lastSeenAt,
+        'n': n,
+        'waiting': waiting,
+        'identityKey': identityKey,
       };
 }
 
 class ApiDeviceInput {
-  const ApiDeviceInput({required this.id, required this.name, required this.platform, this.app, this.key});
+  const ApiDeviceInput({required this.id, required this.name, required this.platform, this.app, this.link, this.key});
 
   factory ApiDeviceInput.fromJson(Map<String, Object?> json) => ApiDeviceInput(
       id: _req(json, 'id', 'ApiDeviceInput') as String,
       name: _req(json, 'name', 'ApiDeviceInput') as String,
       platform: ApiDevicePlatform.fromJson(_req(json, 'platform', 'ApiDeviceInput') as String),
       app: json['app'] == null ? null : json['app'] as String,
+      link: json['link'] == null ? null : json['link'] as bool,
       key: json['key'] == null ? null : json['key'] as String,
       );
 
@@ -1891,6 +2238,8 @@ class ApiDeviceInput {
   final ApiDevicePlatform platform;
   /// app version
   final String? app;
+  /// this app can be used next to the phone already signed in (`next: devices`)
+  final bool? link;
   /// the public key of this device (a P-256 point, 65 bytes: 04 · x · y, base64url). Made on the phone, the private half never leaves it. With it the phone gets new tokens by `session-renew`, no code.
   final String? key;
 
@@ -1899,13 +2248,32 @@ class ApiDeviceInput {
         'name': name,
         'platform': platform.wire,
         if (app != null) 'app': app,
+        if (link != null) 'link': link,
         if (key != null) 'key': key,
+      };
+}
+
+/// the main phone signed in now (`next: devices`)
+class ApiAuthStepDevice {
+  const ApiAuthStepDevice({required this.name, this.platform});
+
+  factory ApiAuthStepDevice.fromJson(Map<String, Object?> json) => ApiAuthStepDevice(
+      name: _req(json, 'name', 'ApiAuthStepDevice') as String,
+      platform: json['platform'] == null ? null : json['platform'] as String,
+      );
+
+  final String name;
+  final String? platform;
+
+  Map<String, Object?> toJson() => {
+        'name': name,
+        'platform': platform,
       };
 }
 
 /// Where the sign-in is.
 class ApiAuthStep {
-  const ApiAuthStep({required this.next, this.hint, this.resetAt, this.token, this.exp, this.name, this.isNew});
+  const ApiAuthStep({required this.next, this.hint, this.resetAt, this.token, this.exp, this.name, this.isNew, this.device, this.both, this.max, this.linked});
 
   factory ApiAuthStep.fromJson(Map<String, Object?> json) => ApiAuthStep(
       next: ApiAuthStepNext.fromJson(_req(json, 'next', 'ApiAuthStep') as String),
@@ -1915,9 +2283,13 @@ class ApiAuthStep {
       exp: json['exp'] == null ? null : (json['exp'] as num).toInt(),
       name: json['name'] == null ? null : json['name'] as String,
       isNew: json['isNew'] == null ? null : json['isNew'] as bool,
+      device: json['device'] == null ? null : ApiAuthStepDevice.fromJson(json['device'] as Map<String, Object?>),
+      both: json['both'] == null ? null : json['both'] as bool,
+      max: json['max'] == null ? null : (json['max'] as num).toInt(),
+      linked: json['linked'] == null ? null : json['linked'] as bool,
       );
 
-  /// done = signed in (token below) · password = ask the two-step password (auth-password) · name = new account, ask a username (auth-name)
+  /// devices = both or only this one (auth-devices) · done = signed in (token below) · password = ask the two-step password (auth-password) · name = new account, ask a username (auth-name)
   final ApiAuthStepNext next;
   /// two-step password hint
   final String? hint;
@@ -1931,6 +2303,14 @@ class ApiAuthStep {
   final String? name;
   /// the account was just made
   final bool? isNew;
+  /// the main phone signed in now (`next: devices`)
+  final ApiAuthStepDevice? device;
+  /// false: too many linked devices, only "use this one" is left
+  final bool? both;
+  /// linked devices allowed
+  final int? max;
+  /// linked to the main phone
+  final bool? linked;
 
   Map<String, Object?> toJson() => {
         'next': next.wire,
@@ -1940,6 +2320,10 @@ class ApiAuthStep {
         if (exp != null) 'exp': exp,
         if (name != null) 'name': name,
         if (isNew != null) 'isNew': isNew,
+        if (device != null) 'device': device!.toJson(),
+        if (both != null) 'both': both,
+        if (max != null) 'max': max,
+        if (linked != null) 'linked': linked,
       };
 }
 
@@ -1983,10 +2367,12 @@ class ApiKeyBundlePreKey {
 
 /// What is needed to start an encrypted session with a member (X3DH).
 class ApiKeyBundle {
-  const ApiKeyBundle({required this.uid, required this.deviceId, required this.registrationId, required this.identityKey, required this.signedPreKey, this.preKey, this.changedAt});
+  const ApiKeyBundle({required this.uid, this.n, this.linkSig, required this.deviceId, required this.registrationId, required this.identityKey, required this.signedPreKey, this.preKey, this.changedAt});
 
   factory ApiKeyBundle.fromJson(Map<String, Object?> json) => ApiKeyBundle(
       uid: _req(json, 'uid', 'ApiKeyBundle') as String,
+      n: json['n'] == null ? null : (json['n'] as num).toInt(),
+      linkSig: json['linkSig'] == null ? null : json['linkSig'] as String,
       deviceId: _req(json, 'deviceId', 'ApiKeyBundle') as String,
       registrationId: (_req(json, 'registrationId', 'ApiKeyBundle') as num).toInt(),
       identityKey: _req(json, 'identityKey', 'ApiKeyBundle') as String,
@@ -1996,6 +2382,10 @@ class ApiKeyBundle {
       );
 
   final String uid;
+  /// device number (none: 1)
+  final int? n;
+  /// n > 1: the main phone's signature of this identity (device-approve): check it, or don't use the bundle
+  final String? linkSig;
   final String deviceId;
   final int registrationId;
   /// base64
@@ -2008,6 +2398,8 @@ class ApiKeyBundle {
 
   Map<String, Object?> toJson() => {
         'uid': uid,
+        if (n != null) 'n': n,
+        if (linkSig != null) 'linkSig': linkSig,
         'deviceId': deviceId,
         'registrationId': registrationId,
         'identityKey': identityKey,
@@ -2018,11 +2410,12 @@ class ApiKeyBundle {
 }
 
 class ApiInboxItem {
-  const ApiInboxItem({required this.id, required this.from, required this.kind, this.room, required this.body, required this.at});
+  const ApiInboxItem({required this.id, required this.from, this.n, required this.kind, this.room, required this.body, required this.at});
 
   factory ApiInboxItem.fromJson(Map<String, Object?> json) => ApiInboxItem(
       id: _req(json, 'id', 'ApiInboxItem') as String,
       from: _req(json, 'from', 'ApiInboxItem') as String,
+      n: json['n'] == null ? null : (json['n'] as num).toInt(),
       kind: ApiInboxItemKind.fromJson(_req(json, 'kind', 'ApiInboxItem') as String),
       room: json['room'] == null ? null : json['room'] as String,
       body: _req(json, 'body', 'ApiInboxItem') as String,
@@ -2032,6 +2425,8 @@ class ApiInboxItem {
   final String id;
   /// member id
   final String from;
+  /// which device of theirs (none: 1)
+  final int? n;
   final ApiInboxItemKind kind;
   /// g:<id> for a sender key, story:<id> for a story key
   final String? room;
@@ -2043,6 +2438,7 @@ class ApiInboxItem {
   Map<String, Object?> toJson() => {
         'id': id,
         'from': from,
+        if (n != null) 'n': n,
         'kind': kind.wire,
         'room': room,
         'body': body,
@@ -2295,6 +2691,119 @@ class ApiCallInfo {
         'status': status.wire,
         'at': at,
         'duration': duration,
+      };
+}
+
+class ApiGroupCallPerson {
+  const ApiGroupCallPerson({required this.uid, required this.sid, required this.cam, required this.mic});
+
+  factory ApiGroupCallPerson.fromJson(Map<String, Object?> json) => ApiGroupCallPerson(
+      uid: _req(json, 'uid', 'ApiGroupCallPerson') as String,
+      sid: _req(json, 'sid', 'ApiGroupCallPerson') as String,
+      cam: _req(json, 'cam', 'ApiGroupCallPerson') as bool,
+      mic: _req(json, 'mic', 'ApiGroupCallPerson') as bool,
+      );
+
+  final String uid;
+  /// this visit: a new one means a new link
+  final String sid;
+  /// camera on
+  final bool cam;
+  /// false: muted
+  final bool mic;
+
+  Map<String, Object?> toJson() => {
+        'uid': uid,
+        'sid': sid,
+        'cam': cam,
+        'mic': mic,
+      };
+}
+
+/// A call in a group.
+class ApiGroupCall {
+  const ApiGroupCall({required this.id, required this.room, required this.kind, this.by, required this.at, required this.status, required this.people, this.since, this.duration});
+
+  factory ApiGroupCall.fromJson(Map<String, Object?> json) => ApiGroupCall(
+      id: _req(json, 'id', 'ApiGroupCall') as String,
+      room: _req(json, 'room', 'ApiGroupCall') as String,
+      kind: ApiMessageCallKind.fromJson(_req(json, 'kind', 'ApiGroupCall') as String),
+      by: json['by'] == null ? null : json['by'] as String,
+      at: (_req(json, 'at', 'ApiGroupCall') as num).toInt(),
+      status: ApiGroupCallStatus.fromJson(_req(json, 'status', 'ApiGroupCall') as String),
+      people: (_req(json, 'people', 'ApiGroupCall') as List<Object?>).map((e) => ApiGroupCallPerson.fromJson(e as Map<String, Object?>)).toList(),
+      since: json['since'] == null ? null : (json['since'] as num).toInt(),
+      duration: json['duration'] == null ? null : (json['duration'] as num).toInt(),
+      );
+
+  final String id;
+  /// g:<roomId>
+  final String room;
+  final ApiMessageCallKind kind;
+  /// who started it
+  final String? by;
+  /// started (milliseconds since 1970)
+  final int at;
+  final ApiGroupCallStatus status;
+  /// who is in it now, first come first (≤ 8, 4 cameras)
+  final List<ApiGroupCallPerson> people;
+  /// a second person came in: the timer (milliseconds since 1970)
+  final int? since;
+  /// ended: seconds talked
+  final int? duration;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'room': room,
+        'kind': kind.wire,
+        'by': by,
+        'at': at,
+        'status': status.wire,
+        'people': people.map((e) => e.toJson()).toList(),
+        if (since != null) 'since': since,
+        if (duration != null) 'duration': duration,
+      };
+}
+
+/// A group call in my history.
+class ApiGroupCallInfo {
+  const ApiGroupCallInfo({required this.id, required this.room, required this.kind, this.by, required this.at, required this.duration, required this.joined, required this.missed});
+
+  factory ApiGroupCallInfo.fromJson(Map<String, Object?> json) => ApiGroupCallInfo(
+      id: _req(json, 'id', 'ApiGroupCallInfo') as String,
+      room: _req(json, 'room', 'ApiGroupCallInfo') as String,
+      kind: ApiMessageCallKind.fromJson(_req(json, 'kind', 'ApiGroupCallInfo') as String),
+      by: json['by'] == null ? null : json['by'] as String,
+      at: (_req(json, 'at', 'ApiGroupCallInfo') as num).toInt(),
+      duration: (_req(json, 'duration', 'ApiGroupCallInfo') as num).toInt(),
+      joined: (_req(json, 'joined', 'ApiGroupCallInfo') as num).toInt(),
+      missed: _req(json, 'missed', 'ApiGroupCallInfo') as bool,
+      );
+
+  final String id;
+  /// g:<roomId>
+  final String room;
+  final ApiMessageCallKind kind;
+  /// who started it
+  final String? by;
+  ///  (milliseconds since 1970)
+  final int at;
+  /// seconds; 0 = nobody came
+  final int duration;
+  /// how many took part
+  final int joined;
+  /// it rang here and I did not go in
+  final bool missed;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'room': room,
+        'kind': kind.wire,
+        'by': by,
+        'at': at,
+        'duration': duration,
+        'joined': joined,
+        'missed': missed,
       };
 }
 
@@ -2685,7 +3194,7 @@ class ApiWallpaper {
   /// Wallpaper: a full URL, or a path starting with "/" (prefix the API base URL)
   final String url;
   final ApiWallpaperMode mode;
-  /// darkening 0–1
+  /// darkening in percent, 0–70
   final double dim;
 
   Map<String, Object?> toJson() => {
@@ -2759,7 +3268,7 @@ class ApiMySticker {
 
 /// First event of every connection: everything to draw the chat. On reconnect, replace all state with it.
 final class ApiHelloEvent extends ApiStreamEvent {
-  const ApiHelloEvent({required this.conn, this.uid, required this.staff, required this.canPost, required this.canEdit, this.me, required this.rulesAccepted, required this.perms, required this.messages, required this.myDm, required this.pms, required this.pmMsgs, required this.groups, required this.gMsgs, this.threads, this.agent, required this.muted, this.reports, required this.myReports, required this.receipts, required this.profiles, required this.peers, this.cursor});
+  const ApiHelloEvent({required this.conn, this.uid, required this.staff, required this.canPost, required this.canEdit, this.me, required this.rulesAccepted, required this.perms, required this.messages, required this.myDm, required this.pms, required this.pmMsgs, required this.groups, required this.gMsgs, this.threads, this.agent, required this.muted, this.reports, required this.myReports, required this.receipts, required this.profiles, required this.peers, this.gcalls, this.cursor});
 
   factory ApiHelloEvent.fromJson(Map<String, Object?> json) => ApiHelloEvent(
       conn: _req(json, 'conn', 'ApiHelloEvent') as String,
@@ -2784,6 +3293,7 @@ final class ApiHelloEvent extends ApiStreamEvent {
       receipts: (_req(json, 'receipts', 'ApiHelloEvent') as List<Object?>).map((e) => ApiReceipt.fromJson(e as Map<String, Object?>)).toList(),
       profiles: (_req(json, 'profiles', 'ApiHelloEvent') as Map<String, Object?>).map((k, v) => MapEntry(k, ApiProfile.fromJson(v as Map<String, Object?>))),
       peers: (_req(json, 'peers', 'ApiHelloEvent') as List<Object?>).map((e) => ApiPeer.fromJson(e as Map<String, Object?>)).toList(),
+      gcalls: json['gcalls'] == null ? null : (json['gcalls'] as List<Object?>).map((e) => ApiGroupCall.fromJson(e as Map<String, Object?>)).toList(),
       cursor: json['cursor'] == null ? null : (json['cursor'] as num).toInt(),
       );
 
@@ -2823,6 +3333,8 @@ final class ApiHelloEvent extends ApiStreamEvent {
   final Map<String, ApiProfile> profiles;
   /// everyone connected now
   final List<ApiPeer> peers;
+  /// calls that are on in my groups (absent: none)
+  final List<ApiGroupCall>? gcalls;
   /// sync position of this snapshot: pass it to `sync` later (servers before sync: missing)
   final int? cursor;
 
@@ -2851,6 +3363,7 @@ final class ApiHelloEvent extends ApiStreamEvent {
         'receipts': receipts.map((e) => e.toJson()).toList(),
         'profiles': profiles.map((k, e) => MapEntry(k, e.toJson())),
         'peers': peers.map((e) => e.toJson()).toList(),
+        if (gcalls != null) 'gcalls': gcalls!.map((e) => e.toJson()).toList(),
         if (cursor != null) 'cursor': cursor,
       };
 }
@@ -3183,6 +3696,7 @@ final class ApiSignedOutEvent extends ApiStreamEvent {
       device: ApiSignedOutEventDevice.fromJson(_req(json, 'device', 'ApiSignedOutEvent') as Map<String, Object?>),
       );
 
+  /// replaced by another phone · signed out from the main phone · the main phone signed out
   final ApiSignedOutEventReason reason;
   final ApiSignedOutEventDevice device;
 
@@ -3232,6 +3746,78 @@ final class ApiKeyChangedEvent extends ApiStreamEvent {
       };
 }
 
+/// A contact (or I) linked a device or signed one out: ask `keys-devices` before sealing the next message.
+final class ApiDevicesChangedEvent extends ApiStreamEvent {
+  const ApiDevicesChangedEvent({required this.uid});
+
+  factory ApiDevicesChangedEvent.fromJson(Map<String, Object?> json) => ApiDevicesChangedEvent(
+      uid: _req(json, 'uid', 'ApiDevicesChangedEvent') as String,
+      );
+
+  final String uid;
+
+  @override
+  Map<String, Object?> toJson() => {
+        'type': 'devicesChanged',
+        'uid': uid,
+      };
+}
+
+class ApiDeviceLinkEventDevice {
+  const ApiDeviceLinkEventDevice({required this.name, this.platform});
+
+  factory ApiDeviceLinkEventDevice.fromJson(Map<String, Object?> json) => ApiDeviceLinkEventDevice(
+      name: _req(json, 'name', 'ApiDeviceLinkEventDevice') as String,
+      platform: json['platform'] == null ? null : json['platform'] as String,
+      );
+
+  final String name;
+  final String? platform;
+
+  Map<String, Object?> toJson() => {
+        'name': name,
+        'platform': platform,
+      };
+}
+
+/// Main phone: a device waits for my approval (`devices`, `device-approve`, `device-remove`).
+final class ApiDeviceLinkEvent extends ApiStreamEvent {
+  const ApiDeviceLinkEvent({required this.id, required this.device});
+
+  factory ApiDeviceLinkEvent.fromJson(Map<String, Object?> json) => ApiDeviceLinkEvent(
+      id: _req(json, 'id', 'ApiDeviceLinkEvent') as String,
+      device: ApiDeviceLinkEventDevice.fromJson(_req(json, 'device', 'ApiDeviceLinkEvent') as Map<String, Object?>),
+      );
+
+  /// device id
+  final String id;
+  final ApiDeviceLinkEventDevice device;
+
+  @override
+  Map<String, Object?> toJson() => {
+        'type': 'deviceLink',
+        'id': id,
+        'device': device.toJson(),
+      };
+}
+
+/// I answered this call on another device: stop ringing.
+final class ApiCallTakenEvent extends ApiStreamEvent {
+  const ApiCallTakenEvent({required this.id});
+
+  factory ApiCallTakenEvent.fromJson(Map<String, Object?> json) => ApiCallTakenEvent(
+      id: _req(json, 'id', 'ApiCallTakenEvent') as String,
+      );
+
+  final String id;
+
+  @override
+  Map<String, Object?> toJson() => {
+        'type': 'callTaken',
+        'id': id,
+      };
+}
+
 /// Few one-time pre-keys left: upload more (keys-upload).
 final class ApiKeysLowEvent extends ApiStreamEvent {
   const ApiKeysLowEvent({required this.count});
@@ -3251,19 +3837,22 @@ final class ApiKeysLowEvent extends ApiStreamEvent {
 
 /// A sealed box is waiting: take it with `inbox`.
 final class ApiE2eeInboxEvent extends ApiStreamEvent {
-  const ApiE2eeInboxEvent({required this.id, required this.from, required this.kind, this.room});
+  const ApiE2eeInboxEvent({required this.id, required this.from, required this.kind, this.room, this.n});
 
   factory ApiE2eeInboxEvent.fromJson(Map<String, Object?> json) => ApiE2eeInboxEvent(
       id: _req(json, 'id', 'ApiE2eeInboxEvent') as String,
       from: _req(json, 'from', 'ApiE2eeInboxEvent') as String,
       kind: _req(json, 'kind', 'ApiE2eeInboxEvent') as String,
       room: json['room'] == null ? null : json['room'] as String,
+      n: json['n'] == null ? null : (json['n'] as num).toInt(),
       );
 
   final String id;
   final String from;
   final String kind;
   final String? room;
+  /// for which of my devices
+  final int? n;
 
   @override
   Map<String, Object?> toJson() => {
@@ -3272,6 +3861,7 @@ final class ApiE2eeInboxEvent extends ApiStreamEvent {
         'from': from,
         'kind': kind,
         'room': room,
+        if (n != null) 'n': n,
       };
 }
 
@@ -3463,6 +4053,67 @@ final class ApiCallEndEvent extends ApiStreamEvent {
       };
 }
 
+/// A group call started, ended, or someone came in, left, or changed camera or microphone. Replace what I hold; drop links to people (or visits) no longer in it.
+final class ApiGroupCallEvent extends ApiStreamEvent {
+  const ApiGroupCallEvent({required this.call, this.ring, required this.profiles});
+
+  factory ApiGroupCallEvent.fromJson(Map<String, Object?> json) => ApiGroupCallEvent(
+      call: ApiGroupCall.fromJson(_req(json, 'call', 'ApiGroupCallEvent') as Map<String, Object?>),
+      ring: json['ring'] == null ? null : json['ring'] as bool,
+      profiles: (_req(json, 'profiles', 'ApiGroupCallEvent') as Map<String, Object?>).map((k, v) => MapEntry(k, ApiProfile.fromJson(v as Map<String, Object?>))),
+      );
+
+  final ApiGroupCall call;
+  /// ring: it just started in a small group
+  final bool? ring;
+  final Map<String, ApiProfile> profiles;
+
+  @override
+  Map<String, Object?> toJson() => {
+        'type': 'gcall',
+        'call': call.toJson(),
+        if (ring != null) 'ring': ring,
+        'profiles': profiles.map((k, e) => MapEntry(k, e.toJson())),
+      };
+}
+
+/// WebRTC details from one person of the group call.
+final class ApiGroupCallSignalEvent extends ApiStreamEvent {
+  const ApiGroupCallSignalEvent({required this.id, required this.from, required this.sid, required this.toSid, this.sdp, this.sdpType, this.candidates});
+
+  factory ApiGroupCallSignalEvent.fromJson(Map<String, Object?> json) => ApiGroupCallSignalEvent(
+      id: _req(json, 'id', 'ApiGroupCallSignalEvent') as String,
+      from: _req(json, 'from', 'ApiGroupCallSignalEvent') as String,
+      sid: _req(json, 'sid', 'ApiGroupCallSignalEvent') as String,
+      toSid: _req(json, 'toSid', 'ApiGroupCallSignalEvent') as String,
+      sdp: json['sdp'] == null ? null : json['sdp'] as String,
+      sdpType: json['sdpType'] == null ? null : ApiCallSdpEventSdpType.fromJson(json['sdpType'] as String),
+      candidates: json['candidates'] == null ? null : (json['candidates'] as List<Object?>).map((e) => ApiIceCandidate.fromJson(e as Map<String, Object?>)).toList(),
+      );
+
+  final String id;
+  final String from;
+  /// their visit
+  final String sid;
+  /// mine: ignore one for an older visit
+  final String toSid;
+  final String? sdp;
+  final ApiCallSdpEventSdpType? sdpType;
+  final List<ApiIceCandidate>? candidates;
+
+  @override
+  Map<String, Object?> toJson() => {
+        'type': 'gcallSignal',
+        'id': id,
+        'from': from,
+        'sid': sid,
+        'toSid': toSid,
+        if (sdp != null) 'sdp': sdp,
+        if (sdpType != null) 'sdpType': sdpType!.wire,
+        if (candidates != null) 'candidates': candidates!.map((e) => e.toJson()).toList(),
+      };
+}
+
 /// The hello failed: show "unavailable", reconnect later.
 final class ApiErrorEvent extends ApiStreamEvent {
   const ApiErrorEvent();
@@ -3501,6 +4152,9 @@ sealed class ApiStreamEvent {
       'signedOut' => ApiSignedOutEvent.fromJson(json),
       'security' => ApiSecurityEvent.fromJson(json),
       'keyChanged' => ApiKeyChangedEvent.fromJson(json),
+      'devicesChanged' => ApiDevicesChangedEvent.fromJson(json),
+      'deviceLink' => ApiDeviceLinkEvent.fromJson(json),
+      'callTaken' => ApiCallTakenEvent.fromJson(json),
       'keysLow' => ApiKeysLowEvent.fromJson(json),
       'e2eeInbox' => ApiE2eeInboxEvent.fromJson(json),
       'stories' => ApiStoriesEvent.fromJson(json),
@@ -3511,6 +4165,8 @@ sealed class ApiStreamEvent {
       'callIce' => ApiCallIceEvent.fromJson(json),
       'callSdp' => ApiCallSdpEvent.fromJson(json),
       'callEnd' => ApiCallEndEvent.fromJson(json),
+      'gcall' => ApiGroupCallEvent.fromJson(json),
+      'gcallSignal' => ApiGroupCallSignalEvent.fromJson(json),
       'error' => ApiErrorEvent.fromJson(json),
       _ => ApiUnknownStreamEvent(json),
     };
@@ -4110,6 +4766,51 @@ class ApiPmPolicyResult {
       };
 }
 
+class ApiPrivacyInput {
+  const ApiPrivacyInput({this.seen, this.readReceipts, this.opId});
+
+  factory ApiPrivacyInput.fromJson(Map<String, Object?> json) => ApiPrivacyInput(
+      seen: json['seen'] == null ? null : ApiMeSeen.fromJson(json['seen'] as String),
+      readReceipts: json['readReceipts'] == null ? null : json['readReceipts'] as bool,
+      opId: json['opId'] == null ? null : json['opId'] as String,
+      );
+
+  /// who sees when I am online, typing or was last here
+  final ApiMeSeen? seen;
+  /// private chats: tell when I have read
+  final bool? readReceipts;
+  /// run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running
+  final String? opId;
+
+  Map<String, Object?> toJson() => {
+        if (seen != null) 'seen': seen!.wire,
+        if (readReceipts != null) 'readReceipts': readReceipts,
+        if (opId != null) 'opId': opId,
+      };
+}
+
+class ApiPrivacyResult {
+  const ApiPrivacyResult({required this.seen, required this.readReceipts, this.replayed});
+
+  factory ApiPrivacyResult.fromJson(Map<String, Object?> json) => ApiPrivacyResult(
+      seen: ApiMeSeen.fromJson(_req(json, 'seen', 'ApiPrivacyResult') as String),
+      readReceipts: _req(json, 'readReceipts', 'ApiPrivacyResult') as bool,
+      replayed: json['replayed'] == null ? null : json['replayed'] as bool,
+      );
+
+  final ApiMeSeen seen;
+  final bool readReceipts;
+  /// this opId had already run: the first answer
+  final bool? replayed;
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+        'seen': seen.wire,
+        'readReceipts': readReceipts,
+        if (replayed != null) 'replayed': replayed,
+      };
+}
+
 class ApiForgotInput {
   const ApiForgotInput({required this.email, this.note});
 
@@ -4241,8 +4942,44 @@ class ApiSendInputReply {
       };
 }
 
+/// a poll: `text` is the question (≤ 250)
+class ApiSendInputPoll {
+  const ApiSendInputPoll({this.options, this.multi});
+
+  factory ApiSendInputPoll.fromJson(Map<String, Object?> json) => ApiSendInputPoll(
+      options: json['options'] == null ? null : (json['options'] as List<Object?>).map((e) => e as String).toList(),
+      multi: json['multi'] == null ? null : json['multi'] as bool,
+      );
+
+  /// 2–12 answers, ≤ 100 characters, no two the same; absent with `cipher` (they are inside it)
+  final List<String>? options;
+  /// several answers allowed
+  final bool? multi;
+
+  Map<String, Object?> toJson() => {
+        if (options != null) 'options': options,
+        if (multi != null) 'multi': multi,
+      };
+}
+
+/// a TalkBie contact (API §8.20)
+class ApiSendInputContact {
+  const ApiSendInputContact({required this.uid});
+
+  factory ApiSendInputContact.fromJson(Map<String, Object?> json) => ApiSendInputContact(
+      uid: _req(json, 'uid', 'ApiSendInputContact') as String,
+      );
+
+  /// myself, or someone I chat with
+  final String uid;
+
+  Map<String, Object?> toJson() => {
+        'uid': uid,
+      };
+}
+
 class ApiSendInput {
-  const ApiSendInput({required this.text, this.room, this.pmTo, this.dmTo, this.reply, this.clientId, this.cipher, this.file, this.opId});
+  const ApiSendInput({required this.text, this.room, this.pmTo, this.dmTo, this.reply, this.clientId, this.sentAt, this.preview, this.cipher, this.file, this.once, this.poll, this.loc, this.contact, this.gif, this.opId});
 
   factory ApiSendInput.fromJson(Map<String, Object?> json) => ApiSendInput(
       text: _req(json, 'text', 'ApiSendInput') as String,
@@ -4251,8 +4988,15 @@ class ApiSendInput {
       dmTo: json['dmTo'] == null ? null : json['dmTo'] as String,
       reply: json['reply'] == null ? null : ApiSendInputReply.fromJson(json['reply'] as Map<String, Object?>),
       clientId: json['clientId'] == null ? null : json['clientId'] as String,
+      sentAt: json['sentAt'] == null ? null : (json['sentAt'] as num).toInt(),
+      preview: json['preview'] == null ? null : json['preview'] as String,
       cipher: json['cipher'] == null ? null : ApiCipher.fromJson(json['cipher'] as Map<String, Object?>),
       file: json['file'] == null ? null : json['file'] as String,
+      once: json['once'] == null ? null : json['once'] as bool,
+      poll: json['poll'] == null ? null : ApiSendInputPoll.fromJson(json['poll'] as Map<String, Object?>),
+      loc: json['loc'] == null ? null : ApiPlace.fromJson(json['loc'] as Map<String, Object?>),
+      contact: json['contact'] == null ? null : ApiSendInputContact.fromJson(json['contact'] as Map<String, Object?>),
+      gif: json['gif'] == null ? null : ApiGif.fromJson(json['gif'] as Map<String, Object?>),
       opId: json['opId'] == null ? null : json['opId'] as String,
       );
 
@@ -4267,9 +5011,21 @@ class ApiSendInput {
   final ApiSendInputReply? reply;
   /// your optimistic id, echoed in the `msg` event
   final String? clientId;
+  /// ms: when it was written on the phone (it may have waited for the network); shown to its author instead of `ts`
+  final int? sentAt;
+  /// a link of the text whose preview goes with the message (`link-preview`)
+  final String? preview;
   final ApiCipher? cipher;
   /// an encrypted attachment's id (`file`), with `cipher`
   final String? file;
+  /// with `cipher` and `file` (kind image): a view-once photo
+  final bool? once;
+  /// a poll: `text` is the question (≤ 250)
+  final ApiSendInputPoll? poll;
+  final ApiPlace? loc;
+  /// a TalkBie contact (API §8.20)
+  final ApiSendInputContact? contact;
+  final ApiGif? gif;
   /// run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running
   final String? opId;
 
@@ -4280,8 +5036,15 @@ class ApiSendInput {
         if (dmTo != null) 'dmTo': dmTo,
         if (reply != null) 'reply': reply!.toJson(),
         if (clientId != null) 'clientId': clientId,
+        if (sentAt != null) 'sentAt': sentAt,
+        if (preview != null) 'preview': preview,
         if (cipher != null) 'cipher': cipher!.toJson(),
         if (file != null) 'file': file,
+        if (once != null) 'once': once,
+        if (poll != null) 'poll': poll!.toJson(),
+        if (loc != null) 'loc': loc!.toJson(),
+        if (contact != null) 'contact': contact!.toJson(),
+        if (gif != null) 'gif': gif!.toJson(),
         if (opId != null) 'opId': opId,
       };
 }
@@ -4397,7 +5160,7 @@ class ApiStickerSendInputReply {
 }
 
 class ApiStickerSendInput {
-  const ApiStickerSendInput({required this.url, this.room, this.pmTo, this.dmTo, this.reply, this.clientId, this.opId});
+  const ApiStickerSendInput({required this.url, this.room, this.pmTo, this.dmTo, this.reply, this.clientId, this.sentAt, this.opId});
 
   factory ApiStickerSendInput.fromJson(Map<String, Object?> json) => ApiStickerSendInput(
       url: _req(json, 'url', 'ApiStickerSendInput') as String,
@@ -4406,6 +5169,7 @@ class ApiStickerSendInput {
       dmTo: json['dmTo'] == null ? null : json['dmTo'] as String,
       reply: json['reply'] == null ? null : ApiStickerSendInputReply.fromJson(json['reply'] as Map<String, Object?>),
       clientId: json['clientId'] == null ? null : json['clientId'] as String,
+      sentAt: json['sentAt'] == null ? null : (json['sentAt'] as num).toInt(),
       opId: json['opId'] == null ? null : json['opId'] as String,
       );
 
@@ -4419,6 +5183,8 @@ class ApiStickerSendInput {
   final String? dmTo;
   final ApiStickerSendInputReply? reply;
   final String? clientId;
+  /// ms: when it was written on the phone (it may have waited for the network); shown to its author instead of `ts`
+  final int? sentAt;
   /// run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running
   final String? opId;
 
@@ -4429,6 +5195,7 @@ class ApiStickerSendInput {
         if (dmTo != null) 'dmTo': dmTo,
         if (reply != null) 'reply': reply!.toJson(),
         if (clientId != null) 'clientId': clientId,
+        if (sentAt != null) 'sentAt': sentAt,
         if (opId != null) 'opId': opId,
       };
 }
@@ -4493,6 +5260,200 @@ class ApiReactResult {
       };
 }
 
+class ApiChatTimerInput {
+  const ApiChatTimerInput({required this.room, required this.seconds, this.opId});
+
+  factory ApiChatTimerInput.fromJson(Map<String, Object?> json) => ApiChatTimerInput(
+      room: _req(json, 'room', 'ApiChatTimerInput') as String,
+      seconds: (_req(json, 'seconds', 'ApiChatTimerInput') as num).toInt(),
+      opId: json['opId'] == null ? null : json['opId'] as String,
+      );
+
+  /// pm:<uid> · g:<id>
+  final String room;
+  /// 0 (off) · 86400 · 604800 · 7776000
+  final int seconds;
+  /// run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running
+  final String? opId;
+
+  Map<String, Object?> toJson() => {
+        'room': room,
+        'seconds': seconds,
+        if (opId != null) 'opId': opId,
+      };
+}
+
+class ApiChatTimerResult {
+  const ApiChatTimerResult({required this.timer, this.replayed});
+
+  factory ApiChatTimerResult.fromJson(Map<String, Object?> json) => ApiChatTimerResult(
+      timer: (_req(json, 'timer', 'ApiChatTimerResult') as num).toInt(),
+      replayed: json['replayed'] == null ? null : json['replayed'] as bool,
+      );
+
+  /// as it is now
+  final int timer;
+  /// this opId had already run: the first answer
+  final bool? replayed;
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+        'timer': timer,
+        if (replayed != null) 'replayed': replayed,
+      };
+}
+
+class ApiOnceOpenInput {
+  const ApiOnceOpenInput({required this.id, this.opId});
+
+  factory ApiOnceOpenInput.fromJson(Map<String, Object?> json) => ApiOnceOpenInput(
+      id: _req(json, 'id', 'ApiOnceOpenInput') as String,
+      opId: json['opId'] == null ? null : json['opId'] as String,
+      );
+
+  final String id;
+  /// run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running
+  final String? opId;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        if (opId != null) 'opId': opId,
+      };
+}
+
+class ApiOnceOpenResult {
+  const ApiOnceOpenResult({this.replayed});
+
+  factory ApiOnceOpenResult.fromJson(Map<String, Object?> json) => ApiOnceOpenResult(
+      replayed: json['replayed'] == null ? null : json['replayed'] as bool,
+      );
+
+  /// this opId had already run: the first answer
+  final bool? replayed;
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+        if (replayed != null) 'replayed': replayed,
+      };
+}
+
+class ApiPollVoteInput {
+  const ApiPollVoteInput({required this.id, this.choice, this.sealed, this.opId});
+
+  factory ApiPollVoteInput.fromJson(Map<String, Object?> json) => ApiPollVoteInput(
+      id: _req(json, 'id', 'ApiPollVoteInput') as String,
+      choice: json['choice'] == null ? null : (json['choice'] as List<Object?>).map((e) => (e as num).toInt()).toList(),
+      sealed: json['sealed'] == null ? null : json['sealed'] as String,
+      opId: json['opId'] == null ? null : json['opId'] as String,
+      );
+
+  final String id;
+  /// the answers I choose, all of them (0 = the first); [] takes my vote back
+  final List<int>? choice;
+  /// an encrypted poll: my vote, sealed with the poll's key (API §8.12)
+  final String? sealed;
+  /// run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running
+  final String? opId;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        if (choice != null) 'choice': choice,
+        if (sealed != null) 'sealed': sealed,
+        if (opId != null) 'opId': opId,
+      };
+}
+
+class ApiPollVoteResult {
+  const ApiPollVoteResult({this.replayed});
+
+  factory ApiPollVoteResult.fromJson(Map<String, Object?> json) => ApiPollVoteResult(
+      replayed: json['replayed'] == null ? null : json['replayed'] as bool,
+      );
+
+  /// this opId had already run: the first answer
+  final bool? replayed;
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+        if (replayed != null) 'replayed': replayed,
+      };
+}
+
+class ApiPinMessageInput {
+  const ApiPinMessageInput({required this.id, required this.on, this.opId});
+
+  factory ApiPinMessageInput.fromJson(Map<String, Object?> json) => ApiPinMessageInput(
+      id: _req(json, 'id', 'ApiPinMessageInput') as String,
+      on: _req(json, 'on', 'ApiPinMessageInput') as bool,
+      opId: json['opId'] == null ? null : json['opId'] as String,
+      );
+
+  final String id;
+  final bool on;
+  /// run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running
+  final String? opId;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'on': on,
+        if (opId != null) 'opId': opId,
+      };
+}
+
+class ApiPinMessageResult {
+  const ApiPinMessageResult({this.pin, this.replayed});
+
+  factory ApiPinMessageResult.fromJson(Map<String, Object?> json) => ApiPinMessageResult(
+      pin: json['pin'] == null ? null : (json['pin'] as num).toInt(),
+      replayed: json['replayed'] == null ? null : json['replayed'] as bool,
+      );
+
+  /// since when; null = not pinned (milliseconds since 1970)
+  final int? pin;
+  /// this opId had already run: the first answer
+  final bool? replayed;
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+        'pin': pin,
+        if (replayed != null) 'replayed': replayed,
+      };
+}
+
+class ApiPinsInput {
+  const ApiPinsInput({required this.room});
+
+  factory ApiPinsInput.fromJson(Map<String, Object?> json) => ApiPinsInput(
+      room: _req(json, 'room', 'ApiPinsInput') as String,
+      );
+
+  /// app conversation id
+  final String room;
+
+  Map<String, Object?> toJson() => {
+        'room': room,
+      };
+}
+
+class ApiPinsResult {
+  const ApiPinsResult({required this.list, required this.profiles});
+
+  factory ApiPinsResult.fromJson(Map<String, Object?> json) => ApiPinsResult(
+      list: (_req(json, 'list', 'ApiPinsResult') as List<Object?>).map((e) => ApiMessage.fromJson(e as Map<String, Object?>)).toList(),
+      profiles: (_req(json, 'profiles', 'ApiPinsResult') as Map<String, Object?>).map((k, v) => MapEntry(k, ApiProfile.fromJson(v as Map<String, Object?>))),
+      );
+
+  /// newest pin first
+  final List<ApiMessage> list;
+  final Map<String, ApiProfile> profiles;
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+        'list': list.map((e) => e.toJson()).toList(),
+        'profiles': profiles.map((k, e) => MapEntry(k, e.toJson())),
+      };
+}
+
 class ApiEditInput {
   const ApiEditInput({required this.id, required this.text, this.cipher, this.opId});
 
@@ -4535,6 +5496,53 @@ class ApiEditResult {
         'ok': true,
         'edited': edited,
         if (replayed != null) 'replayed': replayed,
+      };
+}
+
+class ApiTranslateInput {
+  const ApiTranslateInput({required this.id, required this.to, this.locale});
+
+  factory ApiTranslateInput.fromJson(Map<String, Object?> json) => ApiTranslateInput(
+      id: _req(json, 'id', 'ApiTranslateInput') as String,
+      to: _req(json, 'to', 'ApiTranslateInput') as String,
+      locale: json['locale'] == null ? null : json['locale'] as String,
+      );
+
+  /// message id
+  final String id;
+  /// a `code` of `config.translate.langs`
+  final String to;
+  /// the language of `name`
+  final String? locale;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'to': to,
+        if (locale != null) 'locale': locale,
+      };
+}
+
+class ApiTranslateResult {
+  const ApiTranslateResult({required this.text, required this.from, required this.name});
+
+  factory ApiTranslateResult.fromJson(Map<String, Object?> json) => ApiTranslateResult(
+      text: _req(json, 'text', 'ApiTranslateResult') as String,
+      from: _req(json, 'from', 'ApiTranslateResult') as String,
+      name: _req(json, 'name', 'ApiTranslateResult') as String,
+      );
+
+  /// the translation
+  final String text;
+  /// the language it was in, as Google sees it ("rn"); "" when unknown
+  final String from;
+  /// that language's name in `locale`
+  final String name;
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+        'text': text,
+        'from': from,
+        'name': name,
       };
 }
 
@@ -4606,7 +5614,7 @@ class ApiLinkPreviewInput {
 }
 
 class ApiLinkPreviewResultPreview {
-  const ApiLinkPreviewResultPreview({required this.url, this.title, this.desc, this.site, this.image});
+  const ApiLinkPreviewResultPreview({required this.url, this.title, this.desc, this.site, this.image, this.w, this.h});
 
   factory ApiLinkPreviewResultPreview.fromJson(Map<String, Object?> json) => ApiLinkPreviewResultPreview(
       url: _req(json, 'url', 'ApiLinkPreviewResultPreview') as String,
@@ -4614,14 +5622,20 @@ class ApiLinkPreviewResultPreview {
       desc: json['desc'] == null ? null : json['desc'] as String,
       site: json['site'] == null ? null : json['site'] as String,
       image: json['image'] == null ? null : json['image'] as String,
+      w: json['w'] == null ? null : (json['w'] as num).toInt(),
+      h: json['h'] == null ? null : (json['h'] as num).toInt(),
       );
 
   final String url;
   final String? title;
   final String? desc;
   final String? site;
-  /// small WebP data URL
+  /// WebP data URL, at most 640 px and 40 KB
   final String? image;
+  /// width of the picture
+  final int? w;
+  /// height of the picture
+  final int? h;
 
   Map<String, Object?> toJson() => {
         'url': url,
@@ -4629,6 +5643,8 @@ class ApiLinkPreviewResultPreview {
         if (desc != null) 'desc': desc,
         if (site != null) 'site': site,
         if (image != null) 'image': image,
+        if (w != null) 'w': w,
+        if (h != null) 'h': h,
       };
 }
 
@@ -4728,21 +5744,26 @@ class ApiReportResult {
 }
 
 class ApiForwardInput {
-  const ApiForwardInput({required this.id, required this.to, this.opId});
+  const ApiForwardInput({this.id, this.ids, required this.to, this.opId});
 
   factory ApiForwardInput.fromJson(Map<String, Object?> json) => ApiForwardInput(
-      id: _req(json, 'id', 'ApiForwardInput') as String,
+      id: json['id'] == null ? null : json['id'] as String,
+      ids: json['ids'] == null ? null : (json['ids'] as List<Object?>).map((e) => e as String).toList(),
       to: (_req(json, 'to', 'ApiForwardInput') as List<Object?>).map((e) => e as String).toList(),
       opId: json['opId'] == null ? null : json['opId'] as String,
       );
 
-  final String id;
+  /// one message
+  final String? id;
+  /// or several of the same chat, in the order to send them
+  final List<String>? ids;
   final List<String> to;
   /// run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running
   final String? opId;
 
   Map<String, Object?> toJson() => {
-        'id': id,
+        if (id != null) 'id': id,
+        if (ids != null) 'ids': ids,
         'to': to,
         if (opId != null) 'opId': opId,
       };
@@ -4756,6 +5777,7 @@ class ApiForwardResultFailedItem {
       error: _req(json, 'error', 'ApiForwardResultFailedItem') as String,
       );
 
+  /// "" = that message can't be forwarded at all
   final String to;
   final String error;
 
@@ -4774,6 +5796,7 @@ class ApiForwardResult {
       replayed: json['replayed'] == null ? null : json['replayed'] as bool,
       );
 
+  /// copies made (messages × chats)
   final int sent;
   final List<ApiForwardResultFailedItem> failed;
   /// this opId had already run: the first answer
@@ -4975,13 +5998,34 @@ class ApiAuthVerifyInput {
       };
 }
 
+/// the main phone signed in now (`next: devices`)
+class ApiAuthVerifyResultDevice {
+  const ApiAuthVerifyResultDevice({required this.name, this.platform});
+
+  factory ApiAuthVerifyResultDevice.fromJson(Map<String, Object?> json) => ApiAuthVerifyResultDevice(
+      name: _req(json, 'name', 'ApiAuthVerifyResultDevice') as String,
+      platform: json['platform'] == null ? null : json['platform'] as String,
+      );
+
+  final String name;
+  final String? platform;
+
+  Map<String, Object?> toJson() => {
+        'name': name,
+        'platform': platform,
+      };
+}
+
 class ApiAuthVerifyResult {
-  const ApiAuthVerifyResult({required this.next, this.hint, this.resetAt, this.token, this.exp, this.name, this.isNew});
+  const ApiAuthVerifyResult({required this.next, this.hint, this.resetAt, this.device, this.both, this.max, this.token, this.exp, this.name, this.isNew});
 
   factory ApiAuthVerifyResult.fromJson(Map<String, Object?> json) => ApiAuthVerifyResult(
       next: ApiAuthStepNext.fromJson(_req(json, 'next', 'ApiAuthVerifyResult') as String),
       hint: json['hint'] == null ? null : json['hint'] as String,
       resetAt: json['resetAt'] == null ? null : (json['resetAt'] as num).toInt(),
+      device: json['device'] == null ? null : ApiAuthVerifyResultDevice.fromJson(json['device'] as Map<String, Object?>),
+      both: json['both'] == null ? null : json['both'] as bool,
+      max: json['max'] == null ? null : (json['max'] as num).toInt(),
       token: json['token'] == null ? null : json['token'] as String,
       exp: json['exp'] == null ? null : (json['exp'] as num).toInt(),
       name: json['name'] == null ? null : json['name'] as String,
@@ -4992,6 +6036,12 @@ class ApiAuthVerifyResult {
   final String? hint;
   ///  (milliseconds since 1970)
   final int? resetAt;
+  /// the main phone signed in now (`next: devices`)
+  final ApiAuthVerifyResultDevice? device;
+  /// false: too many linked devices, only "use this one" is left
+  final bool? both;
+  /// linked devices allowed
+  final int? max;
   final String? token;
   final int? exp;
   final String? name;
@@ -5002,6 +6052,9 @@ class ApiAuthVerifyResult {
         'next': next.wire,
         if (hint != null) 'hint': hint,
         if (resetAt != null) 'resetAt': resetAt,
+        if (device != null) 'device': device!.toJson(),
+        if (both != null) 'both': both,
+        if (max != null) 'max': max,
         if (token != null) 'token': token,
         if (exp != null) 'exp': exp,
         if (name != null) 'name': name,
@@ -5029,17 +6082,44 @@ class ApiAuthPasswordInput {
       };
 }
 
+/// the main phone signed in now (`next: devices`)
+class ApiAuthPasswordResultDevice {
+  const ApiAuthPasswordResultDevice({required this.name, this.platform});
+
+  factory ApiAuthPasswordResultDevice.fromJson(Map<String, Object?> json) => ApiAuthPasswordResultDevice(
+      name: _req(json, 'name', 'ApiAuthPasswordResultDevice') as String,
+      platform: json['platform'] == null ? null : json['platform'] as String,
+      );
+
+  final String name;
+  final String? platform;
+
+  Map<String, Object?> toJson() => {
+        'name': name,
+        'platform': platform,
+      };
+}
+
 class ApiAuthPasswordResult {
-  const ApiAuthPasswordResult({required this.next, this.token, this.exp, this.name});
+  const ApiAuthPasswordResult({required this.next, this.device, this.both, this.max, this.token, this.exp, this.name});
 
   factory ApiAuthPasswordResult.fromJson(Map<String, Object?> json) => ApiAuthPasswordResult(
       next: ApiAuthPasswordResultNext.fromJson(_req(json, 'next', 'ApiAuthPasswordResult') as String),
+      device: json['device'] == null ? null : ApiAuthPasswordResultDevice.fromJson(json['device'] as Map<String, Object?>),
+      both: json['both'] == null ? null : json['both'] as bool,
+      max: json['max'] == null ? null : (json['max'] as num).toInt(),
       token: json['token'] == null ? null : json['token'] as String,
       exp: json['exp'] == null ? null : (json['exp'] as num).toInt(),
       name: json['name'] == null ? null : json['name'] as String,
       );
 
   final ApiAuthPasswordResultNext next;
+  /// the main phone signed in now (`next: devices`)
+  final ApiAuthPasswordResultDevice? device;
+  /// false: too many linked devices, only "use this one" is left
+  final bool? both;
+  /// linked devices allowed
+  final int? max;
   final String? token;
   final int? exp;
   final String? name;
@@ -5047,6 +6127,9 @@ class ApiAuthPasswordResult {
   Map<String, Object?> toJson() => {
         'ok': true,
         'next': next.wire,
+        if (device != null) 'device': device!.toJson(),
+        if (both != null) 'both': both,
+        if (max != null) 'max': max,
         if (token != null) 'token': token,
         if (exp != null) 'exp': exp,
         if (name != null) 'name': name,
@@ -5122,14 +6205,14 @@ class ApiAuthNameResult {
   const ApiAuthNameResult({required this.next, this.token, this.exp, this.name, this.isNew});
 
   factory ApiAuthNameResult.fromJson(Map<String, Object?> json) => ApiAuthNameResult(
-      next: ApiAuthPasswordResultNext.fromJson(_req(json, 'next', 'ApiAuthNameResult') as String),
+      next: ApiAuthNameResultNext.fromJson(_req(json, 'next', 'ApiAuthNameResult') as String),
       token: json['token'] == null ? null : json['token'] as String,
       exp: json['exp'] == null ? null : (json['exp'] as num).toInt(),
       name: json['name'] == null ? null : json['name'] as String,
       isNew: json['isNew'] == null ? null : json['isNew'] as bool,
       );
 
-  final ApiAuthPasswordResultNext next;
+  final ApiAuthNameResultNext next;
   final String? token;
   final int? exp;
   final String? name;
@@ -5142,6 +6225,119 @@ class ApiAuthNameResult {
         if (exp != null) 'exp': exp,
         if (name != null) 'name': name,
         if (isNew != null) 'isNew': isNew,
+      };
+}
+
+class ApiAuthDevicesInput {
+  const ApiAuthDevicesInput({required this.id, required this.token, required this.both});
+
+  factory ApiAuthDevicesInput.fromJson(Map<String, Object?> json) => ApiAuthDevicesInput(
+      id: _req(json, 'id', 'ApiAuthDevicesInput') as String,
+      token: _req(json, 'token', 'ApiAuthDevicesInput') as String,
+      both: _req(json, 'both', 'ApiAuthDevicesInput') as bool,
+      );
+
+  final String id;
+  final String token;
+  /// true: this device is linked to the main phone; false: it replaces it
+  final bool both;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'token': token,
+        'both': both,
+      };
+}
+
+class ApiAuthDevicesResult {
+  const ApiAuthDevicesResult({required this.next, this.token, this.exp, this.name, this.linked});
+
+  factory ApiAuthDevicesResult.fromJson(Map<String, Object?> json) => ApiAuthDevicesResult(
+      next: ApiAuthNameResultNext.fromJson(_req(json, 'next', 'ApiAuthDevicesResult') as String),
+      token: json['token'] == null ? null : json['token'] as String,
+      exp: json['exp'] == null ? null : (json['exp'] as num).toInt(),
+      name: json['name'] == null ? null : json['name'] as String,
+      linked: json['linked'] == null ? null : json['linked'] as bool,
+      );
+
+  final ApiAuthNameResultNext next;
+  final String? token;
+  final int? exp;
+  final String? name;
+  /// linked: publish my keys, then wait for the main phone (`device-approve`)
+  final bool? linked;
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+        'next': next.wire,
+        if (token != null) 'token': token,
+        if (exp != null) 'exp': exp,
+        if (name != null) 'name': name,
+        if (linked != null) 'linked': linked,
+      };
+}
+
+class ApiDeviceApproveInput {
+  const ApiDeviceApproveInput({required this.id, required this.identityKey, required this.sig});
+
+  factory ApiDeviceApproveInput.fromJson(Map<String, Object?> json) => ApiDeviceApproveInput(
+      id: _req(json, 'id', 'ApiDeviceApproveInput') as String,
+      identityKey: _req(json, 'identityKey', 'ApiDeviceApproveInput') as String,
+      sig: _req(json, 'sig', 'ApiDeviceApproveInput') as String,
+      );
+
+  /// device id
+  final String id;
+  /// the identity I signed, base64
+  final String identityKey;
+  /// XEdDSA signature (64 bytes, base64) by my identity key over the text `oc-link:v1:<uid>:<n>:` followed by its identity key (33 bytes)
+  final String sig;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'identityKey': identityKey,
+        'sig': sig,
+      };
+}
+
+class ApiDeviceApproveResult {
+  const ApiDeviceApproveResult();
+
+  factory ApiDeviceApproveResult.fromJson(Map<String, Object?> json) => ApiDeviceApproveResult(
+
+      );
+
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+      };
+}
+
+class ApiDeviceRemoveInput {
+  const ApiDeviceRemoveInput({required this.id});
+
+  factory ApiDeviceRemoveInput.fromJson(Map<String, Object?> json) => ApiDeviceRemoveInput(
+      id: _req(json, 'id', 'ApiDeviceRemoveInput') as String,
+      );
+
+  /// device id
+  final String id;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+      };
+}
+
+class ApiDeviceRemoveResult {
+  const ApiDeviceRemoveResult();
+
+  factory ApiDeviceRemoveResult.fromJson(Map<String, Object?> json) => ApiDeviceRemoveResult(
+
+      );
+
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
       };
 }
 
@@ -5332,20 +6528,28 @@ class ApiDevicesInput {
 }
 
 class ApiDevicesResult {
-  const ApiDevicesResult({this.current, required this.history});
+  const ApiDevicesResult({this.current, required this.others, required this.max, required this.history});
 
   factory ApiDevicesResult.fromJson(Map<String, Object?> json) => ApiDevicesResult(
       current: json['current'] == null ? null : ApiDevice.fromJson(json['current'] as Map<String, Object?>),
+      others: (_req(json, 'others', 'ApiDevicesResult') as List<Object?>).map((e) => ApiOtherDevice.fromJson(e as Map<String, Object?>)).toList(),
+      max: (_req(json, 'max', 'ApiDevicesResult') as num).toInt(),
       history: (_req(json, 'history', 'ApiDevicesResult') as List<Object?>).map((e) => ApiDevice.fromJson(e as Map<String, Object?>)).toList(),
       );
 
   final ApiDevice? current;
+  /// signed in too
+  final List<ApiOtherDevice> others;
+  /// linked devices allowed
+  final int max;
   /// last 20
   final List<ApiDevice> history;
 
   Map<String, Object?> toJson() => {
         'ok': true,
         'current': current?.toJson(),
+        'others': others.map((e) => e.toJson()).toList(),
+        'max': max,
         'history': history.map((e) => e.toJson()).toList(),
       };
 }
@@ -5552,13 +6756,17 @@ class ApiKeysUploadInput {
 }
 
 class ApiKeysUploadResult {
-  const ApiKeysUploadResult({required this.identity, required this.preKeys, this.signedPreKeyId, required this.max});
+  const ApiKeysUploadResult({required this.identity, required this.preKeys, this.signedPreKeyId, required this.max, required this.n, required this.waiting, this.others, this.toApprove});
 
   factory ApiKeysUploadResult.fromJson(Map<String, Object?> json) => ApiKeysUploadResult(
       identity: _req(json, 'identity', 'ApiKeysUploadResult') as bool,
       preKeys: (_req(json, 'preKeys', 'ApiKeysUploadResult') as num).toInt(),
       signedPreKeyId: json['signedPreKeyId'] == null ? null : (json['signedPreKeyId'] as num).toInt(),
       max: (_req(json, 'max', 'ApiKeysUploadResult') as num).toInt(),
+      n: (_req(json, 'n', 'ApiKeysUploadResult') as num).toInt(),
+      waiting: _req(json, 'waiting', 'ApiKeysUploadResult') as bool,
+      others: json['others'] == null ? null : (json['others'] as num).toInt(),
+      toApprove: json['toApprove'] == null ? null : json['toApprove'] as String,
       );
 
   final bool identity;
@@ -5566,6 +6774,14 @@ class ApiKeysUploadResult {
   final int preKeys;
   final int? signedPreKeyId;
   final int max;
+  /// this device's number: 1 = the main phone
+  final int n;
+  /// linked, not approved by the main phone yet
+  final bool waiting;
+  /// how many other devices of mine there are (approved)
+  final int? others;
+  /// main phone: the id of a device waiting for its approval
+  final String? toApprove;
 
   Map<String, Object?> toJson() => {
         'ok': true,
@@ -5573,6 +6789,10 @@ class ApiKeysUploadResult {
         'preKeys': preKeys,
         'signedPreKeyId': signedPreKeyId,
         'max': max,
+        'n': n,
+        'waiting': waiting,
+        if (others != null) 'others': others,
+        if (toApprove != null) 'toApprove': toApprove,
       };
 }
 
@@ -5590,19 +6810,31 @@ class ApiKeysCountInput {
 }
 
 class ApiKeysCountResult {
-  const ApiKeysCountResult({required this.identity, required this.preKeys, this.signedPreKeyId, required this.max});
+  const ApiKeysCountResult({required this.identity, required this.preKeys, this.signedPreKeyId, required this.max, required this.n, required this.waiting, this.others, this.toApprove});
 
   factory ApiKeysCountResult.fromJson(Map<String, Object?> json) => ApiKeysCountResult(
       identity: _req(json, 'identity', 'ApiKeysCountResult') as bool,
       preKeys: (_req(json, 'preKeys', 'ApiKeysCountResult') as num).toInt(),
       signedPreKeyId: json['signedPreKeyId'] == null ? null : (json['signedPreKeyId'] as num).toInt(),
       max: (_req(json, 'max', 'ApiKeysCountResult') as num).toInt(),
+      n: (_req(json, 'n', 'ApiKeysCountResult') as num).toInt(),
+      waiting: _req(json, 'waiting', 'ApiKeysCountResult') as bool,
+      others: json['others'] == null ? null : (json['others'] as num).toInt(),
+      toApprove: json['toApprove'] == null ? null : json['toApprove'] as String,
       );
 
   final bool identity;
   final int preKeys;
   final int? signedPreKeyId;
   final int max;
+  /// this device's number: 1 = the main phone
+  final int n;
+  /// linked, not approved by the main phone yet
+  final bool waiting;
+  /// how many other devices of mine there are (approved)
+  final int? others;
+  /// main phone: the id of a device waiting for its approval
+  final String? toApprove;
 
   Map<String, Object?> toJson() => {
         'ok': true,
@@ -5610,27 +6842,95 @@ class ApiKeysCountResult {
         'preKeys': preKeys,
         'signedPreKeyId': signedPreKeyId,
         'max': max,
+        'n': n,
+        'waiting': waiting,
+        if (others != null) 'others': others,
+        if (toApprove != null) 'toApprove': toApprove,
+      };
+}
+
+class ApiKeysDevicesInput {
+  const ApiKeysDevicesInput({required this.uids, this.room});
+
+  factory ApiKeysDevicesInput.fromJson(Map<String, Object?> json) => ApiKeysDevicesInput(
+      uids: (_req(json, 'uids', 'ApiKeysDevicesInput') as List<Object?>).map((e) => e as String).toList(),
+      room: json['room'] == null ? null : json['room'] as String,
+      );
+
+  /// ≤ 201; me too: my other devices
+  final List<String> uids;
+  /// g:<id> for an encrypted group
+  final String? room;
+
+  Map<String, Object?> toJson() => {
+        'uids': uids,
+        if (room != null) 'room': room,
+      };
+}
+
+class ApiKeysDevicesResultDevicesItem {
+  const ApiKeysDevicesResultDevicesItem({required this.uid, required this.n, required this.identityKey, this.linkSig});
+
+  factory ApiKeysDevicesResultDevicesItem.fromJson(Map<String, Object?> json) => ApiKeysDevicesResultDevicesItem(
+      uid: _req(json, 'uid', 'ApiKeysDevicesResultDevicesItem') as String,
+      n: (_req(json, 'n', 'ApiKeysDevicesResultDevicesItem') as num).toInt(),
+      identityKey: _req(json, 'identityKey', 'ApiKeysDevicesResultDevicesItem') as String,
+      linkSig: json['linkSig'] == null ? null : json['linkSig'] as String,
+      );
+
+  final String uid;
+  /// 1 = the main phone
+  final int n;
+  /// base64
+  final String identityKey;
+  /// n > 1: the main phone's signature of this identity: check it, or leave the device out
+  final String? linkSig;
+
+  Map<String, Object?> toJson() => {
+        'uid': uid,
+        'n': n,
+        'identityKey': identityKey,
+        if (linkSig != null) 'linkSig': linkSig,
+      };
+}
+
+class ApiKeysDevicesResult {
+  const ApiKeysDevicesResult({required this.devices});
+
+  factory ApiKeysDevicesResult.fromJson(Map<String, Object?> json) => ApiKeysDevicesResult(
+      devices: (_req(json, 'devices', 'ApiKeysDevicesResult') as List<Object?>).map((e) => ApiKeysDevicesResultDevicesItem.fromJson(e as Map<String, Object?>)).toList(),
+      );
+
+  final List<ApiKeysDevicesResultDevicesItem> devices;
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+        'devices': devices.map((e) => e.toJson()).toList(),
       };
 }
 
 class ApiKeysGetInput {
-  const ApiKeysGetInput({this.uid, this.uids, this.room});
+  const ApiKeysGetInput({this.uid, this.uids, this.devices, this.room});
 
   factory ApiKeysGetInput.fromJson(Map<String, Object?> json) => ApiKeysGetInput(
       uid: json['uid'] == null ? null : json['uid'] as String,
       uids: json['uids'] == null ? null : (json['uids'] as List<Object?>).map((e) => e as String).toList(),
+      devices: json['devices'] == null ? null : (json['devices'] as List<Object?>).map((e) => e as String).toList(),
       room: json['room'] == null ? null : json['room'] as String,
       );
 
   final String? uid;
   /// ≤ 50 (a group's members)
   final List<String>? uids;
+  /// ≤ 150: these devices instead of the main phones; check `linkSig` of n > 1
+  final List<String>? devices;
   /// g:<id> when fetching for an encrypted group
   final String? room;
 
   Map<String, Object?> toJson() => {
         if (uid != null) 'uid': uid,
         if (uids != null) 'uids': uids,
+        if (devices != null) 'devices': devices,
         if (room != null) 'room': room,
       };
 }
@@ -5654,10 +6954,11 @@ class ApiKeysGetResult {
 }
 
 class ApiInboxSendInput {
-  const ApiInboxSendInput({required this.to, required this.kind, this.room, required this.body, this.opId});
+  const ApiInboxSendInput({required this.to, this.n, required this.kind, this.room, required this.body, this.opId});
 
   factory ApiInboxSendInput.fromJson(Map<String, Object?> json) => ApiInboxSendInput(
       to: _req(json, 'to', 'ApiInboxSendInput') as String,
+      n: json['n'] == null ? null : (json['n'] as num).toInt(),
       kind: ApiInboxItemKind.fromJson(_req(json, 'kind', 'ApiInboxSendInput') as String),
       room: json['room'] == null ? null : json['room'] as String,
       body: _req(json, 'body', 'ApiInboxSendInput') as String,
@@ -5665,6 +6966,9 @@ class ApiInboxSendInput {
       );
 
   final String to;
+  /// which device of theirs (1)
+  final int? n;
+  /// own: for another device of mine
   final ApiInboxItemKind kind;
   /// g:<id>: required for senderkey; story:<storyId>: required for story (the key of my encrypted story, to someone in its audience, contacts or not)
   final String? room;
@@ -5675,6 +6979,7 @@ class ApiInboxSendInput {
 
   Map<String, Object?> toJson() => {
         'to': to,
+        if (n != null) 'n': n,
         'kind': kind.wire,
         if (room != null) 'room': room,
         'body': body,
@@ -6450,21 +7755,25 @@ class ApiCallsInput {
 }
 
 class ApiCallsResult {
-  const ApiCallsResult({required this.calls, required this.more, required this.profiles});
+  const ApiCallsResult({required this.calls, this.groups, required this.more, required this.profiles});
 
   factory ApiCallsResult.fromJson(Map<String, Object?> json) => ApiCallsResult(
       calls: (_req(json, 'calls', 'ApiCallsResult') as List<Object?>).map((e) => ApiCallInfo.fromJson(e as Map<String, Object?>)).toList(),
+      groups: json['groups'] == null ? null : (json['groups'] as List<Object?>).map((e) => ApiGroupCallInfo.fromJson(e as Map<String, Object?>)).toList(),
       more: _req(json, 'more', 'ApiCallsResult') as bool,
       profiles: (_req(json, 'profiles', 'ApiCallsResult') as Map<String, Object?>).map((k, v) => MapEntry(k, ApiProfile.fromJson(v as Map<String, Object?>))),
       );
 
   final List<ApiCallInfo> calls;
+  /// group calls of the same stretch of time
+  final List<ApiGroupCallInfo>? groups;
   final bool more;
   final Map<String, ApiProfile> profiles;
 
   Map<String, Object?> toJson() => {
         'ok': true,
         'calls': calls.map((e) => e.toJson()).toList(),
+        if (groups != null) 'groups': groups!.map((e) => e.toJson()).toList(),
         'more': more,
         'profiles': profiles.map((k, e) => MapEntry(k, e.toJson())),
       };
@@ -6497,6 +7806,278 @@ class ApiCallsDeleteResult {
   Map<String, Object?> toJson() => {
         'ok': true,
         'removed': removed,
+      };
+}
+
+class ApiGcallStartInput {
+  const ApiGcallStartInput({required this.room, required this.kind});
+
+  factory ApiGcallStartInput.fromJson(Map<String, Object?> json) => ApiGcallStartInput(
+      room: _req(json, 'room', 'ApiGcallStartInput') as String,
+      kind: ApiMessageCallKind.fromJson(_req(json, 'kind', 'ApiGcallStartInput') as String),
+      );
+
+  /// g:<roomId>: a group I may write in (not a channel)
+  final String room;
+  final ApiMessageCallKind kind;
+
+  Map<String, Object?> toJson() => {
+        'room': room,
+        'kind': kind.wire,
+      };
+}
+
+class ApiGcallStartResult {
+  const ApiGcallStartResult({required this.call, required this.sid, required this.iceServers, required this.profiles});
+
+  factory ApiGcallStartResult.fromJson(Map<String, Object?> json) => ApiGcallStartResult(
+      call: ApiGroupCall.fromJson(_req(json, 'call', 'ApiGcallStartResult') as Map<String, Object?>),
+      sid: _req(json, 'sid', 'ApiGcallStartResult') as String,
+      iceServers: (_req(json, 'iceServers', 'ApiGcallStartResult') as List<Object?>).map((e) => ApiIceServer.fromJson(e as Map<String, Object?>)).toList(),
+      profiles: (_req(json, 'profiles', 'ApiGcallStartResult') as Map<String, Object?>).map((k, v) => MapEntry(k, ApiProfile.fromJson(v as Map<String, Object?>))),
+      );
+
+  final ApiGroupCall call;
+  /// my visit: send it with every gcall action
+  final String sid;
+  final List<ApiIceServer> iceServers;
+  final Map<String, ApiProfile> profiles;
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+        'call': call.toJson(),
+        'sid': sid,
+        'iceServers': iceServers.map((e) => e.toJson()).toList(),
+        'profiles': profiles.map((k, e) => MapEntry(k, e.toJson())),
+      };
+}
+
+class ApiGcallJoinInput {
+  const ApiGcallJoinInput({required this.id, this.video});
+
+  factory ApiGcallJoinInput.fromJson(Map<String, Object?> json) => ApiGcallJoinInput(
+      id: _req(json, 'id', 'ApiGcallJoinInput') as String,
+      video: json['video'] == null ? null : json['video'] as bool,
+      );
+
+  final String id;
+  /// with my camera (off when 4 are on already)
+  final bool? video;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        if (video != null) 'video': video,
+      };
+}
+
+class ApiGcallJoinResult {
+  const ApiGcallJoinResult({required this.call, required this.sid, required this.iceServers, required this.profiles});
+
+  factory ApiGcallJoinResult.fromJson(Map<String, Object?> json) => ApiGcallJoinResult(
+      call: ApiGroupCall.fromJson(_req(json, 'call', 'ApiGcallJoinResult') as Map<String, Object?>),
+      sid: _req(json, 'sid', 'ApiGcallJoinResult') as String,
+      iceServers: (_req(json, 'iceServers', 'ApiGcallJoinResult') as List<Object?>).map((e) => ApiIceServer.fromJson(e as Map<String, Object?>)).toList(),
+      profiles: (_req(json, 'profiles', 'ApiGcallJoinResult') as Map<String, Object?>).map((k, v) => MapEntry(k, ApiProfile.fromJson(v as Map<String, Object?>))),
+      );
+
+  final ApiGroupCall call;
+  final String sid;
+  final List<ApiIceServer> iceServers;
+  final Map<String, ApiProfile> profiles;
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+        'call': call.toJson(),
+        'sid': sid,
+        'iceServers': iceServers.map((e) => e.toJson()).toList(),
+        'profiles': profiles.map((k, e) => MapEntry(k, e.toJson())),
+      };
+}
+
+class ApiGcallGetInput {
+  const ApiGcallGetInput({required this.id});
+
+  factory ApiGcallGetInput.fromJson(Map<String, Object?> json) => ApiGcallGetInput(
+      id: _req(json, 'id', 'ApiGcallGetInput') as String,
+      );
+
+  final String id;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+      };
+}
+
+class ApiGcallGetResult {
+  const ApiGcallGetResult({required this.call, required this.profiles});
+
+  factory ApiGcallGetResult.fromJson(Map<String, Object?> json) => ApiGcallGetResult(
+      call: ApiGroupCall.fromJson(_req(json, 'call', 'ApiGcallGetResult') as Map<String, Object?>),
+      profiles: (_req(json, 'profiles', 'ApiGcallGetResult') as Map<String, Object?>).map((k, v) => MapEntry(k, ApiProfile.fromJson(v as Map<String, Object?>))),
+      );
+
+  final ApiGroupCall call;
+  final Map<String, ApiProfile> profiles;
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+        'call': call.toJson(),
+        'profiles': profiles.map((k, e) => MapEntry(k, e.toJson())),
+      };
+}
+
+class ApiGcallSignalInput {
+  const ApiGcallSignalInput({required this.id, required this.sid, required this.to, required this.toSid, this.sdp, this.sdpType, this.candidates});
+
+  factory ApiGcallSignalInput.fromJson(Map<String, Object?> json) => ApiGcallSignalInput(
+      id: _req(json, 'id', 'ApiGcallSignalInput') as String,
+      sid: _req(json, 'sid', 'ApiGcallSignalInput') as String,
+      to: _req(json, 'to', 'ApiGcallSignalInput') as String,
+      toSid: _req(json, 'toSid', 'ApiGcallSignalInput') as String,
+      sdp: json['sdp'] == null ? null : json['sdp'] as String,
+      sdpType: json['sdpType'] == null ? null : ApiCallSdpEventSdpType.fromJson(json['sdpType'] as String),
+      candidates: json['candidates'] == null ? null : (json['candidates'] as List<Object?>).map((e) => ApiIceCandidate.fromJson(e as Map<String, Object?>)).toList(),
+      );
+
+  final String id;
+  final String sid;
+  /// member id
+  final String to;
+  /// their visit
+  final String toSid;
+  final String? sdp;
+  final ApiCallSdpEventSdpType? sdpType;
+  /// ≤ 20
+  final List<ApiIceCandidate>? candidates;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'sid': sid,
+        'to': to,
+        'toSid': toSid,
+        if (sdp != null) 'sdp': sdp,
+        if (sdpType != null) 'sdpType': sdpType!.wire,
+        if (candidates != null) 'candidates': candidates!.map((e) => e.toJson()).toList(),
+      };
+}
+
+class ApiGcallSignalResult {
+  const ApiGcallSignalResult({required this.sent});
+
+  factory ApiGcallSignalResult.fromJson(Map<String, Object?> json) => ApiGcallSignalResult(
+      sent: _req(json, 'sent', 'ApiGcallSignalResult') as bool,
+      );
+
+  /// false: they left or came back with a new visit
+  final bool sent;
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+        'sent': sent,
+      };
+}
+
+class ApiGcallSetInput {
+  const ApiGcallSetInput({required this.id, required this.sid, this.cam, this.mic});
+
+  factory ApiGcallSetInput.fromJson(Map<String, Object?> json) => ApiGcallSetInput(
+      id: _req(json, 'id', 'ApiGcallSetInput') as String,
+      sid: _req(json, 'sid', 'ApiGcallSetInput') as String,
+      cam: json['cam'] == null ? null : json['cam'] as bool,
+      mic: json['mic'] == null ? null : json['mic'] as bool,
+      );
+
+  final String id;
+  final String sid;
+  final bool? cam;
+  final bool? mic;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'sid': sid,
+        if (cam != null) 'cam': cam,
+        if (mic != null) 'mic': mic,
+      };
+}
+
+class ApiGcallSetResult {
+  const ApiGcallSetResult({required this.call});
+
+  factory ApiGcallSetResult.fromJson(Map<String, Object?> json) => ApiGcallSetResult(
+      call: ApiGroupCall.fromJson(_req(json, 'call', 'ApiGcallSetResult') as Map<String, Object?>),
+      );
+
+  final ApiGroupCall call;
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+        'call': call.toJson(),
+      };
+}
+
+class ApiGcallBeatInput {
+  const ApiGcallBeatInput({required this.id, required this.sid});
+
+  factory ApiGcallBeatInput.fromJson(Map<String, Object?> json) => ApiGcallBeatInput(
+      id: _req(json, 'id', 'ApiGcallBeatInput') as String,
+      sid: _req(json, 'sid', 'ApiGcallBeatInput') as String,
+      );
+
+  final String id;
+  final String sid;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'sid': sid,
+      };
+}
+
+class ApiGcallBeatResult {
+  const ApiGcallBeatResult({required this.gone, this.call});
+
+  factory ApiGcallBeatResult.fromJson(Map<String, Object?> json) => ApiGcallBeatResult(
+      gone: _req(json, 'gone', 'ApiGcallBeatResult') as bool,
+      call: json['call'] == null ? null : ApiGroupCall.fromJson(json['call'] as Map<String, Object?>),
+      );
+
+  /// this visit is over: join again if the call is on
+  final bool gone;
+  final ApiGroupCall? call;
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+        'gone': gone,
+        if (call != null) 'call': call!.toJson(),
+      };
+}
+
+class ApiGcallLeaveInput {
+  const ApiGcallLeaveInput({required this.id, required this.sid});
+
+  factory ApiGcallLeaveInput.fromJson(Map<String, Object?> json) => ApiGcallLeaveInput(
+      id: _req(json, 'id', 'ApiGcallLeaveInput') as String,
+      sid: _req(json, 'sid', 'ApiGcallLeaveInput') as String,
+      );
+
+  final String id;
+  final String sid;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'sid': sid,
+      };
+}
+
+class ApiGcallLeaveResult {
+  const ApiGcallLeaveResult();
+
+  factory ApiGcallLeaveResult.fromJson(Map<String, Object?> json) => ApiGcallLeaveResult(
+
+      );
+
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
       };
 }
 
@@ -6655,7 +8236,7 @@ class ApiSyncResultDeletedItem {
 }
 
 class ApiSyncResult {
-  const ApiSyncResult({required this.cursor, required this.more, this.reset, this.messages, this.deleted, this.profiles, this.me, this.pms, this.groups, this.matches, this.stories, this.inbox, this.keyChanged, this.calls});
+  const ApiSyncResult({required this.cursor, required this.more, this.reset, this.messages, this.deleted, this.profiles, this.me, this.pms, this.groups, this.matches, this.stories, this.inbox, this.keyChanged, this.devicesChanged, this.calls});
 
   factory ApiSyncResult.fromJson(Map<String, Object?> json) => ApiSyncResult(
       cursor: (_req(json, 'cursor', 'ApiSyncResult') as num).toInt(),
@@ -6671,6 +8252,7 @@ class ApiSyncResult {
       stories: json['stories'] == null ? null : json['stories'] as bool,
       inbox: json['inbox'] == null ? null : json['inbox'] as bool,
       keyChanged: json['keyChanged'] == null ? null : (json['keyChanged'] as List<Object?>).map((e) => e as String).toList(),
+      devicesChanged: json['devicesChanged'] == null ? null : (json['devicesChanged'] as List<Object?>).map((e) => e as String).toList(),
       calls: json['calls'] == null ? null : json['calls'] as bool,
       );
 
@@ -6697,6 +8279,8 @@ class ApiSyncResult {
   final bool? inbox;
   /// their encryption identity changed: start new sessions
   final List<String>? keyChanged;
+  /// their linked devices changed (me too): ask `keys-devices`
+  final List<String>? devicesChanged;
   /// call history changed: ask `calls`
   final bool? calls;
 
@@ -6715,6 +8299,7 @@ class ApiSyncResult {
         if (stories != null) 'stories': stories,
         if (inbox != null) 'inbox': inbox,
         if (keyChanged != null) 'keyChanged': keyChanged,
+        if (devicesChanged != null) 'devicesChanged': devicesChanged,
         if (calls != null) 'calls': calls,
       };
 }
@@ -7526,13 +9111,14 @@ class ApiRoomColorResult {
 }
 
 class ApiPushSubscribeInputNative {
-  const ApiPushSubscribeInputNative({required this.kind, required this.token, this.platform, this.voip});
+  const ApiPushSubscribeInputNative({required this.kind, required this.token, this.platform, this.voip, this.draws});
 
   factory ApiPushSubscribeInputNative.fromJson(Map<String, Object?> json) => ApiPushSubscribeInputNative(
       kind: ApiPushInfoNativeItem.fromJson(_req(json, 'kind', 'ApiPushSubscribeInputNative') as String),
       token: _req(json, 'token', 'ApiPushSubscribeInputNative') as String,
       platform: json['platform'] == null ? null : ApiPushSubscribeInputNativePlatform.fromJson(json['platform'] as String),
       voip: json['voip'] == null ? null : json['voip'] as String,
+      draws: json['draws'] == null ? null : json['draws'] as bool,
       );
 
   final ApiPushInfoNativeItem kind;
@@ -7541,12 +9127,15 @@ class ApiPushSubscribeInputNative {
   final ApiPushSubscribeInputNativePlatform? platform;
   /// iPhones with kind apns: the PushKit (VoIP) token; incoming calls then ring through CallKit even when the app is closed (server: APNS_VOIP=on)
   final String? voip;
+  /// Android: the app draws message notifications itself, with a Reply button: they come as data only (docs/CHAT-MOBILE-API.md §8.7). Without it they come ready-made
+  final bool? draws;
 
   Map<String, Object?> toJson() => {
         'kind': kind.wire,
         'token': token,
         if (platform != null) 'platform': platform!.wire,
         if (voip != null) 'voip': voip,
+        if (draws != null) 'draws': draws,
       };
 }
 
@@ -7852,6 +9441,56 @@ class ApiMuteResult {
       };
 }
 
+/// null: no GIFs
+class ApiConfigGifs {
+  const ApiConfigGifs({required this.key});
+
+  factory ApiConfigGifs.fromJson(Map<String, Object?> json) => ApiConfigGifs(
+      key: _req(json, 'key', 'ApiConfigGifs') as String,
+      );
+
+  /// for api.klipy.com, asked by the app itself (API §8.22)
+  final String key;
+
+  Map<String, Object?> toJson() => {
+        'key': key,
+      };
+}
+
+class ApiConfigTranslateLangsItem {
+  const ApiConfigTranslateLangsItem({required this.code, required this.name});
+
+  factory ApiConfigTranslateLangsItem.fromJson(Map<String, Object?> json) => ApiConfigTranslateLangsItem(
+      code: _req(json, 'code', 'ApiConfigTranslateLangsItem') as String,
+      name: _req(json, 'name', 'ApiConfigTranslateLangsItem') as String,
+      );
+
+  final String code;
+  /// in this language
+  final String name;
+
+  Map<String, Object?> toJson() => {
+        'code': code,
+        'name': name,
+      };
+}
+
+/// null: this server translates nothing (API §8.23)
+class ApiConfigTranslate {
+  const ApiConfigTranslate({required this.langs});
+
+  factory ApiConfigTranslate.fromJson(Map<String, Object?> json) => ApiConfigTranslate(
+      langs: (_req(json, 'langs', 'ApiConfigTranslate') as List<Object?>).map((e) => ApiConfigTranslateLangsItem.fromJson(e as Map<String, Object?>)).toList(),
+      );
+
+  /// what `translate` can translate into
+  final List<ApiConfigTranslateLangsItem> langs;
+
+  Map<String, Object?> toJson() => {
+        'langs': langs.map((e) => e.toJson()).toList(),
+      };
+}
+
 /// J12 update required
 class ApiConfigApp {
   const ApiConfigApp({this.minVersion, this.ios, this.android});
@@ -7878,7 +9517,7 @@ class ApiConfigApp {
 
 /// Everything the app needs to draw the chat.
 class ApiConfig {
-  const ApiConfig({required this.locale, required this.defaultLocale, required this.dir, required this.languages, required this.siteName, this.agentName, this.siteUrl, required this.chat, required this.strings, required this.stickers, required this.wallpapers, required this.matches, required this.theme, required this.push, this.app});
+  const ApiConfig({required this.locale, required this.defaultLocale, required this.dir, required this.languages, required this.siteName, this.agentName, this.siteUrl, required this.chat, required this.strings, required this.stickers, required this.wallpapers, this.gifs, this.translate, required this.matches, required this.theme, required this.push, this.app});
 
   factory ApiConfig.fromJson(Map<String, Object?> json) => ApiConfig(
       locale: _req(json, 'locale', 'ApiConfig') as String,
@@ -7892,6 +9531,8 @@ class ApiConfig {
       strings: (_req(json, 'strings', 'ApiConfig') as Map<String, Object?>).map((k, v) => MapEntry(k, v as String)),
       stickers: (_req(json, 'stickers', 'ApiConfig') as List<Object?>).map((e) => ApiTeamSticker.fromJson(e as Map<String, Object?>)).toList(),
       wallpapers: (_req(json, 'wallpapers', 'ApiConfig') as List<Object?>).map((e) => ApiWallpaper.fromJson(e as Map<String, Object?>)).toList(),
+      gifs: json['gifs'] == null ? null : ApiConfigGifs.fromJson(json['gifs'] as Map<String, Object?>),
+      translate: json['translate'] == null ? null : ApiConfigTranslate.fromJson(json['translate'] as Map<String, Object?>),
       matches: (_req(json, 'matches', 'ApiConfig') as List<Object?>).map((e) => ApiMatch.fromJson(e as Map<String, Object?>)).toList(),
       theme: (_req(json, 'theme', 'ApiConfig') as Map<String, Object?>).map((k, v) => MapEntry(k, v)),
       push: ApiPushInfo.fromJson(_req(json, 'push', 'ApiConfig') as Map<String, Object?>),
@@ -7913,8 +9554,12 @@ class ApiConfig {
   final Map<String, String> strings;
   final List<ApiTeamSticker> stickers;
   final List<ApiWallpaper> wallpapers;
+  /// null: no GIFs
+  final ApiConfigGifs? gifs;
+  /// null: this server translates nothing (API §8.23)
+  final ApiConfigTranslate? translate;
   final List<ApiMatch> matches;
-  /// the TalkBie chat theme set in the back office (field → value)
+  /// the Navy chat theme in the colours of the back office: colour tokens (--g, --i, --mb… as #RRGGBB or #RRGGBBAA), dark, bubble, wallpaper
   final Map<String, Object?> theme;
   final ApiPushInfo push;
   /// J12 update required
@@ -7933,6 +9578,8 @@ class ApiConfig {
         'strings': strings,
         'stickers': stickers.map((e) => e.toJson()).toList(),
         'wallpapers': wallpapers.map((e) => e.toJson()).toList(),
+        if (gifs != null) 'gifs': gifs!.toJson(),
+        if (translate != null) 'translate': translate!.toJson(),
         'matches': matches.map((e) => e.toJson()).toList(),
         'theme': theme,
         'push': push.toJson(),
@@ -8054,8 +9701,39 @@ class ApiTeamLoginResult {
       };
 }
 
+/// chat messages: what the phone draws (Reply only when `reply`)
+class ApiTestPushNoteMsg {
+  const ApiTestPushNoteMsg({required this.who, required this.said, required this.reply, required this.draws, this.expiresAt, required this.words});
+
+  factory ApiTestPushNoteMsg.fromJson(Map<String, Object?> json) => ApiTestPushNoteMsg(
+      who: _req(json, 'who', 'ApiTestPushNoteMsg') as String,
+      said: _req(json, 'said', 'ApiTestPushNoteMsg') as String,
+      reply: _req(json, 'reply', 'ApiTestPushNoteMsg') as bool,
+      draws: _req(json, 'draws', 'ApiTestPushNoteMsg') as bool,
+      expiresAt: json['expiresAt'] == null ? null : (json['expiresAt'] as num).toInt(),
+      words: (_req(json, 'words', 'ApiTestPushNoteMsg') as Map<String, Object?>).map((k, v) => MapEntry(k, v as String)),
+      );
+
+  final String who;
+  final String said;
+  final bool reply;
+  final bool draws;
+  /// ms, when it disappears
+  final int? expiresAt;
+  final Map<String, String> words;
+
+  Map<String, Object?> toJson() => {
+        'who': who,
+        'said': said,
+        'reply': reply,
+        'draws': draws,
+        if (expiresAt != null) 'expiresAt': expiresAt,
+        'words': words,
+      };
+}
+
 class ApiTestPushNote {
-  const ApiTestPushNote({required this.at, required this.token, required this.title, required this.body, required this.tag, required this.data});
+  const ApiTestPushNote({required this.at, required this.token, required this.title, required this.body, required this.tag, required this.data, this.msg});
 
   factory ApiTestPushNote.fromJson(Map<String, Object?> json) => ApiTestPushNote(
       at: (_req(json, 'at', 'ApiTestPushNote') as num).toInt(),
@@ -8064,6 +9742,7 @@ class ApiTestPushNote {
       body: _req(json, 'body', 'ApiTestPushNote') as String,
       tag: _req(json, 'tag', 'ApiTestPushNote') as String,
       data: (_req(json, 'data', 'ApiTestPushNote') as Map<String, Object?>).map((k, v) => MapEntry(k, v as String)),
+      msg: json['msg'] == null ? null : ApiTestPushNoteMsg.fromJson(json['msg'] as Map<String, Object?>),
       );
 
   /// ms
@@ -8073,6 +9752,8 @@ class ApiTestPushNote {
   final String body;
   final String tag;
   final Map<String, String> data;
+  /// chat messages: what the phone draws (Reply only when `reply`)
+  final ApiTestPushNoteMsg? msg;
 
   Map<String, Object?> toJson() => {
         'at': at,
@@ -8081,6 +9762,7 @@ class ApiTestPushNote {
         'body': body,
         'tag': tag,
         'data': data,
+        if (msg != null) 'msg': msg!.toJson(),
       };
 }
 

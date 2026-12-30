@@ -23,7 +23,7 @@ class OcTag extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6),
       alignment: Alignment.center,
       decoration: BoxDecoration(color: live ? p.bad : p.soft, borderRadius: OcShapes.r(6)),
-      child: Text(text, style: OcType.label.copyWith(fontSize: 11, color: live ? Colors.white : p.inkSoft)),
+      child: Text(text, style: OcType.badge.copyWith(color: live ? Colors.white : p.inkSoft)),
     );
   }
 }
@@ -40,6 +40,8 @@ class OcChatRow extends StatelessWidget {
     this.tags = const [],
     this.time = '',
     this.unread = 0,
+    this.marked = false,
+    this.lead,
     this.ticks,
     this.accentPreview = false,
     this.muted = false,
@@ -59,6 +61,12 @@ class OcChatRow extends StatelessWidget {
   final String preview;
   final String time;
   final int unread;
+
+  /// marked as unread by me: a dot, when nothing new came
+  final bool marked;
+
+  /// before the preview, in the action colour ("Draft:")
+  final String? lead;
   final OcTick? ticks;
 
   /// typing… / an invitation: the preview in the action colour
@@ -77,7 +85,7 @@ class OcChatRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.oc;
-    final titleStyle = OcType.body.copyWith(fontSize: 16.5, fontWeight: FontWeight.w600, color: p.ink);
+    final titleStyle = OcType.name.copyWith(color: p.ink);
     final row = Padding(
       padding: const EdgeInsets.symmetric(horizontal: OcSpace.screen, vertical: 9),
       child: Row(children: [
@@ -96,18 +104,26 @@ class OcChatRow extends StatelessWidget {
               ),
               if (time.isNotEmpty) ...[
                 const SizedBox(width: OcSpace.s),
-                Text(time, style: OcType.meta.copyWith(fontSize: 13, fontWeight: unread > 0 ? FontWeight.w600 : FontWeight.w500, color: unread > 0 && !muted ? p.action : p.inkSoft)),
+                Text(time, style: OcType.tiny.copyWith(fontWeight: unread > 0 || marked ? FontWeight.w700 : FontWeight.w500, color: (unread > 0 || marked) && !muted ? p.action : p.inkSoft)),
               ],
             ]),
             const SizedBox(height: 3),
             Row(children: [
               if (ticks != null) ...[OcTickIcon(ticks!), const SizedBox(width: 3)],
               Expanded(
-                child: Text(preview, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(fontWeight: FontWeight.w400, color: accentPreview ? p.action : p.inkSoft)),
+                child: Text.rich(
+                  TextSpan(children: [
+                    if (lead != null) TextSpan(text: '$lead ', style: TextStyle(fontWeight: FontWeight.w700, color: p.action)),
+                    TextSpan(text: preview),
+                  ]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: OcType.small.copyWith(color: accentPreview ? p.action : p.inkSoft),
+                ),
               ),
               if (muted) ...[const SizedBox(width: 6), Icon(Icons.notifications_off_outlined, size: 17, color: p.inkSoft)],
-              if (pinned && unread == 0) ...[const SizedBox(width: 6), Icon(Icons.push_pin_outlined, size: 17, color: p.inkSoft)],
-              if (unread > 0) ...[const SizedBox(width: 6), OcBadge(count: unread, muted: muted)],
+              if (pinned && unread == 0 && !marked) ...[const SizedBox(width: 6), Icon(Icons.push_pin_outlined, size: 17, color: p.inkSoft)],
+              if (unread > 0 || marked) ...[const SizedBox(width: 6), OcBadge(count: unread, muted: muted, dot: marked)],
             ]),
           ]),
         ),

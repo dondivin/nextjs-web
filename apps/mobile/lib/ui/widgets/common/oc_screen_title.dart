@@ -24,14 +24,14 @@ class OcScreenTitle extends StatelessWidget {
   static TextStyle heroStyle(Color ink) => OcType.hero().copyWith(color: ink);
 
   /// the intro under a big title
-  static TextStyle heroIntro(Color soft) => OcType.message.copyWith(fontSize: 17, fontWeight: FontWeight.w500, height: 1.45, color: soft);
+  static TextStyle heroIntro(Color soft) => OcType.message.copyWith(height: 1.45, color: soft);
 
   @override
   Widget build(BuildContext context) {
     final p = context.oc;
     final align = center ? TextAlign.center : TextAlign.start;
     final hasSoft = soft != null && soft!.isNotEmpty;
-    final style = hero ? heroStyle(p.ink) : OcType.title.copyWith(fontSize: center ? 22 : 28, height: 1.12, letterSpacing: center ? -.2 : -.56, color: p.ink);
+    final style = hero ? heroStyle(p.ink) : (center ? OcType.title : OcType.big).copyWith(color: p.ink);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: OcSpace.screen),
       child: Column(
@@ -61,7 +61,7 @@ class OcScreenTitle extends StatelessWidget {
             OcArrive(
               index: hasSoft ? 2 : 1,
               child: Text.rich(
-                TextSpan(children: OcBrand.spans(intro!, hero ? heroIntro(p.inkSoft) : OcType.message.copyWith(fontSize: 15.5, height: 1.45, color: p.inkSoft), p.action)),
+                TextSpan(children: OcBrand.spans(intro!, hero ? heroIntro(p.inkSoft) : OcType.message.copyWith(height: 1.45, color: p.inkSoft), p.action)),
                 textAlign: align,
               ),
             ),

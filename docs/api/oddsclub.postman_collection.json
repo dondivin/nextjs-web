@@ -578,6 +578,42 @@
           }
         },
         {
+          "name": "Last seen, online and read receipts (privacy)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"seen\": \"contacts\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/privacy",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "privacy"
+              ]
+            },
+            "description": "Signed-in member.\n\nBoth work both ways: hide yours and you don't see theirs. The server leaves hidden people out of `peers` / `peersDelta` and gives `lastSeen` 0; a `read` receipt becomes `delivered` when either side has them off. Groups always tell who has read; the team always sees who is online. `hello.me` carries both.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
           "name": "Ask the team to approve a password reset (forgot)",
           "request": {
             "method": "POST",
@@ -860,6 +896,12 @@
                   "value": ""
                 },
                 {
+                  "key": "sentAt",
+                  "type": "text",
+                  "value": "",
+                  "description": "ms: when it was written on the phone"
+                },
+                {
                   "key": "reply",
                   "type": "text",
                   "value": "",
@@ -967,6 +1009,12 @@
                   "value": ""
                 },
                 {
+                  "key": "sentAt",
+                  "type": "text",
+                  "value": "",
+                  "description": "ms: when it was written on the phone"
+                },
+                {
                   "key": "reply",
                   "type": "text",
                   "value": "",
@@ -1058,6 +1106,12 @@
                   "value": ""
                 },
                 {
+                  "key": "sentAt",
+                  "type": "text",
+                  "value": "",
+                  "description": "ms: when it was written on the phone"
+                },
+                {
                   "key": "reply",
                   "type": "text",
                   "value": "",
@@ -1140,6 +1194,12 @@
                   "key": "clientId",
                   "type": "text",
                   "value": ""
+                },
+                {
+                  "key": "sentAt",
+                  "type": "text",
+                  "value": "",
+                  "description": "ms: when it was written on the phone"
                 },
                 {
                   "key": "reply",
@@ -1240,7 +1300,187 @@
           }
         },
         {
-          "name": "Change the text of my message (within 48 hours) (edit)",
+          "name": "Disappearing messages: how long new messages stay in a chat (chatTimer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"room\": \"pm:<uid>\",\n  \"seconds\": 604800\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/chat-timer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "chat-timer"
+              ]
+            },
+            "description": "Signed in (member or team).\n\nEither person of a private chat; in a group its admins (not channels). New messages get `exp`; those already sent stay. Everyone gets a line in the chat (`note`) and the new time (`pm` / `groups` event).\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Open a view-once photo (one time) (onceOpen)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<messageId>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/once-open",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "once-open"
+              ]
+            },
+            "description": "Signed-in member.\n\nFirst download and decrypt the photo, then call this, and show the photo only when it answers ok. 410: already opened, or over. When everyone has opened it (a private chat: the other person) the file and the sealed message are erased. The sender can't open it.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Vote in a poll, change my vote or take it back (pollVote)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<messageId>\",\n  \"choice\": [\n    1\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/poll-vote",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "poll-vote"
+              ]
+            },
+            "description": "Signed-in member.\n\nMembers of the chat. One answer unless the poll has `multi`. The message comes again (`msg` event, `sync`) with the new `poll.votes`; votes close together arrive as one.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Pin a message at the top of its chat, or take it down (pinMessage)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<messageId>\",\n  \"on\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/pin-message",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "pin-message"
+              ]
+            },
+            "description": "Signed in (member or team).\n\nFor everyone in the chat. Who: both people of a private chat, a member in the help chat, a group's or channel's admins, the team. At most 3: a new one takes the place of the oldest. The message comes again (`msg` event, `sync`) with `pin`. Not calls or match events.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "The pinned messages of a chat (pins)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"room\": \"<room>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/pins",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "pins"
+              ]
+            },
+            "description": "Anyone (also signed out).\n\nAsk when a chat opens: a pinned message may be older than what the phone holds.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Change the text of my message (within an hour) (edit)",
           "request": {
             "method": "POST",
             "header": [
@@ -1273,6 +1513,42 @@
               ]
             },
             "description": "Signed in (member or team).\n\nNot forwarded copies or match events. Everyone gets the message again as a `msg` event with `edited`. The version before is kept (`message-edits`); a link preview goes when its link is no longer in the text.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "A message of an open room in another language (translate)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<messageId>\",\n  \"to\": \"en\",\n  \"locale\": \"en\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/translate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "translate"
+              ]
+            },
+            "description": "Signed in (member or team).\n\nBy Google: show \"Google Translate\" with it. Only the lounge, match rooms, channels and groups without end-to-end encryption; private chats, the help chat and encrypted groups → 403 (the phone translates those itself). 30 a minute per person; a monthly limit for everyone → 429.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
           }
         },
         {
@@ -1344,7 +1620,7 @@
                 "link-preview"
               ]
             },
-            "description": "Signed in (member or team).\n\nFetched by the server (never by the people in the chat) and kept a day. Private / local addresses, other ports and non-pages give null. At most 20 a minute. In encrypted chats the phone puts the preview inside the sealed message; elsewhere `send` with `preview: \"<url>\"` attaches it (the address must be in the text; members can't post links in plain chats, so this is mostly the team).\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+            "description": "Signed in (member or team).\n\nFetched by the server (never by the people in the chat) and kept a day. Private / local addresses, other ports and non-pages give null. At most 20 a minute. In encrypted chats the phone puts the preview inside the sealed message; elsewhere `send` with `preview: \"<url>\"` attaches it (the address must be in the text; members may send links only in an accepted private chat, the team everywhere).\n\nDetails: docs/CHAT-MOBILE-API.md §8."
           }
         },
         {
@@ -1565,7 +1841,7 @@
                 "auth-start"
               ]
             },
-            "description": "Anyone (also signed out).\n\nOne device per account: if another device is signed in, the code appears there (event `authCode`, a notification), else it goes by email. The same answer for any email (accounts are not revealed). 6 a hour per email.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+            "description": "Anyone (also signed out).\n\nOne main phone per account: if another device is signed in, the code appears there (event `authCode`, a notification), else it goes by email. The same answer for any email (accounts are not revealed). 6 a hour per email.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
           }
         },
         {
@@ -1677,7 +1953,7 @@
                 "auth-verify"
               ]
             },
-            "description": "Anyone (also signed out).\n\n5 wrong codes (or links) end it. The email has the code and a link to the same challenge: Android App Links / iOS Universal Links open the app with it; the app sends the link here. `done`: signed in; the other device is signed out at once (`signedOut`), its notifications and encryption keys go.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+            "description": "Anyone (also signed out).\n\n5 wrong codes (or links) end it. The email has the code and a link to the same challenge: Android App Links / iOS Universal Links open the app with it; the app sends the link here. `done`: signed in; the other device is signed out at once (`signedOut`), its notifications and encryption keys go. `devices` (only when the code was shown on the main phone and `device.link` was sent): ask \"both, or only this one?\" and send `auth-devices`.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
           }
         },
         {
@@ -1794,6 +2070,118 @@
               ]
             },
             "description": "Anyone (also signed out).\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Use both devices, or only this one (signs in) (authDevices)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "x-oc-client",
+                "value": "app"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\",\n  \"token\": \"<token>\",\n  \"both\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/auth-devices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "auth-devices"
+              ]
+            },
+            "description": "Anyone (also signed out).\n\nAfter `next: devices`. 409: too many linked devices, or the main phone signed out meanwhile.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Main phone: approve a linked device (deviceApprove)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\",\n  \"identityKey\": \"<identityKey>\",\n  \"sig\": \"<sig>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/device-approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "device-approve"
+              ]
+            },
+            "description": "Signed-in member.\n\nAfter the person compared the 30 digits both devices show. Contacts then get `devicesChanged` and check the signature.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Main phone: sign a linked device out (deviceRemove)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/device-remove",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "device-remove"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
           }
         },
         {
@@ -1945,7 +2333,7 @@
           }
         },
         {
-          "name": "This device and the earlier ones (devices)",
+          "name": "This device, the others signed in, the earlier ones (devices)",
           "request": {
             "method": "POST",
             "header": [
@@ -2162,7 +2550,7 @@
                 "keys-upload"
               ]
             },
-            "description": "Signed-in member.\n\nOnly from the device signed in. A new identity drops the old pre-keys and tells contacts (`keyChanged`).\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+            "description": "Signed-in member.\n\nEach device its own. A new identity drops its old pre-keys; the main phone's tells contacts (`keyChanged`) and signs linked devices out; a linked device's asks the main phone to approve it (`deviceLink`).\n\nDetails: docs/CHAT-MOBILE-API.md §8."
           }
         },
         {
@@ -2199,6 +2587,42 @@
               ]
             },
             "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Which devices members have (keysDevices)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"uids\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/keys-devices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "keys-devices"
+              ]
+            },
+            "description": "Signed-in member.\n\nUses nothing up. Only devices their main phone approved. An identity that differs from the one kept: start a new session.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
           }
         },
         {
@@ -2387,6 +2811,12 @@
                   "type": "text",
                   "value": "",
                   "description": "or an encrypted group: g:<id>"
+                },
+                {
+                  "key": "own",
+                  "type": "text",
+                  "value": "",
+                  "description": "\"true\", instead of pmTo / room: for my other devices (the chats a new device gets), kept a day"
                 },
                 {
                   "key": "opId",
@@ -3234,6 +3664,258 @@
               "path": [
                 "chat-api",
                 "calls-delete"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Start a call in a group, or go into the one that is on (gcallStart)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"room\": \"<room>\",\n  \"kind\": \"voice\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/gcall-start",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "gcall-start"
+              ]
+            },
+            "description": "Signed-in member.\n\nMembers get `gcall`; phones ring in groups of up to 32. The newcomer makes a WebRTC offer to everyone already in `call.people`.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Go into a group call (gcallJoin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/gcall-join",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "gcall-join"
+              ]
+            },
+            "description": "Signed-in member.\n\n409: full (8 people), or I am in another call. 410: over.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "A group call as it is now (gcallGet)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/gcall-get",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "gcall-get"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Pass WebRTC details to one person in the call (gcallSignal)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\",\n  \"sid\": \"<sid>\",\n  \"to\": \"<to>\",\n  \"toSid\": \"<toSid>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/gcall-signal",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "gcall-signal"
+              ]
+            },
+            "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "My camera or microphone went on or off (gcallSet)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\",\n  \"sid\": \"<sid>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/gcall-set",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "gcall-set"
+              ]
+            },
+            "description": "Signed-in member.\n\n409: 4 cameras are on already.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "I am still in the call (every 20 s) (gcallBeat)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\",\n  \"sid\": \"<sid>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/gcall-beat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "gcall-beat"
+              ]
+            },
+            "description": "Signed-in member.\n\nA phone silent for 60 s is taken out.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Leave (the last one out ends it) (gcallLeave)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\",\n  \"sid\": \"<sid>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/gcall-leave",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "gcall-leave"
               ]
             },
             "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."

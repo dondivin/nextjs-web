@@ -89,7 +89,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.links",
-      "text": "Links aren’t allowed in the chat."
+      "text": "Links can only be sent in private chats."
     },
     {
       "status": 400,
@@ -230,7 +230,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.links",
-      "text": "Links aren’t allowed in the chat."
+      "text": "Links can only be sent in private chats."
     },
     {
       "status": 400,
@@ -255,7 +255,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 403,
       "key": "chat.err.editTooLate",
-      "text": "Messages can only be changed for 48 hours."
+      "text": "You can only edit a message within an hour of sending it."
     },
     {
       "status": 403,
@@ -349,7 +349,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.links",
-      "text": "Links aren’t allowed in the chat."
+      "text": "Links can only be sent in private chats."
     },
     {
       "status": 400,
@@ -665,7 +665,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.links",
-      "text": "Links aren’t allowed in the chat."
+      "text": "Links can only be sent in private chats."
     },
     {
       "status": 400,
@@ -689,28 +689,13 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     },
     {
       "status": 403,
-      "key": "chat.err.imagesDmOnly",
-      "text": "Pictures can only be sent in your chat with the partner team."
-    },
-    {
-      "status": 403,
       "key": "chat.err.loungeTeam",
       "text": "Only the team posts in the lounge."
     },
     {
       "status": 403,
-      "key": "chat.err.mediaOff",
-      "text": "Pictures and voice messages are turned off in this group."
-    },
-    {
-      "status": 403,
       "key": "chat.err.notAllowed",
       "text": "You can’t do that here."
-    },
-    {
-      "status": 403,
-      "key": "chat.err.pmPicturesOff",
-      "text": "Pictures can’t be sent in private chats."
     },
     {
       "status": 403,
@@ -819,6 +804,40 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "text": "Sign in to join in"
     }
   ],
+  "pin-message": [
+    {
+      "status": 401,
+      "key": "chat.signInToJoin",
+      "text": "Sign in to join in"
+    },
+    {
+      "status": 403,
+      "key": "chat.err.notAllowed",
+      "text": "You can’t do that here."
+    },
+    {
+      "status": 403,
+      "key": "chat.gate.readOnly",
+      "text": "You can read along. Posting isn’t enabled for your account."
+    },
+    {
+      "status": 403,
+      "key": "chat.mutedToast",
+      "text": "A moderator has muted you in this chat"
+    },
+    {
+      "status": 404,
+      "key": "chat.quoteGone",
+      "text": "That message is no longer in the chat"
+    }
+  ],
+  "pins": [
+    {
+      "status": 403,
+      "key": "chat.err.notAllowed",
+      "text": "You can’t do that here."
+    }
+  ],
   "pm-policy": [
     {
       "status": 400,
@@ -886,7 +905,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.links",
-      "text": "Links aren’t allowed in the chat."
+      "text": "Links can only be sent in private chats."
     },
     {
       "status": 400,
@@ -1124,7 +1143,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.links",
-      "text": "Links aren’t allowed in the chat."
+      "text": "Links can only be sent in private chats."
     },
     {
       "status": 400,
@@ -1323,7 +1342,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.links",
-      "text": "Links aren’t allowed in the chat."
+      "text": "Links can only be sent in private chats."
     },
     {
       "status": 400,
@@ -1402,7 +1421,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.links",
-      "text": "Links aren’t allowed in the chat."
+      "text": "Links can only be sent in private chats."
     },
     {
       "status": 400,
@@ -1610,7 +1629,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.links",
-      "text": "Links aren’t allowed in the chat."
+      "text": "Links can only be sent in private chats."
     },
     {
       "status": 400,
@@ -1771,7 +1790,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.links",
-      "text": "Links aren’t allowed in the chat."
+      "text": "Links can only be sent in private chats."
     },
     {
       "status": 400,

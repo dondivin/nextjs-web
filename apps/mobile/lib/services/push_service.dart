@@ -14,6 +14,7 @@ import 'api_service.dart';
 import 'call_service.dart';
 import 'config_service.dart';
 import 'logger_service.dart';
+import 'notice_service.dart';
 import 'oc_ring.dart';
 
 /// Notifications on this phone, and ringing for calls when the app is closed.
@@ -43,11 +44,15 @@ class PushService with WidgetsBindingObserver {
   Future<void> attach() async {
     if (_on || !enabled) return;
     _on = true;
+    unawaited(locator<NoticeService>().words());
+    locator<ConfigService>().addListener(_words);   // (another language)
     WidgetsBinding.instance.addObserver(this);
     _ringSub = FlutterCallkitIncoming.onEvent.listen((e) => unawaited(_onRing(e)), onError: (_) {});
     unawaited(_pickUp());
     await _register();
   }
+
+  void _words() => unawaited(locator<NoticeService>().words());
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) => _state = state;
@@ -104,6 +109,7 @@ class PushService with WidgetsBindingObserver {
           token: token,
           platform: Platform.isIOS ? ApiPushSubscribeInputNativePlatform.ios : ApiPushSubscribeInputNativePlatform.android,
           voip: voip == null || voip.isEmpty ? null : voip,
+          draws: Platform.isAndroid ? true : null,   // (Notices.kt draws them, with a Reply button)
         ),
         locale: locator<ConfigService>().locale,
       ));
@@ -140,7 +146,7 @@ class PushService with WidgetsBindingObserver {
         if (call != null) await _calls.acceptRung(id: call.id, from: call.from, video: call.video);
       case CallEventActionCallDecline(:final callKitParams):
         final call = OcRing.callOf(callKitParams.extra);
-        if (call != null) await _calls.declineRung(call.id);
+        if (call != null) await _calls.declineRung(call.id, from: call.from);
       case CallEventActionCallEnded(:final callKitParams):
         final call = OcRing.callOf(callKitParams.extra);
         if (call != null) await _calls.endedOnPhone(call.id);
@@ -187,6 +193,7 @@ class PushService with WidgetsBindingObserver {
     }
     _ringSub = _tokenSub = _msgSub = null;
     WidgetsBinding.instance.removeObserver(this);
+    locator<ConfigService>().removeListener(_words);
     _on = false;
   }
 }

@@ -9,6 +9,8 @@ export type WireMsg = {
   by: string | null
   text: string
   ts: number
+  /** when its author wrote it, on their phone (it may have waited for the network); ts is when it got here */
+  sentAt?: number
   room: string
   reply: { id: string; by: string | null; text: string; kind?: MediaKind; thumb?: string; dur?: number } | null
   reactions: Record<string, Record<string, boolean>>
@@ -25,14 +27,23 @@ export type WireMsg = {
   clientId?: string
   fwd?: boolean   // a forwarded copy (shows "Forwarded")
   edited?: number   // when its text was last changed (ms)
+  pin?: number      // pinned at the top of its chat, since when (ms)
   up?: number   // last change of any field (ms, the document's updatedAt): the newest copy wins on the phone
   sticker?: string   // a sticker sent on its own (its address)
   cipher?: { v: 1; t: 'pre' | 'msg' | 'skm'; b: string; d?: string }   // end-to-end encrypted: the sealed message (text is empty)
   file?: { url: string; size?: number; kind?: string; sha256?: string }   // its encrypted attachment (the key is inside the sealed message; sha256 of the encrypted bytes)
   story?: { id: string; kind?: string; thumb?: string }   // an answer to a story
   call?: { id: string; kind: 'voice' | 'video'; status: string; duration?: number }   // a call in this private chat
+  // a line about the chat itself. timer: disappearing messages set to s seconds (0: off); call: a group call (s: seconds talked)
+  note?: { k: 'timer' | 'call'; s: number; id?: string; kind?: 'voice' | 'video'; live?: boolean; n?: number }
+  exp?: number   // disappearing message: when it goes (ms)
+  once?: { by: string[]; over?: boolean }   // a view-once photo: who opened it; over: its file is gone
+  poll?: WirePoll   // a poll: `text` is the question (src/chat/polls.ts)
   lr?: { by: string; k: string; at: number }   // its latest reaction (the chat list shows it)
   ev?: MatchEvent   // a goal / card in a match room (posted by the API-Football sync)
+  loc?: WirePlace   // a place (src/chat/cards.ts); `text`: its name and a map link, for older apps
+  contact?: { uid: string }   // someone on TalkBie; `text`: their name
+  gif?: WireGif   // a GIF; `text`: "GIF", for older apps
 }
 /** A match event message (src/football/events.ts). k: goal · own (own goal) · pen (penalty) · yellow · red · red2 (second yellow). */
 export type MatchEvent = {
@@ -48,7 +59,7 @@ export type MediaKind = 'photo' | 'voice' | 'video' | 'doc'
 export type ChatImage = { url: string; w: number; h: number; thumb?: string; size?: number }
 export type ChatVideo = { url: string; dur: number; w: number; h: number; thumb?: string; size?: number; sha256?: string }
 export type ChatDoc = { url: string; name: string; mime: string; size?: number; sha256?: string }
-export type LinkPreview = { url: string; title?: string; desc?: string; site?: string; image?: string }
+export type LinkPreview = { url: string; title?: string; desc?: string; site?: string; image?: string; w?: number; h?: number }   // image: data URL, inside the message: nobody loads the page again; w × h: its size
 export type ChatVoiceInfo = { url: string; dur: number; peaks: number[]; size?: number }
 export type Profile = { name: string; username?: string; about?: string; color?: string; gradient?: string; avatarUrl?: string; staff?: boolean; badge?: { label: string; color: string }; pm?: 'everyone' | 'nobody' }   // pm: who may start a private chat with them (absent = ask first)
 
@@ -92,6 +103,31 @@ export async function imagesFor(payload: Payload, docs: any[], req?: PayloadRequ
   return out
 }
 
+/** when a document was made, from its id (never "now": the date would change at every read) */
+const madeAt = (id: string) => (/^[0-9a-f]{24}$/i.test(id) ? parseInt(id.slice(0, 8), 16) * 1000 : 0)
+
+/** A poll as the apps get it (src/chat/polls.ts). `options` is absent when they are inside the sealed message. */
+export type WirePoll = { options?: string[]; multi?: boolean; votes: Record<string, string> }
+export function wirePoll(doc: { poll?: unknown; pollOptions?: unknown; pollVotes?: unknown }): WirePoll | undefined {
+  const poll = doc.poll as { multi?: boolean } | null | undefined
+  if (!poll || typeof poll !== 'object') return undefined
+  let options: string[] | undefined
+  try { const o = JSON.parse(String(doc.pollOptions || 'null')); if (Array.isArray(o)) options = o.map(String) } catch { /* unreadable: the question alone */ }
+  const votes: Record<string, string> = {}
+  if (doc.pollVotes && typeof doc.pollVotes === 'object') for (const [uid, v] of Object.entries(doc.pollVotes)) if (typeof v === 'string') votes[uid] = v
+  return { ...(options ? { options } : {}), ...(poll.multi ? { multi: true } : {}), votes }
+}
+
+/** A place, a person or a GIF sent as a message (src/chat/cards.ts), kept as encrypted JSON in `card`. */
+export type WirePlace = { lat: number; lng: number; acc?: number; name?: string }
+/** A GIF: its address at KLIPY (src/chat/gifs.ts) */
+export type WireGif = { url: string; w: number; h: number; title?: string }
+export type Card = { loc?: WirePlace; contact?: { uid: string }; gif?: WireGif }
+export function cardOf(doc: { card?: unknown }): Card {
+  if (!doc.card) return {}
+  try { const c = JSON.parse(String(doc.card)) as Card | null; return c && typeof c === 'object' ? c : {} } catch { return {} }   // unreadable: its text alone
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function toWire(doc: any, images?: Map<string, ChatImage | ChatVoiceInfo>): WireMsg {
   const imgId = relId(doc.image), voiceId = relId(doc.voice)
@@ -104,7 +140,8 @@ export function toWire(doc: any, images?: Map<string, ChatImage | ChatVoiceInfo>
     id: String(doc.id),
     by: relId(doc.author) || relId(doc.staffAuthor),
     text: String(doc.text || ''),
-    ts: Date.parse(doc.createdAt) || Date.now(),
+    ts: Date.parse(doc.createdAt) || madeAt(String(doc.id)),
+    sentAt: doc.sentAt ? Date.parse(doc.sentAt) || undefined : undefined,
     room: String(doc.room || 'lounge'),
     reply,
     reactions: doc.reactions && typeof doc.reactions === 'object' ? doc.reactions : {},
@@ -117,12 +154,18 @@ export function toWire(doc: any, images?: Map<string, ChatImage | ChatVoiceInfo>
     mod: doc.isMod ? true : undefined,
     fwd: doc.forwarded ? true : undefined,
     edited: doc.editedAt ? Date.parse(doc.editedAt) || undefined : undefined,
+    pin: doc.pinnedAt ? Date.parse(doc.pinnedAt) || undefined : undefined,
     up: doc.updatedAt ? Date.parse(doc.updatedAt) || undefined : undefined,
     sticker: typeof doc.sticker === 'string' && doc.sticker ? doc.sticker : undefined,
     cipher: doc.cipher && typeof doc.cipher === 'object' ? doc.cipher : undefined,
     file: relId(doc.file) && images ? (images.get('f:' + relId(doc.file)) as unknown as { url: string; size?: number } | undefined) : undefined,
     story: doc.story && typeof doc.story === 'object' ? doc.story : undefined,
     call: doc.call && typeof doc.call === 'object' ? doc.call : undefined,
+    note: doc.note && typeof doc.note === 'object' && doc.note.k ? doc.note : undefined,
+    exp: doc.expiresAt && !doc.deleted ? Date.parse(doc.expiresAt) || undefined : undefined,
+    once: doc.once ? { by: Array.isArray(doc.onceBy) ? doc.onceBy.map(String) : [], ...(doc.onceUntil ? {} : { over: true }) } : undefined,
+    poll: doc.deleted ? undefined : wirePoll(doc),
+    ...(doc.deleted ? {} : cardOf(doc)),
     lr: doc.lastReact && typeof doc.lastReact === 'object' && doc.lastReact.by && doc.lastReact.k ? { by: String(doc.lastReact.by), k: String(doc.lastReact.k), at: Number(doc.lastReact.at) || 0 } : undefined,
     deleted: doc.deleted ? true : undefined,
     clientId: doc.clientId || undefined,

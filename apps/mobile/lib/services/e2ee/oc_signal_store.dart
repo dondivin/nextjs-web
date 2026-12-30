@@ -4,19 +4,24 @@ import 'package:libsignal_protocol_dart/libsignal_protocol_dart.dart';
 
 import '../db/oc_repositories.dart';
 
-/// Every member has one device (docs/CHAT-MOBILE-API.md §8.11): its Signal address is (member id, 1).
-const int ocSignalDevice = 1;
+/// A member's main phone (docs/CHAT-MOBILE-API.md §8.11): its Signal address is (member id, 1). The devices linked to it
+/// have the numbers 2 and up.
+const int ocMainDevice = 1;
 
-SignalProtocolAddress ocAddress(String uid) => SignalProtocolAddress(uid, ocSignalDevice);
+SignalProtocolAddress ocAddress(String uid, [int n = ocMainDevice]) => SignalProtocolAddress(uid, n);
 
 /// The Signal stores (identity, pre-keys, signed pre-key, sessions, sender keys) on the phone's database
 /// (E2eeRepository): the library reads and writes its state here; nothing of it leaves the phone.
 ///
-/// Identities of others are trusted on first use; a different one later replaces it and is reported by
-/// [saveIdentity] (true), so the chat can say "security code changed".
+/// Identities of others' main phones are trusted on first use; a different one later replaces it and is reported by
+/// [saveIdentity] (true), so the chat can say "security code changed". A linked device's identity, and those of my own
+/// devices ([me]), are only trusted once E2eeService checked them against the main phone's and kept them ([keepIdentity]).
 class OcSignalStore extends SignalProtocolStore implements SenderKeyStore {
   OcSignalStore(this._repo);
   final E2eeRepository _repo;
+
+  /// the signed-in member
+  String? me;
 
   // ---- my identity ----
   IdentityKeyPair? _pair;
@@ -51,21 +56,33 @@ class OcSignalStore extends SignalProtocolStore implements SenderKeyStore {
   }
 
   // ---- others' identities ----
+  /// a device's row: the main phone's is the member's id alone (as before there were linked devices)
+  static String _of(SignalProtocolAddress a) => a.getDeviceId() == ocMainDevice ? a.getName() : '${a.getName()}.${a.getDeviceId()}';
+
+  Future<void> keepIdentity(SignalProtocolAddress address, IdentityKey identityKey) => _repo.put('remote', _of(address), identityKey.serialize());
+
+  /// the identities of someone's linked devices go (their main phone's stays)
+  Future<void> forgetLinked(String uid) => _repo.removeAll('remote', prefix: '$uid.');
+
   @override
   Future<bool> saveIdentity(SignalProtocolAddress address, IdentityKey? identityKey) async {
     if (identityKey == null) return false;
     final had = await getIdentity(address);
     if (had != null && _same(had.serialize(), identityKey.serialize())) return false;
-    await _repo.put('remote', address.getName(), identityKey.serialize());
+    await keepIdentity(address, identityKey);
     return had != null;   // replaced: the security code changed
   }
 
   @override
-  Future<bool> isTrustedIdentity(SignalProtocolAddress address, IdentityKey? identityKey, Direction direction) async => true;
+  Future<bool> isTrustedIdentity(SignalProtocolAddress address, IdentityKey? identityKey, Direction direction) async {
+    if (address.getDeviceId() == ocMainDevice && address.getName() != me) return true;
+    final known = await getIdentity(address);
+    return known != null && identityKey != null && _same(known.serialize(), identityKey.serialize());
+  }
 
   @override
   Future<IdentityKey?> getIdentity(SignalProtocolAddress address) async {
-    final raw = await _repo.get('remote', address.getName());
+    final raw = await _repo.get('remote', _of(address));
     return raw == null ? null : IdentityKey.fromBytes(raw, 0);
   }
 
@@ -120,7 +137,7 @@ class OcSignalStore extends SignalProtocolStore implements SenderKeyStore {
     final out = <int>[];
     for (final id in (await _repo.all('session', prefix: '$name.')).keys) {
       final d = int.tryParse(id.substring(name.length + 1));
-      if (d != null && d != ocSignalDevice) out.add(d);
+      if (d != null && d != ocMainDevice) out.add(d);
     }
     return out;
   }
@@ -141,7 +158,7 @@ class OcSignalStore extends SignalProtocolStore implements SenderKeyStore {
   Future<void> deleteAllSessions(String name) => _repo.removeAll('session', prefix: '$name.');
 
   // ---- sender keys (groups) ----
-  static String _senderId(SenderKeyName n) => '${n.groupId}|${n.sender.getName()}';
+  static String _senderId(SenderKeyName n) => '${n.groupId}|${_of(n.sender)}';
 
   @override
   Future<void> storeSenderKey(SenderKeyName senderKeyName, SenderKeyRecord record) => _repo.put('sender', _senderId(senderKeyName), record.serialize());
@@ -156,10 +173,11 @@ class OcSignalStore extends SignalProtocolStore implements SenderKeyStore {
 
   Future<void> removeSenderKey(SenderKeyName n) => _repo.remove('sender', _senderId(n));
 
-  /// someone's sender keys in every group (their identity changed: they make new ones)
-  Future<void> removeSenderKeysOf(String uid) async {
+  /// someone's sender keys in every group (their identity changed: they make new ones); [n]: of that device alone
+  Future<void> removeSenderKeysOf(String uid, {int? n}) async {
     for (final id in (await _repo.all('sender')).keys) {
-      if (id.endsWith('|$uid')) await _repo.remove('sender', id);
+      final who = id.substring(id.lastIndexOf('|') + 1);
+      if (n != null ? who == _of(ocAddress(uid, n)) : who == uid || who.startsWith('$uid.')) await _repo.remove('sender', id);
     }
   }
 

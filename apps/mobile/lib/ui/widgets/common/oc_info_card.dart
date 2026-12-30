@@ -34,8 +34,8 @@ class OcInfoCard extends StatelessWidget {
           Padding(
             padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
             child: Row(children: [
-              Expanded(child: Text(lines[i].label, style: OcType.body.copyWith(fontWeight: FontWeight.w400, color: p.inkSoft))),
-              Text(lines[i].value, style: OcType.body.copyWith(fontWeight: FontWeight.w600, color: lines[i].highlight ? p.action : p.ink, fontFeatures: const [FontFeature.tabularFigures()])),
+              Expanded(child: Text(lines[i].label, style: OcType.body.copyWith(color: p.inkSoft))),
+              Text(lines[i].value, style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: lines[i].highlight ? p.action : p.ink, fontFeatures: const [FontFeature.tabularFigures()])),
             ]),
           ),
       ]),

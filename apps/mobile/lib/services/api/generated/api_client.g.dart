@@ -141,6 +141,13 @@ class OcApi {
     return ApiPmPolicyResult.fromJson(await _t.postJson('/chat-api/pm-policy', input.toJson()));
   }
 
+  /// Last seen, online and read receipts
+  /// 
+  /// `POST /chat-api/privacy`
+  Future<ApiPrivacyResult> privacy(ApiPrivacyInput input) async {
+    return ApiPrivacyResult.fromJson(await _t.postJson('/chat-api/privacy', input.toJson()));
+  }
+
   /// Ask the team to approve a password reset
   /// 
   /// `POST /chat-api/forgot`
@@ -172,29 +179,29 @@ class OcApi {
   /// Send a picture
   /// 
   /// `POST /chat-api/image`
-  Future<ApiImageResult> image({required OcUpload file, String? text, String? room, String? pmTo, String? dmTo, String? clientId, String? reply, String? batch, String? opId}) async {
-    return ApiImageResult.fromJson(await _t.postForm('/chat-api/image', {if (text != null) 'text': text, if (room != null) 'room': room, if (pmTo != null) 'pmTo': pmTo, if (dmTo != null) 'dmTo': dmTo, if (clientId != null) 'clientId': clientId, if (reply != null) 'reply': reply, if (batch != null) 'batch': batch, if (opId != null) 'opId': opId}, {'file': file}));
+  Future<ApiImageResult> image({required OcUpload file, String? text, String? room, String? pmTo, String? dmTo, String? clientId, String? sentAt, String? reply, String? batch, String? opId}) async {
+    return ApiImageResult.fromJson(await _t.postForm('/chat-api/image', {if (text != null) 'text': text, if (room != null) 'room': room, if (pmTo != null) 'pmTo': pmTo, if (dmTo != null) 'dmTo': dmTo, if (clientId != null) 'clientId': clientId, if (sentAt != null) 'sentAt': sentAt, if (reply != null) 'reply': reply, if (batch != null) 'batch': batch, if (opId != null) 'opId': opId}, {'file': file}));
   }
 
   /// Send a video
   /// 
   /// `POST /chat-api/video`
-  Future<ApiVideoResult> video({required OcUpload file, required String duration, String? width, String? height, OcUpload? thumb, String? text, String? sha256, String? room, String? pmTo, String? dmTo, String? clientId, String? reply, String? fwd, String? opId}) async {
-    return ApiVideoResult.fromJson(await _t.postForm('/chat-api/video', {'duration': duration, if (width != null) 'width': width, if (height != null) 'height': height, if (text != null) 'text': text, if (sha256 != null) 'sha256': sha256, if (room != null) 'room': room, if (pmTo != null) 'pmTo': pmTo, if (dmTo != null) 'dmTo': dmTo, if (clientId != null) 'clientId': clientId, if (reply != null) 'reply': reply, if (fwd != null) 'fwd': fwd, if (opId != null) 'opId': opId}, {'file': file, if (thumb != null) 'thumb': thumb}));
+  Future<ApiVideoResult> video({required OcUpload file, required String duration, String? width, String? height, OcUpload? thumb, String? text, String? sha256, String? room, String? pmTo, String? dmTo, String? clientId, String? sentAt, String? reply, String? fwd, String? opId}) async {
+    return ApiVideoResult.fromJson(await _t.postForm('/chat-api/video', {'duration': duration, if (width != null) 'width': width, if (height != null) 'height': height, if (text != null) 'text': text, if (sha256 != null) 'sha256': sha256, if (room != null) 'room': room, if (pmTo != null) 'pmTo': pmTo, if (dmTo != null) 'dmTo': dmTo, if (clientId != null) 'clientId': clientId, if (sentAt != null) 'sentAt': sentAt, if (reply != null) 'reply': reply, if (fwd != null) 'fwd': fwd, if (opId != null) 'opId': opId}, {'file': file, if (thumb != null) 'thumb': thumb}));
   }
 
   /// Send a document
   /// 
   /// `POST /chat-api/doc`
-  Future<ApiDocResult> doc({required OcUpload file, String? name, String? text, String? sha256, String? room, String? pmTo, String? dmTo, String? clientId, String? reply, String? fwd, String? opId}) async {
-    return ApiDocResult.fromJson(await _t.postForm('/chat-api/doc', {if (name != null) 'name': name, if (text != null) 'text': text, if (sha256 != null) 'sha256': sha256, if (room != null) 'room': room, if (pmTo != null) 'pmTo': pmTo, if (dmTo != null) 'dmTo': dmTo, if (clientId != null) 'clientId': clientId, if (reply != null) 'reply': reply, if (fwd != null) 'fwd': fwd, if (opId != null) 'opId': opId}, {'file': file}));
+  Future<ApiDocResult> doc({required OcUpload file, String? name, String? text, String? sha256, String? room, String? pmTo, String? dmTo, String? clientId, String? sentAt, String? reply, String? fwd, String? opId}) async {
+    return ApiDocResult.fromJson(await _t.postForm('/chat-api/doc', {if (name != null) 'name': name, if (text != null) 'text': text, if (sha256 != null) 'sha256': sha256, if (room != null) 'room': room, if (pmTo != null) 'pmTo': pmTo, if (dmTo != null) 'dmTo': dmTo, if (clientId != null) 'clientId': clientId, if (sentAt != null) 'sentAt': sentAt, if (reply != null) 'reply': reply, if (fwd != null) 'fwd': fwd, if (opId != null) 'opId': opId}, {'file': file}));
   }
 
   /// Send a voice message
   /// 
   /// `POST /chat-api/voice`
-  Future<ApiVoiceResult> voice({required OcUpload file, required String duration, String? peaks, String? room, String? pmTo, String? dmTo, String? clientId, String? reply, String? opId}) async {
-    return ApiVoiceResult.fromJson(await _t.postForm('/chat-api/voice', {'duration': duration, if (peaks != null) 'peaks': peaks, if (room != null) 'room': room, if (pmTo != null) 'pmTo': pmTo, if (dmTo != null) 'dmTo': dmTo, if (clientId != null) 'clientId': clientId, if (reply != null) 'reply': reply, if (opId != null) 'opId': opId}, {'file': file}));
+  Future<ApiVoiceResult> voice({required OcUpload file, required String duration, String? peaks, String? room, String? pmTo, String? dmTo, String? clientId, String? sentAt, String? reply, String? opId}) async {
+    return ApiVoiceResult.fromJson(await _t.postForm('/chat-api/voice', {'duration': duration, if (peaks != null) 'peaks': peaks, if (room != null) 'room': room, if (pmTo != null) 'pmTo': pmTo, if (dmTo != null) 'dmTo': dmTo, if (clientId != null) 'clientId': clientId, if (sentAt != null) 'sentAt': sentAt, if (reply != null) 'reply': reply, if (opId != null) 'opId': opId}, {'file': file}));
   }
 
   /// Send a sticker on its own
@@ -211,11 +218,53 @@ class OcApi {
     return ApiReactResult.fromJson(await _t.postJson('/chat-api/react', input.toJson()));
   }
 
-  /// Change the text of my message (within 48 hours)
+  /// Disappearing messages: how long new messages stay in a chat
+  /// 
+  /// `POST /chat-api/chat-timer`
+  Future<ApiChatTimerResult> chatTimer(ApiChatTimerInput input) async {
+    return ApiChatTimerResult.fromJson(await _t.postJson('/chat-api/chat-timer', input.toJson()));
+  }
+
+  /// Open a view-once photo (one time)
+  /// 
+  /// `POST /chat-api/once-open`
+  Future<ApiOnceOpenResult> onceOpen(ApiOnceOpenInput input) async {
+    return ApiOnceOpenResult.fromJson(await _t.postJson('/chat-api/once-open', input.toJson()));
+  }
+
+  /// Vote in a poll, change my vote or take it back
+  /// 
+  /// `POST /chat-api/poll-vote`
+  Future<ApiPollVoteResult> pollVote(ApiPollVoteInput input) async {
+    return ApiPollVoteResult.fromJson(await _t.postJson('/chat-api/poll-vote', input.toJson()));
+  }
+
+  /// Pin a message at the top of its chat, or take it down
+  /// 
+  /// `POST /chat-api/pin-message`
+  Future<ApiPinMessageResult> pinMessage(ApiPinMessageInput input) async {
+    return ApiPinMessageResult.fromJson(await _t.postJson('/chat-api/pin-message', input.toJson()));
+  }
+
+  /// The pinned messages of a chat
+  /// 
+  /// `POST /chat-api/pins`
+  Future<ApiPinsResult> pins(ApiPinsInput input) async {
+    return ApiPinsResult.fromJson(await _t.postJson('/chat-api/pins', input.toJson()));
+  }
+
+  /// Change the text of my message (within an hour)
   /// 
   /// `POST /chat-api/edit`
   Future<ApiEditResult> edit(ApiEditInput input) async {
     return ApiEditResult.fromJson(await _t.postJson('/chat-api/edit', input.toJson()));
+  }
+
+  /// A message of an open room in another language
+  /// 
+  /// `POST /chat-api/translate`
+  Future<ApiTranslateResult> translate(ApiTranslateInput input) async {
+    return ApiTranslateResult.fromJson(await _t.postJson('/chat-api/translate', input.toJson()));
   }
 
   /// Earlier versions of an edited message
@@ -302,6 +351,27 @@ class OcApi {
     return ApiAuthNameResult.fromJson(await _t.postJson('/chat-api/auth-name', input.toJson(), app: true));
   }
 
+  /// Use both devices, or only this one (signs in)
+  /// 
+  /// `POST /chat-api/auth-devices`
+  Future<ApiAuthDevicesResult> authDevices(ApiAuthDevicesInput input) async {
+    return ApiAuthDevicesResult.fromJson(await _t.postJson('/chat-api/auth-devices', input.toJson(), app: true));
+  }
+
+  /// Main phone: approve a linked device
+  /// 
+  /// `POST /chat-api/device-approve`
+  Future<void> deviceApprove(ApiDeviceApproveInput input) async {
+    await _t.postJson('/chat-api/device-approve', input.toJson());
+  }
+
+  /// Main phone: sign a linked device out
+  /// 
+  /// `POST /chat-api/device-remove`
+  Future<void> deviceRemove(ApiDeviceRemoveInput input) async {
+    await _t.postJson('/chat-api/device-remove', input.toJson());
+  }
+
   /// Codes waiting on this device (someone signing in elsewhere)
   /// 
   /// `POST /chat-api/auth-requests`
@@ -330,7 +400,7 @@ class OcApi {
     await _t.postJson('/chat-api/auth-deny', input.toJson());
   }
 
-  /// This device and the earlier ones
+  /// This device, the others signed in, the earlier ones
   /// 
   /// `POST /chat-api/devices`
   Future<ApiDevicesResult> devices() async {
@@ -379,6 +449,13 @@ class OcApi {
     return ApiKeysCountResult.fromJson(await _t.postJson('/chat-api/keys-count', const {}));
   }
 
+  /// Which devices members have
+  /// 
+  /// `POST /chat-api/keys-devices`
+  Future<ApiKeysDevicesResult> keysDevices(ApiKeysDevicesInput input) async {
+    return ApiKeysDevicesResult.fromJson(await _t.postJson('/chat-api/keys-devices', input.toJson()));
+  }
+
   /// Key bundles to start sessions
   /// 
   /// `POST /chat-api/keys-get`
@@ -410,8 +487,8 @@ class OcApi {
   /// Upload an encrypted attachment
   /// 
   /// `POST /chat-api/file`
-  Future<ApiFileResult> file({required OcUpload file, String? kind, String? sha256, String? pmTo, String? room, String? opId}) async {
-    return ApiFileResult.fromJson(await _t.postForm('/chat-api/file', {if (kind != null) 'kind': kind, if (sha256 != null) 'sha256': sha256, if (pmTo != null) 'pmTo': pmTo, if (room != null) 'room': room, if (opId != null) 'opId': opId}, {'file': file}));
+  Future<ApiFileResult> file({required OcUpload file, String? kind, String? sha256, String? pmTo, String? room, String? own, String? opId}) async {
+    return ApiFileResult.fromJson(await _t.postForm('/chat-api/file', {if (kind != null) 'kind': kind, if (sha256 != null) 'sha256': sha256, if (pmTo != null) 'pmTo': pmTo, if (room != null) 'room': room, if (own != null) 'own': own, if (opId != null) 'opId': opId}, {'file': file}));
   }
 
   /// Stories of my contacts and mine
@@ -552,6 +629,55 @@ class OcApi {
   /// `POST /chat-api/calls-delete`
   Future<ApiCallsDeleteResult> callsDelete(ApiCallsDeleteInput input) async {
     return ApiCallsDeleteResult.fromJson(await _t.postJson('/chat-api/calls-delete', input.toJson()));
+  }
+
+  /// Start a call in a group, or go into the one that is on
+  /// 
+  /// `POST /chat-api/gcall-start`
+  Future<ApiGcallStartResult> gcallStart(ApiGcallStartInput input) async {
+    return ApiGcallStartResult.fromJson(await _t.postJson('/chat-api/gcall-start', input.toJson()));
+  }
+
+  /// Go into a group call
+  /// 
+  /// `POST /chat-api/gcall-join`
+  Future<ApiGcallJoinResult> gcallJoin(ApiGcallJoinInput input) async {
+    return ApiGcallJoinResult.fromJson(await _t.postJson('/chat-api/gcall-join', input.toJson()));
+  }
+
+  /// A group call as it is now
+  /// 
+  /// `POST /chat-api/gcall-get`
+  Future<ApiGcallGetResult> gcallGet(ApiGcallGetInput input) async {
+    return ApiGcallGetResult.fromJson(await _t.postJson('/chat-api/gcall-get', input.toJson()));
+  }
+
+  /// Pass WebRTC details to one person in the call
+  /// 
+  /// `POST /chat-api/gcall-signal`
+  Future<ApiGcallSignalResult> gcallSignal(ApiGcallSignalInput input) async {
+    return ApiGcallSignalResult.fromJson(await _t.postJson('/chat-api/gcall-signal', input.toJson()));
+  }
+
+  /// My camera or microphone went on or off
+  /// 
+  /// `POST /chat-api/gcall-set`
+  Future<ApiGcallSetResult> gcallSet(ApiGcallSetInput input) async {
+    return ApiGcallSetResult.fromJson(await _t.postJson('/chat-api/gcall-set', input.toJson()));
+  }
+
+  /// I am still in the call (every 20 s)
+  /// 
+  /// `POST /chat-api/gcall-beat`
+  Future<ApiGcallBeatResult> gcallBeat(ApiGcallBeatInput input) async {
+    return ApiGcallBeatResult.fromJson(await _t.postJson('/chat-api/gcall-beat', input.toJson()));
+  }
+
+  /// Leave (the last one out ends it)
+  /// 
+  /// `POST /chat-api/gcall-leave`
+  Future<void> gcallLeave(ApiGcallLeaveInput input) async {
+    await _t.postJson('/chat-api/gcall-leave', input.toJson());
   }
 
   /// Upload my encrypted backup (replaces the old one)

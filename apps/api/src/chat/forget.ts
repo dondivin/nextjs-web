@@ -1,4 +1,5 @@
 import type { CollectionBeforeDeleteHook, Payload, PayloadRequest } from 'payload'
+import { forgetInCalls } from './group-calls'
 
 /*
  * A member's account is deleted (by themselves from the app, J5, or by the team in the back office): forget what belongs
@@ -7,7 +8,7 @@ import type { CollectionBeforeDeleteHook, Payload, PayloadRequest } from 'payloa
  *    left with nobody is archived (messages kept, as the team may need them)
  *  - gone: chat requests (both ways), push sign-ups, stickers, read receipts, password resets, their photo, stories and
  *    their files, earlier versions of their edited messages, their name in others' story mute / hide lists
- *  - kept: messages they sent (others' conversations; shown as "Deleted account"), reports about them (moderation)
+ *  - kept: messages they sent (others' conversations; shown as "Deleted account"), their reactions and poll votes, reports about them (moderation)
  * Runs before the delete; never throws (a failed clean-up must not block deleting the account).
  */
 export async function forgetMember(payload: Payload, id: string, req?: PayloadRequest) {
@@ -52,6 +53,7 @@ export async function forgetMember(payload: Payload, id: string, req?: PayloadRe
   await payload.delete({ collection: 'stories', where: where('author'), overrideAccess: true, req })
   await payload.delete({ collection: 'story-views', where: where('viewer'), overrideAccess: true, req })
   await payload.delete({ collection: 'backups', where: where('member'), overrideAccess: true, req })
+  await forgetInCalls(payload, id)
   await payload.delete({ collection: 'calls', where: { or: [where('caller'), where('callee')] }, overrideAccess: true, req })
   await payload.delete({ collection: 'story-files', where: where('owner'), overrideAccess: true, req })   // (unattached ones)
   await payload.delete({ collection: 'chat-files', where: { and: [where('owner'), { used: { not_equals: true } }] }, overrideAccess: true, req })

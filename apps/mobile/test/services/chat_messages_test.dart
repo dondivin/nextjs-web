@@ -32,7 +32,7 @@ void main() {
     expect(x.chat.stateOf(local), OcSendState.pending);
     await sending;
     final body = x.server.calls.lastWhere((c) => c.$1 == '/chat-api/send').$2;
-    expect(body, {'text': 'See you at 8', 'pmTo': ben, 'clientId': local.clientId, 'opId': body['opId']});
+    expect(body, {'text': 'See you at 8', 'pmTo': ben, 'clientId': local.clientId, 'sentAt': local.ts, 'opId': body['opId']});
     expect(body['opId'], matches(RegExp(r'^[A-Za-z0-9_-]{8,64}$')), reason: 'sent with an opId, so a retry never sends twice');
     expect(x.chat.messages(pm).last.id, 'srv1');
     expect(x.chat.stateOf(x.chat.messages(pm).last), isNull);
@@ -146,6 +146,10 @@ void main() {
       expect(x.chat.problem('lounge', 'second'), isNotNull);
     }
     expect(x.chat.slowLeft(pm), 0);
-    expect(x.chat.problem(pm, 'visit www.x.com'), locator<ConfigService>().t('rule.links'));
+    // links: in an accepted private chat only (not to someone I asked, not in the help chat or a group)
+    final no = locator<ConfigService>().t('rule.links');
+    expect(x.chat.problem(pm, 'visit www.x.com'), isNull);
+    expect(x.chat.problem('support', 'visit www.x.com'), no);
+    expect(x.chat.problem('pm:6b1e9be452f3730f6bbe9fff', 'visit www.x.com'), no);
   });
 }

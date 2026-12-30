@@ -2,7 +2,8 @@ import type { CollectionConfig } from 'payload'
 import { hasRole } from '../../access'
 
 /*
- * Sign-in with a one-time code (src/chat/auth.ts), one device per account.
+ * Sign-in with a one-time code (src/chat/auth.ts): one main phone per account, and linked devices it approved
+ * (src/chat/devices.ts).
  * Written only by the server; the team can read them in the back office (Chat → Sign-ins / Devices) to help a member.
  */
 const teamReads = ({ req }: { req: { user?: unknown } }) => hasRole(req.user as never, 'moderator')
@@ -26,7 +27,8 @@ export const AuthChallenges: CollectionConfig = {
     { name: 'platform', type: 'select', options: ['ios', 'android', 'web'].map((v) => ({ label: v, value: v })) },
     { name: 'appVersion', type: 'text' },
     { name: 'via', type: 'select', required: true, options: [{ label: 'Email', value: 'email' }, { label: 'Other device', value: 'device' }], admin: { description: 'Where the code was sent' } },
-    { name: 'stage', type: 'select', required: true, defaultValue: 'code', options: ['code', 'password', 'name', 'done', 'denied', 'expired'].map((v) => ({ label: v, value: v })) },
+    { name: 'stage', type: 'select', required: true, defaultValue: 'code', options: ['code', 'password', 'name', 'devices', 'done', 'denied', 'expired'].map((v) => ({ label: v, value: v })) },
+    { name: 'canLink', type: 'checkbox', admin: { hidden: true, description: 'The asking app can be used next to the phone already signed in' } },
     { name: 'codeHash', type: 'text', admin: { hidden: true }, access: { read: () => false } },
     { name: 'linkHash', type: 'text', admin: { hidden: true, description: 'The sign-in link of the email (its secret part, hashed)' }, access: { read: () => false } },
     { name: 'codeBox', type: 'text', admin: { hidden: true, description: 'The code, encrypted (only for codes shown on the other device)' }, access: { read: () => false } },
@@ -40,8 +42,8 @@ export const AuthChallenges: CollectionConfig = {
 }
 
 /**
- * The devices an account signed in on. One is `active` at a time: signing in on another device replaces it (the old one
- * is signed out at once). The rest is the account's sign-in history (Settings → Devices in the app).
+ * The devices an account signed in on. The active ones: the main phone (`n` 1) and the devices linked to it (`n` 2 and up,
+ * never given twice). Signing in as the main phone replaces them all. The rest is the sign-in history (Settings → Devices).
  */
 export const MemberDevices: CollectionConfig = {
   slug: 'member-devices',
@@ -59,9 +61,11 @@ export const MemberDevices: CollectionConfig = {
     { name: 'publicKey', type: 'text', admin: { hidden: true, description: 'Public key of the device (P-256, made on the phone, the private half never leaves it). The phone signs a proof with it to get a new token when the old one has run out (`session-renew`).' } },
     { name: 'lastProofAt', type: 'number', admin: { hidden: true, description: 'Time (ms) of the last proof: a proof is accepted once' } },
     { name: 'active', type: 'checkbox', defaultValue: false, index: true },
+    { name: 'n', type: 'number', defaultValue: 1, admin: { description: '1 = the main phone, 2 and up = linked to it' } },
+    { name: 'link', type: 'select', options: [{ label: 'Waiting for the main phone', value: 'waiting' }, { label: 'Approved', value: 'ok' }], admin: { description: 'Linked devices only: approved on the main phone?' } },
     { name: 'signedInAt', type: 'date' },
     { name: 'lastSeenAt', type: 'date' },
     { name: 'signedOutAt', type: 'date' },
-    { name: 'endReason', type: 'select', options: [{ label: 'Signed out', value: 'signout' }, { label: 'Replaced by another device', value: 'replaced' }, { label: 'Signed out by the team', value: 'team' }] },
+    { name: 'endReason', type: 'select', options: [{ label: 'Signed out', value: 'signout' }, { label: 'Replaced by another device', value: 'replaced' }, { label: 'Signed out by the team', value: 'team' }, { label: 'Signed out from the main phone', value: 'removed' }, { label: 'The main phone signed out', value: 'main' }] },
   ],
 }

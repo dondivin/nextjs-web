@@ -18,7 +18,7 @@ import 'storage_service.dart';
 
 /// Who is signed in on this phone: the token (kept in the keychain / keystore), its expiry, the name.
 /// Members sign in by code (`auth-*`, docs/CHAT-MOBILE-API.md §8.11: email → code → two-step password or a name for
-/// a new account; one device per account). Team accounts do not sign in on the phone (back office). Reactive: views that depend on it
+/// a new account; one main phone, and the devices it approved). Team accounts do not sign in on the phone (back office). Reactive: views that depend on it
 /// rebuild when someone signs in or out, and as a code sign-in moves on.
 class SessionService with ListenableServiceMixin {
   SessionService() {
@@ -145,24 +145,47 @@ class SessionService with ListenableServiceMixin {
   }
 
   /// Step 2: the code typed, or the sign-in link opened (the whole link). Done → signed in; `password` → the
-  /// two-step password ([flow] has its hint); `name` → a new account.
+  /// two-step password ([flow] has its hint); `devices` → keep my main phone too? ([useBoth]); `name` → a new account.
   Future<ApiAuthStepNext> verifyCode({String? code, String? link}) async {
     final f = _f;
     final r = await _api.authVerify(ApiAuthVerifyInput(id: f.id, token: f.token, code: code, link: link));
     if (r.next == ApiAuthStepNext.done) {
       await _signedInByCode(r.token, r.exp, r.name);
+    } else if (r.next == ApiAuthStepNext.devices) {
+      _askBoth(r.device?.name, r.both, r.max);
     } else if (r.next == ApiAuthStepNext.password) {
       _flow.value = f.copyWith(hint: r.hint, resetAt: r.resetAt == null ? null : DateTime.fromMillisecondsSinceEpoch(r.resetAt!));
     }
     return r.next;
   }
 
-  /// the two-step password (after the code)
-  Future<void> twoStep(String password) async {
+  /// the two-step password (after the code): signed in, or `devices` as in [verifyCode]
+  Future<ApiAuthStepNext> twoStep(String password) async {
     final f = _f;
     final r = await _api.authPassword(ApiAuthPasswordInput(id: f.id, token: f.token, password: password));
+    if (r.next == ApiAuthPasswordResultNext.devices) {
+      _askBoth(r.device?.name, r.both, r.max);
+      return ApiAuthStepNext.devices;
+    }
     await _signedInByCode(r.token, r.exp, r.name);
+    return ApiAuthStepNext.done;
   }
+
+  void _askBoth(String? main, bool? both, int? max) => _flow.value = _f.copyWith(main: main ?? '', bothOk: both ?? false, max: max ?? 0);
+
+  /// Last step when the code came from my main phone: keep it signed in too (this device is linked to it, [linkedNow]), or
+  /// only this device (the others are signed out).
+  Future<void> useBoth(bool both) async {
+    final f = _f;
+    final r = await _api.authDevices(ApiAuthDevicesInput(id: f.id, token: f.token, both: both));
+    await _signedInByCode(r.token, r.exp, r.name);
+    _linkedNow = r.linked == true;
+  }
+
+  bool _linkedNow = false;
+
+  /// this device has just been signed in as a linked one: it waits for the main phone's approval
+  bool get linkedNow => _linkedNow;
 
   /// forgot the two-step password: removed on the date given, unless the signed-in device stops it
   Future<DateTime?> forgotTwoStep() async {
@@ -203,6 +226,7 @@ class SessionService with ListenableServiceMixin {
 
   Future<void> _signedInByCode(String? token, int? exp, String? name) async {
     if (token == null) throw StateError('signed in without a token');
+    _linkedNow = false;
     await _keep(token, exp, name ?? '');
     await _storage.writeSecret(OcStorageKeys.deviceKeyOnServer, '1');   // (`auth-start` sent this phone's public key)
     _flow.value = null;

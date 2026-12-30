@@ -79,7 +79,7 @@ class OcMatchCard extends StatelessWidget {
     Widget team(String name, String? logo, int? score) => Row(children: [
           OcCrest(team: name, logo: logo),
           const SizedBox(width: 10),
-          Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(fontSize: 16, fontWeight: FontWeight.w600, color: p.ink))),
+          Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.name.copyWith(color: p.ink))),
           if (score != null) Text('$score', style: OcType.score(28).copyWith(color: p.ink, height: .9)),
         ]);
     final statusTag = live
@@ -90,7 +90,7 @@ class OcMatchCard extends StatelessWidget {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               const OcLiveDot(size: 6, color: Colors.white),
               const SizedBox(width: 5),
-              Text(status, style: OcType.label.copyWith(fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.white)),
+              Text(status, style: OcType.label.copyWith(color: Colors.white)),
             ]),
           )
         : Container(
@@ -98,7 +98,7 @@ class OcMatchCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 8),
             alignment: Alignment.center,
             decoration: BoxDecoration(color: p.soft, borderRadius: OcShapes.r(7)),
-            child: Text(status, style: OcType.label.copyWith(fontSize: 12.5, color: p.inkSoft)),
+            child: Text(status, style: OcType.label.copyWith(color: p.inkSoft)),
           );
     final card = OcSurface(
       kind: OcSurfaceKind.card,
@@ -117,7 +117,7 @@ class OcMatchCard extends StatelessWidget {
         team(away, awayLogo, awayScore),
         if (preview != null && preview!.isNotEmpty) ...[
           const SizedBox(height: 8),
-          Text(preview!, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(fontSize: 14, fontWeight: FontWeight.w400, color: p.inkSoft)),
+          Text(preview!, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.small.copyWith(color: p.inkSoft)),
         ],
       ]),
     );

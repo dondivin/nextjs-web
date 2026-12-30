@@ -6,17 +6,16 @@ import 'package:stacked_services/stacked_services.dart';
 
 import '../../../app/app.locator.dart';
 import '../../../models/chat_room.dart';
-import '../../../services/call_engine.dart';
+import '../../../services/call_audio.dart';
 import '../../../services/call_service.dart';
 import '../../../services/chat_service.dart';
-import '../../../services/menu_service.dart';
 import '../../../utils/format.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_message_menu.dart';
+import '../../common/oc_sound_button.dart';
 
 /// The call screen: who, where the call stands (or how long it has run), and the buttons. It closes by itself when
 /// the call is over.
-class CallViewModel extends ReactiveViewModel with OcTexts {
+class CallViewModel extends ReactiveViewModel with OcTexts, OcSoundButton {
   final calls = locator<CallService>();
   final _chat = locator<ChatService>();
   final _nav = locator<NavigationService>();
@@ -58,48 +57,8 @@ class CallViewModel extends ReactiveViewModel with OcTexts {
   /// in a video call their camera is off: their picture instead, and "Camera off"
   bool get theirCameraOff => video && active && call?.theirCamera == false && !theyShare;
 
-  // ---- the audio button: the speaker switch, or a choice once a headset is there ----
-  bool get audioChoice => calls.audioChoice;
-  OcAudioKind get audioKind => call?.audio ?? OcAudioKind.earpiece;
-  String get audioLabel => audioChoice ? t('calls.audio') : t('calls.speaker');
-
-  static String _id(OcAudioOut o) => '${o.kind.name}:${o.id}';
-
-  String audioName(OcAudioOut o) => switch (o.kind) {
-        OcAudioKind.earpiece => t('calls.audio.phone'),
-        OcAudioKind.speaker => t('calls.speaker'),
-        OcAudioKind.wired => t('calls.audio.headset'),
-        OcAudioKind.bluetooth => (o.name ?? '').isEmpty ? t('calls.audio.bluetooth') : o.name!,
-      };
-
-  static IconData audioIcon(OcAudioKind k) => switch (k) {
-        OcAudioKind.earpiece => Icons.phone_in_talk_rounded,
-        OcAudioKind.speaker => Icons.volume_up_rounded,
-        OcAudioKind.wired => Icons.headphones_rounded,
-        OcAudioKind.bluetooth => Icons.bluetooth_audio_rounded,
-      };
-
-  Future<void> audio() async {
-    if (!audioChoice) return calls.toggleSpeaker();
-    final c = call;
-    final outs = calls.outputs;
-    final picked = await locator<MenuService>().show(
-      title: t('calls.audio.title'),
-      closeLabel: t('md.close'),
-      actions: [
-        for (final o in outs)
-          OcMenuAction(
-            id: _id(o),
-            label: audioName(o),
-            icon: audioIcon(o.kind),
-            hint: c != null && o.kind == c.audio && (o.kind.index < 2 || o.name == c.audioName) ? t('calls.audio.inUse') : null,
-          ),
-      ],
-    );
-    for (final o in outs) {
-      if (_id(o) == picked) return calls.chooseAudio(o);
-    }
-  }
+  @override
+  OcCallAudio get sound => calls;
 
   void share() => calls.toggleShare();
   Future<void> turnOnVideo() => calls.turnOnVideo();
@@ -123,6 +82,7 @@ class CallViewModel extends ReactiveViewModel with OcTexts {
       OcCallPhase.ended => switch (c.end) {
           'busy' => t('calls.busy'),
           'declined' when c.out => t('calls.declined'),
+          'taken' => t('calls.taken'),
           'missed' => t('calls.noAnswer'),
           'failed' => t('calls.failed'),
           _ => t('calls.ended'),

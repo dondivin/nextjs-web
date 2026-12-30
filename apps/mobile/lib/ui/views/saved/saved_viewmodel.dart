@@ -4,6 +4,7 @@ import 'package:stacked_services/stacked_services.dart';
 import '../../../app/app.locator.dart';
 import '../../../app/app.router.dart';
 import '../../../models/chat_room.dart';
+import '../../../models/gif.dart';
 import '../../../services/api_service.dart';
 import '../../../services/chat_service.dart';
 import '../../../utils/format.dart';
@@ -41,10 +42,11 @@ class SavedViewModel extends ReactiveViewModel with OcTexts {
 
   /// "in Away Days" (a one-to-one chat: the person's name)
   String where(OcSaved x) => t('app.savedIn', {'room': x.roomTitle});
-  String time(OcSaved x) => OcFormat.timeMs(x.message.ts);
+  String time(OcSaved x) => OcFormat.timeMs(chat.timeOf(x.message));
   String text(OcSaved x) => x.message.text.isNotEmpty ? x.message.text : chat.messagePreview(x.message);
   /// (an encrypted photo not downloaded yet has no picture to show here: its text, or nothing)
   String? photo(OcSaved x) {
+    if (OcGif.of(x.message) case final gif?) return gif.url;
     final u = x.message.image?.url;
     return u == null || u.isEmpty || u.startsWith('sealed:') ? null : locator<ApiService>().fileUrl(u);
   }

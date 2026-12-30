@@ -139,6 +139,10 @@ class GroupInfoViewModel extends ReactiveViewModel with OcTexts {
     await _nav.clearStackAndShow(Routes.chatListView);
   }
 
+  bool get showTimer => chat.hasTimer(OcRoomIds.group(groupId));
+  String get timer => chat.timerLabel(chat.timerOf(OcRoomIds.group(groupId)));
+  void openTimer() => _nav.navigateToTimerView(room: OcRoomIds.group(groupId));
+  Future<void> openWallpaper() async => _nav.navigateToWallpaperView(room: OcRoomIds.group(groupId));
   void answers() => _nav.navigateToJoinQuestionsView(groupId: groupId, edit: true);
   Future<void> manage() async {
     await _nav.navigateToRoomFormView(groupId: groupId);

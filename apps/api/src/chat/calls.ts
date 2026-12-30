@@ -21,8 +21,10 @@ import { broadcast, toUid } from './hub'
 import { logChange } from './sync'
 import { findPair, pmRoom } from './pm'
 import { isObjectId, profilesFor } from './data'
+import { takenHere } from './devices'
 import { pushToMember } from './push'
 import { ChatError, dictionary, needPoster, type Ctx } from './service'
+import { groupHistory, hideFromHistory, inGroupCall } from './group-calls'
 
 type Body = Record<string, unknown>
 const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '')
@@ -60,7 +62,7 @@ const sdpOf = (ctx: Ctx, v: unknown) => {
 }
 
 /** Calls left "live" by a crash or a lost timer: settle them before deciding someone is busy. */
-async function settleStale(payload: Payload, uids: string[]) {
+export async function liveCalls(payload: Payload, uids: string[]) {
   const res = await payload.find({ collection: 'calls', where: { and: [{ status: { in: LIVE } }, { or: [{ caller: { in: uids } }, { callee: { in: uids } }] }] }, pagination: false, depth: 0, overrideAccess: true })
   const live: Call[] = []
   for (const c of res.docs as Call[]) {
@@ -84,9 +86,11 @@ export async function callStart(ctx: Ctx, b: Body) {
   const pair = await findPair(ctx.payload, me, to)
   if (!pair || pair.status !== 'accepted') throw new ChatError(ctx.t('calls.err.notContact'), 403)
   const sdp = sdpOf(ctx, b.sdp)
-  const live = await settleStale(ctx.payload, [me, to])
+  const live = await liveCalls(ctx.payload, [me, to])
   if (live.some((c) => relId(c.caller) === me || relId(c.callee) === me)) throw new ChatError(ctx.t('calls.err.inCall'), 409)
-  const busy = live.length > 0   // the other person is in a call
+  const grouped = await inGroupCall(ctx.payload, [me, to])   // (src/chat/group-calls.ts)
+  if (grouped.has(me)) throw new ChatError(ctx.t('calls.err.inCall'), 409)
+  const busy = live.length > 0 || grouped.has(to)   // the other person is in a call
   const call = (await ctx.payload.create({ collection: 'calls', overrideAccess: true, data: { caller: me, callee: to, kind, status: busy ? 'busy' : 'ringing', ...(busy ? { endedAt: new Date().toISOString() } : { offer: sdp, early: [] }) } })) as Call
   const id = String(call.id)
   if (busy) {
@@ -145,6 +149,7 @@ export async function callAnswer(ctx: Ctx, b: Body) {
   const t = timers.get(String(c.id)); if (t) { clearTimeout(t); timers.delete(String(c.id)) }
   await ctx.payload.update({ collection: 'calls', id: c.id, overrideAccess: true, data: { status: 'accepted', answeredAt: new Date().toISOString(), offer: null, early: null } })
   broadcast({ type: 'callAnswer', id: String(c.id), sdp }, toUid(other))
+  await takenHere(ctx, me, String(c.id))
   return { iceServers: iceServers(me) }
 }
 
@@ -183,6 +188,8 @@ export async function callEnd(ctx: Ctx, b: Body) {
   const { c, isCaller } = await loadCall(ctx, b.id, me)
   if (!LIVE.includes(c.status)) return { status: c.status, duration: c.duration || 0 }
   const reason = str(b.reason, 20)
+  // answered on one of my devices: another one whose ring just stopped (or that is in a call) doesn't end it
+  if (!isCaller && c.status === 'accepted' && (reason === 'decline' || reason === 'busy')) return { status: c.status, duration: 0 }
   const status = reason === 'failed' ? 'failed'
     : c.status === 'accepted' ? 'ended'
     : isCaller ? 'cancelled'
@@ -236,7 +243,10 @@ export async function calls(ctx: Ctx, b: Body) {
       const status = !out && (c.status === 'cancelled' || c.status === 'busy') ? 'missed' : c.status
       return { id: String(c.id), with: out ? relId(c.callee) : relId(c.caller), out, kind: c.kind, status, at: Date.parse(c.createdAt), duration: c.duration || 0 }
     })
-  return { calls: list, more: res.hasNextPage, profiles: await profilesFor(ctx.payload, list.map((c) => c.with)) }
+  // group calls of the same stretch of time (all of what is left, on the last page)
+  const last = res.docs[res.docs.length - 1] as Call | undefined
+  const groups = await groupHistory(ctx.payload, me, before, res.hasNextPage && last ? Date.parse(last.createdAt) : 0, 200)
+  return { calls: list, groups, more: res.hasNextPage, profiles: await profilesFor(ctx.payload, [...list.map((c) => c.with), ...groups.map((c) => c.by)]) }
 }
 
 /** Remove calls from my history (the other person keeps theirs). */
@@ -249,5 +259,5 @@ export async function callsDelete(ctx: Ctx, b: Body) {
     const hidden = Array.isArray(c.hiddenFor) ? (c.hiddenFor as string[]) : []
     if (!hidden.includes(me)) await ctx.payload.update({ collection: 'calls', id: c.id, overrideAccess: true, data: { hiddenFor: [...hidden, me] } })
   }
-  return { removed: res.docs.length }
+  return { removed: res.docs.length + (await hideFromHistory(ctx.payload, me, ids)) }
 }

@@ -82,13 +82,13 @@ class LanguageView extends StackedView<LanguageViewModel> {
                 checked: list[i].code == m.current,
                 child: OcListRow(
                   leading: m.icon(list[i]) == null
-                      ? Container(width: 28, height: 20, alignment: Alignment.center, decoration: BoxDecoration(color: p.soft, borderRadius: OcShapes.r(4)), child: Text(list[i].code.toUpperCase(), style: OcType.label.copyWith(fontSize: 10, color: p.inkSoft)))
+                      ? Container(width: 28, height: 20, alignment: Alignment.center, decoration: BoxDecoration(color: p.soft, borderRadius: OcShapes.r(4)), child: Text(list[i].code.toUpperCase(), style: OcType.badge.copyWith(color: p.inkSoft)))
                       : ClipRRect(borderRadius: OcShapes.r(4), child: Image.network(m.icon(list[i])!, width: 28, height: 20, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox(width: 28))),
                   title: list[i].nativeName,
                   subtitle: list[i].name,
                   trailing: m.busyWith == list[i].code
                       ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                      : Icon(list[i].code == m.current ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, color: list[i].code == m.current ? p.action : p.inkSoft),
+                      : OcMark(list[i].code == m.current),
                   onTap: () => m.pick(list[i]),
                 ),
               ),

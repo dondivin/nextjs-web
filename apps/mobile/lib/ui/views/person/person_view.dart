@@ -55,7 +55,7 @@ class PersonView extends StackedView<PersonViewModel> {
                   child: OcAvatar(name: m.name, gradient: m.gradient, photo: m.photo, size: 108, online: m.online && m.relation != OcRelation.me),
                 ),
           const SizedBox(height: OcSpace.m),
-          Semantics(header: true, child: Text(m.name, textAlign: TextAlign.center, style: OcType.title.copyWith(fontSize: 26, color: p.ink))),
+          Semantics(header: true, child: Text(m.name, textAlign: TextAlign.center, style: OcType.title.copyWith(color: p.ink))),
           if (m.handle != null) ...[const SizedBox(height: 2), SelectableText(m.handle!, key: const Key('person-handle'), style: OcType.body.copyWith(color: p.action))],
           if (m.presence.isNotEmpty) ...[const SizedBox(height: 2), Text(m.presence, style: OcType.meta.copyWith(color: m.online ? p.ok : p.inkSoft))],
           // (someone I chat with needs no "You chat": the page says it)
@@ -66,13 +66,13 @@ class PersonView extends StackedView<PersonViewModel> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(color: tag.good ? p.ok.withValues(alpha: .15) : tag.bad ? p.bad.withValues(alpha: .12) : p.soft, borderRadius: OcShapes.r(12)),
-                  child: Text(tag.text, style: OcType.label.copyWith(fontSize: 12.5, color: tag.good ? p.ok : tag.bad ? p.bad : p.inkSoft)),
+                  child: Text(tag.text, style: OcType.label.copyWith(color: tag.good ? p.ok : tag.bad ? p.bad : p.inkSoft)),
                 ),
               if (m.badge != null)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(color: (m.badgeColor() ?? p.action).withValues(alpha: .14), borderRadius: OcShapes.r(12)),
-                  child: Text(m.badge!.label, style: OcType.label.copyWith(fontSize: 12.5, color: m.badgeColor() ?? p.action)),
+                  child: Text(m.badge!.label, style: OcType.label.copyWith(color: m.badgeColor() ?? p.action)),
                 ),
             ]),
           ],
@@ -97,18 +97,18 @@ class PersonView extends StackedView<PersonViewModel> {
             Column(children: [
               Text(m.t('app.theirMessage'), style: OcType.meta.copyWith(color: p.inkSoft)),
               const SizedBox(height: 6),
-              Text(m.theirNote!, textAlign: TextAlign.center, style: OcType.message.copyWith(fontSize: 15.5, color: p.ink)),
+              Text(m.theirNote!, textAlign: TextAlign.center, style: OcType.message.copyWith(color: p.ink)),
             ]),
             padding: const EdgeInsets.all(OcSpace.l),
           ),
-        if (m.cardText != null) card(Text(m.cardText!, style: OcType.body.copyWith(fontWeight: FontWeight.w400, height: 1.45, color: p.ink)), padding: const EdgeInsets.all(OcSpace.l)),
+        if (m.cardText != null) card(Text(m.cardText!, style: OcType.body.copyWith(height: 1.45, color: p.ink)), padding: const EdgeInsets.all(OcSpace.l)),
         // ---- About ----
         if (m.about != null)
           card(
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(m.t('profile.about'), style: OcType.meta.copyWith(color: p.inkSoft)),
               const SizedBox(height: 4),
-              Text(m.about!, key: const Key('person-about'), style: OcType.body.copyWith(fontWeight: FontWeight.w400, color: p.ink)),
+              Text(m.about!, key: const Key('person-about'), style: OcType.body.copyWith(color: p.ink)),
             ]),
             padding: const EdgeInsets.fromLTRB(OcSpace.l, OcSpace.m, OcSpace.l, OcSpace.m),
           ),
@@ -140,6 +140,25 @@ class PersonView extends StackedView<PersonViewModel> {
               trailing: OcSwitch(value: m.muted, onChanged: busy ? null : m.setMuted, label: m.t('push.muteGroup')),
               onTap: busy ? null : () => m.setMuted(!m.muted),
             ),
+            Divider(height: 1, indent: 56, color: p.line),
+            OcListRow(
+              key: const Key('person-wallpaper'),
+              leading: Icon(Icons.wallpaper_rounded, color: p.action),
+              title: m.t('app.themeWall'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: m.openWallpaper,
+            ),
+            if (m.showTimer) ...[
+              Divider(height: 1, indent: 56, color: p.line),
+              OcListRow(
+                key: const Key('person-timer'),
+                leading: Icon(Icons.timer_outlined, color: p.action),
+                title: m.t('timer.title'),
+                subtitle: m.timer,
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: m.openTimer,
+              ),
+            ],
             if (m.showSecurityCode) ...[
               Divider(height: 1, indent: 56, color: p.line),
               OcListRow(
@@ -190,7 +209,7 @@ class _Action extends StatelessWidget {
           child: Column(children: [
             Icon(icon, size: 24, color: p.action),
             const SizedBox(height: 6),
-            ExcludeSemantics(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.label.copyWith(fontSize: 13, color: p.ink))),
+            ExcludeSemantics(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: OcType.label.copyWith(color: p.ink)))),
           ]),
         ),
       ),

@@ -178,7 +178,7 @@ void main() {
     final stuck = StoryPostViewModel(OcStoryStart.photo)
       ..audience = ApiStoryItemAudience.everyone
       ..photo = const OcPickedPhoto(upload: original, width: 3, height: 4)
-      ..addLayer(OcStoryLayer.emoji('🔥'));
+      ..addLayer(OcStoryLayer.emoji('😀'));
     expect(stuck.edited, isTrue);
     await stuck.share(paint: paint);
     expect(asked, 1);
@@ -234,10 +234,12 @@ void main() {
 
     // a sticker
     await tester.tap(find.byKey(const Key('story-stickers')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('story-emoji-🔥')));
     await tester.pump();
-    expect(find.text('🔥'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('emoji-😀')));
+    await tester.pump();
+    expect(find.text('😀'), findsOneWidget);
 
     // a text
     await tester.tap(find.byKey(const Key('story-add-text')));

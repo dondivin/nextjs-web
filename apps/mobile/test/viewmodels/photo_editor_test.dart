@@ -98,7 +98,7 @@ void main() {
     final photo = await png();
     final m = PhotoEditorViewModel(photo: photo, caption: ' Row F ');
     await m.load();
-    await m.send((_) async => null, const Size(400, 200));
+    await m.send((_) async => null, () async => const Size(400, 200));
     expect(x.nav.log.last, startsWith('back'));
     final r = x.nav.args.last;
     expect(r, isA<OcEditedPhoto>());
@@ -124,7 +124,7 @@ void main() {
 
     media.nextPhotos = [a];
     (locator<MenuService>() as FakeMenus).next = 'library';
-    x.nav.results[Routes.photoEditorView] = (photo: a, caption: 'Edited');
+    x.nav.results[Routes.photoEditorView] = (photo: a, caption: 'Edited', once: false);
     await m.attach();
     expect(x.nav.log.where((l) => l.contains('photo-editor')), isNotEmpty);
     expect(x.server.calls.last.$2['text'], 'Edited');

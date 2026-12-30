@@ -1,0 +1,66 @@
+import 'package:flutter/material.dart';
+
+import '../../common/oc_contacts.dart';
+import '../../common/theme/oc_theme.dart';
+import '../../common/theme/oc_tokens.dart';
+import '../../common/theme/oc_type.dart';
+import 'widgets.dart';
+
+/// Search and my contacts (New call, Send a contact). [id] starts the keys: "(id)-search", "(id)-(member)".
+class OcContactList extends StatelessWidget {
+  const OcContactList({super.key, required this.id, required this.contacts, required this.hint, required this.empty, required this.trailing, this.onTap, this.isPicked, this.first});
+
+  final String id, hint;
+  final OcContacts contacts;
+
+  /// said when I have none
+  final String empty;
+  final Widget Function(String uid) trailing;
+  final void Function(String uid)? onTap;
+
+  /// a row before them ("My own contact"), while nothing is typed
+  final Widget? first;
+
+  /// told to screen readers
+  final bool Function(String uid)? isPicked;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = contacts, list = m.people;
+    if (!m.hasContacts) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [?first, Padding(padding: const EdgeInsets.only(top: OcSpace.xl), child: OcEmptyState(icon: Icons.people_outline_rounded, title: empty))]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      OcInset(OcSearchField(key: Key('$id-search'), controller: m.query, hint: hint, onChanged: m.changed, clearLabel: m.t('app.search.clear'))),
+      const SizedBox(height: OcSpace.m),
+      if (m.query.text.trim().isEmpty) ?first,
+      if (list.isEmpty)
+        OcInset(Text(m.t('people.noResults'), style: OcType.meta.copyWith(color: context.oc.inkSoft)))
+      else
+        for (final uid in list) OcContactRow(key: Key('$id-$uid'), contacts: m, uid: uid, trailing: trailing(uid), onTap: onTap == null ? null : () => onTap!(uid), picked: isPicked?.call(uid)),
+    ]);
+  }
+}
+
+/// One person: their picture, name and what is at the end of the row.
+class OcContactRow extends StatelessWidget {
+  const OcContactRow({super.key, required this.contacts, required this.uid, required this.trailing, this.title, this.onTap, this.picked});
+
+  final OcContacts contacts;
+  final String uid;
+  final Widget trailing;
+
+  /// default: their name
+  final String? title;
+  final VoidCallback? onTap;
+  final bool? picked;
+
+  @override
+  Widget build(BuildContext context) {
+    final pic = contacts.chat.personPicture(uid);
+    return Semantics(
+      checked: picked,
+      child: OcListRow(leading: OcAvatar(name: contacts.chat.avatarName(uid), gradient: pic.gradient, photo: pic.photo, online: pic.online, size: 48), title: title ?? pic.name, trailing: trailing, onTap: onTap),
+    );
+  }
+}

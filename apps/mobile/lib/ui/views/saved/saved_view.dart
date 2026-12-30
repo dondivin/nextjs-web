@@ -30,11 +30,11 @@ class SavedView extends StackedView<SavedViewModel> {
           padding: const EdgeInsets.fromLTRB(OcSpace.l, OcSpace.m, OcSpace.xs, OcSpace.m),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              OcAvatar(name: who.name, gradient: who.gradient, photo: who.photo, size: 24),
+              OcAvatar(name: x.message.by == null ? who.name : m.chat.avatarName(x.message.by!), gradient: who.gradient, photo: who.photo, size: 24),
               const SizedBox(width: OcSpace.s),
               Flexible(child: Text(x.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(fontWeight: FontWeight.w700, color: p.ink))),
               const SizedBox(width: 6),
-              Expanded(child: Text(m.where(x), maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(fontSize: 12.5, color: p.inkSoft))),
+              Expanded(child: Text(m.where(x), maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.tiny.copyWith(color: p.inkSoft))),
               OcIconButton(icon: Icons.bookmark_rounded, label: m.t('app.unsave'), onTap: () => m.remove(x)),
             ]),
             if (photo != null)
@@ -45,10 +45,10 @@ class SavedView extends StackedView<SavedViewModel> {
                   child: AspectRatio(aspectRatio: 16 / 9, child: Image(image: OcMediaSource.image(photo), fit: BoxFit.cover, errorBuilder: (_, _, _) => ColoredBox(color: p.soft))),
                 ),
               ),
-            if (x.message.text.isNotEmpty || photo == null)
+            if ((x.message.text.isNotEmpty && x.message.gif == null) || photo == null)
               Padding(
                 padding: const EdgeInsets.only(top: OcSpace.xs, right: OcSpace.m),
-                child: Text(m.text(x), style: OcType.body.copyWith(fontWeight: FontWeight.w400, color: p.ink)),
+                child: Text(m.text(x), style: OcType.body.copyWith(color: p.ink)),
               ),
           ]),
         ),

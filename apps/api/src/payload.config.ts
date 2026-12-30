@@ -33,7 +33,7 @@ import { MemberRoles } from './collections/chat/MemberRoles'
 import { ChatReceipts } from './collections/chat/ChatReceipts'
 import { ChatVoice } from './collections/chat/ChatVoice'
 import { ChatAttachments } from './collections/chat/ChatAttachments'
-import { ChatMessageEdits, LinkPreviews } from './collections/chat/ChatExtras'
+import { ChatMessageEdits, ChatTranslations, LinkPreviews, TranslateUsage } from './collections/chat/ChatExtras'
 import { Stickers } from './collections/Stickers'
 import { Wallpapers } from './collections/Wallpapers'
 import { ChatKeys } from './collections/chat/ChatKeys'
@@ -48,6 +48,7 @@ import { AuthChallenges, MemberDevices } from './collections/chat/Auth'
 import { ChatFiles, E2eeIdentities, E2eeInbox, E2eePreKeys } from './collections/chat/E2ee'
 import { Stories, StoryFiles, StoryMedia, StoryViews } from './collections/chat/Stories'
 import { Calls } from './collections/chat/Calls'
+import { GroupCalls } from './collections/chat/GroupCalls'
 import { Backups } from './collections/chat/Backups'
 import { seed } from './seed/seed'
 
@@ -77,8 +78,8 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
   },
-  collections: [Users, Media, Partners, Matches, Languages, Translations, Members, ChatMessages, ChatReports, PasswordResets, ChatImages, ChatRequests, ChatRooms, ChatRoomMembers, MemberRoles, ChatReceipts, ChatVoice, ChatAttachments, ChatMessageEdits, LinkPreviews, Stickers, MemberStickers, Wallpapers, ChatKeys, PushSubscriptions, Predictions, SyncCounters, SyncChanges, SyncOps,
-    AuthChallenges, MemberDevices, E2eeIdentities, E2eePreKeys, E2eeInbox, ChatFiles, Stories, StoryViews, StoryMedia, StoryFiles, Calls, Backups],
+  collections: [Users, Media, Partners, Matches, Languages, Translations, Members, ChatMessages, ChatReports, PasswordResets, ChatImages, ChatRequests, ChatRooms, ChatRoomMembers, MemberRoles, ChatReceipts, ChatVoice, ChatAttachments, ChatMessageEdits, LinkPreviews, ChatTranslations, TranslateUsage, Stickers, MemberStickers, Wallpapers, ChatKeys, PushSubscriptions, Predictions, SyncCounters, SyncChanges, SyncOps,
+    AuthChallenges, MemberDevices, E2eeIdentities, E2eePreKeys, E2eeInbox, ChatFiles, Stories, StoryViews, StoryMedia, StoryFiles, Calls, GroupCalls, Backups],
   globals: [SiteSettings, ChatSettings, FootballSettings, Biography, StorageSettings, EmailSettings],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',

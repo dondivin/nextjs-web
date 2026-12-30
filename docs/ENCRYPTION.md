@@ -229,6 +229,37 @@ public). There the phones encrypt with the Signal protocol before anything is se
 On the phone, the chat database is itself encrypted (SQLCipher, a random key kept in the keychain). Details for
 developers: `docs/CHAT-MOBILE-API.md` §8.12.
 
+## 9c. Linked devices (a second phone or a tablet)
+
+- Every device has **its own keys**; no private key ever leaves a device. A message is sealed once for each device.
+- **The server can't add a device by itself.** A new device counts only with a signature of the main phone's identity key,
+  given after the person compared the same 30 digits on both. Every app checks that signature; a device without it gets
+  nothing, and nothing that it writes is believed (`test/services/devices_test.dart`, "a dishonest server").
+- The security code of a chat is made from the main phones, so linking a device doesn't change it.
+- The main phone sends what only phones have (opened messages, saved and deleted ones) as one file sealed with a random key.
+  The key travels in a box sealed for the new device. The server keeps the file one day and can't read it.
+- A device that is signed out: its keys are deleted on the server, and the encrypted groups get a new key.
+- What is not protected: a person who approves without comparing the codes. Someone who holds an unlocked main phone can link a device.
+
+## 9d. GIFs in encrypted chats
+
+The envelope carries the GIF's address at KLIPY, so our server doesn't know a GIF was sent. The picture itself loads from KLIPY on each phone: KLIPY sees that
+some phone (its internet address) shows that GIF, not who sent it or to whom. Only `https://static*.klipy.com` is ever loaded.
+
+## 9e. Voice messages as text
+
+The phone writes them down itself, only when asked ("Show text"): iPhone with `requiresOnDeviceRecognition`, Android 13 and newer with
+`createOnDeviceSpeechRecognizer`. Neither the recording nor the text goes to our server, to Apple or to Google. The text is in the phone's encrypted
+database (`voice_texts`) and goes with its message. While it is read, a plain copy of the recording is in the app's temporary folder; it is deleted after.
+
+## 9f. Translated messages
+
+Private chats, the help chat and encrypted groups are translated **on the phone only** (Apple's translation, or ML Kit on Android): the message is sent nowhere.
+Without a translator for the language (Kirundi and Kinyarwanda on both, Swahili on iPhone) the app says so; it never asks a server instead. The server refuses
+such a message even when asked (`apps/api/src/chat/translate.ts`). Open rooms, which our server can read anyway, are translated by Google, which gets the text and
+no name. Translations are kept in the phone's encrypted database (`message_translations`) and, for open rooms, on the server for 30 days encrypted with the
+room's key; both are deleted with the message. ML Kit sends Google usage data about itself (not the text): say it in Play's data safety form.
+
 ## 10. Troubleshooting
 
 | You see | Why | What to do |

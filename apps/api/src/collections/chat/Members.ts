@@ -63,6 +63,9 @@ export const Members: CollectionConfig = {
     // notifications of new messages (set from the chat): show the message text on the lock screen · muted groups
     // who may start a private chat with this member (set by them in the chat): ask first (a request) · anyone (opens at once) · nobody
     { name: 'pmPolicy', type: 'select', defaultValue: 'request', options: [{ label: 'Ask first (request)', value: 'request' }, { label: 'Anyone can message', value: 'everyone' }, { label: 'Nobody', value: 'nobody' }], admin: { description: 'Who can start a private chat with this member (they choose it in the chat)' } },
+    // src/chat/privacy.ts
+    { name: 'seenPolicy', type: 'select', defaultValue: 'everyone', options: [{ label: 'Everyone', value: 'everyone' }, { label: 'People they chat with', value: 'contacts' }, { label: 'Nobody', value: 'nobody' }], admin: { description: 'Who sees when this member is online or was last here (they choose it in the app; the team always sees it)' } },
+    { name: 'readReceipts', type: 'checkbox', defaultValue: true, admin: { description: 'Private chats: the other person sees when their messages were read (and the other way round)' } },
     { name: 'chatPins', type: 'json', admin: { hidden: true, description: 'Chats pinned to the top of the list (app ids, at most 5)' } },
     // stories (src/chat/stories.ts): people whose stories I don't want first in my feed / people who never see mine
     { name: 'storyMuted', type: 'json', admin: { hidden: true, description: 'Member ids whose stories this member muted' } },
@@ -72,8 +75,9 @@ export const Members: CollectionConfig = {
     { name: 'chatArchive', type: 'json', admin: { hidden: true, description: 'Chats moved to the archive (app ids)' } },
     { name: 'pushPreview', type: 'checkbox', defaultValue: true, admin: { hidden: true } },
     { name: 'pushMuted', type: 'json', admin: { hidden: true } },
-    // security (src/chat/auth.ts): one device at a time; an optional two-step password asked after the sign-in code
-    { name: 'activeDevice', type: 'text', index: true, admin: { readOnly: true, description: 'The device signed in now (Chat → Devices)' } },
+    // security (src/chat/auth.ts): one main phone, linked devices (src/chat/devices.ts); an optional two-step password asked after the sign-in code
+    { name: 'activeDevice', type: 'text', index: true, admin: { readOnly: true, description: 'The main phone signed in now (Chat → Devices)' } },
+    { name: 'deviceCount', type: 'number', admin: { hidden: true, description: 'Linked devices so far: their numbers are never given again (src/chat/devices.ts)' }, access: { read: () => false, create: () => false, update: () => false } },
     { name: 'twoStepHash', type: 'text', admin: { hidden: true }, access: { read: () => false, create: () => false, update: () => false } },
     { name: 'twoStepHint', type: 'text', maxLength: 60, admin: { readOnly: true, description: 'Hint for the two-step password (set by the member)' } },
     { name: 'twoStepResetAt', type: 'date', admin: { readOnly: true, description: 'A forgotten two-step password is removed at this time unless the member stops it from their device' } },

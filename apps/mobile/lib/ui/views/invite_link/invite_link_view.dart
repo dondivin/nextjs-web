@@ -26,7 +26,7 @@ class InviteLinkView extends StackedView<InviteLinkViewModel> {
         if (m.url != null) OcButton(label: m.t('rooms.copy'), icon: Icons.copy_rounded, onTap: m.copy, expand: true),
       ],
       children: [
-        OcInset(Text(m.t('rooms.inviteLinkHint'), style: OcType.body.copyWith(fontWeight: FontWeight.w400, height: 1.45, color: p.inkSoft))),
+        OcInset(Text(m.t('rooms.inviteLinkHint'), style: OcType.body.copyWith(height: 1.45, color: p.inkSoft))),
         if (!m.loaded)
           const SizedBox.shrink()   // (first time only, a moment: no skeleton)
         else if (m.token == null)
@@ -38,7 +38,7 @@ class InviteLinkView extends StackedView<InviteLinkViewModel> {
             padding: const EdgeInsets.all(OcSpace.l),
             child: m.url == null
                 ? OcNotice(text: m.t('app.noLink'), kind: OcNoticeKind.info)
-                : SelectableText(m.url!, style: OcType.body.copyWith(fontWeight: FontWeight.w600, color: p.action)),
+                : SelectableText(m.url!, style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: p.action)),
           )),
           OcInset(OcSurface(
             kind: OcSurfaceKind.card,

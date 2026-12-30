@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart' show Animation, BuildContext, Color, GlobalKey, NavigatorState, RoutePredicate, RouteSettings, RouteTransitionsBuilder, Widget;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -8,6 +9,9 @@ import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oddsclub/app/app.locator.dart';
+import 'package:oddsclub/models/gif.dart';
+import 'package:oddsclub/services/emoji_service.dart';
+import 'package:oddsclub/services/gif_service.dart';
 import 'package:oddsclub/models/oc_error.dart';
 import 'package:oddsclub/services/api/generated/api_client.g.dart';
 import 'package:oddsclub/services/api/generated/api_models.g.dart';
@@ -15,14 +19,23 @@ import 'package:oddsclub/services/api_service.dart';
 import 'package:oddsclub/services/chat_service.dart';
 import 'package:oddsclub/services/config_service.dart';
 import 'package:oddsclub/services/live_service.dart';
+import 'package:oddsclub/services/app_lock_service.dart';
+import 'package:oddsclub/services/backup_service.dart';
+import 'package:oddsclub/models/place.dart';
+import 'package:oddsclub/services/phone_lock.dart';
+import 'package:oddsclub/services/place_service.dart';
 import 'package:oddsclub/services/break_service.dart';
 import 'package:oddsclub/services/match_service.dart';
 import 'package:oddsclub/services/data_service.dart';
+import 'package:oddsclub/services/space_service.dart';
 import 'package:oddsclub/services/deep_link_service.dart';
 import 'package:oddsclub/constants/oc_storage_keys.dart';
 import 'package:oddsclub/services/device_key_service.dart';
 import 'package:oddsclub/services/device_service.dart';
+import 'package:oddsclub/services/devices_service.dart';
 import 'package:oddsclub/services/e2ee_service.dart';
+import 'package:oddsclub/services/expiry_service.dart';
+import 'package:oddsclub/services/room_marks_service.dart';
 import 'package:oddsclub/services/security_service.dart';
 import 'package:oddsclub/services/db/oc_database.dart';
 import 'package:oddsclub/services/sync_service.dart';
@@ -36,11 +49,16 @@ import 'package:oddsclub/services/session_service.dart';
 import 'package:oddsclub/services/start_service.dart';
 import 'package:oddsclub/services/storage_service.dart';
 import 'package:oddsclub/services/call_service.dart';
+import 'package:oddsclub/services/group_call_service.dart';
+import 'package:oddsclub/services/notice_service.dart';
 import 'package:oddsclub/services/push_service.dart';
+import 'package:oddsclub/services/share_service.dart';
 import 'package:oddsclub/services/story_service.dart';
 import 'package:oddsclub/services/theme_service.dart';
 import 'package:oddsclub/services/toast_service.dart';
-import 'package:oddsclub/ui/common/theme/oc_type.dart';
+import 'package:oddsclub/services/translate_service.dart';
+import 'package:oddsclub/services/voice_text_service.dart';
+import 'package:oddsclub/services/wallpaper_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stacked_services/stacked_services.dart';
 
@@ -166,6 +184,9 @@ class FakeMedia extends MediaService {
   OcRecording? nextRecording;
   bool _rec = false;
   final played = <String>[];
+
+  @override
+  Future<void> applySpeed() async {}
   final saved = <String>[];
   String? _now;
 
@@ -226,12 +247,87 @@ class FakeData extends DataService {
   void watch() {}
 
   @override
-  Future<int> cacheSize() async => bytes;
+  Future<int> cacheSize({Set<String> except = const {}}) async => bytes;
 
   @override
-  Future<void> clearCache() async {
+  Future<void> clearCache({Set<String> keep = const {}}) async {
     cleared++;
     bytes = 0;
+  }
+}
+
+/// KLIPY, without KLIPY: [found] is what every question gets ([error] instead, when set); [asked] what was asked.
+class FakeGifs extends GifService {
+  List<OcGif> found = const [
+    OcGif(url: 'https://static.klipy.com/ii/a/goal.webp', w: 498, h: 280, title: 'Goal'),
+    OcGif(url: 'https://static.klipy.com/ii/a/dance.webp', w: 300, h: 300, title: 'Happy dance'),
+    OcGif(url: 'https://static1.klipy.com/ii/a/no.webp', w: 220, h: 380),
+  ];
+  bool more = false;
+  OcError? error;
+  final asked = <String>[];
+
+  Future<OcGifPage> _say(String q) async {
+    asked.add(q);
+    if (error case final e?) throw e;
+    return (gifs: found, more: more);
+  }
+
+  @override
+  Future<OcGifPage> trending({int page = 1}) => _say('trending $page');
+  @override
+  Future<OcGifPage> search(String q, {int page = 1}) => _say('"$q" $page');
+}
+
+/// Where the phone is, without a phone: [next] (null: not found), [name] is the street there; [opened] what the maps were asked.
+class FakePlaces extends PlaceService {
+  OcPlace? next = const OcPlace(lat: -1.95012, lng: 30.06124, acc: 12);
+  OcPlaceProblem problem = OcPlaceProblem.notFound;
+  String? name = 'KG 11 Ave, Kigali';
+  final opened = <OcPlace>[];
+  bool hasMaps = true;
+
+  @override
+  Future<bool> allowed() async => true;
+
+  @override
+  Future<({OcPlace? place, OcPlaceProblem? problem})> here() async => (place: next, problem: next == null ? problem : null);
+
+  @override
+  Future<String?> street(OcPlace p, String locale) async => name;
+
+  @override
+  Future<bool> open(OcPlace p) async {
+    opened.add(p);
+    return hasMaps;
+  }
+}
+
+/// Face ID without a phone: [next] is its answer; [asked] counts the questions.
+class FakePhoneLock extends PhoneLockService {
+  OcUnlock next = OcUnlock.yes;
+  int asked = 0;
+
+  /// the chats' picture is hidden in the list of recent apps
+  bool hidden = false;
+
+  @override
+  Future<void> hideInRecents(bool on) async => hidden = on;
+
+  /// screenshots are forbidden now (a view-once photo is open)
+  bool secured = false;
+
+  @override
+  Future<void> secureScreen(bool on) async => secured = on;
+
+  /// runs while the phone is asking (e.g. the app goes to the background and back)
+  void Function()? during;
+
+  @override
+  Future<OcUnlock> ask({required String title, required String reason, required String cancel}) async {
+    asked++;
+    during?.call();
+    return next;
   }
 }
 
@@ -313,11 +409,13 @@ Map<String, Object?> fixture(String name) => jsonDecode(File('test/fixtures/$nam
 /// [db]: the phone's database to use (a restart keeps it); default a new one in memory.
 Future<({FakeServer server, FakeNavigation nav, FakeLive live})> setUpServices({Map<String, String> secrets = const {}, bool config = true, OcDatabase? db}) async {
   TestWidgetsFlutterBinding.ensureInitialized();
-  OcType.useGoogleFonts = false;
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;   // (a new database in memory per test)
   DeepLinkService.source = () => const Stream<Uri>.empty();   // (tests open links with DeepLinkService.handle)
   DeviceService.platform = ApiDevicePlatform.android;
+  DeviceService.tablet = () => false;
   StartService.appVersion = () async => '1.0.0';
+  final walls = Directory.systemTemp.createTempSync('oc-walls');
+  WallpaperService.folder = () async => walls;
   E2eeService.mediaDir = () async => Directory.systemTemp.createTempSync('oc-e2ee');
   await locator.reset();
   SharedPreferences.setMockInitialValues({});
@@ -333,9 +431,12 @@ Future<({FakeServer server, FakeNavigation nav, FakeLive live})> setUpServices({
   if (config) server.on('/chat-api/config', (_) => fixture('config_en.json'));
   // end-to-end encryption: by default nobody has keys (messages go plain, as to an older app); E2EE tests override
   server.on('/chat-api/keys-get', (b) => {'bundles': <Object?>[], 'missing': [?b['uid'], ...?(b['uids'] as List?)]});
-  server.on('/chat-api/keys-count', (_) => {'identity': true, 'preKeys': 100, 'signedPreKeyId': 1, 'max': 200});
-  server.on('/chat-api/keys-upload', (_) => {'identity': true, 'preKeys': 100, 'signedPreKeyId': 1, 'max': 200});
+  server.on('/chat-api/keys-count', (_) => {'identity': true, 'preKeys': 100, 'signedPreKeyId': 1, 'max': 200, 'n': 1, 'waiting': false, 'others': 0});
+  server.on('/chat-api/keys-devices', (_) => {'devices': <Object?>[]});
+  server.on('/chat-api/keys-upload', (_) => {'identity': true, 'preKeys': 100, 'signedPreKeyId': 1, 'max': 200, 'n': 1, 'waiting': false, 'others': 0});
+  server.on('/chat-api/keys-devices', (_) => {'devices': <Object?>[]});
   server.on('/chat-api/inbox', (_) => {'items': <Object?>[], 'more': false});
+  server.on('/chat-api/backup-info', (_) => {'backup': null});
   final storage = StorageService();
   await storage.init();
   locator
@@ -349,6 +450,10 @@ Future<({FakeServer server, FakeNavigation nav, FakeLive live})> setUpServices({
     ..registerLazySingleton(() => DeviceService())
     ..registerLazySingleton(() => DeviceKeyService())
     ..registerLazySingleton(() => SecurityService())
+    ..registerLazySingleton(() => DevicesService())
+    ..registerLazySingleton(() => RoomMarksService())
+    ..registerLazySingleton(() => WallpaperService())
+    ..registerLazySingleton(() => ExpiryService(), dispose: (s) => s.dispose())
     ..registerLazySingleton(() => E2eeService())
     ..registerLazySingleton(() => DeepLinkService())
     ..registerLazySingleton(() => SessionService())
@@ -360,16 +465,29 @@ Future<({FakeServer server, FakeNavigation nav, FakeLive live})> setUpServices({
     ..registerLazySingleton(() => RoomService())
     ..registerLazySingleton(() => MatchService())
     ..registerLazySingleton(() => BreakService())
+    ..registerLazySingleton(() => BackupService())
     ..registerLazySingleton(() => StoryService())
     ..registerLazySingleton(() => CallService())
+    ..registerLazySingleton(() => GroupCallService())
     ..registerLazySingleton(() => PushService())
+    ..registerLazySingleton(() => NoticeService())
+    ..registerLazySingleton(() => ShareService())
+    ..registerLazySingleton<PlaceService>(() => FakePlaces())
+    ..registerLazySingleton<GifService>(() => FakeGifs())
+    ..registerLazySingleton(() => EmojiService())
+    ..registerLazySingleton(() => VoiceTextService())
+    ..registerLazySingleton(() => TranslateService())
+    ..registerLazySingleton<PhoneLockService>(() => FakePhoneLock())
+    ..registerLazySingleton(() => AppLockService())
     ..registerLazySingleton<MenuService>(() => FakeMenus())
     ..registerLazySingleton<PermissionService>(() => FakePermissions())
     ..registerLazySingleton<MediaService>(() => FakeMedia())
     ..registerLazySingleton<DataService>(() => FakeData())
+    ..registerLazySingleton(() => SpaceService())
     ..registerLazySingleton(() => PermissionFlow(showPage: (kind, denied) async => (locator<NavigationService>() as FakeNavigation).permissionAnswer));
   final live = FakeLive();
   locator.registerSingleton<LiveService>(live);
+  await locator<WallpaperService>().init();
   return (server: server, nav: nav, live: live);
 }
 
@@ -379,3 +497,42 @@ Map<String, Object?> session(String name) => {'ok': true, 'name': name, 'token':
 /// Wait until the chat has kept what came and read it back: the screens show what the phone's database holds, so a
 /// message from the stream shows a moment after it arrives (ChatService.idle).
 Future<void> settled() => locator<ChatService>().idle();
+
+/// The account's backup on the server, shared by the phones of a test: [serve] on each phone's server, after its
+/// services are set up.
+class FakeBackup {
+  Uint8List? file;
+  Map<String, Object?> fields = const {};
+  int at = DateTime(2026, 12, 20, 9, 30).millisecondsSinceEpoch;
+  int puts = 0, downloads = 0;
+
+  void serve(FakeServer server) {
+    server.on('/chat-api/backup-put', (b) {
+      file = Uint8List.fromList(server.uploads.last.$2['file']!.bytes);
+      fields = Map.of(b);
+      puts++;
+      return {'at': at, 'size': file!.length, 'sha256': b['sha256']};
+    });
+    server.on('/chat-api/backup-info', (_) => {
+          'backup': file == null
+              ? null
+              : {
+                  'url': '/api/backups/file/b.bin',
+                  'size': file!.length,
+                  'at': at,
+                  'version': int.parse(fields['version'] as String),
+                  'meta': jsonDecode(fields['meta'] as String),
+                  'keyCheck': fields['keyCheck'],
+                  'sha256': fields['sha256'],
+                },
+        });
+    server.on('/chat-api/backup-delete', (_) {
+      file = null;
+      return <String, Object?>{};
+    });
+    locator<ApiService>().downloadMine = (url, {int size = 0}) async {
+      downloads++;
+      return file!;
+    };
+  }
+}

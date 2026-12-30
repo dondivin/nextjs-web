@@ -57,7 +57,7 @@ class _OcChatHeroState extends State<OcChatHero> with SingleTickerProviderStateM
           height: 30,
           alignment: Alignment.center,
           decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
-          child: Text(letter, style: OcType.label.copyWith(color: p.ink, fontSize: 13)),
+          child: Text(letter, style: OcType.label.copyWith(color: p.ink)),
         );
     Widget theirs(Widget child, String letter, Color bg) => Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           avatar(letter, bg),
@@ -68,10 +68,11 @@ class _OcChatHeroState extends State<OcChatHero> with SingleTickerProviderStateM
           alignment: Alignment.centerRight,
           child: Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), decoration: BoxDecoration(color: p.action, borderRadius: const BorderRadius.only(topLeft: Radius.circular(18), topRight: Radius.circular(18), bottomLeft: Radius.circular(18), bottomRight: Radius.circular(6))), child: child),
         );
-    final body = OcType.body.copyWith(fontSize: 16, height: 1.25);
+    final body = OcType.small.copyWith(height: 1.25);
+    // (a drawing of a chat, not text to read: the phone's text size doesn't change it)
     return ExcludeSemantics(
-      child: SizedBox(
-        height: 330,
+      child: MediaQuery.withNoTextScaling(child: SizedBox(
+        height: 345,
         child: AnimatedBuilder(
           animation: _c,
           builder: (context, _) {
@@ -84,7 +85,8 @@ class _OcChatHeroState extends State<OcChatHero> with SingleTickerProviderStateM
                   kind: OcSurfaceKind.card,
                   radius: 28,
                   padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  // (longer words in another language: the whole chat gets a little smaller)
+                  child: LayoutBuilder(builder: (context, box) => FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.topCenter, child: SizedBox(width: box.maxWidth, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
                     Center(
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -92,7 +94,7 @@ class _OcChatHeroState extends State<OcChatHero> with SingleTickerProviderStateM
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           Icon(Icons.lock_outline_rounded, size: 13, color: p.action),
                           const SizedBox(width: 5),
-                          Text(widget.secure, style: OcType.label.copyWith(fontSize: 13, color: p.action)),
+                          Flexible(child: Text(widget.secure, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.label.copyWith(color: p.action))),
                         ]),
                       ),
                     ),
@@ -115,7 +117,7 @@ class _OcChatHeroState extends State<OcChatHero> with SingleTickerProviderStateM
                               decoration: BoxDecoration(color: p.action, borderRadius: BorderRadius.circular(2)),
                             ),
                           const SizedBox(width: 8),
-                          Text('0:12', style: OcType.label.copyWith(fontSize: 13, color: p.inkSoft)),
+                          Text('0:12', style: OcType.label.copyWith(color: p.inkSoft)),
                         ]),
                         'J',
                         p.soft,
@@ -123,7 +125,7 @@ class _OcChatHeroState extends State<OcChatHero> with SingleTickerProviderStateM
                     ),
                     const SizedBox(height: 12),
                     _in(_vis(t, .48), mine(Row(mainAxisSize: MainAxisSize.min, children: [Text(widget.last, style: body.copyWith(color: p.onAction)), const SizedBox(width: 8), Icon(Icons.done_all_rounded, size: 16, color: p.onAction)]))),
-                  ]),
+                  ])))),
                 ),
               ),
               Positioned(
@@ -145,7 +147,7 @@ class _OcChatHeroState extends State<OcChatHero> with SingleTickerProviderStateM
                         ]),
                       ),
                       const SizedBox(width: 8),
-                      Text(widget.joined, style: OcType.label.copyWith(fontSize: 14, color: p.ground)),
+                      Text(widget.joined, style: OcType.label.copyWith(color: p.ground)),
                     ]),
                   ),
                 ),
@@ -153,7 +155,7 @@ class _OcChatHeroState extends State<OcChatHero> with SingleTickerProviderStateM
             ]);
           },
         ),
-      ),
+      )),
     );
   }
 }

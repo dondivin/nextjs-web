@@ -40,10 +40,7 @@ class StoryPeopleView extends StackedView<StoryPeopleViewModel> {
                     onTap: () => m.toggle(list[i]),
                     trailing: Semantics(
                       checked: m.chosen.contains(list[i]),
-                      child: Icon(
-                        m.chosen.contains(list[i]) ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                        color: m.chosen.contains(list[i]) ? p.action : p.inkSoft,
-                      ),
+                      child: OcMark(m.chosen.contains(list[i])),
                     ),
                   ),
                 ],

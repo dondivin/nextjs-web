@@ -25,23 +25,26 @@ class PickTeamsView extends StackedView<PickTeamsViewModel> {
         OcInset(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Semantics(header: true, child: Text(m.t('app.whoFollow'), style: OcType.title.copyWith(color: p.ink))),
           const SizedBox(height: OcSpace.s),
-          Text(m.t('app.whoFollowHint'), style: OcType.body.copyWith(fontWeight: FontWeight.w400, color: p.inkSoft)),
+          Text(m.t('app.whoFollowHint'), style: OcType.body.copyWith(color: p.inkSoft)),
         ])),
         OcInset(OcSearchField(controller: m.search, hint: m.t('app.searchTeams'), onChanged: (_) => m.rebuildUi(), clearLabel: m.t('app.search.clear'))),
         if (m.isBusy && teams.isEmpty)
           const OcInset(OcSkeleton(child: Column(children: [OcSkeletonBox(height: 100), SizedBox(height: OcSpace.s), OcSkeletonBox(height: 100)])))
         else if (m.failed)
-          OcErrorState(message: m.t('md.error'), retryLabel: m.t('app.retry'), onRetry: m.load)
+          OcErrorState(message: m.t('md.error'), retryLabel: m.t('mp.retry'), onRetry: m.load)
         else if (teams.isEmpty)
           OcEmptyState(icon: Icons.shield_outlined, title: m.t('app.noTeams'))
         else
-          OcInset(GridView.count(
-            crossAxisCount: 3,
+          OcInset(GridView(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: OcSpace.s,
-            crossAxisSpacing: OcSpace.s,
-            childAspectRatio: .95,
+            // (high enough for the crest and two lines of the name, at the phone's text size)
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              mainAxisSpacing: OcSpace.s,
+              crossAxisSpacing: OcSpace.s,
+              mainAxisExtent: 78 + 2 * OcType.lineOf(context, OcType.meta),
+            ),
             children: [
               for (final t in teams)
                 OcPressable(
@@ -60,7 +63,7 @@ class PickTeamsView extends StackedView<PickTeamsViewModel> {
                           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                             OcCrest(team: t.name, logo: t.logo, size: 44),
                             const SizedBox(height: OcSpace.s),
-                            Text(t.name, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(fontWeight: FontWeight.w600, color: p.ink)),
+                            Text(t.name, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(fontWeight: FontWeight.w700, color: p.ink)),
                           ]),
                         ),
                       ),

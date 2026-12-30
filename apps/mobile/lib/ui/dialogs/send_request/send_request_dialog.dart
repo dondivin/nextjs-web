@@ -31,12 +31,12 @@ class SendRequestDialog extends StatelessWidget {
                 radius: OcShapes.sheetRadius,
                 padding: const EdgeInsets.fromLTRB(OcSpace.xl, OcSpace.xl, OcSpace.xl, OcSpace.m),
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Semantics(header: true, child: Text(request.title ?? '', style: OcType.heading.copyWith(fontSize: 20, color: p.ink))),
+                  Semantics(header: true, child: Text(request.title ?? '', style: OcType.heading.copyWith(color: p.ink))),
                   const SizedBox(height: OcSpace.m),
                   Row(children: [
                     OcAvatar(name: m.name, gradient: m.gradient, photo: m.photo, size: 44),
                     const SizedBox(width: OcSpace.m),
-                    Expanded(child: Text(m.name, style: OcType.body.copyWith(fontSize: 16, fontWeight: FontWeight.w600, color: p.ink))),
+                    Expanded(child: Text(m.name, style: OcType.name.copyWith(color: p.ink))),
                   ]),
                   const SizedBox(height: OcSpace.m),
                   if (m.notice != null) ...[OcNotice(text: m.notice!), const SizedBox(height: OcSpace.m)],

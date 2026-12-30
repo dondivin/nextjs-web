@@ -7,7 +7,6 @@ import 'package:oddsclub/app/app.locator.dart';
 import 'package:oddsclub/main.dart' as app;
 import 'package:oddsclub/services/chat_service.dart';
 import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/ui/common/theme/oc_type.dart';
 import 'package:oddsclub/ui/views/group_info/group_info_view.dart';
 import 'package:oddsclub/ui/views/room_form/room_form_view.dart';
 import 'package:oddsclub/ui/views/room_members/room_members_view.dart';
@@ -19,7 +18,6 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized().shouldPropagateDevicePointerEvents = true;
 
   testWidgets('create a group, settings, invite link, a request with answers, co-admin, delete', (tester) async {
-    OcType.useGoogleFonts = false;
     await app.main();
     await until(tester, find.byWidgetPredicate((w) => w is Text && (w.data == t('app.getStarted') || w.data == t('app.dock.chats'))));
     await settle(tester);

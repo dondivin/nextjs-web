@@ -12,7 +12,8 @@ import '../../common/oc_form_model.dart';
 import '../../widgets/common/oc_toast.dart';
 
 /// A4c The code: typed (6 digits, sent by itself when complete) or the sign-in link of the email opened on this phone
-/// ([SessionService.link]). Then home, the two-step password, or the new account's name.
+/// ([SessionService.link]). Then home, the two-step password, "use both?" (my main phone is signed in), or the new
+/// account's name.
 class SignInCodeViewModel extends OcFormModel {
   SignInCodeViewModel() {
     _session.addListener(_onSession);
@@ -73,6 +74,8 @@ class SignInCodeViewModel extends OcFormModel {
         await locator<StartService>().signedIn();
       case ApiAuthStepNext.password:
         await _nav.navigateToSignInPasswordView();
+      case ApiAuthStepNext.devices:
+        await _nav.navigateToSignInDevicesView();
       case ApiAuthStepNext.nameValue:
         await _nav.navigateToSignUpView();
       case ApiAuthStepNext.unknown:

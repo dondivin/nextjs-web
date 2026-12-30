@@ -7,89 +7,114 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 
-import 'dart:ui' as _i66;
+import 'dart:ui' as _i87;
 
-import 'package:flutter/material.dart' as _i61;
+import 'package:flutter/material.dart' as _i81;
 import 'package:flutter/material.dart';
-import 'package:flutter/widgets.dart' as _i62;
-import 'package:oddsclub/models/photo_edit.dart' as _i67;
-import 'package:oddsclub/services/api/generated/api_models.g.dart' as _i63;
-import 'package:oddsclub/services/media_service.dart' as _i65;
-import 'package:oddsclub/services/permission_service.dart' as _i64;
-import 'package:oddsclub/ui/views/account/account_view.dart' as _i50;
-import 'package:oddsclub/ui/views/appearance/appearance_view.dart' as _i54;
-import 'package:oddsclub/ui/views/archived/archived_view.dart' as _i56;
-import 'package:oddsclub/ui/views/blocked/blocked_view.dart' as _i41;
-import 'package:oddsclub/ui/views/call/call_view.dart' as _i37;
-import 'package:oddsclub/ui/views/catch_up/catch_up_view.dart' as _i16;
-import 'package:oddsclub/ui/views/chat_list/chat_list_view.dart' as _i10;
+import 'package:flutter/widgets.dart' as _i83;
+import 'package:oddsclub/models/photo_edit.dart' as _i88;
+import 'package:oddsclub/services/api/generated/api_models.g.dart' as _i84;
+import 'package:oddsclub/services/media_service.dart' as _i86;
+import 'package:oddsclub/services/permission_service.dart' as _i85;
+import 'package:oddsclub/ui/common/oc_transitions.dart' as _i82;
+import 'package:oddsclub/ui/views/account/account_view.dart' as _i63;
+import 'package:oddsclub/ui/views/app_lock/app_lock_view.dart' as _i69;
+import 'package:oddsclub/ui/views/appearance/appearance_view.dart' as _i71;
+import 'package:oddsclub/ui/views/archived/archived_view.dart' as _i76;
+import 'package:oddsclub/ui/views/backup/backup_view.dart' as _i30;
+import 'package:oddsclub/ui/views/backup_password/backup_password_view.dart'
+    as _i31;
+import 'package:oddsclub/ui/views/blocked/blocked_view.dart' as _i54;
+import 'package:oddsclub/ui/views/call/call_view.dart' as _i50;
+import 'package:oddsclub/ui/views/catch_up/catch_up_view.dart' as _i20;
+import 'package:oddsclub/ui/views/chat_list/chat_list_view.dart' as _i13;
 import 'package:oddsclub/ui/views/chat_unavailable/chat_unavailable_view.dart'
     as _i3;
-import 'package:oddsclub/ui/views/conversation/conversation_view.dart' as _i12;
-import 'package:oddsclub/ui/views/data_storage/data_storage_view.dart' as _i22;
+import 'package:oddsclub/ui/views/contact_pick/contact_pick_view.dart' as _i36;
+import 'package:oddsclub/ui/views/conversation/conversation_view.dart' as _i15;
+import 'package:oddsclub/ui/views/data_storage/data_storage_view.dart' as _i26;
 import 'package:oddsclub/ui/views/delete_account/delete_account_view.dart'
-    as _i57;
-import 'package:oddsclub/ui/views/edit_profile/edit_profile_view.dart' as _i51;
-import 'package:oddsclub/ui/views/find_groups/find_groups_view.dart' as _i36;
-import 'package:oddsclub/ui/views/forward/forward_view.dart' as _i14;
-import 'package:oddsclub/ui/views/foundations/foundations_view.dart' as _i60;
-import 'package:oddsclub/ui/views/group_info/group_info_view.dart' as _i42;
-import 'package:oddsclub/ui/views/invite_link/invite_link_view.dart' as _i47;
+    as _i77;
+import 'package:oddsclub/ui/views/edit_profile/edit_profile_view.dart' as _i64;
+import 'package:oddsclub/ui/views/find_groups/find_groups_view.dart' as _i48;
+import 'package:oddsclub/ui/views/forward/forward_view.dart' as _i17;
+import 'package:oddsclub/ui/views/foundations/foundations_view.dart' as _i80;
+import 'package:oddsclub/ui/views/group_call/group_call_view.dart' as _i49;
+import 'package:oddsclub/ui/views/group_info/group_info_view.dart' as _i55;
+import 'package:oddsclub/ui/views/invite_link/invite_link_view.dart' as _i60;
 import 'package:oddsclub/ui/views/invite_people/invite_people_view.dart'
-    as _i46;
-import 'package:oddsclub/ui/views/join_link/join_link_view.dart' as _i48;
+    as _i59;
+import 'package:oddsclub/ui/views/join_link/join_link_view.dart' as _i61;
 import 'package:oddsclub/ui/views/join_questions/join_questions_view.dart'
-    as _i43;
-import 'package:oddsclub/ui/views/language/language_view.dart' as _i55;
-import 'package:oddsclub/ui/views/match_stats/match_stats_view.dart' as _i59;
-import 'package:oddsclub/ui/views/message_info/message_info_view.dart' as _i13;
-import 'package:oddsclub/ui/views/new_call/new_call_view.dart' as _i34;
-import 'package:oddsclub/ui/views/new_chat/new_chat_view.dart' as _i35;
+    as _i56;
+import 'package:oddsclub/ui/views/language/language_view.dart' as _i72;
+import 'package:oddsclub/ui/views/last_seen/last_seen_view.dart' as _i66;
+import 'package:oddsclub/ui/views/link_approve/link_approve_view.dart' as _i10;
+import 'package:oddsclub/ui/views/link_waiting/link_waiting_view.dart' as _i9;
+import 'package:oddsclub/ui/views/match_stats/match_stats_view.dart' as _i79;
+import 'package:oddsclub/ui/views/message_info/message_info_view.dart' as _i16;
+import 'package:oddsclub/ui/views/new_call/new_call_view.dart' as _i46;
+import 'package:oddsclub/ui/views/new_chat/new_chat_view.dart' as _i47;
 import 'package:oddsclub/ui/views/notification_settings/notification_settings_view.dart'
-    as _i53;
-import 'package:oddsclub/ui/views/permission/permission_view.dart' as _i20;
-import 'package:oddsclub/ui/views/person/person_view.dart' as _i38;
-import 'package:oddsclub/ui/views/photo_crop/photo_crop_view.dart' as _i26;
-import 'package:oddsclub/ui/views/photo_editor/photo_editor_view.dart' as _i25;
-import 'package:oddsclub/ui/views/pick_teams/pick_teams_view.dart' as _i19;
+    as _i70;
+import 'package:oddsclub/ui/views/once_viewer/once_viewer_view.dart' as _i68;
+import 'package:oddsclub/ui/views/permission/permission_view.dart' as _i24;
+import 'package:oddsclub/ui/views/person/person_view.dart' as _i51;
+import 'package:oddsclub/ui/views/photo_crop/photo_crop_view.dart' as _i38;
+import 'package:oddsclub/ui/views/photo_editor/photo_editor_view.dart' as _i37;
+import 'package:oddsclub/ui/views/pick_teams/pick_teams_view.dart' as _i23;
 import 'package:oddsclub/ui/views/picture_viewer/picture_viewer_view.dart'
-    as _i27;
-import 'package:oddsclub/ui/views/predictions/predictions_view.dart' as _i18;
-import 'package:oddsclub/ui/views/remove_room/remove_room_view.dart' as _i49;
-import 'package:oddsclub/ui/views/report/report_view.dart' as _i15;
-import 'package:oddsclub/ui/views/requests/requests_view.dart' as _i40;
-import 'package:oddsclub/ui/views/room_form/room_form_view.dart' as _i44;
-import 'package:oddsclub/ui/views/room_members/room_members_view.dart' as _i45;
-import 'package:oddsclub/ui/views/saved/saved_view.dart' as _i17;
-import 'package:oddsclub/ui/views/search/search_view.dart' as _i11;
-import 'package:oddsclub/ui/views/security/security_view.dart' as _i23;
-import 'package:oddsclub/ui/views/security_code/security_code_view.dart'
     as _i39;
+import 'package:oddsclub/ui/views/place_send/place_send_view.dart' as _i35;
+import 'package:oddsclub/ui/views/poll_new/poll_new_view.dart' as _i33;
+import 'package:oddsclub/ui/views/poll_votes/poll_votes_view.dart' as _i34;
+import 'package:oddsclub/ui/views/predictions/predictions_view.dart' as _i22;
+import 'package:oddsclub/ui/views/remove_room/remove_room_view.dart' as _i62;
+import 'package:oddsclub/ui/views/report/report_view.dart' as _i19;
+import 'package:oddsclub/ui/views/requests/requests_view.dart' as _i53;
+import 'package:oddsclub/ui/views/restore_backup/restore_backup_view.dart'
+    as _i32;
+import 'package:oddsclub/ui/views/room_form/room_form_view.dart' as _i57;
+import 'package:oddsclub/ui/views/room_members/room_members_view.dart' as _i58;
+import 'package:oddsclub/ui/views/room_space/room_space_view.dart' as _i27;
+import 'package:oddsclub/ui/views/saved/saved_view.dart' as _i21;
+import 'package:oddsclub/ui/views/search/search_view.dart' as _i14;
+import 'package:oddsclub/ui/views/security/security_view.dart' as _i28;
+import 'package:oddsclub/ui/views/security_code/security_code_view.dart'
+    as _i52;
+import 'package:oddsclub/ui/views/share/share_view.dart' as _i18;
 import 'package:oddsclub/ui/views/sign_in/sign_in_view.dart' as _i5;
 import 'package:oddsclub/ui/views/sign_in_code/sign_in_code_view.dart' as _i6;
+import 'package:oddsclub/ui/views/sign_in_devices/sign_in_devices_view.dart'
+    as _i8;
 import 'package:oddsclub/ui/views/sign_in_password/sign_in_password_view.dart'
     as _i7;
-import 'package:oddsclub/ui/views/sign_up/sign_up_view.dart' as _i8;
+import 'package:oddsclub/ui/views/sign_up/sign_up_view.dart' as _i11;
 import 'package:oddsclub/ui/views/startup/startup_view.dart' as _i2;
-import 'package:oddsclub/ui/views/story_people/story_people_view.dart' as _i32;
-import 'package:oddsclub/ui/views/story_post/story_post_view.dart' as _i30;
-import 'package:oddsclub/ui/views/story_post/story_post_viewmodel.dart' as _i68;
+import 'package:oddsclub/ui/views/story_people/story_people_view.dart' as _i44;
+import 'package:oddsclub/ui/views/story_post/story_post_view.dart' as _i42;
+import 'package:oddsclub/ui/views/story_post/story_post_viewmodel.dart' as _i89;
 import 'package:oddsclub/ui/views/story_privacy/story_privacy_view.dart'
-    as _i33;
-import 'package:oddsclub/ui/views/story_viewer/story_viewer_view.dart' as _i29;
+    as _i45;
+import 'package:oddsclub/ui/views/story_viewer/story_viewer_view.dart' as _i41;
 import 'package:oddsclub/ui/views/story_viewers/story_viewers_view.dart'
-    as _i31;
-import 'package:oddsclub/ui/views/take_break/take_break_view.dart' as _i58;
-import 'package:oddsclub/ui/views/terms/terms_view.dart' as _i9;
-import 'package:oddsclub/ui/views/two_step/two_step_view.dart' as _i24;
+    as _i43;
+import 'package:oddsclub/ui/views/take_break/take_break_view.dart' as _i78;
+import 'package:oddsclub/ui/views/terms/terms_view.dart' as _i12;
+import 'package:oddsclub/ui/views/timer/timer_view.dart' as _i67;
+import 'package:oddsclub/ui/views/translate_lang/translate_lang_view.dart'
+    as _i74;
+import 'package:oddsclub/ui/views/two_step/two_step_view.dart' as _i29;
 import 'package:oddsclub/ui/views/update_required/update_required_view.dart'
-    as _i21;
-import 'package:oddsclub/ui/views/video_player/video_player_view.dart' as _i28;
+    as _i25;
+import 'package:oddsclub/ui/views/video_player/video_player_view.dart' as _i40;
+import 'package:oddsclub/ui/views/voice_lang/voice_lang_view.dart' as _i73;
+import 'package:oddsclub/ui/views/wallpaper/wallpaper_view.dart' as _i75;
 import 'package:oddsclub/ui/views/welcome/welcome_view.dart' as _i4;
 import 'package:oddsclub/ui/views/who_can_message/who_can_message_view.dart'
-    as _i52;
+    as _i65;
 import 'package:stacked/stacked.dart' as _i1;
-import 'package:stacked_services/stacked_services.dart' as _i69;
+import 'package:stacked_services/stacked_services.dart' as _i90;
 
 class Routes {
   static const startupView = '/';
@@ -104,6 +129,12 @@ class Routes {
 
   static const signInPasswordView = '/sign-in-password-view';
 
+  static const signInDevicesView = '/sign-in-devices-view';
+
+  static const linkWaitingView = '/link-waiting-view';
+
+  static const linkApproveView = '/link-approve-view';
+
   static const signUpView = '/sign-up-view';
 
   static const termsView = '/terms-view';
@@ -117,6 +148,8 @@ class Routes {
   static const messageInfoView = '/message-info-view';
 
   static const forwardView = '/forward-view';
+
+  static const shareView = '/share-view';
 
   static const reportView = '/report-view';
 
@@ -134,9 +167,25 @@ class Routes {
 
   static const dataStorageView = '/data-storage-view';
 
+  static const roomSpaceView = '/room-space-view';
+
   static const securityView = '/security-view';
 
   static const twoStepView = '/two-step-view';
+
+  static const backupView = '/backup-view';
+
+  static const backupPasswordView = '/backup-password-view';
+
+  static const restoreBackupView = '/restore-backup-view';
+
+  static const pollNewView = '/poll-new-view';
+
+  static const pollVotesView = '/poll-votes-view';
+
+  static const placeSendView = '/place-send-view';
+
+  static const contactPickView = '/contact-pick-view';
 
   static const photoEditorView = '/photo-editor-view';
 
@@ -161,6 +210,8 @@ class Routes {
   static const newChatView = '/new-chat-view';
 
   static const findGroupsView = '/find-groups-view';
+
+  static const groupCallView = '/group-call-view';
 
   static const callView = '/call-view';
 
@@ -194,11 +245,25 @@ class Routes {
 
   static const whoCanMessageView = '/who-can-message-view';
 
+  static const lastSeenView = '/last-seen-view';
+
+  static const timerView = '/timer-view';
+
+  static const onceViewerView = '/once-viewer-view';
+
+  static const appLockView = '/app-lock-view';
+
   static const notificationSettingsView = '/notification-settings-view';
 
   static const appearanceView = '/appearance-view';
 
   static const languageView = '/language-view';
+
+  static const voiceLangView = '/voice-lang-view';
+
+  static const translateLangView = '/translate-lang-view';
+
+  static const wallpaperView = '/wallpaper-view';
 
   static const archivedView = '/archived-view';
 
@@ -217,6 +282,9 @@ class Routes {
     signInView,
     signInCodeView,
     signInPasswordView,
+    signInDevicesView,
+    linkWaitingView,
+    linkApproveView,
     signUpView,
     termsView,
     chatListView,
@@ -224,6 +292,7 @@ class Routes {
     conversationView,
     messageInfoView,
     forwardView,
+    shareView,
     reportView,
     catchUpView,
     savedView,
@@ -232,8 +301,16 @@ class Routes {
     permissionView,
     updateRequiredView,
     dataStorageView,
+    roomSpaceView,
     securityView,
     twoStepView,
+    backupView,
+    backupPasswordView,
+    restoreBackupView,
+    pollNewView,
+    pollVotesView,
+    placeSendView,
+    contactPickView,
     photoEditorView,
     photoCropView,
     pictureViewerView,
@@ -246,6 +323,7 @@ class Routes {
     newCallView,
     newChatView,
     findGroupsView,
+    groupCallView,
     callView,
     personView,
     securityCodeView,
@@ -262,9 +340,16 @@ class Routes {
     accountView,
     editProfileView,
     whoCanMessageView,
+    lastSeenView,
+    timerView,
+    onceViewerView,
+    appLockView,
     notificationSettingsView,
     appearanceView,
     languageView,
+    voiceLangView,
+    translateLangView,
+    wallpaperView,
     archivedView,
     deleteAccountView,
     takeBreakView,
@@ -281,62 +366,82 @@ class StackedRouter extends _i1.RouterBase {
     _i1.RouteDef(Routes.signInView, page: _i5.SignInView),
     _i1.RouteDef(Routes.signInCodeView, page: _i6.SignInCodeView),
     _i1.RouteDef(Routes.signInPasswordView, page: _i7.SignInPasswordView),
-    _i1.RouteDef(Routes.signUpView, page: _i8.SignUpView),
-    _i1.RouteDef(Routes.termsView, page: _i9.TermsView),
-    _i1.RouteDef(Routes.chatListView, page: _i10.ChatListView),
-    _i1.RouteDef(Routes.searchView, page: _i11.SearchView),
-    _i1.RouteDef(Routes.conversationView, page: _i12.ConversationView),
-    _i1.RouteDef(Routes.messageInfoView, page: _i13.MessageInfoView),
-    _i1.RouteDef(Routes.forwardView, page: _i14.ForwardView),
-    _i1.RouteDef(Routes.reportView, page: _i15.ReportView),
-    _i1.RouteDef(Routes.catchUpView, page: _i16.CatchUpView),
-    _i1.RouteDef(Routes.savedView, page: _i17.SavedView),
-    _i1.RouteDef(Routes.predictionsView, page: _i18.PredictionsView),
-    _i1.RouteDef(Routes.pickTeamsView, page: _i19.PickTeamsView),
-    _i1.RouteDef(Routes.permissionView, page: _i20.PermissionView),
-    _i1.RouteDef(Routes.updateRequiredView, page: _i21.UpdateRequiredView),
-    _i1.RouteDef(Routes.dataStorageView, page: _i22.DataStorageView),
-    _i1.RouteDef(Routes.securityView, page: _i23.SecurityView),
-    _i1.RouteDef(Routes.twoStepView, page: _i24.TwoStepView),
-    _i1.RouteDef(Routes.photoEditorView, page: _i25.PhotoEditorView),
-    _i1.RouteDef(Routes.photoCropView, page: _i26.PhotoCropView),
-    _i1.RouteDef(Routes.pictureViewerView, page: _i27.PictureViewerView),
-    _i1.RouteDef(Routes.videoPlayerView, page: _i28.VideoPlayerView),
-    _i1.RouteDef(Routes.storyViewerView, page: _i29.StoryViewerView),
-    _i1.RouteDef(Routes.storyPostView, page: _i30.StoryPostView),
-    _i1.RouteDef(Routes.storyViewersView, page: _i31.StoryViewersView),
-    _i1.RouteDef(Routes.storyPeopleView, page: _i32.StoryPeopleView),
-    _i1.RouteDef(Routes.storyPrivacyView, page: _i33.StoryPrivacyView),
-    _i1.RouteDef(Routes.newCallView, page: _i34.NewCallView),
-    _i1.RouteDef(Routes.newChatView, page: _i35.NewChatView),
-    _i1.RouteDef(Routes.findGroupsView, page: _i36.FindGroupsView),
-    _i1.RouteDef(Routes.callView, page: _i37.CallView),
-    _i1.RouteDef(Routes.personView, page: _i38.PersonView),
-    _i1.RouteDef(Routes.securityCodeView, page: _i39.SecurityCodeView),
-    _i1.RouteDef(Routes.requestsView, page: _i40.RequestsView),
-    _i1.RouteDef(Routes.blockedView, page: _i41.BlockedView),
-    _i1.RouteDef(Routes.groupInfoView, page: _i42.GroupInfoView),
-    _i1.RouteDef(Routes.joinQuestionsView, page: _i43.JoinQuestionsView),
-    _i1.RouteDef(Routes.roomFormView, page: _i44.RoomFormView),
-    _i1.RouteDef(Routes.roomMembersView, page: _i45.RoomMembersView),
-    _i1.RouteDef(Routes.invitePeopleView, page: _i46.InvitePeopleView),
-    _i1.RouteDef(Routes.inviteLinkView, page: _i47.InviteLinkView),
-    _i1.RouteDef(Routes.joinLinkView, page: _i48.JoinLinkView),
-    _i1.RouteDef(Routes.removeRoomView, page: _i49.RemoveRoomView),
-    _i1.RouteDef(Routes.accountView, page: _i50.AccountView),
-    _i1.RouteDef(Routes.editProfileView, page: _i51.EditProfileView),
-    _i1.RouteDef(Routes.whoCanMessageView, page: _i52.WhoCanMessageView),
+    _i1.RouteDef(Routes.signInDevicesView, page: _i8.SignInDevicesView),
+    _i1.RouteDef(Routes.linkWaitingView, page: _i9.LinkWaitingView),
+    _i1.RouteDef(Routes.linkApproveView, page: _i10.LinkApproveView),
+    _i1.RouteDef(Routes.signUpView, page: _i11.SignUpView),
+    _i1.RouteDef(Routes.termsView, page: _i12.TermsView),
+    _i1.RouteDef(Routes.chatListView, page: _i13.ChatListView),
+    _i1.RouteDef(Routes.searchView, page: _i14.SearchView),
+    _i1.RouteDef(Routes.conversationView, page: _i15.ConversationView),
+    _i1.RouteDef(Routes.messageInfoView, page: _i16.MessageInfoView),
+    _i1.RouteDef(Routes.forwardView, page: _i17.ForwardView),
+    _i1.RouteDef(Routes.shareView, page: _i18.ShareView),
+    _i1.RouteDef(Routes.reportView, page: _i19.ReportView),
+    _i1.RouteDef(Routes.catchUpView, page: _i20.CatchUpView),
+    _i1.RouteDef(Routes.savedView, page: _i21.SavedView),
+    _i1.RouteDef(Routes.predictionsView, page: _i22.PredictionsView),
+    _i1.RouteDef(Routes.pickTeamsView, page: _i23.PickTeamsView),
+    _i1.RouteDef(Routes.permissionView, page: _i24.PermissionView),
+    _i1.RouteDef(Routes.updateRequiredView, page: _i25.UpdateRequiredView),
+    _i1.RouteDef(Routes.dataStorageView, page: _i26.DataStorageView),
+    _i1.RouteDef(Routes.roomSpaceView, page: _i27.RoomSpaceView),
+    _i1.RouteDef(Routes.securityView, page: _i28.SecurityView),
+    _i1.RouteDef(Routes.twoStepView, page: _i29.TwoStepView),
+    _i1.RouteDef(Routes.backupView, page: _i30.BackupView),
+    _i1.RouteDef(Routes.backupPasswordView, page: _i31.BackupPasswordView),
+    _i1.RouteDef(Routes.restoreBackupView, page: _i32.RestoreBackupView),
+    _i1.RouteDef(Routes.pollNewView, page: _i33.PollNewView),
+    _i1.RouteDef(Routes.pollVotesView, page: _i34.PollVotesView),
+    _i1.RouteDef(Routes.placeSendView, page: _i35.PlaceSendView),
+    _i1.RouteDef(Routes.contactPickView, page: _i36.ContactPickView),
+    _i1.RouteDef(Routes.photoEditorView, page: _i37.PhotoEditorView),
+    _i1.RouteDef(Routes.photoCropView, page: _i38.PhotoCropView),
+    _i1.RouteDef(Routes.pictureViewerView, page: _i39.PictureViewerView),
+    _i1.RouteDef(Routes.videoPlayerView, page: _i40.VideoPlayerView),
+    _i1.RouteDef(Routes.storyViewerView, page: _i41.StoryViewerView),
+    _i1.RouteDef(Routes.storyPostView, page: _i42.StoryPostView),
+    _i1.RouteDef(Routes.storyViewersView, page: _i43.StoryViewersView),
+    _i1.RouteDef(Routes.storyPeopleView, page: _i44.StoryPeopleView),
+    _i1.RouteDef(Routes.storyPrivacyView, page: _i45.StoryPrivacyView),
+    _i1.RouteDef(Routes.newCallView, page: _i46.NewCallView),
+    _i1.RouteDef(Routes.newChatView, page: _i47.NewChatView),
+    _i1.RouteDef(Routes.findGroupsView, page: _i48.FindGroupsView),
+    _i1.RouteDef(Routes.groupCallView, page: _i49.GroupCallView),
+    _i1.RouteDef(Routes.callView, page: _i50.CallView),
+    _i1.RouteDef(Routes.personView, page: _i51.PersonView),
+    _i1.RouteDef(Routes.securityCodeView, page: _i52.SecurityCodeView),
+    _i1.RouteDef(Routes.requestsView, page: _i53.RequestsView),
+    _i1.RouteDef(Routes.blockedView, page: _i54.BlockedView),
+    _i1.RouteDef(Routes.groupInfoView, page: _i55.GroupInfoView),
+    _i1.RouteDef(Routes.joinQuestionsView, page: _i56.JoinQuestionsView),
+    _i1.RouteDef(Routes.roomFormView, page: _i57.RoomFormView),
+    _i1.RouteDef(Routes.roomMembersView, page: _i58.RoomMembersView),
+    _i1.RouteDef(Routes.invitePeopleView, page: _i59.InvitePeopleView),
+    _i1.RouteDef(Routes.inviteLinkView, page: _i60.InviteLinkView),
+    _i1.RouteDef(Routes.joinLinkView, page: _i61.JoinLinkView),
+    _i1.RouteDef(Routes.removeRoomView, page: _i62.RemoveRoomView),
+    _i1.RouteDef(Routes.accountView, page: _i63.AccountView),
+    _i1.RouteDef(Routes.editProfileView, page: _i64.EditProfileView),
+    _i1.RouteDef(Routes.whoCanMessageView, page: _i65.WhoCanMessageView),
+    _i1.RouteDef(Routes.lastSeenView, page: _i66.LastSeenView),
+    _i1.RouteDef(Routes.timerView, page: _i67.TimerView),
+    _i1.RouteDef(Routes.onceViewerView, page: _i68.OnceViewerView),
+    _i1.RouteDef(Routes.appLockView, page: _i69.AppLockView),
     _i1.RouteDef(
       Routes.notificationSettingsView,
-      page: _i53.NotificationSettingsView,
+      page: _i70.NotificationSettingsView,
     ),
-    _i1.RouteDef(Routes.appearanceView, page: _i54.AppearanceView),
-    _i1.RouteDef(Routes.languageView, page: _i55.LanguageView),
-    _i1.RouteDef(Routes.archivedView, page: _i56.ArchivedView),
-    _i1.RouteDef(Routes.deleteAccountView, page: _i57.DeleteAccountView),
-    _i1.RouteDef(Routes.takeBreakView, page: _i58.TakeBreakView),
-    _i1.RouteDef(Routes.matchStatsView, page: _i59.MatchStatsView),
-    _i1.RouteDef(Routes.foundationsView, page: _i60.FoundationsView),
+    _i1.RouteDef(Routes.appearanceView, page: _i71.AppearanceView),
+    _i1.RouteDef(Routes.languageView, page: _i72.LanguageView),
+    _i1.RouteDef(Routes.voiceLangView, page: _i73.VoiceLangView),
+    _i1.RouteDef(Routes.translateLangView, page: _i74.TranslateLangView),
+    _i1.RouteDef(Routes.wallpaperView, page: _i75.WallpaperView),
+    _i1.RouteDef(Routes.archivedView, page: _i76.ArchivedView),
+    _i1.RouteDef(Routes.deleteAccountView, page: _i77.DeleteAccountView),
+    _i1.RouteDef(Routes.takeBreakView, page: _i78.TakeBreakView),
+    _i1.RouteDef(Routes.matchStatsView, page: _i79.MatchStatsView),
+    _i1.RouteDef(Routes.foundationsView, page: _i80.FoundationsView),
   ];
 
   final _pagesMap = <Type, _i1.StackedRouteFactory>{
@@ -344,33 +449,40 @@ class StackedRouter extends _i1.RouterBase {
       final args = data.getArgs<StartupViewArguments>(
         orElse: () => const StartupViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
+      return _i81.MaterialPageRoute<dynamic>(
         builder: (context) => _i2.StartupView(key: args.key),
         settings: data,
       );
     },
     _i3.ChatUnavailableView: (data) {
       final args = data.getArgs<ChatUnavailableViewArguments>(nullOk: false);
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) =>
+      return _i81.PageRouteBuilder<dynamic>(
+        pageBuilder: (context, animation, secondaryAnimation) =>
             _i3.ChatUnavailableView(key: args.key, offline: args.offline),
         settings: data,
+        transitionsBuilder: data.transition ?? _i82.ocFade,
+        transitionDuration: const Duration(milliseconds: 240),
+        reverseTransitionDuration: const Duration(milliseconds: 160),
       );
     },
     _i4.WelcomeView: (data) {
       final args = data.getArgs<WelcomeViewArguments>(
         orElse: () => const WelcomeViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i4.WelcomeView(key: args.key),
+      return _i81.PageRouteBuilder<dynamic>(
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            _i4.WelcomeView(key: args.key),
         settings: data,
+        transitionsBuilder: data.transition ?? _i82.ocFade,
+        transitionDuration: const Duration(milliseconds: 240),
+        reverseTransitionDuration: const Duration(milliseconds: 160),
       );
     },
     _i5.SignInView: (data) {
       final args = data.getArgs<SignInViewArguments>(
         orElse: () => const SignInViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
+      return _i81.MaterialPageRoute<dynamic>(
         builder: (context) => _i5.SignInView(key: args.key),
         settings: data,
       );
@@ -379,7 +491,7 @@ class StackedRouter extends _i1.RouterBase {
       final args = data.getArgs<SignInCodeViewArguments>(
         orElse: () => const SignInCodeViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
+      return _i81.MaterialPageRoute<dynamic>(
         builder: (context) => _i6.SignInCodeView(key: args.key),
         settings: data,
       );
@@ -388,44 +500,73 @@ class StackedRouter extends _i1.RouterBase {
       final args = data.getArgs<SignInPasswordViewArguments>(
         orElse: () => const SignInPasswordViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
+      return _i81.MaterialPageRoute<dynamic>(
         builder: (context) => _i7.SignInPasswordView(key: args.key),
         settings: data,
       );
     },
-    _i8.SignUpView: (data) {
+    _i8.SignInDevicesView: (data) {
+      final args = data.getArgs<SignInDevicesViewArguments>(
+        orElse: () => const SignInDevicesViewArguments(),
+      );
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i8.SignInDevicesView(key: args.key),
+        settings: data,
+      );
+    },
+    _i9.LinkWaitingView: (data) {
+      final args = data.getArgs<LinkWaitingViewArguments>(
+        orElse: () => const LinkWaitingViewArguments(),
+      );
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i9.LinkWaitingView(key: args.key),
+        settings: data,
+      );
+    },
+    _i10.LinkApproveView: (data) {
+      final args = data.getArgs<LinkApproveViewArguments>(nullOk: false);
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i10.LinkApproveView(key: args.key, id: args.id),
+        settings: data,
+      );
+    },
+    _i11.SignUpView: (data) {
       final args = data.getArgs<SignUpViewArguments>(
         orElse: () => const SignUpViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i8.SignUpView(key: args.key),
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i11.SignUpView(key: args.key),
         settings: data,
       );
     },
-    _i9.TermsView: (data) {
+    _i12.TermsView: (data) {
       final args = data.getArgs<TermsViewArguments>(
         orElse: () => const TermsViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i9.TermsView(key: args.key),
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i12.TermsView(key: args.key),
         settings: data,
       );
     },
-    _i10.ChatListView: (data) {
+    _i13.ChatListView: (data) {
       final args = data.getArgs<ChatListViewArguments>(
         orElse: () => const ChatListViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i10.ChatListView(key: args.key),
+      return _i81.PageRouteBuilder<dynamic>(
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            _i13.ChatListView(key: args.key),
         settings: data,
+        transitionsBuilder: data.transition ?? _i82.ocFade,
+        transitionDuration: const Duration(milliseconds: 240),
+        reverseTransitionDuration: const Duration(milliseconds: 160),
       );
     },
-    _i11.SearchView: (data) {
+    _i14.SearchView: (data) {
       final args = data.getArgs<SearchViewArguments>(
         orElse: () => const SearchViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i11.SearchView(
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i14.SearchView(
           key: args.key,
           people: args.people,
           text: args.text,
@@ -433,10 +574,10 @@ class StackedRouter extends _i1.RouterBase {
         settings: data,
       );
     },
-    _i12.ConversationView: (data) {
+    _i15.ConversationView: (data) {
       final args = data.getArgs<ConversationViewArguments>(nullOk: false);
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i12.ConversationView(
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i15.ConversationView(
           key: args.key,
           roomId: args.roomId,
           fromMinute: args.fromMinute,
@@ -446,10 +587,10 @@ class StackedRouter extends _i1.RouterBase {
         settings: data,
       );
     },
-    _i13.MessageInfoView: (data) {
+    _i16.MessageInfoView: (data) {
       final args = data.getArgs<MessageInfoViewArguments>(nullOk: false);
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i13.MessageInfoView(
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i16.MessageInfoView(
           key: args.key,
           roomId: args.roomId,
           messageId: args.messageId,
@@ -457,18 +598,26 @@ class StackedRouter extends _i1.RouterBase {
         settings: data,
       );
     },
-    _i14.ForwardView: (data) {
+    _i17.ForwardView: (data) {
       final args = data.getArgs<ForwardViewArguments>(nullOk: false);
-      return _i61.MaterialPageRoute<dynamic>(
+      return _i81.MaterialPageRoute<dynamic>(
         builder: (context) =>
-            _i14.ForwardView(key: args.key, message: args.message),
+            _i17.ForwardView(key: args.key, messages: args.messages),
         settings: data,
       );
     },
-    _i15.ReportView: (data) {
+    _i18.ShareView: (data) {
+      final args = data.getArgs<ShareViewArguments>(nullOk: false);
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) =>
+            _i18.ShareView(key: args.key, shared: args.shared),
+        settings: data,
+      );
+    },
+    _i19.ReportView: (data) {
       final args = data.getArgs<ReportViewArguments>(nullOk: false);
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i15.ReportView(
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i19.ReportView(
           key: args.key,
           roomId: args.roomId,
           messageId: args.messageId,
@@ -476,46 +625,46 @@ class StackedRouter extends _i1.RouterBase {
         settings: data,
       );
     },
-    _i16.CatchUpView: (data) {
+    _i20.CatchUpView: (data) {
       final args = data.getArgs<CatchUpViewArguments>(
         orElse: () => const CatchUpViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i16.CatchUpView(key: args.key),
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i20.CatchUpView(key: args.key),
         settings: data,
       );
     },
-    _i17.SavedView: (data) {
+    _i21.SavedView: (data) {
       final args = data.getArgs<SavedViewArguments>(
         orElse: () => const SavedViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i17.SavedView(key: args.key),
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i21.SavedView(key: args.key),
         settings: data,
       );
     },
-    _i18.PredictionsView: (data) {
+    _i22.PredictionsView: (data) {
       final args = data.getArgs<PredictionsViewArguments>(
         orElse: () => const PredictionsViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i18.PredictionsView(key: args.key),
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i22.PredictionsView(key: args.key),
         settings: data,
       );
     },
-    _i19.PickTeamsView: (data) {
+    _i23.PickTeamsView: (data) {
       final args = data.getArgs<PickTeamsViewArguments>(
         orElse: () => const PickTeamsViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i19.PickTeamsView(key: args.key),
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i23.PickTeamsView(key: args.key),
         settings: data,
       );
     },
-    _i20.PermissionView: (data) {
+    _i24.PermissionView: (data) {
       final args = data.getArgs<PermissionViewArguments>(nullOk: false);
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i20.PermissionView(
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i24.PermissionView(
           key: args.key,
           kind: args.kind,
           denied: args.denied,
@@ -523,72 +672,146 @@ class StackedRouter extends _i1.RouterBase {
         settings: data,
       );
     },
-    _i21.UpdateRequiredView: (data) {
+    _i25.UpdateRequiredView: (data) {
       final args = data.getArgs<UpdateRequiredViewArguments>(nullOk: false);
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) =>
-            _i21.UpdateRequiredView(key: args.key, current: args.current),
+      return _i81.PageRouteBuilder<dynamic>(
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            _i25.UpdateRequiredView(key: args.key, current: args.current),
         settings: data,
+        transitionsBuilder: data.transition ?? _i82.ocFade,
+        transitionDuration: const Duration(milliseconds: 240),
+        reverseTransitionDuration: const Duration(milliseconds: 160),
       );
     },
-    _i22.DataStorageView: (data) {
+    _i26.DataStorageView: (data) {
       final args = data.getArgs<DataStorageViewArguments>(
         orElse: () => const DataStorageViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i22.DataStorageView(key: args.key),
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i26.DataStorageView(key: args.key),
         settings: data,
       );
     },
-    _i23.SecurityView: (data) {
+    _i27.RoomSpaceView: (data) {
+      final args = data.getArgs<RoomSpaceViewArguments>(nullOk: false);
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) =>
+            _i27.RoomSpaceView(key: args.key, room: args.room),
+        settings: data,
+      );
+    },
+    _i28.SecurityView: (data) {
       final args = data.getArgs<SecurityViewArguments>(
         orElse: () => const SecurityViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i23.SecurityView(key: args.key),
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i28.SecurityView(key: args.key),
         settings: data,
       );
     },
-    _i24.TwoStepView: (data) {
+    _i29.TwoStepView: (data) {
       final args = data.getArgs<TwoStepViewArguments>(
         orElse: () => const TwoStepViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i24.TwoStepView(key: args.key),
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i29.TwoStepView(key: args.key),
         settings: data,
       );
     },
-    _i25.PhotoEditorView: (data) {
+    _i30.BackupView: (data) {
+      final args = data.getArgs<BackupViewArguments>(
+        orElse: () => const BackupViewArguments(),
+      );
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i30.BackupView(key: args.key),
+        settings: data,
+      );
+    },
+    _i31.BackupPasswordView: (data) {
+      final args = data.getArgs<BackupPasswordViewArguments>(
+        orElse: () => const BackupPasswordViewArguments(),
+      );
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i31.BackupPasswordView(key: args.key),
+        settings: data,
+      );
+    },
+    _i32.RestoreBackupView: (data) {
+      final args = data.getArgs<RestoreBackupViewArguments>(
+        orElse: () => const RestoreBackupViewArguments(),
+      );
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) =>
+            _i32.RestoreBackupView(key: args.key, start: args.start),
+        settings: data,
+      );
+    },
+    _i33.PollNewView: (data) {
+      final args = data.getArgs<PollNewViewArguments>(nullOk: false);
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i33.PollNewView(key: args.key, room: args.room),
+        settings: data,
+      );
+    },
+    _i34.PollVotesView: (data) {
+      final args = data.getArgs<PollVotesViewArguments>(nullOk: false);
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) =>
+            _i34.PollVotesView(key: args.key, messageId: args.messageId),
+        settings: data,
+      );
+    },
+    _i35.PlaceSendView: (data) {
+      final args = data.getArgs<PlaceSendViewArguments>(nullOk: false);
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) =>
+            _i35.PlaceSendView(key: args.key, room: args.room),
+        settings: data,
+      );
+    },
+    _i36.ContactPickView: (data) {
+      final args = data.getArgs<ContactPickViewArguments>(nullOk: false);
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) =>
+            _i36.ContactPickView(key: args.key, room: args.room),
+        settings: data,
+      );
+    },
+    _i37.PhotoEditorView: (data) {
       final args = data.getArgs<PhotoEditorViewArguments>(nullOk: false);
-      return _i61.PageRouteBuilder<dynamic>(
+      return _i81.PageRouteBuilder<dynamic>(
         pageBuilder: (context, animation, secondaryAnimation) =>
-            _i25.PhotoEditorView(
+            _i37.PhotoEditorView(
               key: args.key,
               photo: args.photo,
               caption: args.caption,
+              canOnce: args.canOnce,
             ),
         settings: data,
-        transitionsBuilder:
-            data.transition ?? _i1.TransitionsBuilders.slideBottom,
+        transitionsBuilder: data.transition ?? _i82.ocSlideUp,
       );
     },
-    _i26.PhotoCropView: (data) {
+    _i38.PhotoCropView: (data) {
       final args = data.getArgs<PhotoCropViewArguments>(nullOk: false);
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i26.PhotoCropView(
-          key: args.key,
-          image: args.image,
-          crop: args.crop,
-          square: args.square,
-        ),
+      return _i81.PageRouteBuilder<dynamic>(
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            _i38.PhotoCropView(
+              key: args.key,
+              image: args.image,
+              crop: args.crop,
+              square: args.square,
+            ),
         settings: data,
+        transitionsBuilder: data.transition ?? _i82.ocFade,
+        transitionDuration: const Duration(milliseconds: 240),
+        reverseTransitionDuration: const Duration(milliseconds: 160),
       );
     },
-    _i27.PictureViewerView: (data) {
+    _i39.PictureViewerView: (data) {
       final args = data.getArgs<PictureViewerViewArguments>(nullOk: false);
-      return _i61.PageRouteBuilder<dynamic>(
+      return _i81.PageRouteBuilder<dynamic>(
         pageBuilder: (context, animation, secondaryAnimation) =>
-            _i27.PictureViewerView(
+            _i39.PictureViewerView(
               key: args.key,
               url: args.url,
               thumb: args.thumb,
@@ -602,14 +825,14 @@ class StackedRouter extends _i1.RouterBase {
             ),
         settings: data,
         opaque: false,
-        transitionsBuilder: data.transition ?? _i1.TransitionsBuilders.fadeIn,
+        transitionsBuilder: data.transition ?? _i82.ocFade,
       );
     },
-    _i28.VideoPlayerView: (data) {
+    _i40.VideoPlayerView: (data) {
       final args = data.getArgs<VideoPlayerViewArguments>(nullOk: false);
-      return _i61.PageRouteBuilder<dynamic>(
+      return _i81.PageRouteBuilder<dynamic>(
         pageBuilder: (context, animation, secondaryAnimation) =>
-            _i28.VideoPlayerView(
+            _i40.VideoPlayerView(
               key: args.key,
               path: args.path,
               title: args.title,
@@ -619,50 +842,48 @@ class StackedRouter extends _i1.RouterBase {
               saveFailedLabel: args.saveFailedLabel,
             ),
         settings: data,
-        transitionsBuilder: data.transition ?? _i1.TransitionsBuilders.fadeIn,
+        transitionsBuilder: data.transition ?? _i82.ocFade,
       );
     },
-    _i29.StoryViewerView: (data) {
+    _i41.StoryViewerView: (data) {
       final args = data.getArgs<StoryViewerViewArguments>(nullOk: false);
-      return _i61.PageRouteBuilder<dynamic>(
+      return _i81.PageRouteBuilder<dynamic>(
         pageBuilder: (context, animation, secondaryAnimation) =>
-            _i29.StoryViewerView(
+            _i41.StoryViewerView(
               key: args.key,
               people: args.people,
               start: args.start,
             ),
         settings: data,
         opaque: false,
-        transitionsBuilder:
-            data.transition ?? _i1.TransitionsBuilders.slideBottom,
+        transitionsBuilder: data.transition ?? _i82.ocSlideUp,
         transitionDuration: const Duration(milliseconds: 320),
         reverseTransitionDuration: const Duration(milliseconds: 260),
       );
     },
-    _i30.StoryPostView: (data) {
+    _i42.StoryPostView: (data) {
       final args = data.getArgs<StoryPostViewArguments>(
         orElse: () => const StoryPostViewArguments(),
       );
-      return _i61.PageRouteBuilder<dynamic>(
+      return _i81.PageRouteBuilder<dynamic>(
         pageBuilder: (context, animation, secondaryAnimation) =>
-            _i30.StoryPostView(key: args.key, start: args.start),
+            _i42.StoryPostView(key: args.key, start: args.start),
         settings: data,
-        transitionsBuilder:
-            data.transition ?? _i1.TransitionsBuilders.slideBottom,
+        transitionsBuilder: data.transition ?? _i82.ocSlideUp,
       );
     },
-    _i31.StoryViewersView: (data) {
+    _i43.StoryViewersView: (data) {
       final args = data.getArgs<StoryViewersViewArguments>(nullOk: false);
-      return _i61.MaterialPageRoute<dynamic>(
+      return _i81.MaterialPageRoute<dynamic>(
         builder: (context) =>
-            _i31.StoryViewersView(key: args.key, storyId: args.storyId),
+            _i43.StoryViewersView(key: args.key, storyId: args.storyId),
         settings: data,
       );
     },
-    _i32.StoryPeopleView: (data) {
+    _i44.StoryPeopleView: (data) {
       final args = data.getArgs<StoryPeopleViewArguments>(nullOk: false);
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i32.StoryPeopleView(
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i44.StoryPeopleView(
           key: args.key,
           title: args.title,
           selected: args.selected,
@@ -670,102 +891,118 @@ class StackedRouter extends _i1.RouterBase {
         settings: data,
       );
     },
-    _i33.StoryPrivacyView: (data) {
+    _i45.StoryPrivacyView: (data) {
       final args = data.getArgs<StoryPrivacyViewArguments>(
         orElse: () => const StoryPrivacyViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i33.StoryPrivacyView(key: args.key),
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i45.StoryPrivacyView(key: args.key),
         settings: data,
       );
     },
-    _i34.NewCallView: (data) {
+    _i46.NewCallView: (data) {
       final args = data.getArgs<NewCallViewArguments>(
         orElse: () => const NewCallViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i34.NewCallView(key: args.key),
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i46.NewCallView(key: args.key),
         settings: data,
       );
     },
-    _i35.NewChatView: (data) {
+    _i47.NewChatView: (data) {
       final args = data.getArgs<NewChatViewArguments>(
         orElse: () => const NewChatViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i35.NewChatView(key: args.key),
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i47.NewChatView(key: args.key),
         settings: data,
       );
     },
-    _i36.FindGroupsView: (data) {
+    _i48.FindGroupsView: (data) {
       final args = data.getArgs<FindGroupsViewArguments>(
         orElse: () => const FindGroupsViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
+      return _i81.MaterialPageRoute<dynamic>(
         builder: (context) =>
-            _i36.FindGroupsView(key: args.key, channels: args.channels),
+            _i48.FindGroupsView(key: args.key, channels: args.channels),
         settings: data,
       );
     },
-    _i37.CallView: (data) {
+    _i49.GroupCallView: (data) {
+      final args = data.getArgs<GroupCallViewArguments>(
+        orElse: () => const GroupCallViewArguments(),
+      );
+      return _i81.PageRouteBuilder<dynamic>(
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            _i49.GroupCallView(key: args.key),
+        settings: data,
+        transitionsBuilder:
+            data.transition ??
+            (context, animation, secondaryAnimation, child) {
+              return child;
+            },
+        transitionDuration: const Duration(milliseconds: 0),
+        reverseTransitionDuration: const Duration(milliseconds: 0),
+      );
+    },
+    _i50.CallView: (data) {
       final args = data.getArgs<CallViewArguments>(
         orElse: () => const CallViewArguments(),
       );
-      return _i61.PageRouteBuilder<dynamic>(
+      return _i81.PageRouteBuilder<dynamic>(
         pageBuilder: (context, animation, secondaryAnimation) =>
-            _i37.CallView(key: args.key),
+            _i50.CallView(key: args.key),
         settings: data,
-        transitionsBuilder:
-            data.transition ?? _i1.TransitionsBuilders.slideBottom,
+        transitionsBuilder: data.transition ?? _i82.ocSlideUp,
         transitionDuration: const Duration(milliseconds: 300),
         reverseTransitionDuration: const Duration(milliseconds: 240),
       );
     },
-    _i38.PersonView: (data) {
+    _i51.PersonView: (data) {
       final args = data.getArgs<PersonViewArguments>(nullOk: false);
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i38.PersonView(key: args.key, uid: args.uid),
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i51.PersonView(key: args.key, uid: args.uid),
         settings: data,
       );
     },
-    _i39.SecurityCodeView: (data) {
+    _i52.SecurityCodeView: (data) {
       final args = data.getArgs<SecurityCodeViewArguments>(nullOk: false);
-      return _i61.MaterialPageRoute<dynamic>(
+      return _i81.MaterialPageRoute<dynamic>(
         builder: (context) =>
-            _i39.SecurityCodeView(key: args.key, uid: args.uid),
+            _i52.SecurityCodeView(key: args.key, uid: args.uid),
         settings: data,
       );
     },
-    _i40.RequestsView: (data) {
+    _i53.RequestsView: (data) {
       final args = data.getArgs<RequestsViewArguments>(
         orElse: () => const RequestsViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i40.RequestsView(key: args.key, sent: args.sent),
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i53.RequestsView(key: args.key, sent: args.sent),
         settings: data,
       );
     },
-    _i41.BlockedView: (data) {
+    _i54.BlockedView: (data) {
       final args = data.getArgs<BlockedViewArguments>(
         orElse: () => const BlockedViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i41.BlockedView(key: args.key),
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i54.BlockedView(key: args.key),
         settings: data,
       );
     },
-    _i42.GroupInfoView: (data) {
+    _i55.GroupInfoView: (data) {
       final args = data.getArgs<GroupInfoViewArguments>(nullOk: false);
-      return _i61.MaterialPageRoute<dynamic>(
+      return _i81.MaterialPageRoute<dynamic>(
         builder: (context) =>
-            _i42.GroupInfoView(key: args.key, groupId: args.groupId),
+            _i55.GroupInfoView(key: args.key, groupId: args.groupId),
         settings: data,
       );
     },
-    _i43.JoinQuestionsView: (data) {
+    _i56.JoinQuestionsView: (data) {
       final args = data.getArgs<JoinQuestionsViewArguments>(nullOk: false);
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i43.JoinQuestionsView(
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i56.JoinQuestionsView(
           key: args.key,
           groupId: args.groupId,
           edit: args.edit,
@@ -773,12 +1010,12 @@ class StackedRouter extends _i1.RouterBase {
         settings: data,
       );
     },
-    _i44.RoomFormView: (data) {
+    _i57.RoomFormView: (data) {
       final args = data.getArgs<RoomFormViewArguments>(
         orElse: () => const RoomFormViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i44.RoomFormView(
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i57.RoomFormView(
           key: args.key,
           groupId: args.groupId,
           channel: args.channel,
@@ -786,133 +1023,205 @@ class StackedRouter extends _i1.RouterBase {
         settings: data,
       );
     },
-    _i45.RoomMembersView: (data) {
+    _i58.RoomMembersView: (data) {
       final args = data.getArgs<RoomMembersViewArguments>(nullOk: false);
-      return _i61.MaterialPageRoute<dynamic>(
+      return _i81.MaterialPageRoute<dynamic>(
         builder: (context) =>
-            _i45.RoomMembersView(key: args.key, groupId: args.groupId),
+            _i58.RoomMembersView(key: args.key, groupId: args.groupId),
         settings: data,
       );
     },
-    _i46.InvitePeopleView: (data) {
+    _i59.InvitePeopleView: (data) {
       final args = data.getArgs<InvitePeopleViewArguments>(nullOk: false);
-      return _i61.MaterialPageRoute<dynamic>(
+      return _i81.MaterialPageRoute<dynamic>(
         builder: (context) =>
-            _i46.InvitePeopleView(key: args.key, groupId: args.groupId),
+            _i59.InvitePeopleView(key: args.key, groupId: args.groupId),
         settings: data,
       );
     },
-    _i47.InviteLinkView: (data) {
+    _i60.InviteLinkView: (data) {
       final args = data.getArgs<InviteLinkViewArguments>(nullOk: false);
-      return _i61.MaterialPageRoute<dynamic>(
+      return _i81.MaterialPageRoute<dynamic>(
         builder: (context) =>
-            _i47.InviteLinkView(key: args.key, groupId: args.groupId),
+            _i60.InviteLinkView(key: args.key, groupId: args.groupId),
         settings: data,
       );
     },
-    _i48.JoinLinkView: (data) {
+    _i61.JoinLinkView: (data) {
       final args = data.getArgs<JoinLinkViewArguments>(nullOk: false);
-      return _i61.MaterialPageRoute<dynamic>(
+      return _i81.MaterialPageRoute<dynamic>(
         builder: (context) =>
-            _i48.JoinLinkView(key: args.key, token: args.token),
+            _i61.JoinLinkView(key: args.key, token: args.token),
         settings: data,
       );
     },
-    _i49.RemoveRoomView: (data) {
+    _i62.RemoveRoomView: (data) {
       final args = data.getArgs<RemoveRoomViewArguments>(nullOk: false);
-      return _i61.MaterialPageRoute<dynamic>(
+      return _i81.MaterialPageRoute<dynamic>(
         builder: (context) =>
-            _i49.RemoveRoomView(key: args.key, groupId: args.groupId),
+            _i62.RemoveRoomView(key: args.key, groupId: args.groupId),
         settings: data,
       );
     },
-    _i50.AccountView: (data) {
+    _i63.AccountView: (data) {
       final args = data.getArgs<AccountViewArguments>(
         orElse: () => const AccountViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
+      return _i81.MaterialPageRoute<dynamic>(
         builder: (context) =>
-            _i50.AccountView(key: args.key, embedded: args.embedded),
+            _i63.AccountView(key: args.key, embedded: args.embedded),
         settings: data,
       );
     },
-    _i51.EditProfileView: (data) {
+    _i64.EditProfileView: (data) {
       final args = data.getArgs<EditProfileViewArguments>(
         orElse: () => const EditProfileViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i51.EditProfileView(key: args.key),
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i64.EditProfileView(key: args.key),
         settings: data,
       );
     },
-    _i52.WhoCanMessageView: (data) {
+    _i65.WhoCanMessageView: (data) {
       final args = data.getArgs<WhoCanMessageViewArguments>(
         orElse: () => const WhoCanMessageViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i52.WhoCanMessageView(key: args.key),
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i65.WhoCanMessageView(key: args.key),
         settings: data,
       );
     },
-    _i53.NotificationSettingsView: (data) {
+    _i66.LastSeenView: (data) {
+      final args = data.getArgs<LastSeenViewArguments>(
+        orElse: () => const LastSeenViewArguments(),
+      );
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i66.LastSeenView(key: args.key),
+        settings: data,
+      );
+    },
+    _i67.TimerView: (data) {
+      final args = data.getArgs<TimerViewArguments>(nullOk: false);
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i67.TimerView(key: args.key, room: args.room),
+        settings: data,
+      );
+    },
+    _i68.OnceViewerView: (data) {
+      final args = data.getArgs<OnceViewerViewArguments>(nullOk: false);
+      return _i81.PageRouteBuilder<dynamic>(
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            _i68.OnceViewerView(
+              key: args.key,
+              message: args.message,
+              title: args.title,
+              subtitle: args.subtitle,
+            ),
+        settings: data,
+        transitionsBuilder:
+            data.transition ??
+            (context, animation, secondaryAnimation, child) {
+              return child;
+            },
+        transitionDuration: const Duration(milliseconds: 0),
+        reverseTransitionDuration: const Duration(milliseconds: 0),
+      );
+    },
+    _i69.AppLockView: (data) {
+      final args = data.getArgs<AppLockViewArguments>(
+        orElse: () => const AppLockViewArguments(),
+      );
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i69.AppLockView(key: args.key),
+        settings: data,
+      );
+    },
+    _i70.NotificationSettingsView: (data) {
       final args = data.getArgs<NotificationSettingsViewArguments>(
         orElse: () => const NotificationSettingsViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i53.NotificationSettingsView(key: args.key),
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i70.NotificationSettingsView(key: args.key),
         settings: data,
       );
     },
-    _i54.AppearanceView: (data) {
+    _i71.AppearanceView: (data) {
       final args = data.getArgs<AppearanceViewArguments>(
         orElse: () => const AppearanceViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
+      return _i81.MaterialPageRoute<dynamic>(
         builder: (context) =>
-            _i54.AppearanceView(key: args.key, step: args.step),
+            _i71.AppearanceView(key: args.key, step: args.step),
         settings: data,
       );
     },
-    _i55.LanguageView: (data) {
+    _i72.LanguageView: (data) {
       final args = data.getArgs<LanguageViewArguments>(
         orElse: () => const LanguageViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i55.LanguageView(key: args.key),
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i72.LanguageView(key: args.key),
         settings: data,
       );
     },
-    _i56.ArchivedView: (data) {
+    _i73.VoiceLangView: (data) {
+      final args = data.getArgs<VoiceLangViewArguments>(
+        orElse: () => const VoiceLangViewArguments(),
+      );
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i73.VoiceLangView(key: args.key),
+        settings: data,
+      );
+    },
+    _i74.TranslateLangView: (data) {
+      final args = data.getArgs<TranslateLangViewArguments>(nullOk: false);
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) =>
+            _i74.TranslateLangView(key: args.key, room: args.room),
+        settings: data,
+      );
+    },
+    _i75.WallpaperView: (data) {
+      final args = data.getArgs<WallpaperViewArguments>(
+        orElse: () => const WallpaperViewArguments(),
+      );
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) =>
+            _i75.WallpaperView(key: args.key, room: args.room),
+        settings: data,
+      );
+    },
+    _i76.ArchivedView: (data) {
       final args = data.getArgs<ArchivedViewArguments>(
         orElse: () => const ArchivedViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i56.ArchivedView(key: args.key),
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i76.ArchivedView(key: args.key),
         settings: data,
       );
     },
-    _i57.DeleteAccountView: (data) {
+    _i77.DeleteAccountView: (data) {
       final args = data.getArgs<DeleteAccountViewArguments>(
         orElse: () => const DeleteAccountViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i57.DeleteAccountView(key: args.key),
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i77.DeleteAccountView(key: args.key),
         settings: data,
       );
     },
-    _i58.TakeBreakView: (data) {
+    _i78.TakeBreakView: (data) {
       final args = data.getArgs<TakeBreakViewArguments>(
         orElse: () => const TakeBreakViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i58.TakeBreakView(key: args.key),
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i78.TakeBreakView(key: args.key),
         settings: data,
       );
     },
-    _i59.MatchStatsView: (data) {
+    _i79.MatchStatsView: (data) {
       final args = data.getArgs<MatchStatsViewArguments>(nullOk: false);
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i59.MatchStatsView(
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i79.MatchStatsView(
           key: args.key,
           matchId: args.matchId,
           match: args.match,
@@ -921,12 +1230,12 @@ class StackedRouter extends _i1.RouterBase {
         settings: data,
       );
     },
-    _i60.FoundationsView: (data) {
+    _i80.FoundationsView: (data) {
       final args = data.getArgs<FoundationsViewArguments>(
         orElse: () => const FoundationsViewArguments(),
       );
-      return _i61.MaterialPageRoute<dynamic>(
-        builder: (context) => _i60.FoundationsView(key: args.key),
+      return _i81.MaterialPageRoute<dynamic>(
+        builder: (context) => _i80.FoundationsView(key: args.key),
         settings: data,
       );
     },
@@ -942,7 +1251,7 @@ class StackedRouter extends _i1.RouterBase {
 class StartupViewArguments {
   const StartupViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -964,7 +1273,7 @@ class StartupViewArguments {
 class ChatUnavailableViewArguments {
   const ChatUnavailableViewArguments({this.key, required this.offline});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final bool offline;
 
@@ -988,7 +1297,7 @@ class ChatUnavailableViewArguments {
 class WelcomeViewArguments {
   const WelcomeViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -1010,7 +1319,7 @@ class WelcomeViewArguments {
 class SignInViewArguments {
   const SignInViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -1032,7 +1341,7 @@ class SignInViewArguments {
 class SignInCodeViewArguments {
   const SignInCodeViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -1054,7 +1363,7 @@ class SignInCodeViewArguments {
 class SignInPasswordViewArguments {
   const SignInPasswordViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -1073,10 +1382,78 @@ class SignInPasswordViewArguments {
   }
 }
 
+class SignInDevicesViewArguments {
+  const SignInDevicesViewArguments({this.key});
+
+  final _i83.Key? key;
+
+  @override
+  String toString() {
+    return '{"key": "$key"}';
+  }
+
+  @override
+  bool operator ==(covariant SignInDevicesViewArguments other) {
+    if (identical(this, other)) return true;
+    return other.key == key;
+  }
+
+  @override
+  int get hashCode {
+    return key.hashCode;
+  }
+}
+
+class LinkWaitingViewArguments {
+  const LinkWaitingViewArguments({this.key});
+
+  final _i83.Key? key;
+
+  @override
+  String toString() {
+    return '{"key": "$key"}';
+  }
+
+  @override
+  bool operator ==(covariant LinkWaitingViewArguments other) {
+    if (identical(this, other)) return true;
+    return other.key == key;
+  }
+
+  @override
+  int get hashCode {
+    return key.hashCode;
+  }
+}
+
+class LinkApproveViewArguments {
+  const LinkApproveViewArguments({this.key, required this.id});
+
+  final _i83.Key? key;
+
+  final String id;
+
+  @override
+  String toString() {
+    return '{"key": "$key", "id": "$id"}';
+  }
+
+  @override
+  bool operator ==(covariant LinkApproveViewArguments other) {
+    if (identical(this, other)) return true;
+    return other.key == key && other.id == id;
+  }
+
+  @override
+  int get hashCode {
+    return key.hashCode ^ id.hashCode;
+  }
+}
+
 class SignUpViewArguments {
   const SignUpViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -1098,7 +1475,7 @@ class SignUpViewArguments {
 class TermsViewArguments {
   const TermsViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -1120,7 +1497,7 @@ class TermsViewArguments {
 class ChatListViewArguments {
   const ChatListViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -1142,7 +1519,7 @@ class ChatListViewArguments {
 class SearchViewArguments {
   const SearchViewArguments({this.key, this.people = false, this.text = ''});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final bool people;
 
@@ -1174,7 +1551,7 @@ class ConversationViewArguments {
     this.atMessage,
   });
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final String roomId;
 
@@ -1216,7 +1593,7 @@ class MessageInfoViewArguments {
     required this.messageId,
   });
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final String roomId;
 
@@ -1242,26 +1619,50 @@ class MessageInfoViewArguments {
 }
 
 class ForwardViewArguments {
-  const ForwardViewArguments({this.key, required this.message});
+  const ForwardViewArguments({this.key, required this.messages});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
-  final _i63.ApiMessage message;
+  final List<_i84.ApiMessage> messages;
 
   @override
   String toString() {
-    return '{"key": "$key", "message": "$message"}';
+    return '{"key": "$key", "messages": "$messages"}';
   }
 
   @override
   bool operator ==(covariant ForwardViewArguments other) {
     if (identical(this, other)) return true;
-    return other.key == key && other.message == message;
+    return other.key == key && other.messages == messages;
   }
 
   @override
   int get hashCode {
-    return key.hashCode ^ message.hashCode;
+    return key.hashCode ^ messages.hashCode;
+  }
+}
+
+class ShareViewArguments {
+  const ShareViewArguments({this.key, required this.shared});
+
+  final _i83.Key? key;
+
+  final ({int files, String id, String text}) shared;
+
+  @override
+  String toString() {
+    return '{"key": "$key", "shared": "$shared"}';
+  }
+
+  @override
+  bool operator ==(covariant ShareViewArguments other) {
+    if (identical(this, other)) return true;
+    return other.key == key && other.shared == shared;
+  }
+
+  @override
+  int get hashCode {
+    return key.hashCode ^ shared.hashCode;
   }
 }
 
@@ -1272,7 +1673,7 @@ class ReportViewArguments {
     required this.messageId,
   });
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final String roomId;
 
@@ -1300,7 +1701,7 @@ class ReportViewArguments {
 class CatchUpViewArguments {
   const CatchUpViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -1322,7 +1723,7 @@ class CatchUpViewArguments {
 class SavedViewArguments {
   const SavedViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -1344,7 +1745,7 @@ class SavedViewArguments {
 class PredictionsViewArguments {
   const PredictionsViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -1366,7 +1767,7 @@ class PredictionsViewArguments {
 class PickTeamsViewArguments {
   const PickTeamsViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -1392,9 +1793,9 @@ class PermissionViewArguments {
     this.denied = false,
   });
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
-  final _i64.OcPermission kind;
+  final _i85.OcPermission kind;
 
   final bool denied;
 
@@ -1418,7 +1819,7 @@ class PermissionViewArguments {
 class UpdateRequiredViewArguments {
   const UpdateRequiredViewArguments({this.key, required this.current});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final String current;
 
@@ -1442,7 +1843,7 @@ class UpdateRequiredViewArguments {
 class DataStorageViewArguments {
   const DataStorageViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -1461,10 +1862,34 @@ class DataStorageViewArguments {
   }
 }
 
+class RoomSpaceViewArguments {
+  const RoomSpaceViewArguments({this.key, required this.room});
+
+  final _i83.Key? key;
+
+  final String room;
+
+  @override
+  String toString() {
+    return '{"key": "$key", "room": "$room"}';
+  }
+
+  @override
+  bool operator ==(covariant RoomSpaceViewArguments other) {
+    if (identical(this, other)) return true;
+    return other.key == key && other.room == room;
+  }
+
+  @override
+  int get hashCode {
+    return key.hashCode ^ room.hashCode;
+  }
+}
+
 class SecurityViewArguments {
   const SecurityViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -1486,7 +1911,7 @@ class SecurityViewArguments {
 class TwoStepViewArguments {
   const TwoStepViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -1505,33 +1930,203 @@ class TwoStepViewArguments {
   }
 }
 
+class BackupViewArguments {
+  const BackupViewArguments({this.key});
+
+  final _i83.Key? key;
+
+  @override
+  String toString() {
+    return '{"key": "$key"}';
+  }
+
+  @override
+  bool operator ==(covariant BackupViewArguments other) {
+    if (identical(this, other)) return true;
+    return other.key == key;
+  }
+
+  @override
+  int get hashCode {
+    return key.hashCode;
+  }
+}
+
+class BackupPasswordViewArguments {
+  const BackupPasswordViewArguments({this.key});
+
+  final _i83.Key? key;
+
+  @override
+  String toString() {
+    return '{"key": "$key"}';
+  }
+
+  @override
+  bool operator ==(covariant BackupPasswordViewArguments other) {
+    if (identical(this, other)) return true;
+    return other.key == key;
+  }
+
+  @override
+  int get hashCode {
+    return key.hashCode;
+  }
+}
+
+class RestoreBackupViewArguments {
+  const RestoreBackupViewArguments({this.key, this.start = false});
+
+  final _i83.Key? key;
+
+  final bool start;
+
+  @override
+  String toString() {
+    return '{"key": "$key", "start": "$start"}';
+  }
+
+  @override
+  bool operator ==(covariant RestoreBackupViewArguments other) {
+    if (identical(this, other)) return true;
+    return other.key == key && other.start == start;
+  }
+
+  @override
+  int get hashCode {
+    return key.hashCode ^ start.hashCode;
+  }
+}
+
+class PollNewViewArguments {
+  const PollNewViewArguments({this.key, required this.room});
+
+  final _i83.Key? key;
+
+  final String room;
+
+  @override
+  String toString() {
+    return '{"key": "$key", "room": "$room"}';
+  }
+
+  @override
+  bool operator ==(covariant PollNewViewArguments other) {
+    if (identical(this, other)) return true;
+    return other.key == key && other.room == room;
+  }
+
+  @override
+  int get hashCode {
+    return key.hashCode ^ room.hashCode;
+  }
+}
+
+class PollVotesViewArguments {
+  const PollVotesViewArguments({this.key, required this.messageId});
+
+  final _i83.Key? key;
+
+  final String messageId;
+
+  @override
+  String toString() {
+    return '{"key": "$key", "messageId": "$messageId"}';
+  }
+
+  @override
+  bool operator ==(covariant PollVotesViewArguments other) {
+    if (identical(this, other)) return true;
+    return other.key == key && other.messageId == messageId;
+  }
+
+  @override
+  int get hashCode {
+    return key.hashCode ^ messageId.hashCode;
+  }
+}
+
+class PlaceSendViewArguments {
+  const PlaceSendViewArguments({this.key, required this.room});
+
+  final _i83.Key? key;
+
+  final String room;
+
+  @override
+  String toString() {
+    return '{"key": "$key", "room": "$room"}';
+  }
+
+  @override
+  bool operator ==(covariant PlaceSendViewArguments other) {
+    if (identical(this, other)) return true;
+    return other.key == key && other.room == room;
+  }
+
+  @override
+  int get hashCode {
+    return key.hashCode ^ room.hashCode;
+  }
+}
+
+class ContactPickViewArguments {
+  const ContactPickViewArguments({this.key, required this.room});
+
+  final _i83.Key? key;
+
+  final String room;
+
+  @override
+  String toString() {
+    return '{"key": "$key", "room": "$room"}';
+  }
+
+  @override
+  bool operator ==(covariant ContactPickViewArguments other) {
+    if (identical(this, other)) return true;
+    return other.key == key && other.room == room;
+  }
+
+  @override
+  int get hashCode {
+    return key.hashCode ^ room.hashCode;
+  }
+}
+
 class PhotoEditorViewArguments {
   const PhotoEditorViewArguments({
     this.key,
     required this.photo,
     this.caption = '',
+    this.canOnce = false,
   });
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
-  final _i65.OcPickedPhoto photo;
+  final _i86.OcPickedPhoto photo;
 
   final String caption;
 
+  final bool canOnce;
+
   @override
   String toString() {
-    return '{"key": "$key", "photo": "$photo", "caption": "$caption"}';
+    return '{"key": "$key", "photo": "$photo", "caption": "$caption", "canOnce": "$canOnce"}';
   }
 
   @override
   bool operator ==(covariant PhotoEditorViewArguments other) {
     if (identical(this, other)) return true;
-    return other.key == key && other.photo == photo && other.caption == caption;
+    return other.key == key &&
+        other.photo == photo &&
+        other.caption == caption &&
+        other.canOnce == canOnce;
   }
 
   @override
   int get hashCode {
-    return key.hashCode ^ photo.hashCode ^ caption.hashCode;
+    return key.hashCode ^ photo.hashCode ^ caption.hashCode ^ canOnce.hashCode;
   }
 }
 
@@ -1543,11 +2138,11 @@ class PhotoCropViewArguments {
     this.square = false,
   });
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
-  final _i66.Image image;
+  final _i87.Image image;
 
-  final _i67.OcCrop crop;
+  final _i88.OcCrop crop;
 
   final bool square;
 
@@ -1585,7 +2180,7 @@ class PictureViewerViewArguments {
     this.saveFailedLabel,
   });
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final String url;
 
@@ -1651,7 +2246,7 @@ class VideoPlayerViewArguments {
     this.saveFailedLabel,
   });
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final String path;
 
@@ -1701,7 +2296,7 @@ class StoryViewerViewArguments {
     this.start = 0,
   });
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final List<String> people;
 
@@ -1725,11 +2320,11 @@ class StoryViewerViewArguments {
 }
 
 class StoryPostViewArguments {
-  const StoryPostViewArguments({this.key, this.start = _i68.OcStoryStart.text});
+  const StoryPostViewArguments({this.key, this.start = _i89.OcStoryStart.text});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
-  final _i68.OcStoryStart start;
+  final _i89.OcStoryStart start;
 
   @override
   String toString() {
@@ -1751,7 +2346,7 @@ class StoryPostViewArguments {
 class StoryViewersViewArguments {
   const StoryViewersViewArguments({this.key, required this.storyId});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final String storyId;
 
@@ -1779,7 +2374,7 @@ class StoryPeopleViewArguments {
     this.selected = const [],
   });
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final String title;
 
@@ -1807,7 +2402,7 @@ class StoryPeopleViewArguments {
 class StoryPrivacyViewArguments {
   const StoryPrivacyViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -1829,7 +2424,7 @@ class StoryPrivacyViewArguments {
 class NewCallViewArguments {
   const NewCallViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -1851,7 +2446,7 @@ class NewCallViewArguments {
 class NewChatViewArguments {
   const NewChatViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -1873,7 +2468,7 @@ class NewChatViewArguments {
 class FindGroupsViewArguments {
   const FindGroupsViewArguments({this.key, this.channels = true});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final bool channels;
 
@@ -1894,10 +2489,32 @@ class FindGroupsViewArguments {
   }
 }
 
+class GroupCallViewArguments {
+  const GroupCallViewArguments({this.key});
+
+  final _i83.Key? key;
+
+  @override
+  String toString() {
+    return '{"key": "$key"}';
+  }
+
+  @override
+  bool operator ==(covariant GroupCallViewArguments other) {
+    if (identical(this, other)) return true;
+    return other.key == key;
+  }
+
+  @override
+  int get hashCode {
+    return key.hashCode;
+  }
+}
+
 class CallViewArguments {
   const CallViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -1919,7 +2536,7 @@ class CallViewArguments {
 class PersonViewArguments {
   const PersonViewArguments({this.key, required this.uid});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final String uid;
 
@@ -1943,7 +2560,7 @@ class PersonViewArguments {
 class SecurityCodeViewArguments {
   const SecurityCodeViewArguments({this.key, required this.uid});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final String uid;
 
@@ -1967,7 +2584,7 @@ class SecurityCodeViewArguments {
 class RequestsViewArguments {
   const RequestsViewArguments({this.key, this.sent = false});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final bool sent;
 
@@ -1991,7 +2608,7 @@ class RequestsViewArguments {
 class BlockedViewArguments {
   const BlockedViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -2013,7 +2630,7 @@ class BlockedViewArguments {
 class GroupInfoViewArguments {
   const GroupInfoViewArguments({this.key, required this.groupId});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final String groupId;
 
@@ -2041,7 +2658,7 @@ class JoinQuestionsViewArguments {
     this.edit = false,
   });
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final String groupId;
 
@@ -2067,7 +2684,7 @@ class JoinQuestionsViewArguments {
 class RoomFormViewArguments {
   const RoomFormViewArguments({this.key, this.groupId, this.channel = false});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final String? groupId;
 
@@ -2095,7 +2712,7 @@ class RoomFormViewArguments {
 class RoomMembersViewArguments {
   const RoomMembersViewArguments({this.key, required this.groupId});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final String groupId;
 
@@ -2119,7 +2736,7 @@ class RoomMembersViewArguments {
 class InvitePeopleViewArguments {
   const InvitePeopleViewArguments({this.key, required this.groupId});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final String groupId;
 
@@ -2143,7 +2760,7 @@ class InvitePeopleViewArguments {
 class InviteLinkViewArguments {
   const InviteLinkViewArguments({this.key, required this.groupId});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final String groupId;
 
@@ -2167,7 +2784,7 @@ class InviteLinkViewArguments {
 class JoinLinkViewArguments {
   const JoinLinkViewArguments({this.key, required this.token});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final String token;
 
@@ -2191,7 +2808,7 @@ class JoinLinkViewArguments {
 class RemoveRoomViewArguments {
   const RemoveRoomViewArguments({this.key, required this.groupId});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final String groupId;
 
@@ -2215,7 +2832,7 @@ class RemoveRoomViewArguments {
 class AccountViewArguments {
   const AccountViewArguments({this.key, this.embedded = false});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final bool embedded;
 
@@ -2239,7 +2856,7 @@ class AccountViewArguments {
 class EditProfileViewArguments {
   const EditProfileViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -2261,7 +2878,7 @@ class EditProfileViewArguments {
 class WhoCanMessageViewArguments {
   const WhoCanMessageViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -2280,10 +2897,114 @@ class WhoCanMessageViewArguments {
   }
 }
 
+class LastSeenViewArguments {
+  const LastSeenViewArguments({this.key});
+
+  final _i83.Key? key;
+
+  @override
+  String toString() {
+    return '{"key": "$key"}';
+  }
+
+  @override
+  bool operator ==(covariant LastSeenViewArguments other) {
+    if (identical(this, other)) return true;
+    return other.key == key;
+  }
+
+  @override
+  int get hashCode {
+    return key.hashCode;
+  }
+}
+
+class TimerViewArguments {
+  const TimerViewArguments({this.key, required this.room});
+
+  final _i83.Key? key;
+
+  final String room;
+
+  @override
+  String toString() {
+    return '{"key": "$key", "room": "$room"}';
+  }
+
+  @override
+  bool operator ==(covariant TimerViewArguments other) {
+    if (identical(this, other)) return true;
+    return other.key == key && other.room == room;
+  }
+
+  @override
+  int get hashCode {
+    return key.hashCode ^ room.hashCode;
+  }
+}
+
+class OnceViewerViewArguments {
+  const OnceViewerViewArguments({
+    this.key,
+    required this.message,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final _i83.Key? key;
+
+  final _i84.ApiMessage message;
+
+  final String title;
+
+  final String subtitle;
+
+  @override
+  String toString() {
+    return '{"key": "$key", "message": "$message", "title": "$title", "subtitle": "$subtitle"}';
+  }
+
+  @override
+  bool operator ==(covariant OnceViewerViewArguments other) {
+    if (identical(this, other)) return true;
+    return other.key == key &&
+        other.message == message &&
+        other.title == title &&
+        other.subtitle == subtitle;
+  }
+
+  @override
+  int get hashCode {
+    return key.hashCode ^ message.hashCode ^ title.hashCode ^ subtitle.hashCode;
+  }
+}
+
+class AppLockViewArguments {
+  const AppLockViewArguments({this.key});
+
+  final _i83.Key? key;
+
+  @override
+  String toString() {
+    return '{"key": "$key"}';
+  }
+
+  @override
+  bool operator ==(covariant AppLockViewArguments other) {
+    if (identical(this, other)) return true;
+    return other.key == key;
+  }
+
+  @override
+  int get hashCode {
+    return key.hashCode;
+  }
+}
+
 class NotificationSettingsViewArguments {
   const NotificationSettingsViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -2305,7 +3026,7 @@ class NotificationSettingsViewArguments {
 class AppearanceViewArguments {
   const AppearanceViewArguments({this.key, this.step = 1});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final int step;
 
@@ -2329,7 +3050,7 @@ class AppearanceViewArguments {
 class LanguageViewArguments {
   const LanguageViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -2348,10 +3069,80 @@ class LanguageViewArguments {
   }
 }
 
+class VoiceLangViewArguments {
+  const VoiceLangViewArguments({this.key});
+
+  final _i83.Key? key;
+
+  @override
+  String toString() {
+    return '{"key": "$key"}';
+  }
+
+  @override
+  bool operator ==(covariant VoiceLangViewArguments other) {
+    if (identical(this, other)) return true;
+    return other.key == key;
+  }
+
+  @override
+  int get hashCode {
+    return key.hashCode;
+  }
+}
+
+class TranslateLangViewArguments {
+  const TranslateLangViewArguments({this.key, required this.room});
+
+  final _i83.Key? key;
+
+  final String room;
+
+  @override
+  String toString() {
+    return '{"key": "$key", "room": "$room"}';
+  }
+
+  @override
+  bool operator ==(covariant TranslateLangViewArguments other) {
+    if (identical(this, other)) return true;
+    return other.key == key && other.room == room;
+  }
+
+  @override
+  int get hashCode {
+    return key.hashCode ^ room.hashCode;
+  }
+}
+
+class WallpaperViewArguments {
+  const WallpaperViewArguments({this.key, this.room});
+
+  final _i83.Key? key;
+
+  final String? room;
+
+  @override
+  String toString() {
+    return '{"key": "$key", "room": "$room"}';
+  }
+
+  @override
+  bool operator ==(covariant WallpaperViewArguments other) {
+    if (identical(this, other)) return true;
+    return other.key == key && other.room == room;
+  }
+
+  @override
+  int get hashCode {
+    return key.hashCode ^ room.hashCode;
+  }
+}
+
 class ArchivedViewArguments {
   const ArchivedViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -2373,7 +3164,7 @@ class ArchivedViewArguments {
 class DeleteAccountViewArguments {
   const DeleteAccountViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -2395,7 +3186,7 @@ class DeleteAccountViewArguments {
 class TakeBreakViewArguments {
   const TakeBreakViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -2422,11 +3213,11 @@ class MatchStatsViewArguments {
     this.fromRoom = false,
   });
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   final String matchId;
 
-  final _i63.ApiMatch? match;
+  final _i84.ApiMatch? match;
 
   final bool fromRoom;
 
@@ -2453,7 +3244,7 @@ class MatchStatsViewArguments {
 class FoundationsViewArguments {
   const FoundationsViewArguments({this.key});
 
-  final _i62.Key? key;
+  final _i83.Key? key;
 
   @override
   String toString() {
@@ -2472,9 +3263,9 @@ class FoundationsViewArguments {
   }
 }
 
-extension NavigatorStateExtension on _i69.NavigationService {
+extension NavigatorStateExtension on _i90.NavigationService {
   Future<dynamic> navigateToStartupView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -2492,7 +3283,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToChatUnavailableView({
-    _i62.Key? key,
+    _i83.Key? key,
     required bool offline,
     int? routerId,
     bool preventDuplicates = true,
@@ -2511,7 +3302,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToWelcomeView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -2529,7 +3320,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToSignInView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -2547,7 +3338,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToSignInCodeView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -2565,7 +3356,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToSignInPasswordView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -2582,8 +3373,63 @@ extension NavigatorStateExtension on _i69.NavigationService {
     );
   }
 
+  Future<dynamic> navigateToSignInDevicesView({
+    _i83.Key? key,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return navigateTo<dynamic>(
+      Routes.signInDevicesView,
+      arguments: SignInDevicesViewArguments(key: key),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> navigateToLinkWaitingView({
+    _i83.Key? key,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return navigateTo<dynamic>(
+      Routes.linkWaitingView,
+      arguments: LinkWaitingViewArguments(key: key),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> navigateToLinkApproveView({
+    _i83.Key? key,
+    required String id,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return navigateTo<dynamic>(
+      Routes.linkApproveView,
+      arguments: LinkApproveViewArguments(key: key, id: id),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
   Future<dynamic> navigateToSignUpView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -2601,7 +3447,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToTermsView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -2619,7 +3465,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToChatListView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -2637,7 +3483,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToSearchView({
-    _i62.Key? key,
+    _i83.Key? key,
     bool people = false,
     String text = '',
     int? routerId,
@@ -2657,7 +3503,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToConversationView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String roomId,
     int? fromMinute,
     String? searchFor,
@@ -2685,7 +3531,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToMessageInfoView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String roomId,
     required String messageId,
     int? routerId,
@@ -2709,8 +3555,8 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToForwardView({
-    _i62.Key? key,
-    required _i63.ApiMessage message,
+    _i83.Key? key,
+    required List<_i84.ApiMessage> messages,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -2719,7 +3565,26 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }) async {
     return navigateTo<dynamic>(
       Routes.forwardView,
-      arguments: ForwardViewArguments(key: key, message: message),
+      arguments: ForwardViewArguments(key: key, messages: messages),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> navigateToShareView({
+    _i83.Key? key,
+    required ({int files, String id, String text}) shared,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return navigateTo<dynamic>(
+      Routes.shareView,
+      arguments: ShareViewArguments(key: key, shared: shared),
       id: routerId,
       preventDuplicates: preventDuplicates,
       parameters: parameters,
@@ -2728,7 +3593,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToReportView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String roomId,
     required String messageId,
     int? routerId,
@@ -2752,7 +3617,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToCatchUpView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -2770,7 +3635,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToSavedView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -2788,7 +3653,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToPredictionsView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -2806,7 +3671,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToPickTeamsView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -2824,8 +3689,8 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToPermissionView({
-    _i62.Key? key,
-    required _i64.OcPermission kind,
+    _i83.Key? key,
+    required _i85.OcPermission kind,
     bool denied = false,
     int? routerId,
     bool preventDuplicates = true,
@@ -2844,7 +3709,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToUpdateRequiredView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String current,
     int? routerId,
     bool preventDuplicates = true,
@@ -2863,7 +3728,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToDataStorageView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -2880,8 +3745,27 @@ extension NavigatorStateExtension on _i69.NavigationService {
     );
   }
 
+  Future<dynamic> navigateToRoomSpaceView({
+    _i83.Key? key,
+    required String room,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return navigateTo<dynamic>(
+      Routes.roomSpaceView,
+      arguments: RoomSpaceViewArguments(key: key, room: room),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
   Future<dynamic> navigateToSecurityView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -2899,7 +3783,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToTwoStepView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -2916,10 +3800,142 @@ extension NavigatorStateExtension on _i69.NavigationService {
     );
   }
 
+  Future<dynamic> navigateToBackupView({
+    _i83.Key? key,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return navigateTo<dynamic>(
+      Routes.backupView,
+      arguments: BackupViewArguments(key: key),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> navigateToBackupPasswordView({
+    _i83.Key? key,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return navigateTo<dynamic>(
+      Routes.backupPasswordView,
+      arguments: BackupPasswordViewArguments(key: key),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> navigateToRestoreBackupView({
+    _i83.Key? key,
+    bool start = false,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return navigateTo<dynamic>(
+      Routes.restoreBackupView,
+      arguments: RestoreBackupViewArguments(key: key, start: start),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> navigateToPollNewView({
+    _i83.Key? key,
+    required String room,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return navigateTo<dynamic>(
+      Routes.pollNewView,
+      arguments: PollNewViewArguments(key: key, room: room),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> navigateToPollVotesView({
+    _i83.Key? key,
+    required String messageId,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return navigateTo<dynamic>(
+      Routes.pollVotesView,
+      arguments: PollVotesViewArguments(key: key, messageId: messageId),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> navigateToPlaceSendView({
+    _i83.Key? key,
+    required String room,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return navigateTo<dynamic>(
+      Routes.placeSendView,
+      arguments: PlaceSendViewArguments(key: key, room: room),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> navigateToContactPickView({
+    _i83.Key? key,
+    required String room,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return navigateTo<dynamic>(
+      Routes.contactPickView,
+      arguments: ContactPickViewArguments(key: key, room: room),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
   Future<dynamic> navigateToPhotoEditorView({
-    _i62.Key? key,
-    required _i65.OcPickedPhoto photo,
+    _i83.Key? key,
+    required _i86.OcPickedPhoto photo,
     String caption = '',
+    bool canOnce = false,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -2932,6 +3948,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
         key: key,
         photo: photo,
         caption: caption,
+        canOnce: canOnce,
       ),
       id: routerId,
       preventDuplicates: preventDuplicates,
@@ -2941,9 +3958,9 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToPhotoCropView({
-    _i62.Key? key,
-    required _i66.Image image,
-    required _i67.OcCrop crop,
+    _i83.Key? key,
+    required _i87.Image image,
+    required _i88.OcCrop crop,
     bool square = false,
     int? routerId,
     bool preventDuplicates = true,
@@ -2967,7 +3984,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToPictureViewerView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String url,
     String? thumb,
     String? title,
@@ -3005,7 +4022,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToVideoPlayerView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String path,
     String? title,
     String? subtitle,
@@ -3037,7 +4054,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToStoryViewerView({
-    _i62.Key? key,
+    _i83.Key? key,
     required List<String> people,
     int start = 0,
     int? routerId,
@@ -3061,8 +4078,8 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToStoryPostView({
-    _i62.Key? key,
-    _i68.OcStoryStart start = _i68.OcStoryStart.text,
+    _i83.Key? key,
+    _i89.OcStoryStart start = _i89.OcStoryStart.text,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3080,7 +4097,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToStoryViewersView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String storyId,
     int? routerId,
     bool preventDuplicates = true,
@@ -3099,7 +4116,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToStoryPeopleView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String title,
     List<String> selected = const [],
     int? routerId,
@@ -3123,7 +4140,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToStoryPrivacyView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3141,7 +4158,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToNewCallView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3159,7 +4176,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToNewChatView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3177,7 +4194,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToFindGroupsView({
-    _i62.Key? key,
+    _i83.Key? key,
     bool channels = true,
     int? routerId,
     bool preventDuplicates = true,
@@ -3195,8 +4212,26 @@ extension NavigatorStateExtension on _i69.NavigationService {
     );
   }
 
+  Future<dynamic> navigateToGroupCallView({
+    _i83.Key? key,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return navigateTo<dynamic>(
+      Routes.groupCallView,
+      arguments: GroupCallViewArguments(key: key),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
   Future<dynamic> navigateToCallView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3214,7 +4249,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToPersonView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String uid,
     int? routerId,
     bool preventDuplicates = true,
@@ -3233,7 +4268,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToSecurityCodeView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String uid,
     int? routerId,
     bool preventDuplicates = true,
@@ -3252,7 +4287,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToRequestsView({
-    _i62.Key? key,
+    _i83.Key? key,
     bool sent = false,
     int? routerId,
     bool preventDuplicates = true,
@@ -3271,7 +4306,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToBlockedView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3289,7 +4324,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToGroupInfoView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String groupId,
     int? routerId,
     bool preventDuplicates = true,
@@ -3308,7 +4343,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToJoinQuestionsView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String groupId,
     bool edit = false,
     int? routerId,
@@ -3332,7 +4367,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToRoomFormView({
-    _i62.Key? key,
+    _i83.Key? key,
     String? groupId,
     bool channel = false,
     int? routerId,
@@ -3356,7 +4391,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToRoomMembersView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String groupId,
     int? routerId,
     bool preventDuplicates = true,
@@ -3375,7 +4410,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToInvitePeopleView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String groupId,
     int? routerId,
     bool preventDuplicates = true,
@@ -3394,7 +4429,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToInviteLinkView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String groupId,
     int? routerId,
     bool preventDuplicates = true,
@@ -3413,7 +4448,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToJoinLinkView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String token,
     int? routerId,
     bool preventDuplicates = true,
@@ -3432,7 +4467,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToRemoveRoomView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String groupId,
     int? routerId,
     bool preventDuplicates = true,
@@ -3451,7 +4486,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToAccountView({
-    _i62.Key? key,
+    _i83.Key? key,
     bool embedded = false,
     int? routerId,
     bool preventDuplicates = true,
@@ -3470,7 +4505,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToEditProfileView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3488,7 +4523,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToWhoCanMessageView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3505,8 +4540,89 @@ extension NavigatorStateExtension on _i69.NavigationService {
     );
   }
 
+  Future<dynamic> navigateToLastSeenView({
+    _i83.Key? key,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return navigateTo<dynamic>(
+      Routes.lastSeenView,
+      arguments: LastSeenViewArguments(key: key),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> navigateToTimerView({
+    _i83.Key? key,
+    required String room,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return navigateTo<dynamic>(
+      Routes.timerView,
+      arguments: TimerViewArguments(key: key, room: room),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> navigateToOnceViewerView({
+    _i83.Key? key,
+    required _i84.ApiMessage message,
+    required String title,
+    required String subtitle,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return navigateTo<dynamic>(
+      Routes.onceViewerView,
+      arguments: OnceViewerViewArguments(
+        key: key,
+        message: message,
+        title: title,
+        subtitle: subtitle,
+      ),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> navigateToAppLockView({
+    _i83.Key? key,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return navigateTo<dynamic>(
+      Routes.appLockView,
+      arguments: AppLockViewArguments(key: key),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
   Future<dynamic> navigateToNotificationSettingsView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3524,7 +4640,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToAppearanceView({
-    _i62.Key? key,
+    _i83.Key? key,
     int step = 1,
     int? routerId,
     bool preventDuplicates = true,
@@ -3543,7 +4659,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToLanguageView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3560,8 +4676,64 @@ extension NavigatorStateExtension on _i69.NavigationService {
     );
   }
 
+  Future<dynamic> navigateToVoiceLangView({
+    _i83.Key? key,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return navigateTo<dynamic>(
+      Routes.voiceLangView,
+      arguments: VoiceLangViewArguments(key: key),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> navigateToTranslateLangView({
+    _i83.Key? key,
+    required String room,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return navigateTo<dynamic>(
+      Routes.translateLangView,
+      arguments: TranslateLangViewArguments(key: key, room: room),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> navigateToWallpaperView({
+    _i83.Key? key,
+    String? room,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return navigateTo<dynamic>(
+      Routes.wallpaperView,
+      arguments: WallpaperViewArguments(key: key, room: room),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
   Future<dynamic> navigateToArchivedView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3579,7 +4751,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToDeleteAccountView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3597,7 +4769,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToTakeBreakView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3615,9 +4787,9 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToMatchStatsView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String matchId,
-    _i63.ApiMatch? match,
+    _i84.ApiMatch? match,
     bool fromRoom = false,
     int? routerId,
     bool preventDuplicates = true,
@@ -3641,7 +4813,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> navigateToFoundationsView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3659,7 +4831,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithStartupView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3677,7 +4849,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithChatUnavailableView({
-    _i62.Key? key,
+    _i83.Key? key,
     required bool offline,
     int? routerId,
     bool preventDuplicates = true,
@@ -3696,7 +4868,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithWelcomeView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3714,7 +4886,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithSignInView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3732,7 +4904,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithSignInCodeView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3750,7 +4922,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithSignInPasswordView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3767,8 +4939,63 @@ extension NavigatorStateExtension on _i69.NavigationService {
     );
   }
 
+  Future<dynamic> replaceWithSignInDevicesView({
+    _i83.Key? key,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return replaceWith<dynamic>(
+      Routes.signInDevicesView,
+      arguments: SignInDevicesViewArguments(key: key),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> replaceWithLinkWaitingView({
+    _i83.Key? key,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return replaceWith<dynamic>(
+      Routes.linkWaitingView,
+      arguments: LinkWaitingViewArguments(key: key),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> replaceWithLinkApproveView({
+    _i83.Key? key,
+    required String id,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return replaceWith<dynamic>(
+      Routes.linkApproveView,
+      arguments: LinkApproveViewArguments(key: key, id: id),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
   Future<dynamic> replaceWithSignUpView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3786,7 +5013,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithTermsView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3804,7 +5031,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithChatListView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3822,7 +5049,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithSearchView({
-    _i62.Key? key,
+    _i83.Key? key,
     bool people = false,
     String text = '',
     int? routerId,
@@ -3842,7 +5069,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithConversationView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String roomId,
     int? fromMinute,
     String? searchFor,
@@ -3870,7 +5097,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithMessageInfoView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String roomId,
     required String messageId,
     int? routerId,
@@ -3894,8 +5121,8 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithForwardView({
-    _i62.Key? key,
-    required _i63.ApiMessage message,
+    _i83.Key? key,
+    required List<_i84.ApiMessage> messages,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3904,7 +5131,26 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }) async {
     return replaceWith<dynamic>(
       Routes.forwardView,
-      arguments: ForwardViewArguments(key: key, message: message),
+      arguments: ForwardViewArguments(key: key, messages: messages),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> replaceWithShareView({
+    _i83.Key? key,
+    required ({int files, String id, String text}) shared,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return replaceWith<dynamic>(
+      Routes.shareView,
+      arguments: ShareViewArguments(key: key, shared: shared),
       id: routerId,
       preventDuplicates: preventDuplicates,
       parameters: parameters,
@@ -3913,7 +5159,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithReportView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String roomId,
     required String messageId,
     int? routerId,
@@ -3937,7 +5183,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithCatchUpView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3955,7 +5201,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithSavedView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3973,7 +5219,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithPredictionsView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -3991,7 +5237,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithPickTeamsView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -4009,8 +5255,8 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithPermissionView({
-    _i62.Key? key,
-    required _i64.OcPermission kind,
+    _i83.Key? key,
+    required _i85.OcPermission kind,
     bool denied = false,
     int? routerId,
     bool preventDuplicates = true,
@@ -4029,7 +5275,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithUpdateRequiredView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String current,
     int? routerId,
     bool preventDuplicates = true,
@@ -4048,7 +5294,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithDataStorageView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -4065,8 +5311,27 @@ extension NavigatorStateExtension on _i69.NavigationService {
     );
   }
 
+  Future<dynamic> replaceWithRoomSpaceView({
+    _i83.Key? key,
+    required String room,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return replaceWith<dynamic>(
+      Routes.roomSpaceView,
+      arguments: RoomSpaceViewArguments(key: key, room: room),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
   Future<dynamic> replaceWithSecurityView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -4084,7 +5349,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithTwoStepView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -4101,10 +5366,142 @@ extension NavigatorStateExtension on _i69.NavigationService {
     );
   }
 
+  Future<dynamic> replaceWithBackupView({
+    _i83.Key? key,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return replaceWith<dynamic>(
+      Routes.backupView,
+      arguments: BackupViewArguments(key: key),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> replaceWithBackupPasswordView({
+    _i83.Key? key,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return replaceWith<dynamic>(
+      Routes.backupPasswordView,
+      arguments: BackupPasswordViewArguments(key: key),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> replaceWithRestoreBackupView({
+    _i83.Key? key,
+    bool start = false,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return replaceWith<dynamic>(
+      Routes.restoreBackupView,
+      arguments: RestoreBackupViewArguments(key: key, start: start),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> replaceWithPollNewView({
+    _i83.Key? key,
+    required String room,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return replaceWith<dynamic>(
+      Routes.pollNewView,
+      arguments: PollNewViewArguments(key: key, room: room),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> replaceWithPollVotesView({
+    _i83.Key? key,
+    required String messageId,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return replaceWith<dynamic>(
+      Routes.pollVotesView,
+      arguments: PollVotesViewArguments(key: key, messageId: messageId),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> replaceWithPlaceSendView({
+    _i83.Key? key,
+    required String room,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return replaceWith<dynamic>(
+      Routes.placeSendView,
+      arguments: PlaceSendViewArguments(key: key, room: room),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> replaceWithContactPickView({
+    _i83.Key? key,
+    required String room,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return replaceWith<dynamic>(
+      Routes.contactPickView,
+      arguments: ContactPickViewArguments(key: key, room: room),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
   Future<dynamic> replaceWithPhotoEditorView({
-    _i62.Key? key,
-    required _i65.OcPickedPhoto photo,
+    _i83.Key? key,
+    required _i86.OcPickedPhoto photo,
     String caption = '',
+    bool canOnce = false,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -4117,6 +5514,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
         key: key,
         photo: photo,
         caption: caption,
+        canOnce: canOnce,
       ),
       id: routerId,
       preventDuplicates: preventDuplicates,
@@ -4126,9 +5524,9 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithPhotoCropView({
-    _i62.Key? key,
-    required _i66.Image image,
-    required _i67.OcCrop crop,
+    _i83.Key? key,
+    required _i87.Image image,
+    required _i88.OcCrop crop,
     bool square = false,
     int? routerId,
     bool preventDuplicates = true,
@@ -4152,7 +5550,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithPictureViewerView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String url,
     String? thumb,
     String? title,
@@ -4190,7 +5588,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithVideoPlayerView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String path,
     String? title,
     String? subtitle,
@@ -4222,7 +5620,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithStoryViewerView({
-    _i62.Key? key,
+    _i83.Key? key,
     required List<String> people,
     int start = 0,
     int? routerId,
@@ -4246,8 +5644,8 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithStoryPostView({
-    _i62.Key? key,
-    _i68.OcStoryStart start = _i68.OcStoryStart.text,
+    _i83.Key? key,
+    _i89.OcStoryStart start = _i89.OcStoryStart.text,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -4265,7 +5663,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithStoryViewersView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String storyId,
     int? routerId,
     bool preventDuplicates = true,
@@ -4284,7 +5682,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithStoryPeopleView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String title,
     List<String> selected = const [],
     int? routerId,
@@ -4308,7 +5706,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithStoryPrivacyView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -4326,7 +5724,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithNewCallView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -4344,7 +5742,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithNewChatView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -4362,7 +5760,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithFindGroupsView({
-    _i62.Key? key,
+    _i83.Key? key,
     bool channels = true,
     int? routerId,
     bool preventDuplicates = true,
@@ -4380,8 +5778,26 @@ extension NavigatorStateExtension on _i69.NavigationService {
     );
   }
 
+  Future<dynamic> replaceWithGroupCallView({
+    _i83.Key? key,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return replaceWith<dynamic>(
+      Routes.groupCallView,
+      arguments: GroupCallViewArguments(key: key),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
   Future<dynamic> replaceWithCallView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -4399,7 +5815,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithPersonView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String uid,
     int? routerId,
     bool preventDuplicates = true,
@@ -4418,7 +5834,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithSecurityCodeView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String uid,
     int? routerId,
     bool preventDuplicates = true,
@@ -4437,7 +5853,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithRequestsView({
-    _i62.Key? key,
+    _i83.Key? key,
     bool sent = false,
     int? routerId,
     bool preventDuplicates = true,
@@ -4456,7 +5872,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithBlockedView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -4474,7 +5890,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithGroupInfoView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String groupId,
     int? routerId,
     bool preventDuplicates = true,
@@ -4493,7 +5909,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithJoinQuestionsView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String groupId,
     bool edit = false,
     int? routerId,
@@ -4517,7 +5933,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithRoomFormView({
-    _i62.Key? key,
+    _i83.Key? key,
     String? groupId,
     bool channel = false,
     int? routerId,
@@ -4541,7 +5957,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithRoomMembersView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String groupId,
     int? routerId,
     bool preventDuplicates = true,
@@ -4560,7 +5976,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithInvitePeopleView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String groupId,
     int? routerId,
     bool preventDuplicates = true,
@@ -4579,7 +5995,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithInviteLinkView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String groupId,
     int? routerId,
     bool preventDuplicates = true,
@@ -4598,7 +6014,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithJoinLinkView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String token,
     int? routerId,
     bool preventDuplicates = true,
@@ -4617,7 +6033,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithRemoveRoomView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String groupId,
     int? routerId,
     bool preventDuplicates = true,
@@ -4636,7 +6052,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithAccountView({
-    _i62.Key? key,
+    _i83.Key? key,
     bool embedded = false,
     int? routerId,
     bool preventDuplicates = true,
@@ -4655,7 +6071,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithEditProfileView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -4673,7 +6089,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithWhoCanMessageView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -4690,8 +6106,89 @@ extension NavigatorStateExtension on _i69.NavigationService {
     );
   }
 
+  Future<dynamic> replaceWithLastSeenView({
+    _i83.Key? key,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return replaceWith<dynamic>(
+      Routes.lastSeenView,
+      arguments: LastSeenViewArguments(key: key),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> replaceWithTimerView({
+    _i83.Key? key,
+    required String room,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return replaceWith<dynamic>(
+      Routes.timerView,
+      arguments: TimerViewArguments(key: key, room: room),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> replaceWithOnceViewerView({
+    _i83.Key? key,
+    required _i84.ApiMessage message,
+    required String title,
+    required String subtitle,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return replaceWith<dynamic>(
+      Routes.onceViewerView,
+      arguments: OnceViewerViewArguments(
+        key: key,
+        message: message,
+        title: title,
+        subtitle: subtitle,
+      ),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> replaceWithAppLockView({
+    _i83.Key? key,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return replaceWith<dynamic>(
+      Routes.appLockView,
+      arguments: AppLockViewArguments(key: key),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
   Future<dynamic> replaceWithNotificationSettingsView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -4709,7 +6206,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithAppearanceView({
-    _i62.Key? key,
+    _i83.Key? key,
     int step = 1,
     int? routerId,
     bool preventDuplicates = true,
@@ -4728,7 +6225,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithLanguageView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -4745,8 +6242,64 @@ extension NavigatorStateExtension on _i69.NavigationService {
     );
   }
 
+  Future<dynamic> replaceWithVoiceLangView({
+    _i83.Key? key,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return replaceWith<dynamic>(
+      Routes.voiceLangView,
+      arguments: VoiceLangViewArguments(key: key),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> replaceWithTranslateLangView({
+    _i83.Key? key,
+    required String room,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return replaceWith<dynamic>(
+      Routes.translateLangView,
+      arguments: TranslateLangViewArguments(key: key, room: room),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
+  Future<dynamic> replaceWithWallpaperView({
+    _i83.Key? key,
+    String? room,
+    int? routerId,
+    bool preventDuplicates = true,
+    Map<String, String>? parameters,
+    Widget Function(BuildContext, Animation<double>, Animation<double>, Widget)?
+    transition,
+  }) async {
+    return replaceWith<dynamic>(
+      Routes.wallpaperView,
+      arguments: WallpaperViewArguments(key: key, room: room),
+      id: routerId,
+      preventDuplicates: preventDuplicates,
+      parameters: parameters,
+      transition: transition,
+    );
+  }
+
   Future<dynamic> replaceWithArchivedView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -4764,7 +6317,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithDeleteAccountView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -4782,7 +6335,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithTakeBreakView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -4800,9 +6353,9 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithMatchStatsView({
-    _i62.Key? key,
+    _i83.Key? key,
     required String matchId,
-    _i63.ApiMatch? match,
+    _i84.ApiMatch? match,
     bool fromRoom = false,
     int? routerId,
     bool preventDuplicates = true,
@@ -4826,7 +6379,7 @@ extension NavigatorStateExtension on _i69.NavigationService {
   }
 
   Future<dynamic> replaceWithFoundationsView({
-    _i62.Key? key,
+    _i83.Key? key,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,

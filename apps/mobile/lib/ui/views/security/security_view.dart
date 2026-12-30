@@ -22,7 +22,7 @@ class SecurityView extends StackedView<SecurityViewModel> {
         ));
     Widget section(String title, List<Widget> rows, {String? footer}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           OcSectionTitle(title),
-          card(rows),
+          if (rows.isNotEmpty) card(rows),
           if (footer != null) OcInset(Padding(padding: const EdgeInsets.only(top: OcSpace.xs), child: Text(footer, style: OcType.meta.copyWith(color: p.inkSoft)))),
         ]);
     final current = m.current;
@@ -62,21 +62,41 @@ class SecurityView extends StackedView<SecurityViewModel> {
               if (current != null)
                 OcListRow(
                   key: const Key('security-current'),
-                  leading: Icon(m.isPhone(current) ? Icons.smartphone_rounded : Icons.computer_rounded, color: p.ink),
+                  leading: Icon(_icon(m, current.name, phone: m.isPhone(current)), color: p.ink),
                   title: m.deviceTitle(current),
                   subtitle: m.deviceLine(current, here: true),
+                  subtitleLines: 2,
                   bold: true,
                 ),
             ],
-            footer: m.t('app.security.oneDevice'),
+            footer: m.linked ? m.t('app.devices.linkedHere') : null,
           ),
+          if (m.others.isNotEmpty || !m.linked)
+            section(
+              m.t('app.devices.others'),
+              [
+                for (final d in m.others)
+                  OcListRow(
+                    key: Key('security-other-${d.id}'),
+                    leading: Icon(_icon(m, d.name), color: p.ink),
+                    title: m.otherTitle(d),
+                    subtitle: m.otherLine(d),
+                    subtitleLines: 2,
+                    bold: d.waiting,
+                    trailing: m.linked ? null : Icon(d.waiting ? Icons.chevron_right_rounded : Icons.logout_rounded, color: p.inkSoft),
+                    onTap: m.linked ? null : () => m.other(d),
+                  ),
+              ],
+              footer: m.linked ? null : m.t('app.devices.how', {'n': m.devices.max}),
+            ),
           if (m.earlier.isNotEmpty)
             section(m.t('app.security.earlier'), [
               for (final d in m.earlier)
                 OcListRow(
-                  leading: Icon(m.isPhone(d) ? Icons.smartphone_rounded : Icons.computer_rounded, color: p.inkSoft),
+                  leading: Icon(_icon(m, d.name, phone: m.isPhone(d)), color: p.inkSoft),
                   title: m.deviceTitle(d),
                   subtitle: m.deviceLine(d),
+                  subtitleLines: 2,
                 ),
             ]),
         ],
@@ -96,6 +116,12 @@ class SecurityView extends StackedView<SecurityViewModel> {
       ],
     );
   }
+
+  static IconData _icon(SecurityViewModel m, String name, {bool phone = true}) => !phone
+      ? Icons.computer_rounded
+      : m.isTablet(name)
+          ? Icons.tablet_mac_rounded
+          : Icons.smartphone_rounded;
 
   @override
   SecurityViewModel viewModelBuilder(BuildContext context) => SecurityViewModel();

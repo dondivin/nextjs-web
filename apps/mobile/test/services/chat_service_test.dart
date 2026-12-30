@@ -134,9 +134,11 @@ void main() {
     final x = await member();
     final room = 'pm:${ana}_$ben';
     final mine = x.chat.messages('pm:$ben').firstWhere((m) => m.by == ana);
+    final before = [for (final r in x.chat.rows(OcRoomFilter.all)) (r.room.id, r.ts)];
     x.live.emit({'type': 'msg', 'm': {...mine.toJson(), 'reactions': {'fire': {ben: true}}, 'lr': {'by': ben, 'k': 'fire', 'at': 1797169500000}, 'room': room}});
     final row = x.chat.rows(OcRoomFilter.all).firstWhere((r) => r.room.id == 'pm:$ben');
     expect(row.preview, t('chat.reactedDm', {'emoji': '🔥', 'text': mine.text}));
+    expect([for (final r in x.chat.rows(OcRoomFilter.all)) (r.room.id, r.ts)], before, reason: 'a reaction moves no chat');
   });
 
   test('a guest sees the lounge only; the team sees help chats', () async {
@@ -157,6 +159,26 @@ void main() {
     expect(again.fromKept, isTrue);
     await again.signedOut();
     expect(again.ready, isFalse);
+  });
+
+  test('the list shows complete: not before the first answer is kept and read back; at a new start, the phone copy '
+      'is read before the first screen', () async {
+    final s = await setUpServices(secrets: {OcStorageKeys.token: 't', OcStorageKeys.name: 'Ana Test'});
+    await locator<ConfigService>().load();
+    await locator<SessionService>().restore();
+    final chat = locator<ChatService>()..attach();
+    expect(chat.listReady, isFalse, reason: 'nothing kept, no answer yet');
+    s.live.emit(fixture('hello_member.json'));
+    await settled();
+    expect(chat.listReady, isTrue, reason: 'the answer is kept and read back');
+
+    // a new start: the phone copy alone makes the list complete, before any answer from the server
+    final again = ChatService()..attach();
+    await again.keptLoaded;
+    expect(again.listReady, isTrue);
+    expect(again.fromKept, isTrue);
+    await again.signedOut();
+    expect(again.listReady, isFalse);
   });
 
   test('signed in, but the server sees a guest: the sign-in ended (expired / revoked)', () async {

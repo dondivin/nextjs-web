@@ -31,7 +31,7 @@ class OcHeader extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Semantics(
               header: true,
-              child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: (large ? OcType.display : onBack != null || leading != null ? OcType.heading.copyWith(fontSize: 17) : OcType.title).copyWith(color: p.ink)),
+              child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: (large ? OcType.display : onBack != null || leading != null ? OcType.name : OcType.title).copyWith(color: p.ink)),
             ),
             if (subtitle != null) Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(color: p.inkSoft)),
           ]),

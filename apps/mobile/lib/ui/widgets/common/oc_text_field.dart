@@ -114,15 +114,15 @@ class _OcTextFieldState extends State<OcTextField> with SingleTickerProviderStat
       autofocus: widget.autofocus,
       autocorrect: !widget.secret,
       enableSuggestions: !widget.secret,
-      style: OcType.message.copyWith(fontSize: 17, color: p.ink, height: 1.3),
+      style: OcType.message.copyWith(color: p.ink, height: 1.3),
       decoration: InputDecoration(
         isDense: true,
         counterText: '',
         border: InputBorder.none,
         hintText: widget.hint,
         prefixText: widget.prefix,
-        prefixStyle: OcType.message.copyWith(fontSize: 17, color: p.inkSoft),
-        hintStyle: OcType.message.copyWith(fontSize: 17, color: p.inkSoft.withValues(alpha: .7)),
+        prefixStyle: OcType.message.copyWith(color: p.inkSoft),
+        hintStyle: OcType.message.copyWith(color: p.inkSoft.withValues(alpha: .7)),
         contentPadding: const EdgeInsets.symmetric(vertical: 3),
       ),
     );
@@ -163,7 +163,7 @@ class _OcTextFieldState extends State<OcTextField> with SingleTickerProviderStat
                   children: [
                     if (widget.label != null)
                       ExcludeSemantics(
-                        child: Text(widget.label!, style: OcType.label.copyWith(fontSize: 13, color: p.inkSoft)),
+                        child: Text(widget.label!, style: OcType.label.copyWith(color: p.inkSoft)),
                       ),
                     Row(
                       children: [
@@ -229,9 +229,10 @@ class _OcTextFieldState extends State<OcTextField> with SingleTickerProviderStat
 
 /// The search field: a card with a magnifier and a clear button.
 class OcSearchField extends StatelessWidget {
-  const OcSearchField({super.key, required this.controller, required this.hint, this.onChanged, this.clearLabel = 'Clear', this.autofocus = false});
+  const OcSearchField({super.key, required this.controller, required this.hint, this.onChanged, this.clearLabel = 'Clear', this.autofocus = false, this.focusNode});
 
   final TextEditingController controller;
+  final FocusNode? focusNode;
   final String hint;
   final ValueChanged<String>? onChanged;
   final String clearLabel;
@@ -253,6 +254,7 @@ class OcSearchField extends StatelessWidget {
               controller: controller,
               onChanged: onChanged,
               autofocus: autofocus,
+              focusNode: focusNode,
               textInputAction: TextInputAction.search,
               style: OcType.body.copyWith(color: p.ink),
               decoration: InputDecoration(

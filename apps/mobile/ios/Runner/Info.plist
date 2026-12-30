@@ -22,6 +22,17 @@
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.talkbie.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>talkbie</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>FlutterDeepLinkingEnabled</key>
@@ -30,12 +41,18 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>To take a photo and send it in a chat, and for video calls.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>To open TalkBie with Face ID when app lock is on.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>To send where you are in a chat, only when you ask for it.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>To record voice messages and for calls.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>To save photos from chats to your library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>To send photos from your library in a chat.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>To show voice messages as text when you ask. Your iPhone does it itself: the recording is not sent anywhere.</string>
 	<key>RTCAppGroupIdentifier</key>
 	<string>group.com.talkbie.app</string>
 	<key>RTCScreenSharingExtension</key>

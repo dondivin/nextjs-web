@@ -11,15 +11,18 @@ const teamReads = ({ req }: { req: { user?: unknown } }) => hasRole(req.user as 
 export const opaque = ({ data }: { data: Record<string, unknown> }) => { if (data && 'mimeType' in data) data.mimeType = 'application/octet-stream'; return data }
 const serverOnly = { read: teamReads, create: () => false, update: () => false, delete: () => false }
 
-/** A member's public identity (one device per account, so one identity): the long-term key and the signed pre-key. */
+/** The public identity of one device of a member (`n`, as in member-devices): its long-term key and signed pre-key. One per
+ *  (member, n): the index is made in src/chat/e2ee.ts. */
 export const E2eeIdentities: CollectionConfig = {
   slug: 'e2ee-identities',
   labels: { singular: 'Encryption identity', plural: 'Encryption identities' },
   admin: { group: 'Chat', hidden: true },
   access: serverOnly,
   fields: [
-    { name: 'member', type: 'relationship', relationTo: 'members', required: true, unique: true, index: true },
+    { name: 'member', type: 'relationship', relationTo: 'members', required: true, index: true },
+    { name: 'n', type: 'number', defaultValue: 1 },
     { name: 'deviceId', type: 'text', required: true },
+    { name: 'linkSig', type: 'text', admin: { description: 'Linked devices: the main phone\'s signature of this identity (base64). None: not approved yet' } },
     { name: 'registrationId', type: 'number', required: true },
     { name: 'identityKey', type: 'text', required: true, admin: { description: 'Public key, base64' } },
     { name: 'signedPreKey', type: 'json', required: true, admin: { description: '{ keyId, publicKey, signature } (base64)' } },
@@ -50,8 +53,10 @@ export const E2eeInbox: CollectionConfig = {
   access: serverOnly,
   fields: [
     { name: 'to', type: 'relationship', relationTo: 'members', required: true, index: true },
+    { name: 'toN', type: 'number', defaultValue: 1, admin: { description: 'Which device of theirs' } },
     { name: 'from', type: 'relationship', relationTo: 'members', required: true },
-    { name: 'kind', type: 'select', required: true, options: ['senderkey', 'session', 'story', 'other'].map((v) => ({ label: v, value: v })) },
+    { name: 'fromN', type: 'number', defaultValue: 1 },
+    { name: 'kind', type: 'select', required: true, options: ['senderkey', 'session', 'story', 'own', 'other'].map((v) => ({ label: v, value: v })) },
     { name: 'room', type: 'text', admin: { description: 'The group it is about (g:<id>), for sender keys' } },
     { name: 'body', type: 'textarea', required: true },
   ],

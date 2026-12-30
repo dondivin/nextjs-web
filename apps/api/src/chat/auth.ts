@@ -1,5 +1,6 @@
 /*
- * Sign-in with a one-time code, one device at a time (like WhatsApp / Telegram).
+ * Sign-in with a one-time code: one main phone per account, and up to LINKED_MAX devices next to it that the main phone
+ * approved (src/chat/devices.ts).
  *
  *   1. auth-start  { email, device }        → a code: shown on the device already signed in (if there is one), else by email
  *   2. auth-verify { id, token, code }      → next: 'done' (signed in) · 'password' (two-step password set) · 'name' (new account)
@@ -8,7 +9,8 @@
  *      The link works only together with the challenge's `token` (the device that asked), so opening it anywhere else
  *      signs nobody in.
  *   3. auth-password { id, token, password } / auth-name { id, token, name } → signed in
- * Signing in on a new device signs the old one out at once (its session ends, it gets a `signedOut` event, its push
+ * After a code shown on the main phone, `auth-devices` asks: both devices, or only the new one. Only the new one (always
+ * so with a code from the email) signs the old one out at once (its session ends, it gets a `signedOut` event, its push
  * sign-ups and its encryption keys go). The `token` of a challenge is a secret only the asking device holds: every step
  * needs it, so a code read over someone's shoulder is useless elsewhere.
  *
@@ -31,12 +33,13 @@ import { promisify } from 'util'
 import { createLocalReq, getFieldsToSign, jwtSign, type Payload } from 'payload'
 import { addSessionToUser } from 'payload/shared'
 import type { AuthChallenge, Member, MemberDevice } from '../payload-types'
-import { broadcast, dropUid, toUid } from './hub'
+import { broadcast, dropUid, moveSid, toUid } from './hub'
 import { isGradient, randomGradient } from '@oddsclub/shared/gradient'
 import { mailReady, sendMail } from './mail'
 import { mailHtml, paragraphs } from './mail-template'
 import { pushToMember } from './push'
 import { dropIdentity } from './e2ee'
+import { deviceOfSid, endDevice, endLinked, LINKED_MAX, linkedDevices, nextNumber, numberOf } from './devices'
 import { autoJoin, ChatError, checkAbout, checkName, checkUsername, EMAIL_RE, type Ctx } from './service'
 import { suggestUsername } from './username'
 import { siteUrl } from '@oddsclub/shared/brand'
@@ -98,13 +101,13 @@ export async function authIndexes(payload: Payload) {
 
 /* ---------- sessions ---------- */
 
-/** A sign-in token for this member with a new session; every other session of the account ends (one device). */
-async function issueSession(payload: Payload, memberId: string, keepSid?: string) {
+/** A sign-in token for this member with a new session. The account's other sessions end, except `keep` (its other devices). */
+async function issueSession(payload: Payload, memberId: string, keep: string[] = []) {
   const cfg = payload.collections.members.config
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const user = (await payload.db.findOne({ collection: 'members', where: { id: { equals: memberId } } })) as any
   if (!user) throw new Error('member not found')
-  user.sessions = keepSid ? (user.sessions || []).filter((s: { id: string }) => s.id === keepSid) : []
+  user.sessions = (user.sessions || []).filter((s: { id: string }) => keep.includes(s.id))
   const req = await createLocalReq({}, payload)
   const { sid } = await addSessionToUser({ collectionConfig: cfg, payload, req, user })
   const fieldsToSign = getFieldsToSign({ collectionConfig: cfg, email: user.email, sid, user: { ...user, collection: 'members' } })
@@ -118,22 +121,28 @@ async function liveSessions(payload: Payload, memberId: string): Promise<Set<str
   return new Set((raw?.sessions || []).filter((s) => new Date(s.expiresAt) > now()).map((s) => s.id))
 }
 
-/** The device signed in now (its session still alive), or null. */
-async function activeDevice(payload: Payload, memberId: string): Promise<MemberDevice | null> {
-  const res = await payload.find({ collection: 'member-devices', where: { and: [{ member: { equals: memberId } }, { active: { equals: true } }] }, sort: '-signedInAt', limit: 5, depth: 0, overrideAccess: true, showHiddenFields: true })
-  if (!res.docs.length) return null
-  const live = await liveSessions(payload, memberId)
-  return res.docs.find((d) => d.sid && live.has(d.sid)) || null
+/** The sessions of the account's active devices, but not of `but`. */
+async function sidsOf(payload: Payload, memberId: string, but?: string) {
+  const res = await payload.find({ collection: 'member-devices', where: { and: [{ member: { equals: memberId } }, { active: { equals: true } }] }, pagination: false, depth: 0, overrideAccess: true, showHiddenFields: true })
+  return res.docs.filter((d) => d.deviceId !== but && d.sid).map((d) => d.sid as string)
 }
 
-type DeviceInfo = { id: string; name: string; platform: 'ios' | 'android' | 'web' | null; app: string; key: string }
+/** The main phone signed in now (its session still alive), or null. */
+async function activeDevice(payload: Payload, memberId: string): Promise<MemberDevice | null> {
+  const res = await payload.find({ collection: 'member-devices', where: { and: [{ member: { equals: memberId } }, { active: { equals: true } }] }, sort: '-signedInAt', pagination: false, depth: 0, overrideAccess: true, showHiddenFields: true })
+  if (!res.docs.length) return null
+  const live = await liveSessions(payload, memberId)
+  return res.docs.find((d) => numberOf(d) === 1 && d.sid && live.has(d.sid)) || null
+}
+
+type DeviceInfo = { id: string; name: string; platform: 'ios' | 'android' | 'web' | null; app: string; key: string; link: boolean }
 function deviceOf(ctx: Ctx, b: Body): DeviceInfo {
   const d = (b.device && typeof b.device === 'object' ? b.device : {}) as Body
   const id = str(d.id, 64).trim()
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) throw new ChatError(ctx.t('auth.err.device'))
   const p = str(d.platform, 10)
   const key = str(d.key, 100).trim()
-  return { id, name: str(d.name, 60).trim() || 'Device', platform: p === 'ios' || p === 'android' || p === 'web' ? p : null, app: str(d.app, 20), key: keyOf(key) ? key : '' }
+  return { id, name: str(d.name, 60).trim() || 'Device', platform: p === 'ios' || p === 'android' || p === 'web' ? p : null, app: str(d.app, 20), key: keyOf(key) ? key : '', link: d.link === true }
 }
 
 /** A device key: a P-256 public point (65 bytes: 04 · x · y), base64url; null when it isn't one. */
@@ -146,7 +155,7 @@ function keyOf(b64: string): KeyObject | null {
 const deviceView = (d: MemberDevice) => ({
   id: d.deviceId, name: d.name || 'Device', platform: d.platform || null, app: d.appVersion || null,
   signedInAt: d.signedInAt ? Date.parse(d.signedInAt) : null, lastSeenAt: d.lastSeenAt ? Date.parse(d.lastSeenAt) : null,
-  signedOutAt: d.signedOutAt ? Date.parse(d.signedOutAt) : null, endReason: d.endReason || null, active: !!d.active,
+  signedOutAt: d.signedOutAt ? Date.parse(d.signedOutAt) : null, endReason: d.endReason || null, active: !!d.active, main: numberOf(d) === 1,
 })
 
 /* ---------- the challenge ---------- */
@@ -165,9 +174,11 @@ function newLink(id: string): { url: string; hash: string } | null {
 
 async function deliver(ctx: Ctx, ch: AuthChallenge, code: string, to: { via: 'email' | 'device'; memberId?: string }, link?: string | null) {
   if (to.via === 'device' && to.memberId) {
+    // (the main phone only: with a linked device in hand nobody can take the account)
+    const main = await activeDevice(ctx.payload, to.memberId)
     const ask = { name: ch.deviceName || 'Device', platform: ch.platform || null }
-    broadcast({ type: 'authCode', id: String(ch.id), code, device: ask, at: Date.now(), expiresAt: Date.parse(ch.expiresAt) }, toUid(to.memberId))
-    void pushToMember(ctx.payload, to.memberId, { title: ctx.t('auth.push.title'), body: ctx.t('auth.push.body', { code, device: ask.name }), tag: 'auth', data: { kind: 'authCode', id: String(ch.id) } })
+    broadcast({ type: 'authCode', id: String(ch.id), code, device: ask, at: Date.now(), expiresAt: Date.parse(ch.expiresAt) }, { sids: main?.sid ? [main.sid] : [] })
+    void pushToMember(ctx.payload, to.memberId, { title: ctx.t('auth.push.title'), body: ctx.t('auth.push.body', { code, device: ask.name }), tag: 'auth', data: { kind: 'authCode', id: String(ch.id) } }, main?.deviceId)
     return true
   }
   const device = ch.deviceName || 'Device'
@@ -204,7 +215,7 @@ export async function authStart(ctx: Ctx, b: Body) {
     data: {
       email, member: member?.id, deviceId: dev.id, deviceName: dev.name, platform: dev.platform, appVersion: dev.app || undefined,
       via, stage: 'code', tokenHash: sha(token), tries: 0, pwTries: 0, sends: 1, sentAt: now().toISOString(), expiresAt: new Date(Date.now() + CODE_TTL).toISOString(),
-      ...(dev.key ? { deviceKey: dev.key } : {}),
+      ...(dev.key ? { deviceKey: dev.key } : {}), ...(dev.link ? { canLink: true } : {}),
     },
   })
   const link = via === 'email' ? newLink(String(ch.id)) : null
@@ -304,7 +315,56 @@ export async function authVerify(ctx: Ctx, b: Body) {
     await ctx.payload.update({ collection: 'auth-challenges', id: ch.id, overrideAccess: true, data: { stage: 'password', member: mid, codeHash: null, codeBox: null, linkHash: null, expiresAt: longer } })
     return { next: 'password', hint: m.twoStepHint || null, resetAt: m.twoStepResetAt ? Date.parse(m.twoStepResetAt) : null }
   }
-  return finish(ctx, ch, mid)
+  return bothOrOne(ctx, ch, mid)
+}
+
+/**
+ * Proven to be the member. The code came from their main phone (it is in their hands) and the app can live next to it:
+ * they choose, both phones or only this one (`auth-devices`). A code from the email never offers it: someone who reads
+ * the member's email could then read along unseen. That way in replaces the phone, which is seen at once.
+ */
+async function bothOrOne(ctx: Ctx, ch: AuthChallenge, mid: string) {
+  const main = ch.via === 'device' && ch.canLink ? await activeDevice(ctx.payload, mid) : null
+  if (!main || main.deviceId === ch.deviceId) return finish(ctx, ch, mid)
+  const linked = (await linkedDevices(ctx.payload, mid)).filter((d) => d.deviceId !== ch.deviceId)
+  await ctx.payload.update({ collection: 'auth-challenges', id: ch.id, overrideAccess: true, data: { stage: 'devices', member: mid, codeHash: null, codeBox: null, linkHash: null, expiresAt: new Date(Date.now() + CODE_TTL).toISOString() } })
+  return { next: 'devices', device: { name: main.name || 'Device', platform: main.platform || null }, both: linked.length < LINKED_MAX, max: LINKED_MAX }
+}
+
+/** 4 · `both`: this device is linked to the main phone (which still has to approve it); else it replaces it. */
+export async function authDevices(ctx: Ctx, b: Body) {
+  const ch = await loadChallenge(ctx, b), mid = relId(ch.member)
+  if (ch.stage !== 'devices' || !mid) throw new ChatError(ctx.t('auth.err.challenge'), 409)
+  if (b.both !== true) return finish(ctx, ch, mid)
+  if (!(await activeDevice(ctx.payload, mid))) throw new ChatError(ctx.t('auth.err.startAgain'), 409)
+  if ((await linkedDevices(ctx.payload, mid)).filter((d) => d.deviceId !== ch.deviceId).length >= LINKED_MAX) throw new ChatError(ctx.t('devices.err.max', { n: LINKED_MAX }), 409)
+  return linkUp(ctx, ch, mid)
+}
+
+/** Signed in next to the main phone. Encrypted chats open once the main phone approved its keys (src/chat/devices.ts). */
+async function linkUp(ctx: Ctx, ch: AuthChallenge, memberId: string) {
+  const p = ctx.payload, at = now().toISOString()
+  const before = await p.find({ collection: 'member-devices', where: { and: [{ member: { equals: memberId } }, { deviceId: { equals: ch.deviceId } }] }, limit: 1, depth: 0, overrideAccess: true, showHiddenFields: true })
+  if (before.docs[0]?.active) await endDevice(p, before.docs[0], 'signout')   // (linked before, the app installed again)
+  const n = await nextNumber(p, memberId)
+  const s = await issueSession(p, memberId, await sidsOf(p, memberId, ch.deviceId))
+  const data = { member: memberId, deviceId: ch.deviceId, name: ch.deviceName, platform: ch.platform, appVersion: ch.appVersion, sid: s.sid, active: true, n, link: 'waiting' as const, signedInAt: at, lastSeenAt: at, signedOutAt: null, endReason: null, publicKey: ch.deviceKey || null, lastProofAt: 0 }
+  if (before.docs[0]) await p.update({ collection: 'member-devices', id: before.docs[0].id, overrideAccess: true, data })
+  else await p.create({ collection: 'member-devices', overrideAccess: true, data })
+  await p.update({ collection: 'members', id: memberId, overrideAccess: true, data: { twoStepFails: null, lastSeenAt: at } })
+  await p.update({ collection: 'auth-challenges', id: ch.id, overrideAccess: true, data: { stage: 'done', codeHash: null, codeBox: null } })
+  await mailDevice(ctx, memberId, 'auth.mail.linkedBody', ch.deviceName || 'Device')
+  return { next: 'done', token: s.token, exp: s.exp, name: s.name, isNew: false, linked: true }
+}
+
+/** "Your account was signed in on …": an email to its owner, in case it wasn't them. */
+async function mailDevice(ctx: Ctx, memberId: string, text: string, device: string) {
+  const m = await ctx.payload.findByID({ collection: 'members', id: memberId, depth: 0, overrideAccess: true, disableErrors: true })
+  if (!m?.email) return
+  const body = ctx.t(text, { device })
+  const [first, ...rest] = paragraphs(body)
+  const look = mailHtml({ title: ctx.t('auth.mail.newDeviceTitle'), intro: [first], after: rest, footer: ctx.t('auth.mail.footer', { email: m.email }) })
+  void sendMail(ctx.payload, { to: m.email, subject: ctx.t('auth.mail.newDeviceSubject'), text: body, ...look })
 }
 
 type Fails = { n?: number; until?: number }
@@ -316,7 +376,7 @@ export async function authPassword(ctx: Ctx, b: Body) {
   let m = await memberWithSecrets(ctx.payload, mid)
   if (!m) throw new ChatError(ctx.t('auth.err.challenge'), 404)
   m = await settleReset(ctx.payload, m)
-  if (!m.twoStepHash) return finish(ctx, ch, mid)   // removed meanwhile (reset done)
+  if (!m.twoStepHash) return bothOrOne(ctx, ch, mid)   // removed meanwhile (reset done)
   const fails = (m.twoStepFails || {}) as Fails
   if (fails.until && fails.until > Date.now()) throw new ChatError(ctx.t('auth.err.pwLocked', { m: Math.ceil((fails.until - Date.now()) / 60e3) }), 429)
   if (!(await checkPassword(str(b.password, 200), m.twoStepHash))) {
@@ -325,7 +385,7 @@ export async function authPassword(ctx: Ctx, b: Body) {
     await ctx.payload.update({ collection: 'auth-challenges', id: ch.id, overrideAccess: true, data: { pwTries, ...(pwTries >= PW_TRIES ? { stage: 'expired' } : {}) } })
     throw new ChatError(ctx.t('auth.err.twoStep'), 400)
   }
-  return finish(ctx, ch, mid)
+  return bothOrOne(ctx, ch, mid)
 }
 
 /** 3a′ · "I forgot it": the password is removed in 7 days, unless the member stops it from the device signed in. */
@@ -368,7 +428,7 @@ export async function authName(ctx: Ctx, b: Body) {
   return finish(ctx, ch, String(created.id), true)
 }
 
-/** Signed in: this device becomes the account's one device; the old one is signed out at once. */
+/** Signed in: this device becomes the account's main phone; the old one, and what was linked to it, is signed out at once. */
 async function finish(ctx: Ctx, ch: AuthChallenge, memberId: string, isNew = false) {
   const p = ctx.payload, at = now().toISOString()
   const olds = await p.find({ collection: 'member-devices', where: { and: [{ member: { equals: memberId } }, { active: { equals: true } }] }, pagination: false, depth: 0, overrideAccess: true })
@@ -382,21 +442,13 @@ async function finish(ctx: Ctx, ch: AuthChallenge, memberId: string, isNew = fal
   if (changed) await dropIdentity(p, memberId)
   const s = await issueSession(p, memberId)
   const mine = await p.find({ collection: 'member-devices', where: { and: [{ member: { equals: memberId } }, { deviceId: { equals: ch.deviceId } }] }, limit: 1, depth: 0, overrideAccess: true })
-  const data = { member: memberId, deviceId: ch.deviceId, name: ch.deviceName, platform: ch.platform, appVersion: ch.appVersion, sid: s.sid, active: true, signedInAt: at, lastSeenAt: at, signedOutAt: null, endReason: null, publicKey: ch.deviceKey || null, lastProofAt: 0 }
+  const data = { member: memberId, deviceId: ch.deviceId, name: ch.deviceName, platform: ch.platform, appVersion: ch.appVersion, sid: s.sid, active: true, n: 1, link: null, signedInAt: at, lastSeenAt: at, signedOutAt: null, endReason: null, publicKey: ch.deviceKey || null, lastProofAt: 0 }
   if (mine.docs[0]) await p.update({ collection: 'member-devices', id: mine.docs[0].id, overrideAccess: true, data })
   else await p.create({ collection: 'member-devices', overrideAccess: true, data })
   await p.update({ collection: 'members', id: memberId, overrideAccess: true, data: { activeDevice: ch.deviceId, twoStepFails: null, lastSeenAt: at } })
   await p.update({ collection: 'auth-challenges', id: ch.id, overrideAccess: true, data: { stage: 'done', member: memberId, codeHash: null, codeBox: null } })
   // a sign-in on a new device: an email to the owner (in case it wasn't them)
-  if (changed && !isNew) {
-    const m = await p.findByID({ collection: 'members', id: memberId, depth: 0, overrideAccess: true, disableErrors: true })
-    if (m?.email) {
-      const body = ctx.t('auth.mail.newDeviceBody', { device: ch.deviceName || 'Device' })
-      const [first, ...rest] = paragraphs(body)
-      const look = mailHtml({ title: ctx.t('auth.mail.newDeviceTitle'), intro: [first], after: rest, footer: ctx.t('auth.mail.footer', { email: m.email }) })
-      void sendMail(ctx.payload, { to: m.email, subject: ctx.t('auth.mail.newDeviceSubject'), text: body, ...look })
-    }
-  }
+  if (changed && !isNew) await mailDevice(ctx, memberId, 'auth.mail.newDeviceBody', ch.deviceName || 'Device')
   return { next: 'done', token: s.token, exp: s.exp, name: s.name, isNew }
 }
 
@@ -409,7 +461,8 @@ function needMember(ctx: Ctx) {
 
 /** Codes waiting for my confirmation (someone signing in on another device), to show them. */
 export async function authRequests(ctx: Ctx) {
-  const mid = needMember(ctx)
+  const mid = needMember(ctx), here = await deviceOfSid(ctx.payload, mid, ctx.sid)
+  if (here && numberOf(here) > 1) return { requests: [] }   // (the main phone's)
   const res = await ctx.payload.find({
     collection: 'auth-challenges', overrideAccess: true, showHiddenFields: true, depth: 0, pagination: false, sort: '-createdAt',
     where: { and: [{ member: { equals: mid } }, { via: { equals: 'device' } }, { stage: { equals: 'code' } }, { expiresAt: { greater_than: now().toISOString() } }] },
@@ -429,12 +482,20 @@ export async function authDeny(ctx: Ctx, b: Body) {
   return {}
 }
 
-/** This device and the earlier ones (Settings → Devices). */
+/** This device, the others signed in, and the earlier ones (Settings → Devices). */
 export async function devices(ctx: Ctx) {
   const mid = needMember(ctx)
   const res = await ctx.payload.find({ collection: 'member-devices', where: { member: { equals: mid } }, sort: '-signedInAt', limit: HISTORY, depth: 0, overrideAccess: true, showHiddenFields: true })
   const cur = res.docs.find((d) => d.active && d.sid && d.sid === ctx.sid) || res.docs.find((d) => d.active) || null
-  return { current: cur ? deviceView(cur) : null, history: res.docs.filter((d) => d !== cur).map(deviceView) }
+  const others = res.docs.filter((d) => d.active && d !== cur)
+  const keys = await ctx.payload.find({ collection: 'e2ee-identities', where: { member: { equals: mid } }, pagination: false, depth: 0, overrideAccess: true })
+  return {
+    current: cur ? deviceView(cur) : null,
+    // signed in too. `identityKey` of one that waits: the main phone shows its code and signs it (device-approve)
+    others: others.map((d) => ({ ...deviceView(d), n: numberOf(d), waiting: numberOf(d) > 1 && d.link !== 'ok', identityKey: keys.docs.find((k) => (k.n || 1) === numberOf(d))?.identityKey || null })),
+    max: LINKED_MAX,
+    history: res.docs.filter((d) => !d.active && d !== cur).map(deviceView),
+  }
 }
 
 /** Security settings as they are. */
@@ -505,20 +566,22 @@ export async function afterPasswordSignIn(ctx: Ctx, token: string, web: boolean)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const user = (await ctx.payload.db.findOne({ collection: 'members', where: { id: { equals: mid } } })) as any
   if (user) await ctx.payload.db.updateOne({ collection: 'members', id: mid, data: { sessions: (user.sessions || []).filter((s: { id: string }) => s.id === sid) }, returning: false })
+  await endLinked(ctx.payload, mid, 'replaced')
   const at = now().toISOString(), deviceId = (web ? 'web-' : 'pw-') + sid.replace(/-/g, '').slice(0, 20)
   await ctx.payload.update({ collection: 'member-devices', where: { and: [{ member: { equals: mid } }, { active: { equals: true } }] }, overrideAccess: true, data: { active: false, signedOutAt: at, endReason: 'replaced' } })
   await ctx.payload.create({ collection: 'member-devices', overrideAccess: true, data: { member: mid, deviceId, name: web ? 'Website' : 'App', platform: web ? 'web' : null, sid, active: true, signedInAt: at, lastSeenAt: at } })
   await ctx.payload.update({ collection: 'members', id: mid, overrideAccess: true, data: { activeDevice: deviceId } })
 }
 
-/** Signing out: this device is no longer the account's device. */
+/** Signing out: this device is no longer one of the account's. The main phone: the ones linked to it go too. */
 export async function deviceSignedOut(ctx: Ctx) {
   if (!ctx.member) return
-  const mid = String(ctx.member.id), at = now().toISOString()
-  const res = await ctx.payload.find({ collection: 'member-devices', where: { and: [{ member: { equals: mid } }, { active: { equals: true } }] }, pagination: false, depth: 0, overrideAccess: true, showHiddenFields: true })
-  const mine = res.docs.filter((d) => !ctx.sid || d.sid === ctx.sid)
-  for (const d of mine) await ctx.payload.update({ collection: 'member-devices', id: d.id, overrideAccess: true, data: { active: false, signedOutAt: at, endReason: 'signout' } })
-  if (mine.some((d) => d.deviceId === ctx.member?.activeDevice)) await ctx.payload.update({ collection: 'members', id: mid, overrideAccess: true, data: { activeDevice: null } })
+  const mid = String(ctx.member.id), d = await deviceOfSid(ctx.payload, mid, ctx.sid)
+  if (!d) return
+  if (numberOf(d) > 1) return endDevice(ctx.payload, d, 'signout')
+  await endLinked(ctx.payload, mid, 'main')
+  await ctx.payload.update({ collection: 'member-devices', id: d.id, overrideAccess: true, data: { active: false, signedOutAt: now().toISOString(), endReason: 'signout' } })
+  await ctx.payload.update({ collection: 'members', id: mid, overrideAccess: true, data: { activeDevice: null } })
 }
 
 /** The token of the current session again (renewal keeps the device). Used by `refresh`. */
@@ -560,9 +623,10 @@ export async function sessionRenew(ctx: Ctx, b: Body) {
   if (!ok) throw gone
   const memberId = relId(d.member)
   if (!(await p.findByID({ collection: 'members', id: memberId, depth: 0, overrideAccess: true, disableErrors: true }))) throw gone
-  const s = await issueSession(p, memberId)
+  const s = await issueSession(p, memberId, await sidsOf(p, memberId, d.deviceId))
   const stamp = now().toISOString()
   await p.update({ collection: 'member-devices', id: d.id, overrideAccess: true, data: { sid: s.sid, lastProofAt: at, lastSeenAt: stamp } })
+  if (d.sid) moveSid(d.sid, s.sid)
   await p.update({ collection: 'members', id: memberId, overrideAccess: true, data: { lastSeenAt: stamp } })
   return { token: s.token, exp: s.exp, name: s.name }
 }

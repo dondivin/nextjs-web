@@ -22,6 +22,8 @@ class PermissionView extends StackedView<PermissionViewModel> {
         OcPermission.microphone => off ? Icons.mic_off_outlined : Icons.mic_none_rounded,
         OcPermission.photos => off ? Icons.hide_image_outlined : Icons.photo_library_outlined,
         OcPermission.notifications => off ? Icons.notifications_off_outlined : Icons.notifications_none_rounded,
+        OcPermission.location => off ? Icons.location_off_outlined : Icons.location_on_outlined,
+        OcPermission.speech => off ? Icons.subtitles_off_outlined : Icons.subtitles_outlined,
       };
 
   @override
@@ -41,7 +43,7 @@ class PermissionView extends StackedView<PermissionViewModel> {
         OcInset(Column(crossAxisAlignment: denied ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
           Semantics(header: true, child: Text(denied ? m.text('offTitle') : m.text('title'), textAlign: denied ? TextAlign.center : TextAlign.start, style: OcType.title.copyWith(color: p.ink))),
           const SizedBox(height: OcSpace.s),
-          Text(denied ? m.text('offBody') : m.text('body'), textAlign: denied ? TextAlign.center : TextAlign.start, style: OcType.body.copyWith(fontWeight: FontWeight.w400, color: p.inkSoft)),
+          Text(denied ? m.text('offBody') : m.text('body'), textAlign: denied ? TextAlign.center : TextAlign.start, style: OcType.body.copyWith(color: p.inkSoft)),
         ])),
         if (!denied)
           OcInset(Column(children: [

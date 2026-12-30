@@ -72,7 +72,8 @@ void main() {
     expect(m.flashId, isNull, reason: 'lit for a moment only');
     final gone = ApiMessage.fromJson(msg('r2', live, ana, 'And this?', 0, {'reply': {'id': 'nope', 'by': ben, 'text': 'x'}}));
     await m.openQuote(gone);
-    expect(locator<ToastService>().last, t('chat.quoteGone'));
+    expect(m.note, t('chat.quoteGone'), reason: 'a line in the chat, not a toast');
+    expect(locator<ToastService>().last, isNull);
     expect(m.jumps, 1);
   });
 

@@ -28,7 +28,7 @@ class OcChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (icon != null) ...[Icon(icon, size: 17, color: fg), const SizedBox(width: 6)],
-          Text(label, style: OcType.body.copyWith(fontSize: 14.5, color: fg)),
+          Text(label, style: OcType.small.copyWith(color: fg)),
         ]),
       ),
     );
@@ -188,7 +188,7 @@ class _ChipFace extends StatelessWidget {
         height: 38,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Center(widthFactor: 1, child: Text(label, style: OcType.body.copyWith(fontSize: 14.5, color: color))),
+          child: Center(widthFactor: 1, child: Text(label, style: OcType.small.copyWith(color: color))),
         ),
       );
 }

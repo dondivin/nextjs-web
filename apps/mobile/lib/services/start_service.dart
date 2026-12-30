@@ -8,18 +8,27 @@ import '../app/app.router.dart';
 import '../models/oc_error.dart';
 import '../ui/widgets/common/oc_toast.dart';
 import '../utils/version.dart';
+import 'app_lock_service.dart';
+import 'backup_service.dart';
 import 'break_service.dart';
 import 'chat_service.dart';
 import 'config_service.dart';
 import 'deep_link_service.dart';
+import 'devices_service.dart';
 import 'live_service.dart';
 import 'logger_service.dart';
+import 'notice_service.dart';
 import 'security_service.dart';
 import 'call_service.dart';
 import 'push_service.dart';
 import 'story_service.dart';
+import 'sync_service.dart';
 import 'session_service.dart';
+import 'share_service.dart';
 import 'toast_service.dart';
+import 'translate_service.dart';
+import 'voice_text_service.dart';
+import 'wallpaper_service.dart';
 
 /// Where the app goes: at start (A1) and after every way of signing in (A4 code, A4p two-step, A5 new account, A4t
 /// team). One place, so the screens never
@@ -51,17 +60,28 @@ class StartService {
     }
     // J12: older than the server allows → update first
     if (await _tooOld()) return;
+    // signed in, but no chats here yet: the app was removed and installed again (the sign-in outlives it on an iPhone)
+    final empty = _session.signedIn && await _noChatsHere();
     locator<ChatService>().attach();   // the list kept on the phone shows until `hello`
+    // like WhatsApp: the chats kept on the phone are read before the first screen, so it opens complete (the stream
+    // and the server's changes come after, in place). Never more than 2 s.
+    if (_session.signedIn) await locator<ChatService>().keptLoaded.timeout(const Duration(seconds: 2), onTimeout: () {});
     if (_session.signedIn) {
+      locator<DevicesService>().attach();   // my other devices
       locator<StoryService>().attach();
       locator<CallService>().attach();   // calls: the history kept on the phone, then the server's
+      unawaited(locator<BackupService>().attach());   // the daily chat backup
       unawaited(locator<PushService>().attach());   // notifications, and ringing when the app is closed
     }   // stories: the feed kept on the phone, then the server's
     locator<SecurityService>().attach();   // codes asked for this account elsewhere; signed out when replaced
     locator<DeepLinkService>().start();   // the sign-in link of the code email
     // the live stream is for signed-in members only (no guests in the app); on a break it stays closed (I7)
     if (_session.signedIn && !locator<BreakService>().on) _live.start();
-    if (_session.signedIn) return home();
+    if (_session.signedIn) {
+      if (await locator<DevicesService>().waitsHere()) return _waitForMain();
+      return empty ? _restoreOrHome() : home();
+    }
+    await locator<AppLockService>().clear();   // (the sign-in ended while the app was closed)
     await _nav.clearStackAndShow(Routes.welcomeView);
   }
 
@@ -92,31 +112,66 @@ class StartService {
 
   /// after signing in (code, two-step, new account, team): the stream with the new token, then home
   Future<void> signedIn() async {
+    final devices = locator<DevicesService>()..attach();
+    if (_session.linkedNow) devices.wait();
     _live.start();
     locator<StoryService>().attach();
     locator<CallService>().attach();
+    unawaited(locator<BackupService>().attach());
     unawaited(locator<PushService>().attach());
-    await home();
+    if (_session.linkedNow) return _waitForMain();
+    await _restoreOrHome();
+  }
+
+  /// a linked device opens once the main phone approved it (its chats come from there, not from a backup)
+  Future<void> _waitForMain() async => await _nav.clearStackAndShow(Routes.linkWaitingView);
+
+  /// This phone has none of the account's chats yet: a backup on the server is offered first (it can be skipped)
+  Future<void> _restoreOrHome() async {
+    if (!await locator<BackupService>().found()) return home();
+    await _nav.clearStackAndShow(Routes.restoreBackupView, arguments: const RestoreBackupViewArguments(start: true));
+  }
+
+  Future<bool> _noChatsHere() async {
+    try {
+      return await locator<SyncService>().state.owner() == null;
+    } catch (e) {
+      _log.warn('start: chats kept here not read', e);
+      return false;
+    }
   }
 
   /// signed out: forget this account's chats, close the stream (the app has no guests), back to the start
   Future<void> signedOut() async {
     await locator<PushService>().off();   // this phone stops getting the account's notifications and calls
+    unawaited(locator<NoticeService>().signedOut());
+    locator<ShareService>().signedOut();
     _live.stop();
     await locator<ChatService>().signedOut();
+    locator<BackupService>().reset();
+    locator<DevicesService>().reset();
     locator<StoryService>().reset();
     locator<CallService>().reset();
+    locator<VoiceTextService>().reset();
+    locator<TranslateService>().reset();
+    await locator<WallpaperService>().signedOut();
     await locator<BreakService>().clear();   // a break belongs to the account
+    await locator<AppLockService>().clear();
     locator<SecurityService>().forget();
     await _nav.clearStackAndShow(Routes.welcomeView);
   }
 
   /// the server ended the sign-in (expired / revoked token): say so, back to the start screens
   Future<void> _endedByServer() async {
-    locator<ToastService>().show(_config.t('auth.signedOut'), kind: OcToastKind.info);
+    locator<ToastService>().show(_config.t('auth.signedOut'), kind: OcToastKind.info, leaving: true);
     await signedOut();
   }
 
   /// home: the chat list (B1)
-  Future<void> home() async => _nav.clearStackAndShow(Routes.chatListView);
+  Future<void> home() async {
+    final shown = _nav.clearStackAndShow(Routes.chatListView);
+    locator<NoticeService>().home();   // (opened by a tap on a notification: its chat)
+    unawaited(locator<ShareService>().home());   // (something shared from another app: where to send it)
+    await shown;
+  }
 }

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../../../services/api/generated/api_models.g.dart';
@@ -5,6 +7,7 @@ import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
 import 'oc_pressable.dart';
+import 'oc_wallpaper.dart';
 
 /// One sticker to pick (the chat tray, the photo editor's strip).
 class OcStickerTile extends StatelessWidget {
@@ -36,11 +39,11 @@ class OcStickerTile extends StatelessWidget {
   }
 }
 
-/// Which stickers the chat tray shows.
-enum OcStickerTab { recent, team, mine }
+/// What the chat tray shows.
+enum OcStickerTab { emoji, gif, recent, team, mine }
 
-/// C8 The sticker tray under the message bar (in place of the keyboard, not a sheet): Recent · Stickers · Mine tabs,
-/// a grid of 4. [fileUrl] turns a stored address into one to load.
+/// C8 The sticker tray under the message bar (in place of the keyboard, not a sheet): Emoji · GIF · Recent · Stickers · Mine
+/// tabs, a grid of 4 ([emoji] and [gifs] bring their own). A tab is there when [labels] names it. [fileUrl] turns a stored address into one to load.
 class OcStickerPanel extends StatelessWidget {
   const OcStickerPanel({
     super.key,
@@ -53,6 +56,9 @@ class OcStickerPanel extends StatelessWidget {
     required this.fileUrl,
     required this.labels,
     required this.emptyLabel,
+    this.emoji, this.gifs,
+    this.height = 260,
+    this.bare = false,
   });
 
   final OcStickerTab tab;
@@ -65,7 +71,14 @@ class OcStickerPanel extends StatelessWidget {
   final ValueChanged<String> onPick;
   final String Function(String) fileUrl;
 
-  /// tab names: recent, team, mine
+  /// what the Emoji and the GIF tab show
+  final Widget? emoji, gifs;
+  final double height;
+
+  /// without the tabs (little room: the keyboard is up)
+  final bool bare;
+
+  /// the tabs there are, and their names
   final Map<OcStickerTab, String> labels;
   final String emptyLabel;
 
@@ -73,32 +86,35 @@ class OcStickerPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.oc;
     final items = switch (tab) {
+      OcStickerTab.emoji || OcStickerTab.gif => const <({String url, String label})>[],
       OcStickerTab.recent => [for (final u in recent) (url: u, label: labels[OcStickerTab.recent]!)],
       OcStickerTab.team => [for (final s in team) (url: s.url, label: s.name)],
       OcStickerTab.mine => [for (final s in mine) (url: s.url, label: labels[OcStickerTab.mine]!)],
     };
+    // (it has its last size at once: OcTrayHost uncovers it)
     return SizedBox(
       key: const Key('chat-stickers'),
-      height: 260,
-      child: Column(children: [
-        SizedBox(
+      height: height,
+      child: OverflowBox(alignment: Alignment.topCenter, minHeight: max(height, bare ? 0 : 150), maxHeight: max(height, bare ? 0 : 150), child: Column(children: [
+        if (!bare) SizedBox(
           height: 44,
           child: ListView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: OcSpace.l),
             children: [
-              for (final t in OcStickerTab.values)
+              for (final t in OcStickerTab.values.where(labels.containsKey))
                 Padding(
                   padding: const EdgeInsets.only(right: OcSpace.s, top: 6),
                   child: OcPressable(
                     onTap: () => onTab(t),
                     selected: t == tab,
                     label: labels[t],
-                    child: Container(
+                    child: AnimatedContainer(
+                      duration: context.motion(OcMotion.colour),
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(color: t == tab ? p.action : p.soft, borderRadius: OcShapes.r(16)),
-                      child: Text(labels[t]!, style: OcType.label.copyWith(fontSize: 13, color: t == tab ? p.onAction : p.ink)),
+                      child: Text(labels[t]!, style: OcType.label.copyWith(color: t == tab ? p.onAction : p.ink)),
                     ),
                   ),
                 ),
@@ -106,7 +122,11 @@ class OcStickerPanel extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: items.isEmpty
+          child: AnimatedSwitcher(duration: context.motion(OcMotion.swap), child: KeyedSubtree(key: ValueKey(tab), child: tab == OcStickerTab.emoji
+              ? emoji ?? const SizedBox.shrink()
+              : tab == OcStickerTab.gif
+              ? gifs ?? const SizedBox.shrink()
+              : items.isEmpty
               ? Center(child: Padding(padding: const EdgeInsets.all(OcSpace.xl), child: Text(emptyLabel, textAlign: TextAlign.center, style: OcType.meta.copyWith(color: p.inkSoft))))
               : GridView.count(
                   crossAxisCount: 4,
@@ -114,9 +134,9 @@ class OcStickerPanel extends StatelessWidget {
                   mainAxisSpacing: OcSpace.s,
                   crossAxisSpacing: OcSpace.s,
                   children: [for (final x in items) OcStickerTile(url: fileUrl(x.url), label: x.label, onTap: () => onPick(x.url))],
-                ),
+                ))),
         ),
-      ]),
+      ])),
     );
   }
 }
@@ -147,10 +167,10 @@ class OcStickerMessage extends StatelessWidget {
           onLongPress: onLongPress,
           child: Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             url.isEmpty ? const SizedBox.square(dimension: 140) : Image.network(url, width: 140, height: 140, fit: BoxFit.contain, errorBuilder: (_, _, _) => SizedBox.square(dimension: 140, child: Icon(Icons.image_not_supported_outlined, color: p.inkSoft))),
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              if (time != null) Text(time!, style: OcType.meta.copyWith(fontSize: 12, color: p.inkSoft)),
+            OcOnWall.plate(context, Row(mainAxisSize: MainAxisSize.min, children: [
+              if (time != null) Text(time!, style: OcType.tiny.copyWith(color: p.inkSoft)),
               if (meta != null) ...[const SizedBox(width: 3), meta!],
-            ]),
+            ])),
             ?reactions,
           ]),
         ),

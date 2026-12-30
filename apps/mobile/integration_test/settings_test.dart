@@ -12,7 +12,6 @@ import 'package:oddsclub/services/session_service.dart';
 import 'package:oddsclub/services/theme_service.dart';
 import 'package:oddsclub/ui/common/theme/oc_chat_look.dart';
 import 'package:oddsclub/ui/common/theme/oc_style.dart';
-import 'package:oddsclub/ui/common/theme/oc_type.dart';
 import 'package:oddsclub/ui/views/account/account_view.dart';
 import 'package:oddsclub/ui/widgets/common/widgets.dart';
 
@@ -22,7 +21,6 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized().shouldPropagateDevicePointerEvents = true;
 
   testWidgets('account: profile, privacy, notifications, appearance, language', (tester) async {
-    OcType.useGoogleFonts = false;
     await app.main();
     await until(tester, find.byWidgetPredicate((w) => w is Text && (w.data == t('app.getStarted') || w.data == t('app.dock.chats'))));
     await settle(tester);
@@ -86,23 +84,24 @@ void main() {
     await settle(tester, const Duration(seconds: 1));
     expect(theme.palette.id, meadow.id);
     await shot(tester, 'F5-theme');
+    await tapText(tester, t('app.nextWallpaper'));
+    await until(tester, find.text(t('app.dimAtNight')));
+    await tester.tap(find.byKey(const Key('chat-theme-mint')));
+    await tester.tap(find.bySemanticsLabel(t('app.wall.dots')));
+    await settle(tester, const Duration(seconds: 1));
+    await shot(tester, 'F7-wallpaper');
     await tapText(tester, t('app.nextBubbles'));
     await until(tester, find.text(t('app.textSize')));
     await tester.tap(find.bySemanticsLabel(t('app.bubble.pill')));
     await settle(tester, const Duration(seconds: 1));
     await shot(tester, 'F6-bubbles');
-    await tapText(tester, t('app.nextWallpaper'));
-    await until(tester, find.text(t('app.dimAtNight')));
-    await tester.tap(find.bySemanticsLabel(t('app.wall.dots')));
-    await settle(tester, const Duration(seconds: 1));
-    await shot(tester, 'F7-wallpaper');
     await tapText(tester, t('app.nextFont'));
     await until(tester, find.text(t('app.font.readableHint')));
     await tapText(tester, t('app.font.readable'));
     await settle(tester, const Duration(seconds: 1));
     await shot(tester, 'F8-font');
     expect(theme.look.bubble, OcBubbleShape.pill);
-    expect(theme.look.wallpaper, OcWallpaper.dots);
+    expect(theme.look.wall, const OcWall.pattern(OcWallpaper.dots));
     await tapText(tester, t('pm.done'));
     await until(tester, find.byType(AccountView));
     await tester.pumpAndSettle();

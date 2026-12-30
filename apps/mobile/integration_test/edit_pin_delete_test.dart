@@ -9,7 +9,6 @@ import 'package:oddsclub/main.dart' as app;
 import 'package:oddsclub/models/chat_room.dart';
 import 'package:oddsclub/services/chat_service.dart';
 import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/ui/common/theme/oc_type.dart';
 import 'package:oddsclub/ui/views/account/account_view.dart';
 import 'package:oddsclub/ui/views/archived/archived_view.dart';
 import 'package:oddsclub/ui/views/conversation/conversation_view.dart';
@@ -21,7 +20,6 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized().shouldPropagateDevicePointerEvents = true;
 
   testWidgets('edit a message; pin and archive chats; delete a throwaway account', (tester) async {
-    OcType.useGoogleFonts = false;
     await app.main();
     await until(tester, find.byWidgetPredicate((w) => w is Text && (w.data == t('app.getStarted') || w.data == t('app.dock.chats'))));
     await settle(tester);

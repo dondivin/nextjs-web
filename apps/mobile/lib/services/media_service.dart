@@ -16,7 +16,10 @@ import 'package:stacked/stacked.dart';
 import '../app/app.locator.dart';
 import 'api/generated/api_client.g.dart';
 import 'api/generated/api_models.g.dart';
+import 'app_lock_service.dart';
 import 'api_service.dart';
+import 'storage_service.dart';
+import '../constants/oc_storage_keys.dart';
 
 /// A photo picked or taken, ready to send.
 class OcPickedPhoto {
@@ -67,16 +70,20 @@ class OcRecording {
 /// recorder, the player and the gallery. Permissions are asked by the screens first (PermissionService).
 class MediaService with ListenableServiceMixin {
   MediaService() {
-    listenToReactiveValues([_playing, _recording, _loaded]);
+    listenToReactiveValues([_playing, _recording, _loaded, _speed]);
   }
 
   late final _picker = ImagePicker();
+  AppLockService get _lock => locator<AppLockService>();   // (a picker of ours doesn't lock the app)
 
   // ---- C6 photos ----
   /// from the library or the camera; null when cancelled. Big photos are scaled down to 2048 px.
   Future<OcPickedPhoto?> pickPhoto({required bool camera}) async {
-    final f = await _picker.pickImage(source: camera ? ImageSource.camera : ImageSource.gallery, maxWidth: 2048, maxHeight: 2048, imageQuality: 85);
-    if (f == null) return null;
+    final f = await _lock.picking(() => _picker.pickImage(source: camera ? ImageSource.camera : ImageSource.gallery, maxWidth: 2048, maxHeight: 2048, imageQuality: 85));
+    return f == null ? null : _photo(f);
+  }
+
+  Future<OcPickedPhoto> _photo(XFile f) async {
     final bytes = await f.readAsBytes();
     final size = await _sizeOf(bytes);
     final name = f.name.isEmpty ? 'photo.jpg' : f.name;
@@ -87,23 +94,13 @@ class MediaService with ListenableServiceMixin {
     );
   }
 
+  /// a photo shared from another app (already scaled down to 2048 px, as a JPEG: Shares.kt, Shares.swift)
+  Future<OcPickedPhoto> photoFrom(String path, String name) => _photo(XFile(path, name: name, mimeType: 'image/jpeg'));
+
   /// several from the library (at most [limit]); empty when cancelled
   Future<List<OcPickedPhoto>> pickPhotos({int limit = 10}) async {
-    final files = await _picker.pickMultiImage(maxWidth: 2048, maxHeight: 2048, imageQuality: 85, limit: limit);
-    final out = <OcPickedPhoto>[];
-    for (final f in files.take(limit)) {
-      final bytes = await f.readAsBytes();
-      final size = await _sizeOf(bytes);
-      final name = f.name.isEmpty ? 'photo.jpg' : f.name;
-      out.add(
-        OcPickedPhoto(
-          upload: OcUpload(bytes: bytes, filename: name, contentType: f.mimeType ?? _typeOf(name)),
-          width: size.$1,
-          height: size.$2,
-        ),
-      );
-    }
-    return out;
+    final files = await _lock.picking(() => _picker.pickMultiImage(maxWidth: 2048, maxHeight: 2048, imageQuality: 85, limit: limit));
+    return [for (final f in files.take(limit)) await _photo(f)];
   }
 
   /// a picture from bytes (the editor's output: PNG)
@@ -135,9 +132,13 @@ class MediaService with ListenableServiceMixin {
 
   /// a video from the library, squeezed to fit; null when cancelled. Throws [OcMediaLimit] when it can't be sent.
   Future<OcPickedVideo?> pickVideo({bool camera = false}) async {
-    final f = await _picker.pickVideo(source: camera ? ImageSource.camera : ImageSource.gallery, maxDuration: const Duration(seconds: maxVideoSeconds));
-    if (f == null) return null;
-    final info = await VideoCompress.compressVideo(f.path, quality: VideoQuality.MediumQuality, includeAudio: true);
+    final f = await _lock.picking(() => _picker.pickVideo(source: camera ? ImageSource.camera : ImageSource.gallery, maxDuration: const Duration(seconds: maxVideoSeconds)));
+    return f == null ? null : videoFrom(f.path);
+  }
+
+  /// the video at [path], squeezed to fit. Throws [OcMediaLimit] when it can't be sent.
+  Future<OcPickedVideo> videoFrom(String path) async {
+    final info = await VideoCompress.compressVideo(path, quality: VideoQuality.MediumQuality, includeAudio: true);
     final out = info?.file;
     if (info == null || out == null) throw const OcMediaLimit('app.pickFailed');
     final seconds = (info.duration ?? 0) / 1000;
@@ -156,16 +157,21 @@ class MediaService with ListenableServiceMixin {
 
   /// a document from the phone's files; null when cancelled. Throws [OcMediaLimit] when it can't be sent.
   Future<OcPickedDoc?> pickDocument() async {
-    final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: docTypes.keys.toList(), withData: true);
+    final r = await _lock.picking(() => FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: docTypes.keys.toList(), withData: true));
     final f = r?.files.firstOrNull;
     if (f == null) return null;
-    final ext = f.extension?.toLowerCase() ?? f.name.split('.').last.toLowerCase();
-    final mime = docTypes[ext];
+    if (f.bytes == null && f.path == null) throw const OcMediaLimit('app.pickFailed');
+    return _doc(f.name, f.bytes?.length ?? f.size, () async => f.bytes ?? await File(f.path!).readAsBytes());
+  }
+
+  /// the document at [path], shared from another app. Throws [OcMediaLimit] when it can't be sent.
+  Future<OcPickedDoc> docFrom(String path, String name) async => _doc(name, await File(path).length(), File(path).readAsBytes);
+
+  Future<OcPickedDoc> _doc(String name, int size, Future<Uint8List> Function() read) async {
+    final mime = docTypes[name.split('.').last.toLowerCase()];
     if (mime == null) throw const OcMediaLimit('app.docType');
-    final bytes = f.bytes ?? (f.path == null ? null : await File(f.path!).readAsBytes());
-    if (bytes == null) throw const OcMediaLimit('app.pickFailed');
-    if (bytes.length > maxDocMb * 1024 * 1024) throw const OcMediaLimit('app.fileTooBig', {'n': maxDocMb});
-    return OcPickedDoc(upload: OcUpload(bytes: bytes, filename: f.name, contentType: mime), name: f.name, mime: mime);
+    if (size > maxDocMb * 1024 * 1024) throw const OcMediaLimit('app.fileTooBig', {'n': maxDocMb});
+    return OcPickedDoc(upload: OcUpload(bytes: await read(), filename: name, contentType: mime), name: name, mime: mime);
   }
 
   // ---- C8 stickers: the team's (config) and mine (the server keeps up to 60) ----
@@ -297,6 +303,21 @@ class MediaService with ListenableServiceMixin {
   String? get playing => _playing.value;
   Stream<Duration> get position => _player.positionStream;
 
+  /// how fast voice messages play: normal, 1.5 or 2 times (kept for the next ones, also after a restart)
+  static const speeds = [1.0, 1.5, 2.0];
+  late final _speed = ReactiveValue<double>(double.tryParse(locator<StorageService>().read(OcStorageKeys.voiceSpeed) ?? '') ?? 1);
+  double get speed => speeds.contains(_speed.value) ? _speed.value : 1;
+
+  /// the next speed, at once for the one playing
+  Future<void> nextSpeed() async {
+    _speed.value = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
+    await applySpeed();
+    await locator<StorageService>().write(OcStorageKeys.voiceSpeed, '$speed');
+  }
+
+  /// tell the player (tests have none)
+  Future<void> applySpeed() => _player.setSpeed(speed);
+
   /// play it, or pause it when it is the one playing; a paused one goes on from where it stopped
   Future<void> toggle(String url) async {
     if (_playing.value == url) {
@@ -324,6 +345,7 @@ class MediaService with ListenableServiceMixin {
         await _player.setUrl(url);
         _loaded.value = url;
       }
+      await applySpeed();
       if (from != null) await _player.seek(from);
       unawaited(
         _player.play().whenComplete(() {

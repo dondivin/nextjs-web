@@ -272,7 +272,7 @@ Deep links: /<lang>/chat/<room> ─► C1 · /<lang>/chat/join-<token> ─► E8
   **📎 attach** (only where pictures are allowed — API §5.1), **🎤 mic** when the box is empty (where voice is
   allowed), **Send** when there is text.
 - **Slow mode:** after sending in a shared room, Send shows a countdown ring (e.g. 5 s).
-- **Pre-check before sending:** the message rules (API §10) — show the reason as a toast and keep the text.
+- **Pre-check before sending:** the message rules (API §10) — show the reason in a line over the message box (never a toast over a chat) and keep the text.
 - **States:** disabled with a reason when muted, banned, not a member, channel (C13).
 - Web: `#composer`, `#msgInput`, `#attachBtn`, `#micBtn`, `#sendBtn`.
 
@@ -462,18 +462,32 @@ Deep links: /<lang>/chat/<room> ─► C1 · /<lang>/chat/join-<token> ─► E8
   **Show message text** on the lock screen (`push-prefs {preview}`) · list of **muted groups** (unmute) ⭐.
 
 ### F5 · Appearance — 1. Theme
+- **App:** step 1 is the theme of the whole app (MOBILE-APP-DESIGN §4.2). The website's 8 chat themes are step 2, with the wallpaper (F7). Order: theme → chat theme and
+  wallpaper → bubbles → font.
 - **What it does:** the look of the chat, saved on the phone. **8 themes:** TalkBie (the team can edit its colours),
   WhatsApp, WhatsApp Dark, Telegram, iMessage, Messenger, Discord, Signal. Each card = a small live preview + name +
   description. Picking one goes to step 2 (Discord skips to step 3: no bubbles).
 
 ### F6 · Appearance — 2. Bubbles
+- **App:** Rounded (ours, the default), Classic, Curl, Pill, Card, Outline, Comic, Leaf, Soft, Square, Lines (`oc_bubble_style.dart`). First comes
+  "The theme's own". Lines = no bubbles: everybody on the left with a picture and a name, me too.
 - **Shapes:** theme default, classic, curl, pill, card, outline, comic, leaf — previewed in the chosen theme's colours.
 
-### F7 · Appearance — 3. Wallpaper
+### F7 · Appearance — 2. Chat theme and wallpaper
+- **Chat themes (app):** Like the app (default), Navy, Mint, Forest, Garden, Ocean, Sunset, Lines, Azure = the website's TalkBie, WhatsApp, WhatsApp Dark, Telegram, iMessage,
+  Messenger, Discord, Signal, under names of our own (other companies' trademarks don't belong in a store app). For all chats or for one. Only the chat changes: its header, messages,
+  message box and menus, the phone's clock on top. A theme brings its bubbles and wallpaper; what the member picked (bubbles, wallpaper, font) stays. Colours were darkened where the
+  website's could not be read (4.5 to 1, checked by `chat_theme_test.dart`). They don't change with Night: Forest, Navy and Lines are the dark ones.
+- **App:** its own page (`WallpaperView`) from Account, from a person's or a group's page and from the chat list's long-press menu (the lounge and the
+  help chat have no page of their own); the same picker is step 2 of Appearance. For all chats, or for one ("Same as my other chats" undoes it). My photo, the
+  team's, patterns, colours; "Darken" 0–80 % for a picture. Applies at once. What is written outside a bubble gets a small card (`OcOnWall.plate`).
+  Signing out deletes my photos.
 - **Choices:** theme's own, plain colour, and the team's wallpapers (photos or patterns). Darkness slider 0–80 % for
   the chosen wallpaper.
 
 ### F8 · Appearance — 4. Font
+- **App:** 13: Club (ours), Rounded (Nunito), System, Readable (Atkinson Hyperlegible), then the website's nine others by name. For the words of messages and the message box. All files are in
+  the app (nothing is downloaded); each is scaled to look as big as ours (`OcChatFont.scale`).
 - **Choices:** theme font, phone font, Inter, Poppins, Fredoka, Oswald, Exo 2, Merriweather, Playfair Display,
   Space Mono, Patrick Hand, Atkinson Hyperlegible — each card written in its own font.
 

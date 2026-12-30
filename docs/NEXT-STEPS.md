@@ -13,7 +13,7 @@ When a task is done, tick it here, write a session entry in `docs/PROGRESS.md`, 
 OddsClub is a sports-betting community: a website (`apps/web`, Next.js), an API with a back office (`apps/api`,
 Payload 3 + Next.js on MongoDB) and a **Flutter mobile app** (`apps/mobile`, Stacked MVVM). The current work is
 the **chat rebuild** (`docs/chat-rebuilding.md`, order in §31.12): a WhatsApp/Telegram-grade chat on the phone that is
-**local-first** (works offline, syncs), **one device per account**, signs in **by email code**, and protects private
+**local-first** (works offline, syncs), **one main phone and up to two linked devices**, signs in **by email code**, and protects private
 chats with **end-to-end encryption**. Then stories, 1-to-1 calls, encrypted backup.
 
 Where we are in §31.12:
@@ -24,11 +24,11 @@ Where we are in §31.12:
 | 2 | sync, change log, opIds | ✅ | ✅ |
 | 3 | local database, send queue, sync engine | — | ✅ |
 | 4 | push as sync signal | ✅ | ⛔ waiting for the owner's Firebase / APNs keys |
-| 5 | code sign-in, one device, two-step password, Security screen | ✅ | ✅ |
+| 5 | code sign-in, main phone and linked devices, two-step password, Security screen | ✅ | ✅ |
 | 7 | **E2EE: private chats + encrypted private groups** | ✅ | 🟡 **in progress (§5.A)** |
 | 6 | stories | ✅ | ❌ |
 | 8 | calls (1-to-1 voice / video) | ✅ | ❌ (needs TURN) |
-| 9 | encrypted backup | ✅ | ❌ |
+| 9 | encrypted backup | ✅ | ✅ |
 
 Server side of everything is built (docs/CHAT-MOBILE-API.md §8.10–8.17) but **not deployed**.
 
@@ -52,7 +52,8 @@ Read `CLAUDE.md`, `docs/HANDOFF.md` §2, and the memory notes the owner keeps. I
 - **No guest mode** in the app (the website keeps guests).
 - **Sign-in**: members sign in only **by email code** (code on the account's other device, or by email; optional
   two-step password; sign-in link in the email). Back-office accounts keep a small **"Team sign-in"** (email +
-  password). **One device per account**: signing in elsewhere signs this phone out.
+  password). **One main phone and up to two linked devices** (owner, 2026-12-29; before: one device): the main phone
+  approves each by comparing a code; signing in elsewhere without linking signs all of them out.
 - **E2EE**: private chats and **private** encrypted groups (join by request / invite, not public, ≤ 200 members).
   The phone's chat database **must be encrypted at rest** (SQLCipher, key in the keychain). Build E2EE **all at
   once** (text, attachments, groups) — don't ship part of it.
@@ -129,7 +130,7 @@ See `docs/PROGRESS.md` (2026-12-15 entries) for detail.
 - `lib/services/db/oc_database.dart` v3: tables `e2ee_store` (keys, sessions, sender keys, identities, flags) and
   `e2ee_plain` (sealed messages opened, by `<id>:<digest>`); wiped on sign-out. `E2eeRepository`,
   `OutboxRepository.patch`.
-- `lib/services/e2ee/oc_signal_store.dart` — Signal stores on the database (one device per member: address
+- `lib/services/e2ee/oc_signal_store.dart` — Signal stores on the database (a number for each device: address
   `(uid, 1)`; trust on first use; a different identity later = "security code changed").
 - `lib/services/e2ee/oc_sealed.dart` — `OcEnvelope` (what a sealed message says: text, sticker, image / voice with
   url, key, sha, size) and `OcFileCrypto` (AES-256-GCM per file, SHA-256).
@@ -226,7 +227,47 @@ See `docs/PROGRESS.md` (2026-12-15 entries) for detail.
       via `inbox-send kind: story`).
 - [ ] **C3. Calls** (§8.14): 1-to-1 voice + video over WebRTC (needs a package — ask the owner), signalling
       events, history, TURN credentials from the server.
-- [ ] **C4. Encrypted backup** (§8.15): key from a passphrase on the phone, upload / restore, SHA checks.
+- [x] **C4. Encrypted backup** (§8.15, 2026-12-27): `BackupService`, Settings → Chat backup, offered after sign-in. Left: try it between two real phones.
+- [x] **C4b. Small daily features** (2026-12-27): drafts, mark as unread, clear chat, pinned messages, select several, voice speed, link previews. Members may send links in accepted private chats (owner, 2026-12-27). Left: try on real phones. Next: hide last seen / read receipts, then app lock.
+- [x] **C4c. Last seen and read receipts** (2026-12-27): `privacy` call, Settings → Privacy. Left: try with two real phones.
+- [x] **C4d. App lock** (2026-12-28): Face ID / fingerprint / passcode (`local_auth`), Settings → Privacy. Left: try on a real
+  iPhone and a real Android phone (Android 12 or older too: hidden picture in the recent apps works another way there).
+- [x] **C4e. Disappearing messages and view-once photos** (2026-12-28): `chat-timer`, `once-open`, `ExpiryService`. Left: try with two
+  real phones (Android screenshots blocked, the timer while offline, a photo opened on a bad connection).
+- [x] **C4f. Reply from a notification** (2026-12-28): `NoticeService`, `Notices.kt`, `Notices.swift`. Left: nothing arrives before the
+  Firebase files, the Apple push key and Xcode's "Push Notifications" capability are there (C1); then try on real phones: app
+  open, in the background and closed; phone locked; app lock on; no network; a channel (no Reply); opening the app while
+  a reply is being sent.
+- [x] **C4g. Share into TalkBie from other apps** (2026-12-28): `ShareService`, `ShareView`, `Shares.kt`, `Shares.swift`, the `TalkBieShare` extension.
+  Left: try it on phones; open Xcode once to register the extension for signing.
+- [x] **C4h. Polls** (2026-12-28, API §8.19): `apps/api/src/chat/polls.ts`, `OcPoll`, `OcPollCard`, `PollNewView`, `PollVotesView`.
+  Left: try it on phones. Possible later: closing a poll, a poll with hidden voters.
+- [x] **C4i. Send a location or a contact** (2026-12-28, API §8.20): `apps/api/src/chat/cards.ts`, `OcPlace`, `PlaceService`, `Places.kt`, `Places.swift`,
+  `PlaceSendView`, `ContactPickView`. Left: try it on phones; the stores' privacy forms (owner). Possible later: live location, a map picture.
+- [x] **C4j. Storage used per chat** (2026-12-28): `SpaceService`, `SpaceRepository`, `RoomSpaceView`, `OcShareBar`. Settings → Data and storage: chats by size,
+  free the files of a chat (they come back on a tap). Never removes files of saved messages, or files the server no longer has.
+- [x] **C4k. Group calls** (2026-12-29): voice and video in a group, 8 people, 4 cameras, phone to phone. Server `src/chat/group-calls.ts`
+  (`gcall-*`, §8.21); app `GroupCallService`, `OcGroupEngine`, `GroupCallView`, `OcLiveCallBar`. Not tried on phones yet (needs three).
+- [x] **C4l. Calls in the background on Android** (2026-12-29): `CallService.kt` (foreground service, type microphone, notice "Ongoing call" with
+  Hang up and a timer), told by `OcCallScreen.notice`; `LiveService.hold` keeps the stream open during a call (iPhone too). Left: try it on real
+  phones (Home, screen off, TalkBie swiped away; one-to-one and group); Google Play's foreground service declaration (owner).
+- [x] **C4m. A second device** (2026-12-29, API §8.11 "Linked devices", ENCRYPTION §9c): server `src/chat/devices.ts`; app `DevicesService`, `OcLinked`,
+  `SignInDevicesView`, `LinkWaitingView`, `LinkApproveView`, Security. Left: try it on two real devices with one account, and with a contact
+  on an old app version. **Deploy the server before the new app.** Not part of it: TalkBie on a computer.
+- [x] **C4n. GIFs** (2026-12-29, API §8.22): server `src/chat/gifs.ts`; app `OcGif`, `GifService`, `OcGifView`, `GifTray`. Off until the server has a
+  `KLIPY_KEY`. Left (owner): the key and its Production access, KLIPY in the privacy policy; then try it against the real KLIPY.
+- [x] **C4o. Emoji** (2026-12-29): `EmojiService`, `EmojiTray` (chat and stories). Possible later: any emoji as a reaction, emoji in the photo editor.
+- [x] **C4p. Motion on every page** (2026-12-29): `OcSections` in `OcPage` and the pieces in MOBILE-APP-DESIGN §4.6; a guard test for new pages.
+- [x] **C4q. Voice messages as text** (2026-12-29, ENCRYPTION §9e): `VoiceTextService`, `VoiceText.swift`, `VoiceText.kt`, `VoiceLangView`. On the phone only. To try on real phones.
+- [x] **C4r. The website's bubble shapes** (2026-12-29): `oc_bubble_style.dart` (10 shapes).
+- [x] **C4s. No toasts over a chat** (owner's rule, 2026-12-29): `ToastService.enterChat`, `OcChatNote`; a guard test.
+- [x] **C4t. Wallpapers** (2026-12-30): for all chats or one; my photo, the team's, 6 patterns, 12 colours, darken. `WallpaperService`, `WallPicker`, `OcWall`. On the phone only (not in the backup).
+- [x] **C4u. Motion that felt wrong** (2026-12-30, MOBILE-APP-DESIGN §4.6): measured frame by frame, fixed in the shared parts, guarded by `motion_feel_test.dart`.
+- [x] **C4v. The website's 8 chat themes and its fonts** (2026-12-30, CHAT-MOBILE-SCREENS F5–F8): for all chats or one; 13 fonts, all in the app. The back office's "Chat theme" page sets the
+      Navy theme's colours, pattern and bubbles (`navyTheme()` → `config.theme` → `OcChatTheme.team`).
+- [x] **C4w. Translated messages, J9** (2026-12-30, API §8.23, ENCRYPTION §9f): server `src/chat/translate.ts`; app `TranslateService`, `OcLocalLang`, `TranslateLangView`,
+  `Translate.swift`, `Translate.kt`. Google is off until the server has a `GOOGLE_TRANSLATE_KEY`. Left: try on real phones and against the real Google; not built: a whole
+  chat by itself, voice messages' words, polls.
 - [ ] **C5. Videos and documents** (§8.17): the app doesn't send or show them yet (server ready); E2EE versions
       use the same `file` + envelope (`OcEnvelope` needs `video` / `doc`).
 - [ ] **C6. Later, planned on its own:** move to `sqlite3` 3.x (needs `stacked_generator` 2.x, pre-release; both
@@ -239,8 +280,8 @@ See `docs/PROGRESS.md` (2026-12-15 entries) for detail.
 - A sealed attachment not yet downloaded on this phone can't be forwarded ("fwd.err.media").
 
 - The sealed **reply quote** shows the quoted text only if this phone opened that message.
-- A sealed message I sent **from another phone** (before signing in here) can't be read here (one device per
-  account; the encrypted backup C4 is the answer).
+- A sealed message I sent **from another phone** (before signing in here) can't be read here unless a backup is
+  restored (C4) or this device was linked and the other phone still has it.
 - Old app versions without keys get plain private messages (server accepts both); encrypted groups refuse them
   (`e2ee.err.sealedOnly`).
 - Search in a conversation finds sealed messages only once opened (they are kept opened on the phone).

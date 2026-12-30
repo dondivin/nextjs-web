@@ -7,7 +7,6 @@ import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
 import '../../widgets/common/widgets.dart';
-import '../../../services/api/generated/api_models.g.dart';
 import '../story_post/story_post_viewmodel.dart';
 import 'chat_list_viewmodel.dart';
 
@@ -97,10 +96,12 @@ class ChatListView extends StackedView<ChatListViewModel> {
             avatar: avatar(r),
             title: r.title,
             tags: [for (final t in m.tags(r)) OcTag(t)],
+            lead: row.previewKind == OcPreviewKind.draft ? m.t('app.draft') : null,
             preview: row.preview,
             accentPreview: row.previewKind == OcPreviewKind.typing || row.previewKind == OcPreviewKind.invite,
             time: m.time(row),
             unread: row.unread,
+            marked: row.marked,
             ticks: row.tick,
             muted: row.muted,
             pinned: m.chat.isPinned(r.id),
@@ -114,11 +115,21 @@ class ChatListView extends StackedView<ChatListViewModel> {
 
     Widget body;
     if (rows.isEmpty && m.loading) {
-      // nothing stored yet and the first answer not here: no spinner, no skeleton, only a quiet line (like WhatsApp)
+      // only right after signing in (the phone keeps nothing yet): still rows in the shape of chats and a line saying
+      // what happens; the list then appears once, complete. Every later start shows the chats kept on the phone.
       body = SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.only(top: OcSpace.xxl),
-          child: Center(child: Text(m.t('app.connectingList'), style: OcType.meta.copyWith(color: p.inkSoft))),
+        child: Semantics(
+          key: const Key('chats-loading'),
+          label: m.t('app.loadingChats'),
+          child: ExcludeSemantics(
+            child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(OcSpace.screen, OcSpace.s, OcSpace.screen, OcSpace.m),
+                child: Text(m.t('app.loadingChats'), style: OcType.meta.copyWith(color: p.inkSoft)),
+              ),
+              for (var i = 0; i < 6; i++) Opacity(opacity: 1 - i * .14, child: const OcSkeletonRow()),
+            ]),
+          ),
         ),
       );
     } else if (rows.isEmpty) {
@@ -188,7 +199,14 @@ class ChatListView extends StackedView<ChatListViewModel> {
           // (no pull-to-refresh: the list is the phone's own copy, kept up to date by the stream and the sync)
           child: CustomScrollView(slivers: [
               SliverList.list(children: top),
-              body,
+              // (the chats come in softly, once: after loading, and when another filter shows another list)
+              TweenAnimationBuilder<double>(
+                key: ValueKey((m.selectedTab, rows.isEmpty, m.loading && rows.isEmpty)),
+                tween: Tween(begin: context.reduceMotion ? 1 : 0, end: 1),
+                duration: context.motion(OcMotion.colour),
+                builder: (_, t, sliver) => SliverOpacity(opacity: t, alwaysIncludeSemantics: true, sliver: sliver),
+                child: body,
+              ),
               if (m.selectedTab == OcRoomFilter.all && m.archivedCount > 0 && !m.onBreak)
                 SliverToBoxAdapter(
                   child: OcListRow(
@@ -260,7 +278,7 @@ class _RequestsCard extends StatelessWidget {
           Expanded(
             child: ExcludeSemantics(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(m.requestsTitle, style: OcType.body.copyWith(fontWeight: FontWeight.w600, color: p.ink)),
+                Text(m.requestsTitle, style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: p.ink)),
                 Text(m.requestsWho, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(color: p.inkSoft)),
               ]),
             ),
@@ -288,7 +306,7 @@ class _BreakCard extends StatelessWidget {
         Row(children: [
           Icon(Icons.dark_mode_outlined, color: p.action, size: 22),
           const SizedBox(width: OcSpace.s),
-          Expanded(child: Text(m.t('app.breakOn'), style: OcType.body.copyWith(fontWeight: FontWeight.w600, color: p.ink))),
+          Expanded(child: Text(m.t('app.breakOn'), style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: p.ink))),
           Text(m.breakUntil, style: OcType.score(20).copyWith(color: p.ink)),
         ]),
         const SizedBox(height: OcSpace.s),
@@ -344,7 +362,7 @@ class _StoriesRow extends StatelessWidget {
               child: Column(children: [
                 avatar,
                 const SizedBox(height: 6),
-                ExcludeSemantics(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(fontSize: 13, color: p.ink))),
+                ExcludeSemantics(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.tiny.copyWith(color: p.ink))),
               ]),
             ),
           ),
@@ -399,7 +417,7 @@ class _StoriesRow extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       _Section(m.t('stories.title'), first: true),
       SizedBox(
-        height: 100,
+        height: 82 + OcType.lineOf(context, OcType.tiny),
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: OcSpace.screen),
@@ -567,7 +585,7 @@ class _CallsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.oc;
-    final calls = m.callHistory;
+    final calls = m.callRows;
     return _TabPage(m, title: m.t('app.dock.calls'), slivers: [
       // a new call: my contacts (like "New group" on Groups)
       SliverToBoxAdapter(
@@ -587,14 +605,12 @@ class _CallsTab extends StatelessWidget {
           itemCount: calls.length,
           itemBuilder: (context, i) {
             final c = calls[i];
-            final who = m.person(c.withValue);
-            final missed = m.missedCall(c);
-            final video = c.kind == ApiMessageCallKind.video;
+            final who = c.who, missed = c.missed, time = m.chat.listTime(c.at);
             return OcPressable(
               key: Key('call-${c.id}'),
-              onTap: () => m.callBack(c),
+              onTap: () => m.openCall(c),
               onLongPress: () => m.callActions(c),
-              label: '${who.name}, ${m.callLine(c)}, ${m.callTime(c)}',
+              label: '${who.name}, ${c.line}, $time',
               scale: .99,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: OcSpace.screen, vertical: 10),
@@ -603,20 +619,20 @@ class _CallsTab extends StatelessWidget {
                   const SizedBox(width: OcSpace.m),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(who.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(fontSize: 16.5, fontWeight: FontWeight.w600, color: missed ? p.bad : p.ink)),
+                      Text(who.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.name.copyWith(color: missed ? p.bad : p.ink)),
                       const SizedBox(height: 2),
                       Row(children: [
                         Icon(c.out ? Icons.call_made_rounded : Icons.call_received_rounded, size: 16, color: missed ? p.bad : p.ok),
                         const SizedBox(width: 4),
-                        Flexible(child: Text('${m.callTime(c)} · ${m.callLine(c)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(color: p.inkSoft))),
+                        Flexible(child: Text('$time · ${c.line}', maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(color: p.inkSoft))),
                       ]),
                     ]),
                   ),
                   OcIconButton(
                     bare: true,
-                    icon: video ? Icons.videocam_outlined : Icons.call_outlined,
-                    label: video ? m.t('calls.videoCall') : m.t('calls.voiceCall'),
-                    onTap: () => m.callBack(c),
+                    icon: c.group != null ? Icons.chat_bubble_outline_rounded : (c.video ? Icons.videocam_outlined : Icons.call_outlined),
+                    label: c.group != null ? m.t('gcall.openChat') : (c.video ? m.t('calls.videoCall') : m.t('calls.voiceCall')),
+                    onTap: () => m.openCall(c),
                   ),
                 ]),
               ),

@@ -32,7 +32,7 @@ enum OcLiveState {
 /// The one live stream of the app (GET /chat-api/stream, docs/CHAT-MOBILE-API.md §7). Every feature listens to
 /// [events]; nobody opens a stream of their own. It reconnects by itself (4 s), sends `presence` every 60 s, tells
 /// the server which conversation is on screen, and closes while the app is in the background (so notifications
-/// arrive for every chat).
+/// arrive for every chat). During a call it stays open in the background ([hold]).
 class LiveService with ListenableServiceMixin, WidgetsBindingObserver {
   LiveService({http.Client Function()? client}) : _newClient = client ?? http.Client.new {
     listenToReactiveValues([_state]);
@@ -59,6 +59,9 @@ class LiveService with ListenableServiceMixin, WidgetsBindingObserver {
   Stream<ApiStreamEvent> get events => _events.stream;
   OcLiveState get state => _state.value;
 
+  /// the conversation on screen
+  String? get room => _room;
+
   /// the last `hello` (null before the first one)
   ApiHelloEvent? get hello => _hello;
 
@@ -68,7 +71,35 @@ class LiveService with ListenableServiceMixin, WidgetsBindingObserver {
   /// Open the stream (after start-up, and again after signing in or out: the server sees a new person).
   void start() {
     _wanted = true;
-    _connect();
+    if (!_offScreen) _connect();
+  }
+
+  /// The app was started without its screen (a reply from a notification): no stream until it is opened, so nobody
+  /// sees me online for it.
+  void startedOffScreen() => _offScreen = true;
+  bool _offScreen = false;
+
+  /// the app is in front of me (what comes in an open chat is seen)
+  bool get onScreen => !_offScreen;
+
+  /// A call is on: the stream carries it (they hang up, somebody joins, a new path after a network change), so it stays
+  /// open when I leave the app, until the call is over.
+  void hold(bool on) {
+    if (_held == on) return;
+    _held = on;
+    if (!_offScreen || !_wanted) return;
+    if (!on) {
+      _rest();
+    } else if (_state.value == OcLiveState.idle) {
+      _connect();   // (answered without opening the app)
+    }
+  }
+
+  bool _held = false;
+
+  void _rest() {
+    _close();
+    _state.value = OcLiveState.idle;
   }
 
   void stop() {
@@ -164,8 +195,9 @@ class LiveService with ListenableServiceMixin, WidgetsBindingObserver {
   Future<void> _presence({bool typing = false}) async {
     final c = conn;
     if (c == null || _state.value != OcLiveState.live) return;
+    // (off screen no chat is open: notifications come for every one)
     try {
-      await locator<ApiService>().api.presence(ApiPresenceInput(conn: c, room: _room, typing: typing));
+      await locator<ApiService>().api.presence(ApiPresenceInput(conn: c, room: _offScreen ? null : _room, typing: typing && !_offScreen));
     } catch (e) {
       _log.warn('live: presence failed', e);
     }
@@ -187,17 +219,24 @@ class LiveService with ListenableServiceMixin, WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (!_wanted) return;
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      if (_offScreen) return;   // (`hidden`, then `paused`: left once)
+      _offScreen = true;
+      if (!_wanted) return;
       // tell the server nothing is on screen (so notifications come for every chat), then let go of the stream
-      final room = _room;
-      setRoom(null).whenComplete(() {
-        _room = room;
-        _close();
-        _state.value = OcLiveState.idle;
+      _presence().whenComplete(() {
+        if (_offScreen && !_held && _wanted) _rest();   // (not when I'm back already)
       });
-    } else if (state == AppLifecycleState.resumed && _state.value == OcLiveState.idle) {
-      _connect();
+    } else if (state == AppLifecycleState.resumed) {
+      final back = _offScreen;
+      _offScreen = false;
+      if (back) notifyListeners();   // (what came in the open chat meanwhile is seen now)
+      if (!_wanted) return;
+      if (_state.value == OcLiveState.idle) {
+        _connect();
+      } else if (back) {
+        _presence();
+      }
     }
   }
 }

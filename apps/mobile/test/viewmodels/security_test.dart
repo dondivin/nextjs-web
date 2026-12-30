@@ -27,6 +27,8 @@ final _earlier = DateTime(2026, 11, 20, 21, 40);
 
 Map<String, Object?> devicesAnswer() => {
       'current': {'id': 'dev-here-1', 'name': 'Android phone', 'platform': 'android', 'app': '1.0.0', 'signedInAt': _signedIn.millisecondsSinceEpoch, 'lastSeenAt': _signedIn.millisecondsSinceEpoch, 'active': true},
+      'others': <Object?>[],
+      'max': 2,
       'history': [
         {'id': 'dev-old-1', 'name': 'iPhone', 'platform': 'ios', 'signedInAt': 1, 'signedOutAt': _earlier.millisecondsSinceEpoch, 'endReason': 'replaced', 'active': false},
         {'id': 'web-1', 'name': 'Website', 'platform': 'web', 'signedInAt': 1, 'signedOutAt': _earlier.millisecondsSinceEpoch, 'endReason': 'signout', 'active': false},

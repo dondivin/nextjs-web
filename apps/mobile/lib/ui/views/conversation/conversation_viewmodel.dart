@@ -4,21 +4,34 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:open_file/open_file.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:stacked/stacked.dart';
 import 'package:stacked_services/stacked_services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/app.dialogs.dart';
 import '../../../app/app.locator.dart';
 import '../../../app/app.router.dart';
+import '../../../models/gif.dart';
 import '../../../models/chat_room.dart';
 import '../../../models/oc_error.dart';
+import '../../../models/place.dart';
+import '../../../models/poll.dart';
+import '../../../models/translation.dart';
+import '../../../models/voice_text.dart';
+import '../../../services/theme_service.dart';
+import '../../../services/translate_service.dart';
+import '../../../services/voice_text_service.dart';
+import '../../../services/wallpaper_service.dart';
+import '../../common/theme/oc_chat_look.dart';
+import '../../../services/gif_service.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/api_service.dart';
 import '../../../constants/oc_features.dart';
 import '../../../services/call_service.dart';
+import '../../../services/group_call_service.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/match_service.dart';
+import '../../../services/place_service.dart';
 import '../../../services/permission_service.dart';
 import '../../../services/menu_service.dart';
 import '../../../services/data_service.dart';
@@ -26,21 +39,34 @@ import '../../../services/media_service.dart';
 import '../../../services/config_service.dart';
 import '../../../services/e2ee/oc_sealed.dart';
 import '../../../services/e2ee_service.dart';
+import '../../../services/expiry_service.dart';
 import '../../../services/live_service.dart';
 import '../../../services/room_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../utils/text_edit.dart';
 import '../../../utils/format.dart';
 import '../../../utils/match_clock.dart';
 import '../../../utils/gradient.dart';
+import '../../../utils/links.dart';
 import '../../widgets/common/oc_composer.dart';
 import '../../widgets/common/oc_message_menu.dart';
+import '../../widgets/common/oc_poll_card.dart';
 import '../../widgets/common/oc_prediction_card.dart';
 import '../../widgets/common/oc_sticker.dart';
 import '../photo_editor/photo_editor_viewmodel.dart';
+import '../poll_new/poll_new_view.dart';
 import '../../common/oc_form_model.dart';
+import '../../common/oc_media_source.dart';
 import '../../widgets/common/oc_message_parts.dart';
-import '../../widgets/common/oc_toast.dart';
 import 'conversation_items.dart';
+
+/// How a message looks when it is answered (OcReplyQuote).
+class OcQuoteLook {
+  const OcQuoteLook({required this.text, this.icon, this.image, this.thumb});
+  final String text;
+  final IconData? icon;
+  final ImageProvider? image;
+  final String? thumb;
+}
 
 /// C1 Conversation (every kind of chat), with C2 message menu, C3 reply, C4 composer, C11 match header, C13 gates.
 class ConversationViewModel extends ReactiveViewModel with OcTexts {
@@ -56,7 +82,6 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   final _config = locator<ConfigService>();
   final _nav = locator<NavigationService>();
   final _dialogs = locator<DialogService>();
-  final _toast = locator<ToastService>();
 
   final text = TextEditingController();
   final focus = FocusNode();
@@ -65,7 +90,16 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   bool _typingSent = false;
 
   @override
-  List<ListenableServiceMixin> get listenableServices => [chat, _config, _media, _data];
+  List<ListenableServiceMixin> get listenableServices => [chat, _config, _media, _data, _groupCalls, _voice, _translate, _walls, _theme];
+  final _groupCalls = locator<GroupCallService>();
+  final _voice = locator<VoiceTextService>();
+  final _translate = locator<TranslateService>();
+  final _walls = locator<WallpaperService>();
+  final _theme = locator<ThemeService>();
+
+  /// how this chat looks: its theme, bubbles, font and what is behind it
+  OcChatLook get look => _walls.look(roomId);
+  ImageProvider? get wallPicture => _walls.picture(look.paper);
 
   /// the room as the list knows it; null when it's gone (left, closed)
   OcRoom? get room => chat.rooms.where((r) => r.id == roomId).firstOrNull;
@@ -75,28 +109,41 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   int _countAtOpen = 0;
 
   // ---- open / close ----
+  bool _opened = false;
   Future<void> open() async {
     if (searchFor case final q? when q.trim().length >= 2) unawaited(_openOnResult(q));
     // opened from the person's page (Search): the search bar, empty, ready for words
     if (searchFor case final q? when q.trim().isEmpty) startSearch();
     final list = chat.messages(roomId);
     _countAtOpen = chat.unread(roomId);
-    _seenAtOpen = _countAtOpen > 0 && list.length > _countAtOpen ? list[list.length - _countAtOpen - 1].ts : 0;
+    // (just before the first unread one; nothing before it: no line)
+    final theirs = [for (final m in list) if (m.by != chat.uid && m.ev == null && m.note == null) m];
+    _seenAtOpen = _countAtOpen > 0 && list.length > _countAtOpen ? theirs[theirs.length - _countAtOpen].ts - 1 : 0;
     // the team opens a member's help chat: load it the first time
     final member = OcRoomIds.supUid(roomId);
     if (member != null) {
       try {
         await chat.loadThread(member);
       } on OcError catch (e) {
-        _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+        say(e.message ?? t('auth.err.generic'));
       }
     }
     chat.addListener(_onChange);
+    _live.addListener(_onChange);
     _e2eeSub = _e2ee.opened.listen((_) => rebuildUi());
     if (OcRoomIds.pmUid(roomId) case final pm?) unawaited(_e2ee.check(pm));
     unawaited(loadPoll());
     _data.watch();
+    // what I wrote here and didn't send
+    if (gate == null && text.text.isEmpty) _putDraft();
+    _opened = true;
+    focus.addListener(_onFocus);
+    text.addListener(_onDraft);
+    text.addListener(_onLink);
     text.addListener(_onTyping);
+    unawaited(chat.loadPinned(roomId));
+    unawaited(_voice.ready());
+    unawaited(_translate.ready());
     text.addListener(_onMention);
     _goalSub = chat.goals.listen(_onGoal);
     unawaited(_live.setRoom(roomId));
@@ -106,7 +153,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
       // a voice message has a longest length (the server refuses a longer one): at the limit it is sent as it is
       final max = _config.config?.chat.voiceMax ?? 120;
       if (recording && _media.recordedSeconds >= max) {
-        _toast.show(t('app.recordLimit', {'n': max}));
+        say(t('app.recordLimit', {'n': max}));
         unawaited(sendRecording());
       }
       if (chat.slowLeft(roomId) > 0 || _slowShown > 0) {
@@ -121,6 +168,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
 
   /// new messages while the chat is on screen: read
   void _onChange() {
+    if (!_live.onScreen) return;   // (in a call, in another app: it is read when I'm back)
     final n = chat.messages(roomId).length;
     if (n != _lastCount) {
       _lastCount = n;
@@ -185,7 +233,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
       poll = await locator<MatchService>().predict(mt.id, ApiPredictionMatchMine.fromJson(pick));
       rebuildUi();
     } on OcError catch (e) {
-      _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      say(e.message ?? t('auth.err.generic'));
     }
   }
 
@@ -422,7 +470,185 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     return names.where((n) => n.isNotEmpty && n != '…').toList();
   }
 
+  // ---- the text I didn't send: kept as I write, back when I open the chat again ----
+  Timer? _draftTimer;
+
+  void _onDraft() {
+    if (editing != null) return;   // (that text belongs to a message already sent)
+    _draftTimer?.cancel();
+    // (an emptied box at once: it was sent, or wiped)
+    if (text.text.isEmpty) {
+      unawaited(chat.setDraft(roomId, ''));
+    } else {
+      _draftTimer = Timer(const Duration(milliseconds: 500), () => unawaited(chat.setDraft(roomId, text.text)));
+    }
+  }
+
+  void _putDraft() {
+    final d = chat.draftOf(roomId);
+    if (d.isNotEmpty) text.value = TextEditingValue(text: d, selection: TextSelection.collapsed(offset: d.length));
+  }
+
+  // ---- the preview of a link while I write it (the server fetches the page; ✕ leaves it out) ----
+  ApiMessagePreview? link;
+  String? _linkUrl;
+  final _linkOff = <String>{};
+  Timer? _linkTimer;
+
+  /// the first address in [s], without the full stop or bracket that ends the sentence
+  void _onLink() {
+    final url = chat.mayLink(roomId) && editing == null ? OcLinks.first(text.text) : null;
+    if (url == _linkUrl) return;
+    _linkUrl = url;
+    _linkTimer?.cancel();
+    if (link != null) {
+      link = null;
+      rebuildUi();
+    }
+    if (url == null || _linkOff.contains(url)) return;
+    _linkTimer = Timer(const Duration(milliseconds: 600), () => unawaited(_loadLink(url)));
+  }
+
+  Future<void> _loadLink(String url) async {
+    try {
+      final at = OcLinks.uri(url);
+      if (at == null) return;
+      final p = await chat.linkPreview('$at');
+      if (disposed || _linkUrl != url || p == null) return;
+      link = ApiMessagePreview.fromJson({...p.toJson(), 'url': '$at'});
+      rebuildUi();
+    } on OcError {
+      // (no preview: the link goes on its own)
+    }
+  }
+
+  void removeLink() {
+    if (_linkUrl case final u?) _linkOff.add(u);
+    link = null;
+    rebuildUi();
+  }
+
+  String linkTitle(ApiMessagePreview p) => p.title ?? p.site ?? p.url;
+
+  /// "bbc.com": where the link goes, whatever name the page gives itself
+  String linkSite(ApiMessagePreview p) => Uri.tryParse(p.url)?.host.replaceFirst(RegExp(r'^www\.'), '') ?? p.site ?? '';
+
+  Future<void> openLink(ApiMessage m) => openUrl(m.preview?.url ?? '');
+
+  Future<void> openUrl(String url) async {
+    final u = OcLinks.uri(url);
+    if (u == null) return;
+    try {
+      await launchUrl(u, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      say(t('app.linkFailed'));
+    }
+  }
+
+  // ---- pinned messages ----
+  int _pinAt = 0;
+  List<ApiMessage> get pinned => chat.pinnedMessages(roomId);
+  int get pinAt => _pinAt < pinned.length ? _pinAt : 0;
+  String get pinTitle => pinned.length < 2 ? t('app.pinnedMessage') : t('app.pinnedMessageN', {'i': pinAt + 1, 'n': pinned.length});
+
+  /// tap on the bar: to that message; the next tap goes to the next one
+  Future<void> openPinned() async {
+    final list = pinned;
+    if (list.isEmpty) return;
+    final m = list[pinAt];
+    _pinAt = (pinAt + 1) % list.length;
+    rebuildUi();
+    await goTo(m.id, ts: m.ts);
+  }
+
+  // ---- several messages picked: delete, copy or forward them together ----
+  static const maxPicked = 30;
+  final picked = <String>{};
+  bool get picking => picked.isNotEmpty;
+  bool canPick(ApiMessage m) => chat.stateOf(m) == null && !m.id.startsWith('local-') && m.ev == null && m.note == null;
+
+  void pick(ApiMessage m) {
+    if (!canPick(m)) return;
+    if (!picked.remove(m.id)) {
+      if (picked.length >= maxPicked) {
+        say(t('app.selectMax', {'n': maxPicked}));
+        return;
+      }
+      picked.add(m.id);
+    }
+    rebuildUi();
+  }
+
+  void stopPicking() {
+    picked.clear();
+    rebuildUi();
+  }
+
+  /// in the chat's order (one deleted meanwhile is left out)
+  List<ApiMessage> get pickedMessages => [for (final m in chat.messages(roomId)) if (picked.contains(m.id)) m];
+
+  bool get canCopyPicked => pickedMessages.isNotEmpty && pickedMessages.every(_copies);
+  bool get canForwardPicked => pickedMessages.isNotEmpty && pickedMessages.every(canForward);
+
+  Future<void> copyPicked() async {
+    await Clipboard.setData(ClipboardData(text: [for (final m in pickedMessages) _words(m)].join('\n')));
+    stopPicking();
+    unawaited(HapticFeedback.selectionClick());
+  }
+
+  Future<void> forwardPicked() async {
+    final list = pickedMessages;
+    stopPicking();
+    await _nav.navigateToForwardView(messages: list);
+  }
+
+  /// for everyone only when each one is mine (or I'm the team); the sheet is the question
+  Future<void> deletePicked() async {
+    final list = pickedMessages;
+    if (list.isEmpty) return;
+    final everyone = list.every((m) => m.call == null && (mine(m) || chat.canEdit));
+    final how = await locator<MenuService>().show(
+      title: list.length == 1 ? t('app.delete1') : t('app.deleteN', {'n': list.length}),
+      closeLabel: t('md.close'),
+      actions: [
+        OcMenuAction(id: 'hide', label: t('chat.deleteForMe'), icon: Icons.delete_sweep_outlined, danger: true),
+        if (everyone) OcMenuAction(id: 'delete', label: t('chat.delete'), icon: Icons.delete_outline_rounded, danger: true),
+      ],
+    );
+    if (how == null) return;
+    stopPicking();
+    try {
+      for (final m in list) {
+        how == 'delete' ? await chat.remove(m) : await chat.hideForMe(m);
+      }
+    } on OcError catch (e) {
+      say(e.offline || e.message == null ? t('chat.deleteFailed') : e.message!);
+    }
+  }
+
+  /// Something that has to be known (a file too big, no microphone): a line over the message box, never a toast over the
+  /// chat. It goes when I write or send, or after a while.
+  String? note;
+  Timer? _noteTimer;
+  static const noteStays = Duration(seconds: 6);
+
+  void say(String text) {
+    if (disposed) return;
+    _noteTimer?.cancel();
+    _noteTimer = Timer(noteStays, unsay);
+    note = text;
+    rebuildUi();
+  }
+
+  void unsay() {
+    _noteTimer?.cancel();
+    if (note == null) return;
+    note = null;
+    rebuildUi();
+  }
+
   void _onTyping() {
+    unsay();
     final has = text.text.trim().isNotEmpty;
     if (has == _typingSent) return;
     _typing?.cancel();
@@ -439,12 +665,18 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     _e2eeSub?.cancel();
     chat.removeListener(_onChange);
     _typing?.cancel();
+    _noteTimer?.cancel();
+    _draftTimer?.cancel();
+    _linkTimer?.cancel();
+    _translate.tidy();
+    if (_opened && editing == null) unawaited(chat.setDraft(roomId, text.text));
     unawaited(_media.stopPlaying());
     _forget(draft);
     if (_media.recording) unawaited(_media.cancelRecording());
     holdOffset.dispose();
     _tick?.cancel();
     unawaited(_live.setRoom(null));
+    _live.removeListener(_onChange);
     text.dispose();
     searchText.dispose();
     focus.dispose();
@@ -481,7 +713,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
           ? chat.agent?.lastSeen
           : r.kind == OcRoomKind.sup
           ? chat.threads[r.uid]?.lastSeen
-          : chat.rels[r.uid]?.lastSeen;
+          : chat.lastSeenOf(r.uid);
       if (seen != null && seen > 0) return (text: lastSeen(seen), accent: false);
       return (text: r.kind == OcRoomKind.support ? t('chat.agentSub') : '', accent: false);
     }
@@ -524,10 +756,15 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
 
   /// Scroll to the message [msg] answers, loading older ones (phone first, then the server) until it is there.
   Future<void> openQuote(ApiMessage msg) async {
-    final id = msg.reply?.id;
-    if (id == null) return;
+    if (msg.reply?.id case final id?) await goTo(id);
+  }
+
+  /// To the message [id], lit for a moment: from what is loaded, else older pages are brought (back to its time [ts],
+  /// when it is known).
+  Future<void> goTo(String id, {int? ts}) async {
     bool here() => chat.messages(roomId).any((x) => x.id == id);
     try {
+      if (ts != null && !here()) await chat.reachWithContext(roomId, ts);
       for (var page = 0; !here() && page < 25; page++) {
         if (!await chat.loadOlder(roomId)) break;
       }
@@ -535,7 +772,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
       // (offline: only what is on the phone)
     }
     if (!here()) {
-      locator<ToastService>().show(t('chat.quoteGone'));
+      say(t('chat.quoteGone'));
       return;
     }
     flashId = id;
@@ -573,12 +810,12 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     var newShown = false;
     for (var i = 0; i < list.length; i++) {
       final m = list[i];
-      final d = DateTime.fromMillisecondsSinceEpoch(m.ts);
+      final at = chat.timeOf(m), d = DateTime.fromMillisecondsSinceEpoch(at);
       if (day == null || d.year != day.year || d.month != day.month || d.day != day.day) {
         day = d;
         out.add(OcDayItem(OcFormat.day(d, now, today: t('time.today'), yesterday: t('time.yesterday'))));
       }
-      if (!newShown && !readingDown && _seenAtOpen > 0 && m.ts > _seenAtOpen && m.by != chat.uid && m.ev == null) {
+      if (!newShown && !readingDown && _seenAtOpen > 0 && m.ts > _seenAtOpen && m.by != chat.uid && m.ev == null && m.note == null) {
         newShown = true;
         out.add(const OcNewItem());
       }
@@ -586,7 +823,11 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
         out.add(OcEventItem(m));
         continue;
       }
-      bool same(ApiMessage? o) => o != null && o.ev == null && o.by == m.by && (o.ts - m.ts).abs() < 5 * 60 * 1000 && _sameDay(o.ts, m.ts);
+      if (m.note != null) {
+        out.add(OcNoteItem(chat.noteLine(m), icon: m.note!.k == ApiMessageNoteK.call ? (m.note!.kind == ApiMessageCallKind.video ? Icons.videocam_outlined : Icons.call_outlined) : Icons.timer_outlined));
+        continue;
+      }
+      bool same(ApiMessage? o) => o != null && o.ev == null && o.note == null && o.by == m.by && (chat.timeOf(o) - at).abs() < 5 * 60 * 1000 && _sameDay(chat.timeOf(o), at);
       out.add(OcMessageItem(m, first: !same(i > 0 ? list[i - 1] : null), last: !same(i + 1 < list.length ? list[i + 1] : null)));
     }
     final pm = OcRoomIds.pmUid(roomId);
@@ -624,7 +865,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     try {
       await chat.loadOlder(roomId);
     } on OcError catch (e) {
-      _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      say(e.message ?? t('auth.err.generic'));
     } finally {
       loadingOlder = false;
       rebuildUi();
@@ -648,7 +889,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
 
   bool staffBadge(ApiMessage m) => chat.profiles[m.by]?.staff == true;
 
-  String time(ApiMessage m) => OcFormat.timeMs(m.ts);
+  String time(ApiMessage m) => OcFormat.timeMs(chat.timeOf(m));
 
   /// my message's ticks (clock while sending)
   OcTick? tick(ApiMessage m) {
@@ -679,15 +920,65 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
         ApiMessageStoryKind.video => t('stories.video'),
         _ => t('stories.text'),
       };
-  String quoteText(ApiMessage m) {
-    final q = m.reply!;
-    if (q.text.isNotEmpty) return q.text;
-    return switch (q.kind) {
-      ApiReplyRefKind.photo => t('chat.photo'),
-      ApiReplyRefKind.voice => '${t('chat.voice')}${q.dur == null ? '' : ' · ${OcFormat.duration(q.dur!)}'}',
-      _ => t('chat.quoteGone'),
-    };
+  /// How the message [m] looks when it is answered: its words in one line, what it is, and its picture (the real one
+  /// when it is on this phone or loads by itself; a quote never starts a download).
+  OcQuoteLook quoteLook(ApiMessage m) {
+    final locked = m.locked != null || m.expired != null;
+    ImageProvider? image;
+    if (!locked && m.image != null && photoReady(m)) image = OcMediaSource.image(photoUrl(m));
+    if (!locked && (m.sticker?.isNotEmpty ?? false)) image = OcMediaSource.image(fileUrl(m.sticker!));
+    if (OcGif.of(m) case final gif? when gifLoads(m)) image = OcMediaSource.image(gif.url);
+    return OcQuoteLook(
+      text: chat.messagePreview(m),
+      icon: _quoteIcon(
+        m.image != null || m.once != null
+            ? ApiReplyRefKind.photo
+            : m.video != null
+            ? ApiReplyRefKind.video
+            : m.voice != null
+            ? ApiReplyRefKind.voice
+            : m.doc != null
+            ? ApiReplyRefKind.doc
+            : m.expired ?? m.locked?.kind,
+        link: m.preview != null,
+        sticker: m.sticker != null,
+        gif: m.gif != null,
+      ),
+      image: image,
+      thumb: locked ? null : m.image?.thumb ?? m.video?.thumb ?? m.preview?.image,
+    );
   }
+
+  /// The quote in [m]: its words as they were when it was answered; its picture from the message itself when this
+  /// phone has it, else the small one that came with the quote.
+  OcQuoteLook quoteOf(ApiMessage m) {
+    final q = m.reply!, from = chat.held(q.id), look = from == null ? null : quoteLook(from);
+    final seconds = q.dur == null ? '' : ' · ${OcFormat.duration(q.dur!)}';
+    return OcQuoteLook(
+      text: q.text.isNotEmpty
+          ? OcPlace.quoted(q.text, t('place.label')).replaceAll('\n', ' ')
+          : look != null && look.text.isNotEmpty
+          ? look.text
+          : switch (q.kind) {
+              ApiReplyRefKind.photo => t('chat.photo'),
+              ApiReplyRefKind.voice => '${t('chat.voice')}$seconds',
+              ApiReplyRefKind.video => '${t('chat.video')}$seconds',
+              ApiReplyRefKind.doc => t('chat.document'),
+              _ => t('chat.quoteGone'),
+            },
+      icon: look?.icon ?? _quoteIcon(q.kind),
+      image: look?.image,
+      thumb: look?.thumb ?? q.thumb,
+    );
+  }
+
+  static IconData? _quoteIcon(ApiReplyRefKind? kind, {bool link = false, bool sticker = false, bool gif = false}) => switch (kind) {
+        ApiReplyRefKind.photo => Icons.photo_outlined,
+        ApiReplyRefKind.video => Icons.videocam_outlined,
+        ApiReplyRefKind.voice => Icons.mic_none_rounded,
+        ApiReplyRefKind.doc => Icons.description_outlined,
+        _ => gif ? Icons.gif_box_outlined : sticker ? Icons.emoji_emotions_outlined : link ? Icons.link_rounded : null,
+      };
 
   String eventTitle(ApiMatchEvent ev) => t(ev.off == true ? 'ev.off' : 'ev.${ev.k.wire}').toUpperCase();
   String eventDetail(ApiMatchEvent ev) {
@@ -723,7 +1014,8 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   // ---- J11 photos load by themselves, or on a tap (on mobile data / never) ----
   final _data = locator<DataService>();
   final _loaded = <String>{};
-  bool photoLoads(ApiMessage m) => _data.autoLoadPhotos || mine(m) || _loaded.contains(m.id);
+  /// (one removed to free space waits for a tap, mine too)
+  bool photoLoads(ApiMessage m) => _loaded.contains(m.id) || (!_e2ee.freed(m.image?.url ?? '') && (_data.autoLoadPhotos || mine(m)));
 
   /// encrypted photos being downloaded, and the ones whose download failed (a tap tries again)
   final _fetchingPhoto = <String>{}, _failedPhoto = <String>{};
@@ -754,7 +1046,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     _fetchingPhoto.remove(m.id);
     if (at == null) {
       _failedPhoto.add(m.id);
-      if (_loaded.contains(m.id)) locator<ToastService>().show(t('media.err.download'), kind: OcToastKind.bad);
+      if (_loaded.contains(m.id)) say(t('media.err.download'));
     }
     rebuildUi();
   }
@@ -777,40 +1069,184 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   bool isLoaded(ApiMessage m) => m.voice != null && m.voice!.url.isNotEmpty && _media.current == fileUrl(m.voice!.url);
   Stream<Duration>? voicePosition(ApiMessage m) => isLoaded(m) ? _media.position : null;
 
+  /// "1.5×" on the message in the player
+  String? voiceSpeed(ApiMessage m) => isLoaded(m) ? '${_media.speed.toStringAsFixed(_media.speed % 1 == 0 ? 0 : 1)}×' : null;
+  Future<void> nextVoiceSpeed() => _media.nextSpeed();
+
   /// drag or tap on the waveform: go there ([fraction] 0–1)
   Future<void> seekVoice(ApiMessage m, double fraction) async {
-    if (m.voice == null || m.voice!.url.isEmpty) return;
+    if (m.voice == null || m.voice!.url.isEmpty || m.voice!.url.startsWith('sealed:')) return;
     try {
       await _media.seek(fileUrl(m.voice!.url), Duration(milliseconds: (m.voice!.dur * 1000 * fraction.clamp(0.0, 1.0)).round()));
     } catch (_) {
-      _toast.show(t('app.voiceFailed'), kind: OcToastKind.bad);
+      say(t('app.voiceFailed'));
     }
   }
 
   Future<void> playVoice(ApiMessage m) async {
     if (m.voice == null || m.voice!.url.isEmpty) return; // (still sending)
+    var url = m.voice!.url;
+    if (url.startsWith('sealed:')) {
+      // (removed to free space: brought back, then played)
+      if (!_opening.add(m.id)) return;
+      url = await _e2ee.openSealed(url).catchError((Object _) => null) ?? '';
+      _opening.remove(m.id);
+      if (url.isEmpty) return say(t('media.err.download'));
+    }
     try {
-      await _media.toggle(fileUrl(m.voice!.url));
+      await _media.toggle(fileUrl(url));
     } catch (_) {
-      _toast.show(t('app.voiceFailed'), kind: OcToastKind.bad);
+      say(t('app.voiceFailed'));
     }
   }
 
+  // ---- a voice message as text: written down by this phone when I ask ----
+  /// what [m] says, when it is written down and not hidden
+  String? voiceWords(ApiMessage m) {
+    final had = _voice.of(m.id);
+    return had == null || !had.open || (_voice.state(m.id)?.busy ?? false) ? null : had.text;
+  }
+
+  /// why there is no text, after I asked
+  String? voiceProblem(ApiMessage m) => switch (_voice.state(m.id)) {
+        OcVoiceTextState.none => t('voiceText.none'),
+        OcVoiceTextState.later => t('voiceText.later'),
+        OcVoiceTextState.off => t('voiceText.off'),
+        OcVoiceTextState.failed => t('voiceText.failed'),
+        _ => null,
+      };
+
+  /// the words under it, and what a tap on them does (null: busy); no line when this phone can't, or it isn't sent yet
+  ({String label, VoidCallback? tap})? voiceAction(ApiMessage m) {
+    final had = _voice.of(m.id), state = _voice.state(m.id);
+    if (m.voice == null || m.voice!.url.isEmpty || m.id.startsWith('local-') || (!_voice.can && had == null)) return null;
+    return switch (state) {
+      OcVoiceTextState.reading => (label: t('voiceText.reading'), tap: null),
+      OcVoiceTextState.getting => (label: t('voiceText.getting'), tap: null),
+      OcVoiceTextState.none when _voice.langs.length > 1 => (label: t('voiceText.other'), tap: () => writeVoice(m, other: true)),
+      != null => (label: t('voiceText.again'), tap: () => writeVoice(m)),
+      _ when had != null => (label: t(had.open ? 'voiceText.hide' : 'voiceText.show'), tap: () => _voice.show(m.id, !had.open)),
+      _ => (label: t('voiceText.show'), tap: () => writeVoice(m)),
+    };
+  }
+
+  /// the permission, the language (asked once, then kept; [other]: asked again), then the phone writes
+  Future<void> writeVoice(ApiMessage m, {bool other = false}) async {
+    if (!await locator<PermissionFlow>().ensure(OcPermission.speech)) return;
+    var lang = other ? null : _voice.lang;
+    if (lang == null) {
+      final picked = await _nav.navigateToVoiceLangView();
+      if (picked is! OcVoiceLang) return;
+      lang = picked;
+    }
+    await _voice.write(m, lang);
+  }
+
+  // ---- J9 a message in another language: in its place, when I ask ----
+  /// what the bubble of [m] says: the translation, or its own text (also while searching: that is what is searched)
+  String shownText(ApiMessage m) {
+    final had = searching ? null : _translate.of(m);
+    return had != null && had.open ? had.text : m.text;
+  }
+
+  /// words of someone else that can be translated here (a card, a poll or an emoji can't)
+  bool canTranslate(ApiMessage m) =>
+      !chat.guest &&
+      !mine(m) &&
+      m.locked == null &&
+      m.expired == null &&
+      m.call == null &&
+      m.gif == null &&
+      m.once == null &&
+      m.note == null &&
+      m.ev == null &&
+      !ChatService.isCard(m) &&
+      _hasWords.hasMatch(m.text.replaceAll(_links, '')) &&
+      _translate.langs(roomId).isNotEmpty;
+  static final _hasWords = RegExp(r'\p{L}{2}', unicode: true), _links = RegExp(r'https?://\S+');
+
+  /// the line under it: whose translation it is and from what, how it goes, or why there is none
+  ({String text, String? action, VoidCallback? tap})? translation(ApiMessage m) {
+    if (searching) return null;
+    final how = _translate.status(m.id), had = _translate.of(m);
+    if (how != null) {
+      final lang = how.lang ?? '';
+      return switch (how.state) {
+        OcTrState.busy => (text: t('tr.busy'), action: null, tap: null),
+        OcTrState.getting => (text: t('tr.getting'), action: null, tap: null),
+        OcTrState.failed => (text: how.message ?? t('tr.failed'), action: t('tr.again'), tap: () => translate(m)),
+        final s => (
+            text: switch (s) { OcTrState.same => t('tr.same', {'lang': lang}), OcTrState.cant => t('tr.cant', {'lang': lang}), _ => t('tr.unknown') },
+            action: t('tr.close'),
+            tap: () => _translate.forget(m.id),
+          ),
+      };
+    }
+    if (had == null) return null;
+    final by = had.google ? (had.from.isEmpty ? t('tr.googleOnly') : t('tr.google', {'lang': had.from})) : t('tr.phone', {'lang': had.from});
+    return (text: had.open ? by : t('tr.originalText'), action: t(had.open ? 'tr.original' : 'tr.show'), tap: () => _translate.show(m, !had.open));
+  }
+
+  /// into the language of the last time, else the app's ([other], or none of them: asked)
+  Future<void> translate(ApiMessage m, {bool other = false}) async {
+    final had = _translate.of(m);
+    if (!other && had != null) return _translate.show(m, true);
+    var to = other ? null : _translate.into(roomId);
+    if (to == null) {
+      final picked = await _nav.navigateToTranslateLangView(room: roomId);
+      if (picked is! OcTrLang) return;
+      to = picked;
+      if (had != null && had.to == to.code) return _translate.show(m, true);
+    }
+    await _translate.translate(m, roomId, to, download: _mayDownload);
+  }
+
+  Future<bool> _mayDownload(String lang, int mb) async =>
+      (await _dialogs.showCustomDialog(
+        variant: DialogType.confirm,
+        title: t('tr.getTitle'),
+        description: t('tr.getText', {'lang': lang, 'mb': mb}),
+        mainButtonTitle: t('tr.get'),
+        secondaryButtonTitle: t('search.cancel'),
+      ))
+          ?.confirmed ==
+      true;
+
   // ---- C8 stickers in the chat: the tray in place of the keyboard ----
   bool stickersOpen = false;
-  OcStickerTab stickerTab = OcStickerTab.team;
+  OcStickerTab stickerTab = OcStickerTab.emoji;
   List<ApiMySticker> myStickers = const [];
   bool _myStickersLoaded = false;
 
-  /// stickers here: wherever I may write
-  bool get canSticker => !chat.guest && chat.canPost && gate == null && editing == null;
+  /// emoji: wherever I may write
+  bool get canEmoji => !chat.guest && chat.canPost && gate == null;
+
+  /// stickers too, but not while changing a message
+  bool get canSticker => canEmoji && editing == null;
+
+  /// the tab that is open: the one I chose last, when it is there
+  OcStickerTab get trayTab => !canSticker || (stickerTab == OcStickerTab.gif && !canGif) ? OcStickerTab.emoji : stickerTab;
+
+  /// how high the keyboard was: the tray takes the same room, so nothing jumps
+  static double keyboardHeight = 0;
+
+  void insertEmoji(String e) => OcTextEdit.insert(text, e);
+  void deleteBack() => OcTextEdit.deleteBack(text);
   List<ApiTeamSticker> get teamStickers => _config.config?.stickers ?? const [];
+
+  /// the keyboard is up for a message again: the tray leaves its place
+  void _onFocus() {
+    if (!focus.hasFocus || !stickersOpen) return;
+    stickersOpen = false;
+    gifSearching = emojiSearching = false;
+    rebuildUi();
+  }
 
   Future<void> toggleStickers() async {
     stickersOpen = !stickersOpen;
     if (stickersOpen) {
       focus.unfocus();
-      if (chat.recentStickers.isNotEmpty && !_myStickersLoaded) stickerTab = OcStickerTab.recent;
+      rebuildUi();   // (at once, while the keyboard still covers its place; my stickers come later)
       if (!_myStickersLoaded) {
         _myStickersLoaded = true;
         try {
@@ -824,6 +1260,31 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     }
     rebuildUi();
   }
+
+  // ---- GIFs: a tab of the same tray ----
+  /// GIFs here: the server has a key for them, and photos may be sent
+  bool get canGif => canSticker && locator<GifService>().on && chat.canAttach(roomId);
+
+  /// the search box of the GIFs has the keyboard: the message box makes room for them
+  bool gifSearching = false;
+  void searchingGifs(bool on) {
+    if (gifSearching == on) return;
+    gifSearching = on;
+    rebuildUi();
+  }
+
+  /// the same for the emoji: one row of them fits, under the message box
+  bool emojiSearching = false;
+  void searchingEmoji(bool on) {
+    if (emojiSearching == on) return;
+    emojiSearching = on;
+    rebuildUi();
+  }
+
+  Future<void> sendGif(OcGif gif) => _sendCard((quote) => chat.sendGif(roomId, gif, replyTo: quote));
+
+  /// a GIF waits for a tap on mobile data, as photos do (the same setting); mine is on its way from here anyway
+  bool gifLoads(ApiMessage m) => _loaded.contains(m.id) || _data.autoLoadPhotos || mine(m);
 
   void pickStickerTab(OcStickerTab t) {
     stickerTab = t;
@@ -841,7 +1302,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     try {
       await chat.sendSticker(roomId, url, replyTo: quote);
     } on OcError catch (e) {
-      _toast.show(e.message ?? t('chat.sendFailed'), kind: OcToastKind.bad);
+      say(e.message ?? t('chat.sendFailed'));
     }
   }
 
@@ -866,7 +1327,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     try {
       await _media.startRecording();
     } catch (_) {
-      _toast.show(t('app.recordFailed'), kind: OcToastKind.bad);
+      say(t('app.recordFailed'));
     }
   }
 
@@ -900,7 +1361,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
       await _media.startRecording();
     } catch (_) {
       holding = false;
-      _toast.show(t('app.recordFailed'), kind: OcToastKind.bad);
+      say(t('app.recordFailed'));
       rebuildUi();
       return;
     }
@@ -937,7 +1398,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   Future<void> reviewRecording() async {
     final r = await _media.stopForReview();
     if (r == null) {
-      _toast.show(t('app.recordShort'));
+      say(t('app.recordShort'));
       return;
     }
     draft = r;
@@ -950,7 +1411,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     try {
       await _media.toggle(url);
     } catch (_) {
-      _toast.show(t('app.voiceFailed'), kind: OcToastKind.bad);
+      say(t('app.voiceFailed'));
     }
   }
 
@@ -960,7 +1421,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     try {
       await _media.seek(url, Duration(milliseconds: (d.seconds * 1000 * fraction.clamp(0.0, 1.0)).round()));
     } catch (_) {
-      _toast.show(t('app.voiceFailed'), kind: OcToastKind.bad);
+      say(t('app.voiceFailed'));
     }
   }
 
@@ -990,7 +1451,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   Future<void> sendRecording() async {
     final r = await _media.stopRecording();
     if (r == null) {
-      _toast.show(t('app.recordShort'));
+      say(t('app.recordShort'));
       return;
     }
     await _sendVoice(r);
@@ -1004,8 +1465,84 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     try {
       await chat.sendVoice(roomId, r, replyTo: quote);
     } on OcError catch (e) {
-      _toast.show(e.message ?? t('chat.sendFailed'), kind: OcToastKind.bad);
+      say(e.message ?? t('chat.sendFailed'));
     }
+  }
+
+  // ---- polls ----
+  Future<void> newPoll() async {
+    final r = await _nav.navigateToPollNewView(room: roomId);
+    if (r is OcNewPoll) await _sendCard((quote) => chat.sendPoll(roomId, r.question, r.options, multi: r.multi, replyTo: quote));
+  }
+
+  String pollHint(OcPoll p) => t(p.multi ? 'poll.many' : 'poll.one');
+  String pollVotes(OcPoll p) => p.people == 0 ? t('poll.none') : '${p.people == 1 ? t('poll.vote1') : t('poll.votes', {'n': p.people})} · ${t('poll.view')}';
+  List<OcPollRow> pollRows(OcPoll p) {
+    final mine = p.choiceOf(chat.uid);
+    return [for (final (i, x) in p.options.indexed) (label: x, count: p.voters[i].length, mine: mine.contains(i), semantics: t('poll.of', {'label': x, 'n': p.voters[i].length, 'total': p.people}))];
+  }
+
+  /// whoever reads the chat as a member votes (a channel's readers too), once the poll has reached the server
+  bool canVote(ApiMessage m) => canReact && !m.id.startsWith('local-');
+  Future<void> votePoll(ApiMessage m, OcPoll p, int i) => _guard(() => chat.vote(m.id, p.tapped(chat.uid, i)));
+  Future<void> openVotes(ApiMessage m) => _nav.navigateToPollVotesView(messageId: m.id);
+
+  // ---- a place, a contact ----
+  Future<void> _newPlace() async {
+    if (!await locator<PermissionFlow>().ensure(OcPermission.location)) return;
+    final p = await _nav.navigateToPlaceSendView(room: roomId);
+    if (p is OcPlace) await _sendCard((quote) => chat.sendPlace(roomId, p, replyTo: quote));
+  }
+
+  Future<void> _newContact() async {
+    final id = await _nav.navigateToContactPickView(room: roomId);
+    if (id is String) await _sendCard((quote) => chat.sendContact(roomId, id, replyTo: quote));
+  }
+
+  /// [send] a poll, a place or a person: with the message I was answering, whose bar goes away
+  Future<void> _sendCard(Future<void> Function(ApiMessage? quote) send) async {
+    final quote = replyTo;
+    replyTo = null;
+    sends++;
+    rebuildUi();
+    await _guard(() => send(quote));
+  }
+
+  String placeTitle(OcPlace p) => p.name.isEmpty ? t('place.label') : p.name;
+  List<String> placeLines(OcPlace p) => [p.coordinates, if (p.acc case final a?) t('place.accuracy', {'n': OcPlace.metres(a)})];
+  Future<void> openPlace(OcPlace p) async {
+    if (!await locator<PlaceService>().open(p)) say(t('place.noMaps'));
+  }
+
+  /// the person as they are now; until their profile is here, the name that came with the message
+  ({String name, String? handle, String? gradient, String? photo}) contactOf(ApiMessage m) {
+    final id = m.contact!.uid, p = chat.profiles[id], pic = chat.personPicture(id);
+    return (
+      name: p?.name ?? (pic.name == '…' && m.text.isNotEmpty ? m.text : pic.name),
+      handle: (p?.username ?? '').isEmpty ? null : '@${p!.username}',
+      gradient: pic.gradient,
+      photo: pic.photo,
+    );
+  }
+
+  Future<void> openContact(ApiMessage m) => _nav.navigateToPersonView(uid: m.contact!.uid);
+
+  // ---- view once ----
+  /// what the bubble of a view-once photo says
+  String onceText(ApiMessage m) => switch (chat.onceState(m)) {
+        OcOnceState.ready => t('once.view'),
+        OcOnceState.opened => t('once.opened'),
+        OcOnceState.expired => t('once.expired'),
+        OcOnceState.sent => m.once!.by.isEmpty ? t('once.toggle') : OcRoomIds.pmUid(roomId) != null ? t('once.opened') : t('once.openedBy', {'n': m.once!.by.length}),
+      };
+
+  bool onceReady(ApiMessage m) => chat.onceState(m) == OcOnceState.ready;
+
+  /// opened, or too late: nothing left of it
+  bool onceDone(ApiMessage m) => !onceReady(m) && (!mine(m) || m.once!.by.isNotEmpty || m.once!.over == true);
+
+  Future<void> openOnce(ApiMessage m) async {
+    if (onceReady(m)) await _nav.navigateToOnceViewerView(message: m, title: author(m), subtitle: time(m));
   }
 
   Future<void> openPicture(ApiMessage m) => _nav.navigateToPictureViewerView(
@@ -1033,22 +1570,25 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   void cancelReply() {
     if (editing != null) text.clear();
     replyTo = null;
-    editing = null;
+    if (editing != null) {
+      editing = null;
+      _putDraft();   // (what I was writing before I changed that message)
+    }
     rebuildUi();
   }
 
   /// the bar over the composer: replying to someone, or changing my message
   bool get hasBar => replyTo != null || editing != null;
+  /// the name over the quote, as in the bubble: "You", "Kofi"; "Editing" when I change a message
   String get replyTitle => editing != null
       ? t('app.editing')
       : replyTo == null
       ? ''
-      : t('chat.replyingTo', {'name': mine(replyTo!) ? t('chat.you') : author(replyTo!)});
-  String get replyLine => editing != null
-      ? chat.messagePreview(editing!)
-      : replyTo == null
-      ? ''
-      : chat.messagePreview(replyTo!);
+      : chat.nameOf(replyTo!.by);
+
+  /// read aloud: "Replying to Kofi"
+  String? get replyLabel => replyTo == null ? null : t('chat.replyingTo', {'name': mine(replyTo!) ? t('chat.you') : author(replyTo!)});
+  OcQuoteLook get replyLook => quoteLook(editing ?? replyTo!);
 
   // ---- edit my message (the composer takes its text; Send saves) ----
   ApiMessage? editing;
@@ -1075,14 +1615,8 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   int get slowLeft => chat.slowLeft(roomId);
 
   /// pictures allowed here (C6 comes with the photo picker)
-  bool get canAttach {
-    if (chat.guest || !chat.canPost) return false;
-    if (chat.canEdit || roomId == OcRoomIds.support) return true;
-    final g = chat.groupOf(roomId);
-    if (g?.media.view == ApiRoomMediaView.none) return false;
-    if (OcRoomIds.pmUid(roomId) != null) return _config.config?.chat.pmPictures == true;
-    return chat.perms?.sendPictures == true;
-  }
+  bool get canAttach => chat.canAttach(roomId);
+  bool get canPoll => chat.canPoll(roomId);
 
   /// C6 + : a photo from the library or the camera; the text in the box goes with it as its caption
   /// a video (squeezed first) or a document: picked, then queued like a photo
@@ -1109,11 +1643,11 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
         await chat.sendDocument(roomId, d, caption: caption, replyTo: quote);
       }
     } on OcMediaLimit catch (e) {
-      _toast.show(t(e.key, e.args), kind: OcToastKind.bad);
+      say(t(e.key, e.args));
     } on OcError catch (e) {
-      _toast.show(e.message ?? t('chat.sendFailed'), kind: OcToastKind.bad);
+      say(e.message ?? t('chat.sendFailed'));
     } catch (_) {
-      _toast.show(t('app.pickFailed'), kind: OcToastKind.bad);
+      say(t('app.pickFailed'));
     }
   }
 
@@ -1129,7 +1663,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
       u = await locator<E2eeService>().openSealed(u) ?? '';
       if (u.isEmpty) return null;
     }
-    final dir = Directory('${(await getTemporaryDirectory()).path}/oc-open');
+    final dir = await ExpiryService.openDir();
     await dir.create(recursive: true);
     final safe = '${m.id}-$name'.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
     final out = File('${dir.path}/$safe');
@@ -1160,7 +1694,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
         saveFailedLabel: t('app.saveFailed'),
       );
     } catch (_) {
-      _toast.show(t('app.fileFailed'), kind: OcToastKind.bad);
+      say(t('app.fileFailed'));
     } finally {
       _opening.remove(m.id);
       rebuildUi();
@@ -1175,9 +1709,9 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
       final path = await _localCopy(m, d.url, d.name, d.sha256);
       if (path == null) throw const FormatException('not here');
       final r = await OpenFile.open(path);
-      if (r.type != ResultType.done) _toast.show(t('app.fileNoViewer'), kind: OcToastKind.bad);
+      if (r.type != ResultType.done) say(t('app.fileNoViewer'));
     } catch (_) {
-      _toast.show(t('app.fileFailed'), kind: OcToastKind.bad);
+      say(t('app.fileFailed'));
     } finally {
       _opening.remove(m.id);
       rebuildUi();
@@ -1190,14 +1724,22 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
       closeLabel: t('md.close'),
       grid: true,
       actions: [
-        OcMenuAction(id: 'library', label: t('app.photoLibrary'), icon: Icons.photo_library_outlined),
-        OcMenuAction(id: 'camera', label: t('app.camera'), icon: Icons.photo_camera_outlined),
-        OcMenuAction(id: 'recordVideo', label: t('app.recordVideo'), icon: Icons.video_camera_back_outlined),
-        OcMenuAction(id: 'video', label: t('chat.video'), icon: Icons.videocam_outlined),
-        OcMenuAction(id: 'document', label: t('chat.document'), icon: Icons.description_outlined),
+        if (canAttach) ...[
+          OcMenuAction(id: 'library', label: t('app.photoLibrary'), icon: Icons.photo_library_outlined),
+          OcMenuAction(id: 'camera', label: t('app.camera'), icon: Icons.photo_camera_outlined),
+          OcMenuAction(id: 'recordVideo', label: t('app.recordVideo'), icon: Icons.video_camera_back_outlined),
+          OcMenuAction(id: 'video', label: t('chat.video'), icon: Icons.videocam_outlined),
+          OcMenuAction(id: 'document', label: t('chat.document'), icon: Icons.description_outlined),
+        ],
+        if (canPoll) OcMenuAction(id: 'poll', label: t('poll.label'), icon: Icons.poll_outlined),
+        if (chat.canSendPlace(roomId)) OcMenuAction(id: 'place', label: t('place.label'), icon: Icons.location_on_outlined),
+        if (chat.canSendContact(roomId)) OcMenuAction(id: 'contact', label: t('contact.label'), icon: Icons.person_outline_rounded),
       ],
     );
     if (pick == null) return;
+    if (pick == 'poll') return newPoll();
+    if (pick == 'place') return _newPlace();
+    if (pick == 'contact') return _newContact();
     if (pick == 'video' || pick == 'document' || pick == 'recordVideo') return _attachFile(video: pick != 'document', camera: pick == 'recordVideo');
     final camera = pick == 'camera';
     // (the library picker of iOS 14+ and Android needs no permission; the camera does)
@@ -1206,7 +1748,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     try {
       photos = camera ? [?await _media.pickPhoto(camera: true)] : await _media.pickPhotos();
     } catch (_) {
-      _toast.show(t('app.photoFailed'), kind: OcToastKind.bad);
+      say(t('app.photoFailed'));
       return;
     }
     if (photos.isEmpty) return;
@@ -1222,15 +1764,15 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
         return;
       }
       // C7 one: the editor first (crop, text, stickers, drawing, the caption)
-      final r = await _nav.navigateToPhotoEditorView(photo: photos.single, caption: caption);
+      final r = await _nav.navigateToPhotoEditorView(photo: photos.single, caption: caption, canOnce: chat.canOnce(roomId));
       if (r is! OcEditedPhoto) return;
       text.clear();
       replyTo = null;
       sends++;
       rebuildUi();
-      await chat.sendPhoto(roomId, r.photo, caption: r.caption, replyTo: quote);
+      await chat.sendPhoto(roomId, r.photo, caption: r.caption, replyTo: quote, once: r.once);
     } on OcError catch (e) {
-      _toast.show(e.message ?? t('chat.sendFailed'), kind: OcToastKind.bad);
+      say(e.message ?? t('chat.sendFailed'));
     }
   }
 
@@ -1239,18 +1781,18 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     if (editing != null) return _saveEdit(value.trim());
     final problem = chat.problem(roomId, value.trim());
     if (problem != null) {
-      _toast.show(problem, kind: OcToastKind.bad);
+      say(problem);
       return;
     }
-    final quote = replyTo;
+    final quote = replyTo, preview = link;
     text.clear();
     replyTo = null;
     sends++;
     rebuildUi();
     try {
-      await chat.send(roomId, value, replyTo: quote);
+      await chat.send(roomId, value, replyTo: quote, preview: preview);
     } on OcError catch (e) {
-      _toast.show(e.offline ? t('chat.sendFailed') : (e.message ?? t('chat.sendFailed')), kind: OcToastKind.bad);
+      say(e.offline ? t('chat.sendFailed') : (e.message ?? t('chat.sendFailed')));
     }
   }
 
@@ -1266,7 +1808,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     try {
       await chat.retry(m);
     } on OcError catch (e) {
-      _toast.show(e.message ?? t('chat.sendFailed'), kind: OcToastKind.bad);
+      say(e.message ?? t('chat.sendFailed'));
     }
   }
 
@@ -1283,17 +1825,35 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     if (value.isEmpty && m.image == null) return;
     final problem = value.isEmpty ? null : chat.problem(roomId, value);
     if (problem != null) {
-      _toast.show(problem, kind: OcToastKind.bad);
+      say(problem);
       return;
     }
     try {
       await chat.edit(m, value);
-      editing = null;
       text.clear();
+      editing = null;
+      _putDraft();
       rebuildUi();
     } on OcError catch (e) {
-      _toast.show(e.message ?? t('chat.sendFailed'), kind: OcToastKind.bad);
+      say(e.message ?? t('chat.sendFailed'));
     }
+  }
+
+  bool _copies(ApiMessage m) => voiceWords(m) != null || m.text.isNotEmpty && m.call == null && m.gif == null;
+  String _words(ApiMessage m) => voiceWords(m) ?? shownText(m);   // (what is on screen)
+
+  /// whether [m] may leave this chat (its rule, and nothing locked or gone)
+  bool canForward(ApiMessage m) {
+    final g = chat.groupOf(roomId);
+    return !chat.guest &&
+        (chat.canEdit || (g == null ? (OcRoomIds.pmUid(roomId) == null || _config.config?.chat.pmForward == true) : g.forward)) &&
+        m.locked == null &&
+        m.expired == null &&
+        m.call == null &&
+        m.once == null &&
+        !ChatService.isCard(m) &&
+        m.note == null &&
+        m.ev == null;
   }
 
   /// what can be done with [m] here
@@ -1303,22 +1863,25 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     if (pending) return const [];
     // a call line: only removed from this phone (nothing to reply to, copy or forward)
     if (m.call != null) return [OcMenuAction(id: 'hide', label: t('chat.deleteForMe'), icon: Icons.delete_sweep_outlined, danger: true)];
-    final hasText = m.text.isNotEmpty;
-    final copyOff = g?.media.save == false && m.text.isEmpty;
-    final forwardOk =
-        !chat.guest &&
-        (chat.canEdit || (g == null ? (OcRoomIds.pmUid(roomId) == null || _config.config?.chat.pmForward == true) : g.forward)) &&
-        m.locked == null &&
-        m.expired == null;
     return [
       if (chat.gate(roomId) == null) OcMenuAction(id: 'reply', label: t('chat.reply'), icon: Icons.reply_rounded),
       if (chat.canChange(m) && chat.gate(roomId) == null) OcMenuAction(id: 'edit', label: t('app.edit'), icon: Icons.edit_outlined),
-      if (forwardOk) OcMenuAction(id: 'forward', label: t('app.forward'), icon: Icons.shortcut_rounded),
-      if (hasText && !copyOff) OcMenuAction(id: 'copy', label: t('chat.copy'), icon: Icons.copy_rounded),
+      if (canForward(m)) OcMenuAction(id: 'forward', label: t('app.forward'), icon: Icons.shortcut_rounded),
+      if (_copies(m)) OcMenuAction(id: 'copy', label: t('chat.copy'), icon: Icons.copy_rounded),
+      if (m.voice != null && _voice.of(m.id) != null && _voice.langs.length > 1) OcMenuAction(id: 'voiceLang', label: t('voiceText.other'), icon: Icons.language_rounded),
+      if (canTranslate(m)) ...[
+        if (!(_translate.of(m)?.open ?? false)) OcMenuAction(id: 'translate', label: t('tr.do'), icon: Icons.translate_rounded),
+        if (_translate.of(m) != null && _translate.langs(roomId).length > 1) OcMenuAction(id: 'translateTo', label: t('tr.other'), icon: Icons.language_rounded),
+      ],
       if (!chat.guest && chat.canSave(m))
         chat.isSaved(m.id)
             ? OcMenuAction(id: 'unsave', label: t('app.unsave'), icon: Icons.bookmark_rounded)
             : OcMenuAction(id: 'save', label: t('app.save'), icon: Icons.bookmark_border_rounded),
+      if (m.once == null && chat.canPinIn(roomId))
+        chat.pinnedMessages(roomId).any((x) => x.id == m.id)
+            ? OcMenuAction(id: 'unpin', label: t('app.unpin'), icon: Icons.push_pin_rounded)
+            : OcMenuAction(id: 'pin', label: t('app.pinMessage'), icon: Icons.push_pin_outlined),
+      if (!chat.guest) OcMenuAction(id: 'select', label: t('app.select'), icon: Icons.check_circle_outline_rounded),
       if (mine(m) && g != null) OcMenuAction(id: 'info', label: t('app.info'), icon: Icons.info_outline_rounded),
       if (!mine(m) && !chat.guest && m.by != null && !chat.canEdit)
         chat.myReports.contains(m.id)
@@ -1346,22 +1909,33 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
       case 'save':
       case 'unsave':
         await chat.setSaved(roomId, m, action == 'save');
-        if (action == 'save') _toast.show(t('app.savedToast'), kind: OcToastKind.ok);
+        unawaited(HapticFeedback.selectionClick());   // (the bookmark by the time shows it)
       case 'copy':
-        await Clipboard.setData(ClipboardData(text: m.text));
-        _toast.show(t('chat.copied'), kind: OcToastKind.ok);
+        await Clipboard.setData(ClipboardData(text: _words(m)));
+        unawaited(HapticFeedback.selectionClick());
+      case 'translate':
+        await translate(m);
+      case 'translateTo':
+        await translate(m, other: true);
+      case 'voiceLang':
+        await writeVoice(m, other: true);
       case 'forward':
-        await _nav.navigateToForwardView(message: m);
+        await _nav.navigateToForwardView(messages: [m]);
+      case 'select':
+        pick(m);
+      case 'pin':
+      case 'unpin':
+        await _guard(() => chat.setPinned(m, action == 'pin'));   // (the bar shows it: no toast)
       case 'info':
         await _nav.navigateToMessageInfoView(roomId: roomId, messageId: m.id);
       case 'report':
         await _nav.navigateToReportView(roomId: roomId, messageId: m.id);
       case 'reported':
-        _toast.show(t('chat.alreadyReported'));
+        break;   // (the menu says it)
       case 'mute':
-        await _guard(() => chat.muteMember(m.by!, true), done: t('chat.mutedUser', {'name': author(m)}));
+        await _guard(() => chat.muteMember(m.by!, true));
       case 'unmute':
-        await _guard(() => chat.muteMember(m.by!, false), done: t('chat.unmutedUser', {'name': author(m)}));
+        await _guard(() => chat.muteMember(m.by!, false));
       case 'kick':
         final g = chat.groupOf(roomId)!;
         final sure = await _dialogs.showCustomDialog(
@@ -1372,7 +1946,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
           data: true,
         );
         if (sure?.confirmed == true) {
-          await _guard(() => locator<RoomService>().member(g.id, m.by!, ApiRoomMemberInputAction.remove), done: t('app.removedFromRoom', {'name': author(m)}));
+          await _guard(() => locator<RoomService>().member(g.id, m.by!, ApiRoomMemberInputAction.remove));
         }
       case 'delete':
         final ok = await _dialogs.showCustomDialog(
@@ -1385,10 +1959,9 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
         if (ok?.confirmed == true) {
           try {
             await chat.remove(m);
-            _toast.show(t('chat.deleted'), kind: OcToastKind.ok);
           } on OcError catch (e) {
             // (everyone sees a delete: without the server's yes it doesn't happen)
-            _toast.show(e.offline || e.message == null ? t('chat.deleteFailed') : e.message!, kind: OcToastKind.bad);
+            say(e.offline || e.message == null ? t('chat.deleteFailed') : e.message!);
           }
         }
       case 'hide':
@@ -1399,7 +1972,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
           secondaryButtonTitle: t('search.cancel'),
           data: true,
         );
-        if (ok?.confirmed == true) await _guard(() => chat.hideForMe(m), done: t('chat.deletedForMe'));
+        if (ok?.confirmed == true) await _guard(() => chat.hideForMe(m));   // (it leaves the chat: no toast)
       default:
         if (ChatService.reactionEmoji.containsKey(action)) await react(m, action);
     }
@@ -1410,16 +1983,15 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     try {
       await chat.react(m, key);
     } on OcError catch (e) {
-      _toast.show(e.message ?? t('chat.reactionFailed'), kind: OcToastKind.bad);
+      say(e.message ?? t('chat.reactionFailed'));
     }
   }
 
-  Future<void> _guard(Future<void> Function() work, {String? done}) async {
+  Future<void> _guard(Future<void> Function() work) async {
     try {
       await work();
-      if (done != null) _toast.show(done, kind: OcToastKind.ok);
     } on OcError catch (e) {
-      _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      say(e.message ?? t('auth.err.generic'));
     }
   }
 
@@ -1467,13 +2039,13 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
           await _nav.navigateToJoinQuestionsView(groupId: g.id);
           return;
         }
-        await runBusyFuture(_guard(() => chat.join(g.id), done: gate == OcGate.join ? t('groups.joined', {'name': title}) : t('groups.requested')));
+        await runBusyFuture(_guard(() => chat.join(g.id)));
       case OcGate.invited:
         if (second) {
           await runBusyFuture(_guard(() => chat.leave(g!.id)));
           _nav.back();
         } else {
-          await runBusyFuture(_guard(() => chat.join(g!.id), done: t('groups.joined', {'name': title})));
+          await runBusyFuture(_guard(() => chat.join(g!.id)));
         }
       case OcGate.requested:
         await runBusyFuture(_guard(() => chat.leave(g!.id)));
@@ -1494,8 +2066,36 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
 
   /// a private chat with a member: voice and video calls from the header (the server checks we're contacts)
   bool get canCall => OcFeatures.calls && room?.kind == OcRoomKind.pm && room?.uid != null;
-  void voiceCall() => locator<CallService>().start(room!.uid!);
-  void videoCall() => locator<CallService>().start(room!.uid!, video: true);
+
+  /// a call in this group: its members who may write in it (the team's accounts don't take part)
+  bool get canCallGroup {
+    final g = room?.group;
+    return OcFeatures.calls && g != null && !room!.channel && g.status == ApiGroupStatus.member && g.canPost && !chat.canEdit;
+  }
+
+  Future<void> voiceCall() => canCallGroup ? _callGroup(false) : locator<CallService>().start(room!.uid!);
+  Future<void> videoCall() => canCallGroup ? _callGroup(true) : locator<CallService>().start(room!.uid!, video: true);
+
+  /// the call that is on in this group, while I'm not in it
+  ApiGroupCall? get liveCall => canCallGroup && !(_groupCalls.busy && _groupCalls.current!.info.room == roomId) ? _groupCalls.on[roomId] : null;
+  Future<void> joinCall() => _groupCalls.join(roomId);
+
+  /// who is in it: "Ana Test, Ben and 2 more"-like: their names, as many as fit
+  String livePeople(ApiGroupCall c) => c.people.map((x) => chat.nameOf(x.uid)).join(', ');
+
+  /// Calling a group reaches everybody in it: ask first. A call that is on is joined at once.
+  Future<void> _callGroup(bool video) async {
+    if (_groupCalls.on[roomId] != null) return joinCall();
+    final big = (room!.group!.members) > GroupCallService.ringsUpTo;
+    final r = await _dialogs.showCustomDialog(
+      variant: DialogType.confirm,
+      title: t('gcall.startTitle'),
+      description: [t('gcall.startBody', {'n': GroupCallService.maxPeople, 'c': GroupCallService.maxCameras}), if (big) t('gcall.startBig')].join('\n\n'),
+      mainButtonTitle: t(video ? 'gcall.startVideo' : 'gcall.startVoice'),
+      secondaryButtonTitle: t('search.cancel'),
+    );
+    if (r?.confirmed == true) await _groupCalls.start(roomId, video: video);
+  }
 
   // ---- a call as a line in this chat ("Voice call · 3:12", "Missed video call") ----
   bool callVideo(ApiMessage m) => m.call?.kind == ApiMessageCallKind.video;

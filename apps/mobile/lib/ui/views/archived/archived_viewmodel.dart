@@ -34,12 +34,16 @@ class ArchivedViewModel extends ReactiveViewModel with OcTexts {
       closeLabel: t('md.close'),
       actions: [
         OcMenuAction(id: 'unarchive', label: t('app.unarchive'), icon: Icons.unarchive_outlined),
-        if (row.unread > 0) OcMenuAction(id: 'read', label: t('app.markRead'), icon: Icons.done_rounded),
+        if (row.isUnread)
+          OcMenuAction(id: 'read', label: t('app.markRead'), icon: Icons.done_rounded)
+        else if (chat.canClear(row.room.id))
+          OcMenuAction(id: 'unread', label: t('app.markUnread'), icon: Icons.mark_chat_unread_outlined),
       ],
     );
     try {
       if (res == 'unarchive') await chat.setArchive(row.room.id, false);
       if (res == 'read') await chat.markSeen(row.room.id);
+      if (res == 'unread') await chat.markUnread(row.room.id);
     } on OcError catch (e) {
       locator<ToastService>().show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
     }

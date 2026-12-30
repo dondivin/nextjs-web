@@ -145,12 +145,12 @@ class OcComposer extends StatelessWidget {
                                           maxLines: 5,
                                           textCapitalization: TextCapitalization.sentences,
                                           keyboardType: TextInputType.multiline,
-                                          style: OcType.message.copyWith(fontSize: 16, color: p.ink),
+                                          style: context.ocLook.typed(OcType.message.copyWith(color: p.ink)),
                                           decoration: InputDecoration(
                                             isDense: true,
                                             border: InputBorder.none,
                                             hintText: hint,
-                                            hintStyle: OcType.message.copyWith(fontSize: 16, color: p.inkSoft),
+                                            hintStyle: OcType.message.copyWith(color: p.inkSoft),
                                             contentPadding: const EdgeInsets.symmetric(vertical: 13),
                                           ),
                                         ),
@@ -274,7 +274,7 @@ class OcRecordingBar extends StatelessWidget {
                   liveRegion: true,
                   child: Text(
                     time,
-                    style: OcType.meta.copyWith(fontWeight: FontWeight.w600, color: p.ink, fontFeatures: const [FontFeature.tabularFigures()]),
+                    style: OcType.meta.copyWith(fontWeight: FontWeight.w700, color: p.ink, fontFeatures: const [FontFeature.tabularFigures()]),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -322,60 +322,30 @@ class OcRecordingBar extends StatelessWidget {
   }
 }
 
-/// "Replying to Kofi" with the quoted line and ✕ (C3).
-class OcReplyBar extends StatelessWidget {
-  const OcReplyBar({super.key, required this.title, required this.text, required this.onCancel, this.cancelLabel = 'Cancel', this.icon});
+/// What goes with the message being written, over the message box: the message I answer ([OcReplyQuote]) or a link's
+/// preview ([OcLinkCard]), and ✕ to leave it out.
+class OcComposerTop extends StatelessWidget {
+  const OcComposerTop({super.key, required this.child, required this.onCancel, required this.cancelLabel, this.label});
 
-  /// default: the reply arrow (editing: a pencil)
-  final IconData? icon;
-  final String title;
-  final String text;
+  final Widget child;
   final VoidCallback onCancel;
   final String cancelLabel;
 
+  /// read aloud before the child ("Replying to Kofi")
+  final String? label;
+
   @override
-  Widget build(BuildContext context) {
-    final p = context.oc;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
-      decoration: BoxDecoration(
-        color: p.soft,
-        borderRadius: OcShapes.r(16),
-        border: Border(left: BorderSide(color: p.action, width: 3)),
-      ),
-      child: Row(
+  Widget build(BuildContext context) => Row(
         children: [
-          Icon(icon ?? Icons.reply_rounded, size: 18, color: p.action),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: OcType.meta.copyWith(fontWeight: FontWeight.w600, color: p.action),
-                ),
-                Text(
-                  text,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: OcType.body.copyWith(fontSize: 14.5, fontWeight: FontWeight.w400, color: p.inkSoft),
-                ),
-              ],
-            ),
-          ),
+          const SizedBox(width: 4),
+          Expanded(child: Semantics(container: true, label: label, child: child)),
           IconButton(
             tooltip: cancelLabel,
             onPressed: onCancel,
-            icon: Icon(Icons.close_rounded, color: p.inkSoft, size: 20),
+            icon: Icon(Icons.cancel_outlined, color: context.oc.inkSoft, size: 24),
           ),
         ],
-      ),
-    );
-  }
+      );
 }
 
 /// What shows instead of the message bar when you can't write here (C13): an icon, the reason, maybe buttons.
@@ -415,7 +385,7 @@ class OcGateCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         text,
-                        style: OcType.body.copyWith(fontSize: 14.5, fontWeight: FontWeight.w400, height: 1.4, color: p.inkSoft),
+                        style: OcType.small.copyWith(height: 1.4, color: p.inkSoft),
                       ),
                     ),
                   ],
@@ -584,7 +554,7 @@ class OcHoldBar extends StatelessWidget {
         children: [
           const _RecDot(),
           const SizedBox(width: 8),
-          Text(time, style: OcType.meta.copyWith(fontWeight: FontWeight.w600, color: p.ink, fontFeatures: const [FontFeature.tabularFigures()])),
+          Text(time, style: OcType.meta.copyWith(fontWeight: FontWeight.w700, color: p.ink, fontFeatures: const [FontFeature.tabularFigures()])),
           Expanded(
             child: ValueListenableBuilder<Offset>(
               valueListenable: offset,
@@ -594,13 +564,13 @@ class OcHoldBar extends StatelessWidget {
                 return Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    if (lock) ...[Icon(Icons.lock_outline_rounded, size: 18, color: p.action), const SizedBox(width: 6), Text(lockText, style: OcType.meta.copyWith(color: p.action, fontWeight: FontWeight.w600))]
+                    if (lock) ...[Icon(Icons.lock_outline_rounded, size: 18, color: p.action), const SizedBox(width: 6), Text(lockText, style: OcType.meta.copyWith(color: p.action, fontWeight: FontWeight.w700))]
                     else
                       Opacity(
                         opacity: cancel ? 1 : fade,
                         child: Transform.translate(
                           offset: Offset(o.dx.clamp(-120.0, 0.0) * .3, 0),
-                          child: Text('‹ $cancelText', style: OcType.meta.copyWith(color: cancel ? p.bad : p.inkSoft, fontWeight: cancel ? FontWeight.w600 : FontWeight.w400)),
+                          child: Text('‹ $cancelText', style: OcType.meta.copyWith(color: cancel ? p.bad : p.inkSoft, fontWeight: cancel ? FontWeight.w700 : FontWeight.w500)),
                         ),
                       ),
                   ],

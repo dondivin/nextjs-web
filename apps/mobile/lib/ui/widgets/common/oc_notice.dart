@@ -40,7 +40,7 @@ class OcNotice extends StatelessWidget {
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Icon(icon ?? kindIcon, size: 20, color: color),
                 const SizedBox(width: 10),
-                Expanded(child: Text(text, style: OcType.body.copyWith(fontSize: 14.5, fontWeight: FontWeight.w400, height: 1.4, color: p.ink))),
+                Expanded(child: Text(text, style: OcType.small.copyWith(height: 1.4, color: p.ink))),
               ]),
             ),
           ),
@@ -72,9 +72,9 @@ class OcBanner extends StatelessWidget {
         child: Row(children: [
           Icon(icon, size: 20, color: fg),
           const SizedBox(width: 12),
-          Expanded(child: Text(text, style: OcType.body.copyWith(fontSize: 14, fontWeight: FontWeight.w400, color: fg))),
+          Expanded(child: Text(text, style: OcType.small.copyWith(color: fg))),
           if (action != null)
-            TextButton(onPressed: onAction, child: Text(action!, style: OcType.body.copyWith(fontWeight: FontWeight.w600, color: p.dark ? p.action : p.wash))),
+            TextButton(onPressed: onAction, child: Text(action!, style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: p.dark ? p.action : p.wash))),
         ]),
       ),
     );

@@ -1,6 +1,7 @@
 import Flutter
 import PushKit
 import UIKit
+import UserNotifications
 import flutter_callkit_incoming
 
 /// Calls ring on iPhones through CallKit, even when the app is closed: the server sends a VoIP push (PushKit) to this
@@ -22,11 +23,44 @@ import flutter_callkit_incoming
       callScreen = AppDelegate.callScreen(r.messenger()) { [weak self] on, track in self?.pip(on: on, track: track) }
       listenForShareStop()
     }
+    if let r = registrar(forPlugin: "TalkBieNotices") { Notices.shared.listen(r.messenger()) }
+    if let r = registrar(forPlugin: "TalkBiePlaces") { Places.shared.listen(r.messenger()) }
+    if let r = registrar(forPlugin: "TalkBieTranslate") { Translate.shared.listen(r.messenger()) }
+    if let r = registrar(forPlugin: "TalkBieVoiceText") { VoiceText.shared.listen(r.messenger()) }
+    if let r = registrar(forPlugin: "TalkBieShares") { Shares.shared.listen(r.messenger()) }
+    UNUserNotificationCenter.current().delegate = self   // (before the app has started: a reply or a tap may be why it starts)
     let registry = PKPushRegistry(queue: DispatchQueue.main)
     registry.delegate = self
     registry.desiredPushTypes = [.voIP]
     voipRegistry = registry
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  // talkbie://share: the share extension left something (Shares.swift)
+  override func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
+    if url.scheme == "talkbie" {
+      Shares.shared.arrived()
+      return true
+    }
+    return super.application(app, open: url, options: options)
+  }
+
+  // a message while the app is open: the app shows it itself
+  override func userNotificationCenter(
+    _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
+    if Notices.isMessage(notification) { return completionHandler([]) }
+    super.userNotificationCenter(center, willPresent: notification, withCompletionHandler: completionHandler)
+  }
+
+  // a message notification tapped or answered (Notices.swift); the others go to the plugins
+  override func userNotificationCenter(
+    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    if Notices.shared.took(response, done: completionHandler) { return }
+    super.userNotificationCenter(center, didReceive: response, withCompletionHandler: completionHandler)
   }
 
   // the VoIP token: kept by the plugin; the Dart side sends it to the server (push-subscribe, `voip`)

@@ -1,10 +1,15 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+/// What Android's notice says while I'm in a call: who with, how it is going, the name of this kind of notice in the
+/// phone's settings, and since when we talk (its timer; 0: not yet).
+typedef OcCallNotice = ({String name, String text, String channel, int since});
+
 /// The phone's screen during a call (native code: `MainActivity.kt`, `AppDelegate.swift`, channel `talkbie/call_screen`).
 /// - [near]: the ear sensor is on: the screen goes dark when the phone is at the ear (no cheek taps), and lights up
 ///   again when it moves away or the sensor is turned off (the call ends, the speaker or the camera goes on).
 /// - [awake]: the screen never dims by itself (a video call).
+/// - [notice]: I'm in a call: on Android it goes on when I leave the app (`CallService.kt`; iPhones do it by themselves).
 /// Also: Android's notice while the screen is shared (`shareNotice`), iPhone's "sharing stopped" (`shareStopped`), and
 /// the small window over other apps during a video call (`pip`; Android says `small` when it is in it).
 class OcCallScreen {
@@ -17,12 +22,15 @@ class OcCallScreen {
 
   /// Hears the phone: [shareStopped] when it stopped my shared screen by itself (iPhone: the red bar / Control
   /// Centre's Stop); [changed] when the call went into or out of the small window.
-  void listen({required VoidCallback shareStopped, required VoidCallback changed}) {
+  /// [hangUp]: Hang up was tapped on the call's notice.
+  void listen({required VoidCallback shareStopped, required VoidCallback changed, required VoidCallback hangUp}) {
     try {
       _channel.setMethodCallHandler((call) async {
         switch (call.method) {
           case 'shareStopped':
             shareStopped();
+          case 'hangUp':
+            hangUp();
           case 'small':
             small = call.arguments == true;
             changed();
@@ -52,6 +60,27 @@ class OcCallScreen {
       // (tests)
     } on PlatformException {
       // (a phone without it)
+    }
+  }
+
+  OcCallNotice? _notice;
+
+  /// the notice now (for tests)
+  @visibleForTesting
+  OcCallNotice? get noticeNow => _notice;
+
+  /// I'm in a call ([n]: what its notice says), or not any more (null). Android keeps the microphone for an app that
+  /// isn't on screen only while such a notice runs.
+  Future<void> notice(OcCallNotice? n) async {
+    if (n == _notice) return;
+    _notice = n;
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _channel.invokeMethod<void>('callNotice', n == null ? {'on': false} : {'on': true, 'name': n.name, 'text': n.text, 'channel': n.channel, 'since': n.since});
+    } on MissingPluginException {
+      // (tests)
+    } on PlatformException {
+      // (the call goes on in the app)
     }
   }
 

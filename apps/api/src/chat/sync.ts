@@ -97,7 +97,7 @@ async function streamsOf(ctx: Ctx): Promise<{ list: string[]; prefixes: string[]
     prefixes.push('g:', 'dm:')
     return { list, prefixes }
   }
-  list.push('dm:' + uid, 's:' + uid)
+  list.push('dm:' + uid, 's:' + uid, 'k:' + uid)   // (k: my own devices)
   for (const g of await joinedGroups(payload, uid)) list.push('g:' + g)
   // a contact (accepted private chat): our chat, their stories (s:), their encryption identity (k:)
   for (const r of await relationsOf(payload, uid)) if (r.status === 'accepted') list.push(pmRoom(uid, r.uid), 's:' + r.uid, 'k:' + r.uid)
@@ -159,7 +159,8 @@ export async function sync(ctx: Ctx, b: Body) {
   // signals: fetch with their own call (stories → `stories`, inbox → `inbox`); identities changed → new sessions needed
   if (kinds.has('stories')) out.stories = true
   if (kinds.has('inbox')) out.inbox = true
-  if (kinds.has('keys')) out.keyChanged = [...new Set(page.filter((r) => r.kind === 'keys' && r.entity).map((r) => r.entity as string))]
+  if (kinds.has('keys')) out.keyChanged = [...new Set(page.filter((r) => r.kind === 'keys' && r.entity && r.entity !== ctx.viewer.uid).map((r) => r.entity as string))]
+  if (kinds.has('devices')) out.devicesChanged = [...new Set(page.filter((r) => r.kind === 'devices' && r.entity).map((r) => r.entity as string))]
   if (kinds.has('calls')) out.calls = true
   return out
 }

@@ -22,7 +22,11 @@ export const NATIVE_KINDS: NativeKind[] = ['expo', 'fcm', 'apns', 'test']
 /** call: an incoming call — high priority, short-lived, data only on Android (the app rings), a VoIP push on iPhones when
  *  APNS_VOIP=on (the app's VoIP certificate topic "<bundle>.voip", for CallKit) */
 /** silent: nothing shown, the app wakes in the background to sync (data only, normal priority; iPhones: a background push) */
-export type NativeNote = { title: string; body: string; tag: string; data: Record<string, string>; call?: boolean; silent?: boolean; voip?: boolean }
+/** msg: a chat message. `reply`: this person may write there, so the notification offers Reply. `draws`: the phone's app
+ *  draws it itself (Android; an older app does not, and gets a ready-made notification without the button).
+ *  who / said: the sender and the text apart (who is empty when the text is hidden on the lock screen) */
+export type NativeMsg = { who: string; said: string; reply: boolean; draws: boolean; expiresAt?: number; words: { reply: string; hint: string; me: string; channel: string; failed: string } }
+export type NativeNote = { title: string; body: string; tag: string; data: Record<string, string>; call?: boolean; silent?: boolean; voip?: boolean; msg?: NativeMsg }
 /** iPhone calls go out as VoIP pushes (they wake the app and ring through CallKit) when the server is set up for it */
 export const voipOn = () => /^(1|true|on|yes)$/i.test(env('APNS_VOIP'))
 export type SendResult = 'ok' | 'gone' | 'failed'
@@ -99,6 +103,20 @@ async function sendExpo(token: string, n: NativeNote): Promise<SendResult> {
   return 'failed'
 }
 
+/** What an Android app that draws its own notifications gets (texts only: FCM takes nothing else). */
+export function drawnData(n: NativeNote): Record<string, string> {
+  const m = n.msg as NativeMsg
+  return {
+    ...n.data, title: n.title, who: m.who, said: m.said,
+    ...(m.reply ? { reply: m.words.reply, hint: m.words.hint } : {}),
+    ...(m.expiresAt ? { until: String(m.expiresAt) } : {}),
+    me: m.words.me, channel: m.words.channel, failed: m.words.failed,
+  }
+}
+/** iPhones: the kind of notification whose Reply button the app registered (Notices.swift) */
+export const REPLY_CATEGORY = 'message'
+const category = (n: NativeNote) => (n.msg?.reply ? { category: REPLY_CATEGORY } : {})
+
 /* ---------- FCM (Firebase Cloud Messaging, HTTP v1) ---------- */
 type Account = { project_id: string; client_email: string; private_key: string; token_uri?: string }
 let account: Account | null | undefined
@@ -150,12 +168,16 @@ async function sendFcm(token: string, n: NativeNote): Promise<SendResult> {
         data: { ...n.data, title: n.title, body: n.body },
         android: { priority: 'high', ttl: '45s' },
         apns: { headers: { 'apns-priority': '10', 'apns-expiration': String(Math.floor(Date.now() / 1000) + 45) }, payload: { aps: { alert: { title: n.title, body: n.body }, sound: 'default' } } },
+      } : n.msg?.draws ? {
+        token,
+        data: drawnData(n),
+        android: { priority: 'high', ttl: '86400s', collapse_key: n.tag.slice(0, 64) },
       } : {
         token,
         notification: { title: n.title, body: n.body },
         data: n.data,
         android: { priority: 'high', ttl: '86400s', collapse_key: n.tag.slice(0, 64), notification: { tag: n.tag, channel_id: 'messages', sound: 'default' } },
-        apns: { headers: { 'apns-collapse-id': n.tag.slice(0, 64) }, payload: { aps: { sound: 'default', 'thread-id': n.tag } } },
+        apns: { headers: { 'apns-collapse-id': n.tag.slice(0, 64) }, payload: { aps: { sound: 'default', 'thread-id': n.tag, ...category(n) } } },
       },
     }),
     signal: AbortSignal.timeout(15000),
@@ -205,7 +227,7 @@ function sendApns(token: string, n: NativeNote): Promise<SendResult> {
   const a = apnsSetup(); if (!a) return Promise.resolve('failed')
   // a VoIP push only to the phone's VoIP token (push.ts picks it); a call to a phone without one is a normal alert
   const voip = !!n.voip
-  const body = JSON.stringify(n.silent ? { aps: { 'content-available': 1 }, ...n.data } : voip ? { aps: {}, ...n.data, title: n.title, body: n.body } : { aps: { alert: { title: n.title, body: n.body }, sound: 'default', 'thread-id': n.tag, 'mutable-content': 1 }, ...n.data })
+  const body = JSON.stringify(n.silent ? { aps: { 'content-available': 1 }, ...n.data } : voip ? { aps: {}, ...n.data, title: n.title, body: n.body } : { aps: { alert: { title: n.title, body: n.body }, sound: 'default', 'thread-id': n.tag, 'mutable-content': 1, ...category(n) }, ...n.data })
   return new Promise((resolve) => {
     let status = 0, text = ''
     const req = apnsSession(a).request({

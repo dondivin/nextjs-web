@@ -6,7 +6,6 @@ import 'package:integration_test/integration_test.dart';
 import 'package:oddsclub/app/app.locator.dart';
 import 'package:oddsclub/main.dart' as app;
 import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/ui/common/theme/oc_type.dart';
 import 'package:oddsclub/ui/widgets/common/widgets.dart';
 
 import 'package:oddsclub/ui/views/forward/forward_view.dart';
@@ -18,7 +17,6 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized().shouldPropagateDevicePointerEvents = true;
 
   testWidgets('a private chat: send, live reply, react, reply, forward, delete; the lounge', (tester) async {
-    OcType.useGoogleFonts = false;
     await app.main();
     await until(tester, find.byWidgetPredicate((w) => w is Text && (w.data == t('app.getStarted') || w.data == t('app.dock.chats'))));
     await settle(tester);
@@ -62,7 +60,7 @@ void main() {
     await hold(tester, find.text('Yes! Row F #$stamp').last);   // (the list underneath shows it as a preview too)
     await until(tester, find.text(t('chat.reply')));
     await tapText(tester, t('chat.reply'));
-    await until(tester, find.byType(OcReplyBar));
+    await until(tester, find.byKey(const Key('reply-bar')));
     await tester.enterText(find.byType(TextField), 'See you there #$stamp');
     await tester.pump();
     await shot(tester, 'C3-reply-bar');

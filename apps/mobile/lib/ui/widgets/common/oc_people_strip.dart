@@ -31,10 +31,11 @@ class OcPeopleStrip extends StatelessWidget {
       if (title != null)
         Padding(
           padding: const EdgeInsets.fromLTRB(OcSpace.screen, 0, OcSpace.screen, OcSpace.s),
-          child: Semantics(header: true, child: Text(title!, style: OcType.meta.copyWith(fontWeight: FontWeight.w600, color: p.inkSoft))),
+          child: Semantics(header: true, child: Text(title!, style: OcType.meta.copyWith(fontWeight: FontWeight.w700, color: p.inkSoft))),
         ),
       SizedBox(
-        height: 84,
+        // (the picture, and one line at the phone's text size)
+        height: 66 + OcType.lineOf(context, OcType.tiny),
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: OcSpace.screen),
@@ -51,7 +52,7 @@ class OcPeopleStrip extends StatelessWidget {
                 child: Column(children: [
                   x.avatar,
                   const SizedBox(height: 6),
-                  ExcludeSemantics(child: Text(x.name.split(' ').first, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(fontSize: 13, color: p.ink))),
+                  ExcludeSemantics(child: Text(x.name.split(' ').first, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.tiny.copyWith(color: p.ink))),
                 ]),
               ),
             );

@@ -82,6 +82,8 @@ Future<String?> showOcMenu(
   // (a short buzz when something lifts: a message, a chat row)
   if (preview != null && !still) HapticFeedback.mediumImpact();
   final lifts = from != null && preview != null;
+  // (over a chat it has the chat's colours)
+  final themes = InheritedTheme.capture(from: context, to: Navigator.of(context).context);
   final route = PageRouteBuilder<String>(
       opaque: false,
       barrierDismissible: true,
@@ -90,7 +92,7 @@ Future<String?> showOcMenu(
       transitionDuration: still ? Duration.zero : Duration(milliseconds: lifts ? 320 : 220),
       reverseTransitionDuration: still ? Duration.zero : Duration(milliseconds: lifts ? 260 : 160),
       // (a Material base: text styles of the app, no debug underline)
-      pageBuilder: (context, anim, _) => Material(
+      pageBuilder: (context, anim, _) => themes.wrap(Material(
         type: MaterialType.transparency,
         child: _Menu(
           animation: anim,
@@ -103,7 +105,7 @@ Future<String?> showOcMenu(
           actions: actions,
           closeLabel: closeLabel,
         ),
-      ),
+      )),
       transitionsBuilder: (context, a, _, child) {
         // (a lifting message moves by itself; the page only fades its own parts)
         if (lifts) return child;
@@ -167,7 +169,7 @@ class _Tile extends StatelessWidget {
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: OcType.meta.copyWith(fontSize: 13, height: 1.25, fontWeight: FontWeight.w500, color: action.danger ? p.bad : p.ink),
+                  style: OcType.tiny.copyWith(height: 1.25, color: action.danger ? p.bad : p.ink),
                 ),
               ),
             ],
@@ -201,8 +203,8 @@ class _Sheet extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(a.label, style: OcType.body.copyWith(fontSize: 16.5, color: a.danger ? p.bad : p.ink)),
-                  if (a.hint != null) Text(a.hint!, style: OcType.meta.copyWith(fontSize: 12.5, color: p.inkSoft)),
+                  Text(a.label, style: OcType.body.copyWith(color: a.danger ? p.bad : p.ink)),
+                  if (a.hint != null) Text(a.hint!, style: OcType.tiny.copyWith(color: p.inkSoft)),
                 ],
               ),
             ),
@@ -279,7 +281,7 @@ class _Sheet extends StatelessWidget {
                           title!,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: OcType.body.copyWith(fontSize: 18, fontWeight: FontWeight.w600, color: p.ink),
+                          style: OcType.name.copyWith(color: p.ink),
                         ),
                       ),
                       if (description != null && description!.isNotEmpty) ...[
@@ -387,7 +389,8 @@ class _Menu extends StatelessWidget {
                         kind: OcSurfaceKind.card,
                         radius: 28,
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                        child: Row(
+                        // (eight don't fit the smallest phones: they get smaller together)
+                        child: FittedBox(fit: BoxFit.scaleDown, child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             for (var i = 0; i < reactions.length; i++)
@@ -397,7 +400,7 @@ class _Menu extends StatelessWidget {
                                 // (one after another, left to right, once the row is in)
                                 pop: CurvedAnimation(
                                   parent: animation,
-                                  curve: Interval(math.min(.3 + i * .07, .8), 1, curve: Curves.elasticOut),
+                                  curve: Interval(math.min(.2 + i * .05, .55), math.min(.65 + i * .05, 1), curve: OcMotion.springy),
                                   reverseCurve: Curves.easeIn,
                                 ),
                                 still: context.reduceMotion,
@@ -405,7 +408,7 @@ class _Menu extends StatelessWidget {
                                 onTap: () => Navigator.of(context).pop(reactions[i].id),
                               ),
                           ],
-                        ),
+                        )),
                       )),
                       late,
                     ),
@@ -467,8 +470,8 @@ class _Menu extends StatelessWidget {
                                           child: Column(
                                             crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
-                                              Text(a.label, style: OcType.body.copyWith(fontSize: 16, color: a.danger ? p.bad : p.ink)),
-                                              if (a.hint != null) Text(a.hint!, style: OcType.meta.copyWith(fontSize: 12.5, color: p.inkSoft)),
+                                              Text(a.label, style: OcType.body.copyWith(color: a.danger ? p.bad : p.ink)),
+                                              if (a.hint != null) Text(a.hint!, style: OcType.tiny.copyWith(color: p.inkSoft)),
                                             ],
                                           ),
                                         ),

@@ -32,8 +32,6 @@ export type EngineConfig = {
   agentName?: string
   chat: { slowSeconds: number; maxLength: number; bannedWords: string[]; rules: EngineRule[]; loungeTeamOnly?: boolean; voiceMax?: number; loungeMedia?: { view: string; save: boolean }; pushKey?: string | null; pmPictures?: boolean; pmVoice?: boolean; pmForward?: boolean }
   apiBase: string
-  /** the back office's origin (the API server), allowed to drive the chat-theme preview frame */
-  adminOrigin?: string
   stickers?: { name: string; url: string }[]   // our own stickers for the photo editor
   wallpapers?: { id: string; name: string; url: string; mode: 'cover' | 'tile'; dim: number }[]   // chat wallpapers (back office → Wallpapers)
 }

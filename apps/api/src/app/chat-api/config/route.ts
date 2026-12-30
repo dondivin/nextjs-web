@@ -2,6 +2,8 @@ import config from '@payload-config'
 import { getPayload } from 'payload'
 import { getLanguages, loadSite } from '@/i18n/data'
 import { nativePush } from '@/chat/push'
+import { gifConfig } from '@/chat/gifs'
+import { translateConfig } from '@/chat/translate'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -36,6 +38,10 @@ export async function GET(req: Request) {
       strings: cfg.strings,
       stickers: cfg.stickers || [],
       wallpapers: cfg.wallpapers || [],
+      // GIFs: the key the app asks KLIPY with (null: no GIFs)
+      gifs: gifConfig(),
+      // messages of open rooms in another language, by Google (null: only what the phone can do)
+      translate: translateConfig(locale),
       matches: cfg.matches,
       theme: chatTheme,
       // notifications: web = the VAPID key for browsers; native = the phone services this server can send through

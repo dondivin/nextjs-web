@@ -27,6 +27,7 @@ class DataService with ListenableServiceMixin {
 
   /// on Wi-Fi now (tests set it)
   set onWifi(bool v) => _wifi.value = v;
+  bool get onWifi => _wifi.value;
   StreamSubscription<List<ConnectivityResult>>? _sub;
 
   OcAutoLoad get photos => _photos.value;
@@ -71,24 +72,35 @@ class DataService with ListenableServiceMixin {
   /// a chat photo loads by itself now
   bool get autoLoadPhotos => switch (_photos.value) { OcAutoLoad.always => true, OcAutoLoad.wifi => _wifi.value, OcAutoLoad.never => false };
 
-  /// bytes in the app's temporary folder (recordings, picked photos, downloads)
-  Future<int> cacheSize() async {
+  /// bytes in the app's temporary folder (recordings, picked photos, downloads); [except]: paths left out (SpaceService
+  /// counts them with their chat)
+  Future<int> cacheSize({Set<String> except = const {}}) async {
     final dir = await getTemporaryDirectory();
     var n = 0;
     if (!await dir.exists()) return 0;
     await for (final f in dir.list(recursive: true, followLinks: false)) {
-      if (f is File) n += await f.length().catchError((Object _) => 0);
+      if (f is File && !except.contains(f.path)) n += await f.length().catchError((Object _) => 0);
     }
     return n;
   }
 
-  /// empty it, and the pictures kept in memory
-  Future<void> clearCache() async {
+  /// empty it but for the files of [keep], and the pictures kept in memory
+  Future<void> clearCache({Set<String> keep = const {}}) async {
     final dir = await getTemporaryDirectory();
     if (await dir.exists()) {
-      await for (final f in dir.list(followLinks: false)) {
-        await f.delete(recursive: true).catchError((Object _) => f);
+      final kept = {for (final k in keep) File(k).parent.path};
+      Future<void> empty(Directory d) async {
+        for (final f in await d.list(followLinks: false).toList()) {
+          if (keep.contains(f.path)) continue;
+          if (f is Directory && kept.any((k) => k == f.path || k.startsWith('${f.path}/'))) {
+            await empty(f);
+          } else {
+            await f.delete(recursive: true).catchError((Object _) => f);
+          }
+        }
       }
+
+      await empty(dir);
     }
     PaintingBinding.instance.imageCache
       ..clear()

@@ -6,10 +6,12 @@ import 'package:stacked_services/stacked_services.dart';
 
 import '../app/app.locator.dart';
 import '../app/app.router.dart';
+import '../models/chat_room.dart';
 import '../models/oc_error.dart';
 import 'api/generated/api_client.g.dart';
 import 'api/generated/api_models.g.dart';
 import 'api_service.dart';
+import 'call_audio.dart';
 import 'call_engine.dart';
 import 'call_screen.dart';
 import 'call_tones.dart';
@@ -17,7 +19,9 @@ import 'chat_service.dart';
 import 'config_service.dart';
 import 'data_service.dart';
 import 'db/oc_repositories.dart';
+import 'group_call_service.dart';
 import 'live_service.dart';
+import 'e2ee_service.dart';
 import 'logger_service.dart';
 import 'oc_ring.dart';
 import 'permission_service.dart';
@@ -45,7 +49,7 @@ enum OcCallPhase {
 }
 
 /// The call on this phone (one at a time).
-class OcCall {
+class OcCall with OcCallSound {
   OcCall({required this.peer, required this.video, required this.out, required this.phase, this.id});
 
   /// the server's id (mine: known once the server has it)
@@ -61,11 +65,8 @@ class OcCall {
   DateTime? startedAt;
   bool muted = false, cameraOn = true;
 
-  /// where the sound goes, and the headset's own name ("AirPods Pro")
-  OcAudioKind audio = OcAudioKind.earpiece;
-  String? audioName;
-  bool get speaker => audio == OcAudioKind.speaker;
-  set speaker(bool on) => audio = on ? OcAudioKind.speaker : OcAudioKind.earpiece;
+  @override
+  bool get pictures => video;
 
   /// my screen goes out instead of my camera
   bool sharing = false;
@@ -97,7 +98,7 @@ class OcCall {
 /// Calls (1-to-1 voice and video): placing, ringing, answering and ending through the server, the media through
 /// [OcCallEngine]; and the history (the Calls tab), kept on the phone so the tab opens at once, refreshed when the
 /// stream (re)connects and when a call ends.
-class CallService with ListenableServiceMixin {
+class CallService with ListenableServiceMixin, OcCallAudio {
   CallService({OcCallEngine Function()? engine, OcCallTones? tones})
       : _makeEngine = engine ?? WebrtcCallEngine.new,
         tones = tones ?? OcCallTones.make() {
@@ -120,10 +121,35 @@ class CallService with ListenableServiceMixin {
   int get version => _version.value;
   void _changed() {
     _version.value++;
+    if (current == null && _group.busy) return;   // (the group call has the ringtone and the screen now)
     unawaited(tones.play(_tone()));
     unawaited(screen.apply(near: _near(), awake: _awake()));
     unawaited(screen.pip(on: _pipOn(), track: _pipOn() ? engine?.remoteVideoTrack : null));
+    away(_notice());
   }
+
+  /// The call goes on when I leave the app: the phone keeps the microphone on ([OcCallScreen.notice]) and the stream stays
+  /// open. [n]: what its notice says; null: no call. (Group calls use it too.)
+  void away(OcCallNotice? n) {
+    unawaited(screen.notice(n));
+    locator<LiveService>().hold(n != null);
+  }
+
+  /// From the moment the microphone is mine to use (I call, or I answered) until it is over.
+  OcCallNotice? _notice() {
+    final c = current;
+    if (c == null || c.phase == OcCallPhase.incoming || c.phase == OcCallPhase.ended) return null;
+    final text = switch (c.phase) {
+      OcCallPhase.calling => _t('calls.calling'),
+      OcCallPhase.ringing => _t('calls.ringing'),
+      OcCallPhase.active => _t('gcall.on'),
+      _ => _t('calls.connecting'),
+    };
+    return (name: _chat.nameOf(c.peer), text: text, channel: _t('gcall.on'), since: c.startedAt?.millisecondsSinceEpoch ?? 0);
+  }
+
+  /// Hang up on the call's notice.
+  Future<void> _hangUpAway() => _group.busy ? _group.leave() : hangUp();
 
   /// The small window over other apps: while a call with a picture (either way) is under way.
   bool _pipOn() {
@@ -163,6 +189,7 @@ class CallService with ListenableServiceMixin {
 
   /// A call rung on the phone's own screen rings on the app's screen instead (the app came to the front).
   void ringHere() {
+    _group.ringHere();
     final c = current;
     if (c == null || !c.system) return;
     c.system = false;
@@ -172,6 +199,7 @@ class CallService with ListenableServiceMixin {
 
   KeptAnswerRepository get _kept => KeptAnswerRepository();
   ChatService get _chat => locator<ChatService>();
+  GroupCallService get _group => locator<GroupCallService>();
   OcApi get _api => locator<ApiService>().api;
   final _log = locator<LoggerService>();
 
@@ -181,11 +209,15 @@ class CallService with ListenableServiceMixin {
   /// newest first
   List<ApiCallInfo> history = const [];
 
+  /// the group calls I was in or that rang here, newest first
+  List<ApiGroupCallInfo> groupHistory = const [];
+
   /// Start following the stream (once, after sign-in), with the history kept on the phone first.
   void attach() {
     if (_sub != null) return;
     _sub = locator<LiveService>().events.listen(_onEvent);
-    screen.listen(shareStopped: () => unawaited(stopShare()), changed: () => _version.value++);
+    screen.listen(shareStopped: () => unawaited(stopShare()), changed: () => _version.value++, hangUp: () => unawaited(_hangUpAway()));
+    _group.attach();
     _netSub = locator<DataService>().networkChanged.listen((_) => _networkChanged());
     unawaited(_useKept().then((_) => refresh()));
   }
@@ -219,6 +251,9 @@ class CallService with ListenableServiceMixin {
           // their answer to my new offer (a reconnect)
           if (sdpType == ApiCallSdpEventSdpType.answer) unawaited(engine?.accept(sdp));
         }
+      case ApiCallTakenEvent(:final id):
+        // answered on another device of mine (this one answered it: it's no longer ringing here)
+        if (current?.id == id && current?.phase == OcCallPhase.incoming) unawaited(_finish('taken'));
       case ApiCallEndEvent(:final id, :final status):
         if (current?.id == id) unawaited(_finish(status));
         unawaited(refresh());
@@ -227,12 +262,14 @@ class CallService with ListenableServiceMixin {
   }
 
   // ---- a call ----
-  bool get busy => current != null && current!.phase != OcCallPhase.ended;
+  /// a call on this phone, with one person or in a group
+  bool get busy => oneToOne || _group.busy;
+  bool get oneToOne => current != null && current!.phase != OcCallPhase.ended;
 
   /// Call [peer] (mine). Says why when it can't.
   Future<void> start(String peer, {bool video = false}) async {
     if (busy) return _toast(_t('calls.err.inCall'));
-    if (!await _allowed(video)) return;
+    if (!await allowed(video)) return;
     final c = current = OcCall(peer: peer, video: video, out: true, phase: OcCallPhase.calling)..speaker = video;
     _changed();
     unawaited(_nav.navigateToCallView());
@@ -240,7 +277,7 @@ class CallService with ListenableServiceMixin {
       final ice = (await _api.ice()).iceServers;
       final e = _engine();
       await e.open(ice: ice, video: video);
-      unawaited(_readOutputs());
+      unawaited(readOutputs());
       final sdp = await e.offer();
       if (current != c) return;   // hung up meanwhile
       final r = await _api.callStart(ApiCallStartInput(to: peer, kind: video ? ApiMessageCallKind.video : ApiMessageCallKind.voice, sdp: sdp));
@@ -259,7 +296,7 @@ class CallService with ListenableServiceMixin {
 
   /// Someone calls me: ring here (busy when I'm already in a call).
   Future<void> _incoming(ApiCallEvent e) async {
-    if (current?.id == e.id) return;   // known already (the push rang it first)
+    if (current?.id == e.id || locator<E2eeService>().unapproved) return;   // known already (the push rang it first)
     if (busy) {
       unawaited(_api.callEnd(ApiCallEndInput(id: e.id, reason: ApiCallEndInputReason.busy)).then((_) {}, onError: (_) {}));
       return;
@@ -278,6 +315,11 @@ class CallService with ListenableServiceMixin {
   /// The phone's own call screen rings for call [id] (a push): know it here, as if the stream had said it. Gets the
   /// call from the server; false when it's over already or I'm in another call.
   Future<bool> rungFromPush({required String id, required String from, required bool video}) async {
+    if (locator<E2eeService>().unapproved) {   // (a new device my main phone hasn't approved)
+      unawaited(OcRing.end(id));
+      return false;
+    }
+    if (OcRoomIds.isGroup(from)) return _group.rungFromPush(id);
     final now = current;
     if (now != null && now.id == id) {
       now.system = true;
@@ -337,13 +379,15 @@ class CallService with ListenableServiceMixin {
 
   /// Answered on the phone's own call screen: answer here and show the call screen.
   Future<void> acceptRung({required String id, required String from, required bool video}) async {
+    if (OcRoomIds.isGroup(from)) return _group.acceptRung(id);
     if (!await rungFromPush(id: id, from: from, video: video)) return;
     showScreen();
     await accept();
   }
 
   /// Declined on the phone's own call screen.
-  Future<void> declineRung(String id) async {
+  Future<void> declineRung(String id, {String from = ''}) async {
+    if (OcRoomIds.isGroup(from)) return _group.declineRung(id);
     if (current?.id == id) return decline();
     try {
       await _api.callEnd(ApiCallEndInput(id: id, reason: ApiCallEndInputReason.decline));
@@ -353,6 +397,7 @@ class CallService with ListenableServiceMixin {
 
   /// Hung up on the phone's own call screen (or it timed out there).
   Future<void> endedOnPhone(String id) async {
+    if (_group.has(id)) return _group.endedOnPhone(id);
     final c = current;
     if (c == null || c.id != id || c.phase == OcCallPhase.ended) return;
     if (c.phase == OcCallPhase.incoming) return decline();
@@ -363,7 +408,7 @@ class CallService with ListenableServiceMixin {
   Future<void> accept() async {
     final c = current;
     if (c == null || c.phase != OcCallPhase.incoming || c.id == null) return;
-    if (!await _allowed(c.video)) return decline();
+    if (!await allowed(c.video)) return decline();
     if (!c.system) unawaited(OcRing.end(c.id!));   // answered here: the phone's own ring (if any) stops
     c.phase = OcCallPhase.connecting;
     _changed();
@@ -371,7 +416,7 @@ class CallService with ListenableServiceMixin {
       final got = await _api.callGet(ApiCallGetInput(id: c.id!));
       final e = _engine();
       await e.open(ice: got.iceServers, video: c.video);
-      unawaited(_readOutputs());
+      unawaited(readOutputs());
       final answer = await e.answer(got.sdp ?? c.offer!);
       await e.addCandidates(got.candidates ?? const []);
       await _api.callAnswer(ApiCallAnswerInput(id: c.id!, sdp: answer));
@@ -458,7 +503,7 @@ class CallService with ListenableServiceMixin {
       }
     };
     e.onRemoteVideo = _changed;
-    e.onOutputs = () => unawaited(_readOutputs());
+    e.onOutputs = () => unawaited(readOutputs());
     e.onNote = (n) {
       final c = current;
       if (c == null) return;
@@ -635,66 +680,15 @@ class CallService with ListenableServiceMixin {
 
   Future<void> flip() async => engine?.flip();
 
-  Future<void> toggleSpeaker() async {
-    final c = current;
-    if (c == null) return;
-    c.speaker = !c.speaker;
-    c.audioName = null;
-    _changed();
-    await engine?.setSpeaker(c.speaker);
-  }
-
-  // ---- where the sound goes: the earpiece, the speaker, a headset ----
-  /// the places the sound can go in this call (read again when a headset comes or goes)
-  List<OcAudioOut> outputs = const [];
-
-  /// a headset is there: the audio button offers a choice instead of switching the speaker
-  bool get audioChoice => outputs.any((o) => o.kind == OcAudioKind.wired || o.kind == OcAudioKind.bluetooth);
-
-  /// Reads where the sound can go. A headset that comes takes the sound (as phones do); the one in use that goes
-  /// gives it back to the earpiece (the speaker in a video call).
-  Future<void> _readOutputs() async {
-    final c = current, e = engine;
-    if (c == null || e == null) return;
-    List<OcAudioOut> now;
-    try {
-      now = await e.outputs();
-    } catch (_) {
-      return;
-    }
-    if (current != c) return;
-    final before = outputs;
-    outputs = now;
-    bool headset(OcAudioOut o) => o.kind == OcAudioKind.wired || o.kind == OcAudioKind.bluetooth;
-    final came = now.where((o) => headset(o) && !before.contains(o)).toList();
-    final inUse = now.any((o) => o.kind == c.audio && (!headset(o) || o.name == c.audioName));
-    if (came.isNotEmpty) {
-      // (a Bluetooth one before a wired one, like the phone itself)
-      came.sort((a, b) => b.kind.index - a.kind.index);
-      return chooseAudio(came.first);
-    }
-    if (!inUse && headset(OcAudioOut(c.audio, id: ''))) {
-      final back = now.where((o) => o.kind == (c.video ? OcAudioKind.speaker : OcAudioKind.earpiece));
-      if (back.isNotEmpty) return chooseAudio(back.first);
-      c.speaker = c.video;
-      c.audioName = null;
-    }
-    _changed();
-  }
-
-  /// Sends the sound to [out] (from the audio menu, or a headset that came).
-  Future<void> chooseAudio(OcAudioOut out) async {
-    final c = current;
-    if (c == null) return;
-    c.audio = out.kind;
-    c.audioName = out.name;
-    _changed();
-    try {
-      await engine?.route(out);
-    } catch (err, s) {
-      _log.error('calls: the sound could not be moved', err, s);
-    }
-  }
+  // ---- where the sound goes ([OcCallAudio]) ----
+  @override
+  OcCallSound? get soundCall => current;
+  @override
+  OcSoundEngine? get soundEngine => engine;
+  @override
+  void soundChanged() => _changed();
+  @override
+  LoggerService get soundLog => _log;
 
   // ---- my screen ----
   /// Shares my screen in the call (the phone asks first), or stops sharing it.
@@ -736,7 +730,7 @@ class CallService with ListenableServiceMixin {
   Future<void> turnOnVideo() async {
     final c = current, e = engine;
     if (c == null || e == null || c.phase != OcCallPhase.active || (c.video && !c.videoAsked)) return;
-    if (!await _allowed(true)) return;
+    if (!await allowed(true)) return;
     try {
       final offer = await e.addCamera();
       if (current != c) return;
@@ -745,15 +739,7 @@ class CallService with ListenableServiceMixin {
       c.videoAsked = false;
       e.note({'cam': true});
       // (the sound moves to the speaker, as in a video call, unless a headset has it)
-      if (c.audio == OcAudioKind.earpiece) {
-        final sp = outputs.where((o) => o.kind == OcAudioKind.speaker);
-        if (sp.isNotEmpty) {
-          unawaited(chooseAudio(sp.first));
-        } else {
-          c.speaker = true;
-          unawaited(e.setSpeaker(true));
-        }
-      }
+      unawaited(soundForPictures());
       _changed();
       if (offer != null && c.id != null) {
         await _api.callUpdate(ApiCallUpdateInput(id: c.id!, sdp: offer, sdpType: ApiCallSdpEventSdpType.offer, kind: ApiMessageCallKind.video));
@@ -772,7 +758,8 @@ class CallService with ListenableServiceMixin {
     _changed();
   }
 
-  Future<bool> _allowed(bool video) async {
+  /// The microphone (and the camera) may be used: asks the phone, says why when not.
+  Future<bool> allowed(bool video) async {
     final perms = locator<PermissionService>();
     if (await perms.request(OcPermission.microphone) != OcPermissionState.granted) {
       _toast(_t('calls.needMic'));
@@ -797,6 +784,7 @@ class CallService with ListenableServiceMixin {
           _chat.profiles.putIfAbsent(e.key, () => e.value);
         }
         history = r.calls;
+        groupHistory = r.groups ?? const [];
         _changed();
       }
     } catch (e, s) {
@@ -812,6 +800,7 @@ class CallService with ListenableServiceMixin {
       _chat.profiles.addAll(r.profiles);
       _loaded = true;
       history = r.calls;
+      groupHistory = r.groups ?? const [];
       _changed();
       _keep(r.profiles);
     } on OcError catch (e) {
@@ -823,7 +812,7 @@ class CallService with ListenableServiceMixin {
 
   void _keep([Map<String, ApiProfile>? profiles]) {
     final p = profiles ?? {for (final c in history) if (_chat.profiles[c.withValue] != null) c.withValue: _chat.profiles[c.withValue]!};
-    unawaited(_kept.write('calls', jsonEncode(ApiCallsResult(calls: history, more: false, profiles: p).toJson())));
+    unawaited(_kept.write('calls', jsonEncode(ApiCallsResult(calls: history, groups: groupHistory, more: false, profiles: p).toJson())));
   }
 
   /// a call I didn't pick up (incoming, missed or declined by nobody)
@@ -832,6 +821,7 @@ class CallService with ListenableServiceMixin {
   /// Remove calls from my history (on the phone at once, then on the server).
   Future<void> remove(List<String> ids) async {
     history = [for (final c in history) if (!ids.contains(c.id)) c];
+    groupHistory = [for (final c in groupHistory) if (!ids.contains(c.id)) c];
     _changed();
     _keep();
     try {
@@ -845,6 +835,7 @@ class CallService with ListenableServiceMixin {
 
   /// Signed out: forget everything.
   void reset() {
+    _group.reset();
     _stopKeeping();
     _ringCheck?.cancel();
     _ringCheck = null;
@@ -859,6 +850,7 @@ class CallService with ListenableServiceMixin {
     _sub = null;
     _loaded = false;
     history = const [];
+    groupHistory = const [];
     _changed();
   }
 }

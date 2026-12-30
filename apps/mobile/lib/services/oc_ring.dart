@@ -80,7 +80,7 @@ class OcRing {
         video: data['video'] == '1',
         texts: {for (final k in ['accept', 'decline', 'missed']) if (data[k] is String) k: data[k] as String},
       );
-    } else if (kind == 'missedCall') {
+    } else if (kind == 'missedCall' || kind == 'callTaken') {   // (over, or answered on another device of mine)
       await end(id);
     }
   }

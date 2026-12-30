@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oddsclub/app/app.locator.dart';
 import 'package:oddsclub/constants/oc_storage_keys.dart';
@@ -36,9 +39,10 @@ void main() {
     final live = await member();
     final m = DataStorageViewModel();
     await m.load();
-    expect(m.size, '5.0 MB');
+    expect((m.size, m.tempSize), ('5.0 MB', '5.0 MB'));
     await m.clear();
-    expect(m.size, '0 KB');
+    expect(m.tempSize, '0 B');
+    expect(m.space!.bytes, m.space!.text, reason: 'the messages stay');
 
     (locator<MenuService>() as FakeMenus).next = 'wifi';
     await m.pickPhotos();
@@ -59,6 +63,25 @@ void main() {
     c.dispose();
   });
 
+  test('Clear empties the temporary folder but for the files that belong to a chat', () async {
+    await member();
+    final tmp = Directory.systemTemp.createTempSync('oc-tmp');
+    const channel = MethodChannel('plugins.flutter.io/path_provider');
+    final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger..setMockMethodCallHandler(channel, (_) async => tmp.path);
+    addTearDown(() => m.setMockMethodCallHandler(channel, null));
+    File file(String path) => File('${tmp.path}/$path')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(List.filled(10, 1));
+    final keep = file('oc-open/m1-video.mp4'), all = [file('oc-open/m2-x.pdf'), file('voice-1.m4a'), file('picked/a/b.jpg')];
+    final data = DataService();
+    expect(await data.cacheSize(), 40);
+    expect(await data.cacheSize(except: {keep.path}), 30);
+    await data.clearCache(keep: {keep.path});
+    expect((keep.existsSync(), all.any((f) => f.existsSync())), (true, false));
+    await data.clearCache();
+    expect(tmp.listSync(), isEmpty);
+  });
+
   testWidgets('Data and storage builds in every style', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -73,7 +96,7 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull, reason: style.id);
     }
-    expect(find.text('5.0 MB'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('data-size'))).data, '5.0 MB');
     await tester.pumpWidget(const SizedBox());
   });
 }

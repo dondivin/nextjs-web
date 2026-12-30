@@ -42,6 +42,7 @@ class ConfigService with ListenableServiceMixin {
       _locale.value = c.locale;   // an unknown language gives the default one
       await _storage.write(OcStorageKeys.config + c.locale, jsonEncode(c.toJson()));
       if (locale != null) await _storage.write(OcStorageKeys.locale, c.locale);
+      _fetchedAt = DateTime.now();
       return _config.value = c;
     } catch (e) {
       final kept = _storage.read(OcStorageKeys.config + want);
@@ -50,6 +51,23 @@ class ConfigService with ListenableServiceMixin {
       return _config.value = ApiConfig.fromJson(jsonDecode(kept) as Map<String, Object?>);
     }
   }
+
+  DateTime? _fetchedAt;
+
+  /// The app is back on screen: what the team changed meanwhile (texts, wallpapers, the Navy theme) comes without a new
+  /// start. At most every [refreshAfter]; what is here stays when the server can't be reached.
+  Future<void> refresh() async {
+    final last = _fetchedAt;
+    if (last == null || DateTime.now().difference(last) < refreshAfter) return;
+    _fetchedAt = DateTime.now();
+    try {
+      await load();
+    } catch (e) {
+      _log.warn('config: not refreshed', e);
+    }
+  }
+
+  static Duration refreshAfter = const Duration(minutes: 15);
 
   /// Use the copy kept on the phone right away (before the network answers), so the first screen has its texts.
   /// Returns false when there is none (first start).

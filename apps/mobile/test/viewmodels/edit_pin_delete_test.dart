@@ -44,18 +44,19 @@ ApiMessage say(FakeLive live, String id, String by, String text, {int? ts, Map<S
 
 void main() {
   group('edit my message', () {
-    test('only mine, text, not forwarded, within 48 hours', () async {
+    test('only mine, text, not forwarded, within an hour', () async {
       final x = await member();
       final chat = locator<ChatService>();
       expect(chat.canChange(say(x.live, 'a1', ana, 'Row F')), isTrue);
       expect(chat.canChange(say(x.live, 'a2', ben, 'Row G')), isFalse);
-      expect(chat.canChange(say(x.live, 'a3', ana, 'old', ts: DateTime.now().subtract(const Duration(hours: 49)).millisecondsSinceEpoch)), isFalse);
+      expect(chat.canChange(say(x.live, 'a3', ana, 'old', ts: DateTime.now().subtract(const Duration(minutes: 61)).millisecondsSinceEpoch)), isFalse);
       expect(chat.canChange(say(x.live, 'a4', ana, 'copy', extra: {'fwd': true})), isFalse);
     });
 
     test('Edit in the menu → the composer takes the text → Send saves; "edited" next to the time', () async {
       final x = await member();
       final mine = say(x.live, '6b1e9c1c968bc6553d741501', ana, 'Row F');
+      await settled();   // (on the phone and on screen before it is edited)
       x.server.on('/chat-api/edit', (b) => {'edited': DateTime.now().millisecondsSinceEpoch});
       final m = ConversationViewModel(roomId: 'lounge');
       expect(m.actions(mine).map((a) => a.id), contains('edit'));
