@@ -130,6 +130,9 @@
             </intent-filter>
         </receiver>
         <service
+            android:name=".NoticeShowService"
+            android:exported="false" />
+        <service
             android:name=".NoticeReplyService"
             android:exported="false" />
         <meta-data

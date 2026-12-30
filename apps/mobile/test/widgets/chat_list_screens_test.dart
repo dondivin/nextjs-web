@@ -104,15 +104,17 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('offline: the banner over the kept list (members only: no guest card)', (tester) async {
+  // (owner, 2026-12-31: no black bar; the chats kept on the phone are simply there)
+  testWidgets('offline: the list as always, nothing over it', (tester) async {
     await ready(tester);
     await tester.pumpWidget(app(const ChatListView(), ocDefaultPalette, OcStyle.flat));
     await tester.pump();
-    expect(find.byType(OcBanner), findsNothing);
+    final before = tester.widgetList<Text>(find.byType(Text)).map((x) => x.data).toList();
     locator<ChatService>().fromKept = true;   // as after a start without network
     await tester.pumpWidget(app(const ChatListView(), ocDefaultPalette, OcStyle.flat));
     await tester.pump();
-    expect(find.byType(OcBanner), findsOneWidget);
+    expect(tester.widgetList<Text>(find.byType(Text)).map((x) => x.data).toList(), before);
+    expect(find.byIcon(Icons.wifi_off_rounded), findsNothing);
     expect(locator<ChatService>().rows(OcRoomFilter.all), isNotEmpty);
     await tester.pumpWidget(const SizedBox());
   });

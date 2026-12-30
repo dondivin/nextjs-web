@@ -3734,3 +3734,22 @@ Copied from the way the sister project does it (`bazame-mobile/tool`), adapted t
 - **Not renamed**: the repository's folder, the `Oc…` class prefix, the server and the website (service names, Redis prefix, `theme.oddsclub.*` texts of the website).
 - The owner ran FlutterFire: Android is right (`com.talkbie.app`). For iPhone it registered the screen-sharing extension (`com.talkbie.app.TalkBieScreen`), not the app;
   no effect on ringing (iPhones ask Apple), to be put right if Firebase is ever used there.
+
+### 2026-12-31: the next page pushes this one out
+- Owner: "I wanted the new page to push the current one, it looks like sliding but it fades". **Cause:** the app never set how pages change, so Android got Flutter's
+  default (a quarter of the way, one page fading out, the other in); on an iPhone the page under moved a third.
+- `OcPushTransitions` (`common/oc_transitions.dart`), set in `OcTheme.build` for every phone: both pages move a whole screen together. The chat list, which has its own way of coming in,
+  is pushed too. The iPhone's swipe from the edge still works; right to left languages go the other way; reduce motion: at once.
+- `test/widgets/page_push_test.dart` measures every frame (12 tests) and lists the 12 pages with another way of coming (calls, stories, editors, the viewer, the first pages).
+- Looked at drawn frames of chats → chat and settings → theme, there and back. 687 app tests pass. Not looked at on a real phone.
+
+### 2026-12-31 (later): calls that never rang, a false "Ringing", notifications without words or picture
+- Owner: "there is no push call at all, and it shows the receiver is ringing when it's not". **Cause 1 (server, ours):** the call push had a data field `from`, a name Google
+  keeps for itself: Firebase refuses such a push whole. No Android phone could ring in the background; "missed call" pushes were refused too. Now `caller` (`fcmData`), and the log says which push was refused and why.
+- **Cause 2 (app):** "Ringing" was shown as soon as the server took the call. Now "Calling…" (no ringback tone) until their phone says it rings; a closed Android app says so
+  from the push itself, unless notifications are off there.
+- **Encrypted messages in notifications (Android):** the phone opens the message and shows its words; "New message" only when that takes too long or can't be done.
+- **Pictures in notifications (Android):** the sender's photo, else initials on their colours; also on the ring. `Faces.kt`, `NoticeShowService`. The notification's colour is the app's green (it was the old claret).
+- The black "No connection" bar over the chats is gone (`OcBanner` deleted). The help chat is "TalkBie team" (`chat.agentDefault`), no longer the website's `agentName` ("OddsClub team").
+- **iPhone: not done.** The live server has no Apple key (`native: ["fcm"]`), so iPhones get no notification and no ring; simulators can't ring by push at all. Words and pictures there need a Notification Service Extension.
+- Checked: 692 app tests, 7 new server tests, types, the changed Kotlin compiled against the real libraries. **Not tried:** a full Android build, a real push, a real phone. Needs a deploy of the API **and** a new Android build.

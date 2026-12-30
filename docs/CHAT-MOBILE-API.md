@@ -743,9 +743,9 @@ WebRTC between the two phones (encrypted by them); the server rings and relays. 
 
 | Who | Action | → | Other phone gets |
 |---|---|---|---|
-| caller | `call-start { to, kind, sdp (offer) }` | `{ id, status: ringing\|busy, iceServers }` | `call` + a ringing push (`call: true`: data-only high priority; iPhone VoIP push with `APNS_VOIP=on`) |
+| caller | `call-start { to, kind, sdp (offer) }` | `{ id, status: ringing\|busy, iceServers }` | `call` + a ringing push (`call: true`: data-only high priority; iPhone VoIP push with `APNS_VOIP=on`; who calls is `caller` on Android, `from` on iPhones; `pic`: their photo) |
 | callee | `call-get { id }` (opened from the push) | `{ call, sdp?, candidates?, iceServers }` | — |
-| callee | `call-ring { id }` | `{}` | `callState: ringing` |
+| callee | `call-ring { id }` (only once it really rings, also from the push while the app is closed) | `{}` | `callState: ringing` (until then the caller shows "Calling…": `status: ringing` in the answer of `call-start` only means the call is on) |
 | callee | `call-answer { id, sdp (answer) }` | `{ iceServers }` | `callAnswer` |
 | both | `call-ice { id, candidates }` · `call-update { id, sdp, sdpType, kind? }` | `{}` | `callIce` · `callSdp` |
 | either | `call-end { id, reason? }` | `{ status, duration }` | `callEnd` |

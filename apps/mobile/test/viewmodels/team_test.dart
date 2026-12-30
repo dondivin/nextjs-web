@@ -43,7 +43,7 @@ void main() {
     final m = ConversationViewModel(roomId: 'sup:$ana');
     await m.open();
     expect(chat.messages('sup:$ana').single.text, 'Hello team, I need help');
-    expect(m.hint, t('app.replyAs', {'name': locator<ConfigService>().config!.agentName!}));
+    expect(m.hint, t('app.replyAs', {'name': t('chat.agentDefault')}));
     await chat.loadThread(ana);
     expect(x.server.calls.where((c) => c.$1 == '/chat-api/thread'), hasLength(1));
     final msg = chat.messages('sup:$ana').single;

@@ -25,7 +25,10 @@ export const NATIVE_KINDS: NativeKind[] = ['expo', 'fcm', 'apns', 'test']
 /** msg: a chat message. `reply`: this person may write there, so the notification offers Reply. `draws`: the phone's app
  *  draws it itself (Android; an older app does not, and gets a ready-made notification without the button).
  *  who / said: the sender and the text apart (who is empty when the text is hidden on the lock screen) */
-export type NativeMsg = { who: string; said: string; reply: boolean; draws: boolean; expiresAt?: number; words: { reply: string; hint: string; me: string; channel: string; failed: string } }
+/** sealed: end-to-end encrypted. The server can't read it (`said` is only "New message"): the phone opens it and shows its words.
+ *  face / roomFace: the sender's picture and the group's (a photo's address and the colours behind the initials) */
+export type Face = { pic?: string; tint?: string }
+export type NativeMsg = { who: string; said: string; reply: boolean; draws: boolean; expiresAt?: number; sealed?: boolean; face?: Face; roomFace?: Face; words: { reply: string; hint: string; me: string; channel: string; failed: string } }
 export type NativeNote = { title: string; body: string; tag: string; data: Record<string, string>; call?: boolean; silent?: boolean; voip?: boolean; msg?: NativeMsg }
 /** iPhone calls go out as VoIP pushes (they wake the app and ring through CallKit) when the server is set up for it */
 export const voipOn = () => /^(1|true|on|yes)$/i.test(env('APNS_VOIP'))
@@ -103,6 +106,13 @@ async function sendExpo(token: string, n: NativeNote): Promise<SendResult> {
   return 'failed'
 }
 
+/* Google refuses the whole message (400) when a data field has one of its own names: "from", "message_type", "notification",
+   and anything that starts with "google" or "gcm". An incoming call says who calls in `from`: phones get it as `caller`. */
+const RESERVED = /^(from|message_type|notification|google.*|gcm.*)$/i
+export function fcmData(data: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(data).map(([k, v]) => [k === 'from' ? 'caller' : RESERVED.test(k) ? 'x_' + k : k, String(v)]))
+}
+
 /** What an Android app that draws its own notifications gets (texts only: FCM takes nothing else). */
 export function drawnData(n: NativeNote): Record<string, string> {
   const m = n.msg as NativeMsg
@@ -110,6 +120,9 @@ export function drawnData(n: NativeNote): Record<string, string> {
     ...n.data, title: n.title, who: m.who, said: m.said,
     ...(m.reply ? { reply: m.words.reply, hint: m.words.hint } : {}),
     ...(m.expiresAt ? { until: String(m.expiresAt) } : {}),
+    ...(m.sealed ? { sealed: '1' } : {}),
+    ...(m.face?.pic ? { pic: m.face.pic } : {}), ...(m.face?.tint ? { tint: m.face.tint } : {}),
+    ...(m.roomFace?.pic ? { roomPic: m.roomFace.pic } : {}), ...(m.roomFace?.tint ? { roomTint: m.roomFace.tint } : {}),
     me: m.words.me, channel: m.words.channel, failed: m.words.failed,
   }
 }
@@ -152,34 +165,36 @@ async function googleToken(a: Account) {
   google = { token: j.access_token, until: Date.now() + ((j.expires_in || 3600) - 300) * 1000 }
   return google.token
 }
+/** The message as Google takes it (FCM HTTP v1). */
+export function fcmMessage(token: string, n: NativeNote) {
+  return n.silent ? {
+    token,
+    data: fcmData(n.data),
+    android: { priority: 'normal', ttl: '3600s', collapse_key: n.tag.slice(0, 64) },
+    apns: { headers: { 'apns-push-type': 'background', 'apns-priority': '5', 'apns-collapse-id': n.tag.slice(0, 64) }, payload: { aps: { 'content-available': 1 } } },
+  } : n.call ? {
+    token,
+    data: { ...fcmData(n.data), title: n.title, body: n.body },
+    android: { priority: 'high', ttl: '45s' },
+    apns: { headers: { 'apns-priority': '10', 'apns-expiration': String(Math.floor(Date.now() / 1000) + 45) }, payload: { aps: { alert: { title: n.title, body: n.body }, sound: 'default' } } },
+  } : n.msg?.draws ? {
+    token,
+    data: fcmData(drawnData(n)),
+    android: { priority: 'high', ttl: '86400s', collapse_key: n.tag.slice(0, 64) },
+  } : {
+    token,
+    notification: { title: n.title, body: n.body },
+    data: fcmData(n.data),
+    android: { priority: 'high', ttl: '86400s', collapse_key: n.tag.slice(0, 64), notification: { tag: n.tag, channel_id: 'messages', sound: 'default' } },
+    apns: { headers: { 'apns-collapse-id': n.tag.slice(0, 64) }, payload: { aps: { sound: 'default', 'thread-id': n.tag, ...category(n) } } },
+  }
+}
 async function sendFcm(token: string, n: NativeNote): Promise<SendResult> {
   const a = fcmAccount(); if (!a) return 'failed'
   const r = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(a.project_id)}/messages:send`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (await googleToken(a)) },
-    body: JSON.stringify({
-      message: n.silent ? {
-        token,
-        data: n.data,
-        android: { priority: 'normal', ttl: '3600s', collapse_key: n.tag.slice(0, 64) },
-        apns: { headers: { 'apns-push-type': 'background', 'apns-priority': '5', 'apns-collapse-id': n.tag.slice(0, 64) }, payload: { aps: { 'content-available': 1 } } },
-      } : n.call ? {
-        token,
-        data: { ...n.data, title: n.title, body: n.body },
-        android: { priority: 'high', ttl: '45s' },
-        apns: { headers: { 'apns-priority': '10', 'apns-expiration': String(Math.floor(Date.now() / 1000) + 45) }, payload: { aps: { alert: { title: n.title, body: n.body }, sound: 'default' } } },
-      } : n.msg?.draws ? {
-        token,
-        data: drawnData(n),
-        android: { priority: 'high', ttl: '86400s', collapse_key: n.tag.slice(0, 64) },
-      } : {
-        token,
-        notification: { title: n.title, body: n.body },
-        data: n.data,
-        android: { priority: 'high', ttl: '86400s', collapse_key: n.tag.slice(0, 64), notification: { tag: n.tag, channel_id: 'messages', sound: 'default' } },
-        apns: { headers: { 'apns-collapse-id': n.tag.slice(0, 64) }, payload: { aps: { sound: 'default', 'thread-id': n.tag, ...category(n) } } },
-      },
-    }),
+    body: JSON.stringify({ message: fcmMessage(token, n) }),
     signal: AbortSignal.timeout(15000),
   })
   if (r.ok) return 'ok'
@@ -187,7 +202,8 @@ async function sendFcm(token: string, n: NativeNote): Promise<SendResult> {
   const code = j.error?.details?.find((d) => d.errorCode)?.errorCode || j.error?.status || ''
   if (r.status === 404 || code === 'UNREGISTERED') return 'gone'
   if (r.status === 401) google = null   // the access token was refused: get a new one next time
-  console.error('[push] fcm: ' + r.status + ' ' + code)
+  // (which push, and Google's own words: a refused call push went unnoticed for lack of them)
+  console.error(`[push] fcm refused a "${n.data.kind || 'note'}" push: ${r.status} ${code} ${(j.error?.message || '').slice(0, 200)}`)
   return 'failed'
 }
 

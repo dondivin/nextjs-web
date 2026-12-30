@@ -7,6 +7,7 @@ import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -15,13 +16,16 @@ import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.app.RemoteInput
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor
 import io.flutter.plugin.common.MethodChannel
 import java.util.UUID
 
-/// The one running copy of the app's Dart side. A reply written in a notification while the app is closed starts the
-/// whole app without its screen; opening the app then shows that same copy (MainActivity.provideFlutterEngine). Two
+/// The one running copy of the app's Dart side. An encrypted message to open for its notification, or a reply written in
+/// one, while the app is closed starts the whole app without its screen; opening the app then shows that same copy (MainActivity.provideFlutterEngine). Two
 /// copies would both use the encryption keys, and break them.
 object AppEngine {
     private var engine: FlutterEngine? = null
@@ -69,13 +73,21 @@ object AppEngine {
 }
 
 /// Message notifications (lib/services/notice_service.dart): drawn here from the server's push (src/chat/push.ts, data
-/// only), so they can carry a Reply button. One per chat, with its last messages.
+/// only), so they can carry a Reply button, the sender's picture, and the words of an encrypted message, which only this
+/// phone can read: Dart opens it. One per chat, with its last messages.
 object Notices {
     private const val ID = 7001
     private const val CHANNEL = "messages"
     const val ROOM = "notice_room"
     const val TEXT = "text"
     private const val KEPT = 8
+    private const val MESSAGE_ID = "id"
+
+    /// how long a notification waits for the words of an encrypted message before it says "New message"
+    private const val WORDS_IN = 6_000L
+
+    /// ...and how long the words may still replace that
+    private const val WORDS_BY = 18_000L
 
     private var dart: MethodChannel? = null
 
@@ -125,6 +137,63 @@ object Notices {
         if (ready) dart?.invokeMethod("open", mapOf("room" to room)) else toOpen = room
     }
 
+    private val main = Handler(Looper.getMainLooper())
+
+    /// A message came. Its pictures are fetched, and an encrypted one is opened by the app (started without its screen
+    /// when it is closed); then it shows, once, complete. Too slow: it shows as "New message", and the words take their
+    /// place when they come. [done]: nothing more will change; at most [by] ms.
+    fun arrived(c: Context, d: Bundle, by: Long = WORDS_BY, done: () -> Unit) {
+        var shown = false
+        var over = false
+        var pictures = false
+        var words = d.getString("sealed") == null   // (else it says what it says already)
+        fun show(again: Boolean = false) {
+            shown = true
+            if (!MainActivity.inFront) show(c, d, again)   // (opened meanwhile: it is on the screen)
+        }
+        fun end() {
+            if (over) return
+            over = true
+            if (!shown) show()
+            done()
+        }
+        fun step() {
+            if (over || !pictures || !words) return
+            if (!shown) show()
+            end()
+        }
+        Faces.fetch(c, listOf(d.getString("pic"), d.getString("roomPic"))) {
+            pictures = true
+            step()
+        }
+        main.postDelayed({ if (!shown) show() }, minOf(WORDS_IN, by))
+        main.postDelayed({ end() }, by)
+        if (words) return
+        AppEngine.start(c)
+        val ask = {
+            dart?.invokeMethod(
+                "read",
+                mapOf("room" to d.getString("room"), "id" to d.getString("id")),
+                object : MethodChannel.Result {
+                    override fun success(r: Any?) {
+                        if (over) return
+                        val said = (r as? Map<*, *>)?.get("said") as? String
+                        if (!said.isNullOrEmpty()) {
+                            d.putString("said", said)
+                            if (shown && drawn(c, d)) show(again = true)
+                        }
+                        words = true
+                        step()
+                    }
+                    override fun error(code: String, message: String?, details: Any?) = success(null)
+                    override fun notImplemented() = success(null)
+                },
+            )
+            Unit
+        }
+        if (ready) ask() else waiting.add(ask)
+    }
+
     /// A reply: sent by the app. [done]: sent (or kept in its queue), else why not. Asked once, answered once.
     fun reply(d: Bundle, text: String, done: (Boolean, String?) -> Unit) {
         var answered = false
@@ -134,7 +203,7 @@ object Notices {
                 done(ok, why)
             }
         }
-        Handler(Looper.getMainLooper()).postDelayed({ answer(false, null) }, 45_000)
+        main.postDelayed({ answer(false, null) }, 45_000)
         val ask = {
             dart?.invokeMethod(
                 "reply",
@@ -157,14 +226,25 @@ object Notices {
         val nm = manager(c)
         if (room != null) return nm.cancel(room, ID)
         nm.activeNotifications.filter { it.id == ID }.forEach { nm.cancel(it.tag, ID) }
+        ShortcutManagerCompat.removeAllDynamicShortcuts(c)   // (signed out)
     }
 
-    /// A new message.
-    fun show(c: Context, d: Bundle) {
+    /// this message is in its chat's notification (not read or swiped away since)
+    private fun drawn(c: Context, d: Bundle): Boolean =
+        now(c, d.getString("room"))?.let { NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(it) }
+            ?.messages?.any { it.extras.getString(MESSAGE_ID) == d.getString("id") } == true
+
+    private fun now(c: Context, room: String?) = manager(c).activeNotifications.firstOrNull { it.id == ID && it.tag == room }?.notification
+
+    /// A new message ([again]: the same one, now with its words: no second sound).
+    private fun show(c: Context, d: Bundle, again: Boolean) {
         val room = d.getString("room") ?: return
         val b = base(c, room, d) ?: return
-        val style = chat(c, room, d)
-        style.addMessage(d.getString("said") ?: "", System.currentTimeMillis(), Person.Builder().setName(sender(d)).build())
+        val at = d.getLong("at").takeIf { it > 0 } ?: System.currentTimeMillis()
+        val new = NotificationCompat.MessagingStyle.Message(d.getString("said") ?: "", at, person(c, d))
+        new.extras.putString(MESSAGE_ID, d.getString("id"))
+        val style = chat(c, room, d, new)
+        if (again) b.setSilent(true)
         // a disappearing message leaves the notification too
         d.getString("until")?.toLongOrNull()?.let { b.setTimeoutAfter(maxOf(1000L, it - System.currentTimeMillis())) }
         manager(c).notify(room, ID, b.setStyle(style).build())
@@ -192,15 +272,30 @@ object Notices {
 
     private fun sender(d: Bundle) = d.getString("who").takeUnless { it.isNullOrEmpty() } ?: d.getString("title").takeUnless { it.isNullOrEmpty() } ?: "TalkBie"
 
-    /// the chat as this notification shows it so far
-    private fun chat(c: Context, room: String, d: Bundle): NotificationCompat.MessagingStyle {
+    /// who wrote it, with their picture
+    private fun person(c: Context, d: Bundle): Person {
+        // (a group's message with its text hidden: no name, so the group itself)
+        val hidden = d.getString("who").isNullOrEmpty() && d.getString("room")?.startsWith("g:") == true
+        val face = if (hidden) roomFace(c, d) else Faces.of(c, d.getString("pic"), d.getString("tint"), sender(d))
+        return Person.Builder().setName(sender(d)).setIcon(IconCompat.createWithBitmap(face)).build()
+    }
+
+    /// the chat's picture: the group's, or the person's
+    private fun roomFace(c: Context, d: Bundle): Bitmap {
+        val title = d.getString("title").takeUnless { it.isNullOrEmpty() } ?: sender(d)
+        return if (d.getString("room")?.startsWith("g:") == true) Faces.of(c, d.getString("roomPic"), d.getString("roomTint"), title)
+        else Faces.of(c, d.getString("pic"), d.getString("tint"), sender(d))
+    }
+
+    /// The chat as this notification shows it so far, and [new] (in the place of the same message, when it is there).
+    private fun chat(c: Context, room: String, d: Bundle, new: NotificationCompat.MessagingStyle.Message? = null): NotificationCompat.MessagingStyle {
         val style = NotificationCompat.MessagingStyle(Person.Builder().setName(d.getString("me").takeUnless { it.isNullOrEmpty() } ?: "TalkBie").build())
         val title = d.getString("title")
         if (sender(d) != title) style.setConversationTitle(title).setGroupConversation(true)
-        val now = manager(c).activeNotifications.firstOrNull { it.id == ID && it.tag == room }?.notification
-        if (now != null) {
-            NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(now)?.messages?.takeLast(KEPT - 1)?.forEach { style.addMessage(it) }
-        }
+        val before = now(c, room)?.let { NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(it) }?.messages.orEmpty()
+        val id = new?.extras?.getString(MESSAGE_ID)
+        // (two that came together may be opened in the other order: by time)
+        (before.filter { id == null || it.extras.getString(MESSAGE_ID) != id } + listOfNotNull(new)).sortedBy { it.timestamp }.takeLast(KEPT).forEach { style.addMessage(it) }
         return style
     }
 
@@ -213,14 +308,27 @@ object Notices {
         val start = c.packageManager.getLaunchIntentForPackage(c.packageName) ?: return null
         start.putExtra(ROOM, room).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val open = PendingIntent.getActivity(c, room.hashCode(), start, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val face = roomFace(c, d)
         val b = NotificationCompat.Builder(c, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_talkbie)
-            .setColor(0xFF7B1238.toInt())   // (the app's claret)
+            .setColor(Faces.BRAND)
+            .setLargeIcon(face)
             .setContentIntent(open)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
+        // Android 11 and later draw a chat's notification with its picture in front, as other chat apps have it, once the
+        // chat is known as one (a long press on the app's icon lists the last ones too)
+        val title = d.getString("title").takeUnless { it.isNullOrEmpty() } ?: sender(d)
+        try {
+            val chat = ShortcutInfoCompat.Builder(c, room).setShortLabel(title).setLongLived(true).setIntent(Intent(start).setAction(Intent.ACTION_MAIN))
+                .setIcon(IconCompat.createWithBitmap(face))
+            if (!room.startsWith("g:")) chat.setPerson(Person.Builder().setName(title).build())
+            ShortcutManagerCompat.pushDynamicShortcut(c, chat.build())
+            b.setShortcutId(room)
+        } catch (_: RuntimeException) {   // (the phone not unlocked since it started, or too many at once: the picture is still beside the text)
+        }
         // (no words for it: I may not write there, e.g. a channel)
         val label = d.getString("reply")
         if (!label.isNullOrEmpty()) {
@@ -250,8 +358,45 @@ class NoticePushReceiver : BroadcastReceiver() {
         if (x.getString("kind") != "msg" || x.getString("said") == null || MainActivity.inFront) return
         // (only the texts of the message, not Firebase's own fields: they are kept with the Reply button)
         val d = Bundle()
-        for (k in listOf("room", "id", "title", "who", "said", "reply", "hint", "until", "me", "channel", "failed")) x.getString(k)?.let { d.putString(k, it) }
-        Notices.show(context, d)
+        for (k in FIELDS) x.getString(k)?.let { d.putString(k, it) }
+        d.putLong("at", x.getLong("google.sent_time"))
+        // A service, so that Android lets the app work the few seconds it takes to open the message, and the next push (a
+        // call) doesn't wait behind this one. Not allowed (a push of low priority): here, within the 10 s a push has.
+        val started = try {
+            context.startService(Intent(context, NoticeShowService::class.java).putExtras(d)) != null
+        } catch (_: IllegalStateException) {
+            false
+        }
+        if (started) return
+        val wait = goAsync()
+        Notices.start(context)
+        Notices.arrived(context.applicationContext, d, 8_000) { wait.finish() }
+    }
+
+    private companion object {
+        val FIELDS = listOf("room", "id", "title", "who", "said", "reply", "hint", "until", "me", "channel", "failed", "sealed", "pic", "tint", "roomPic", "roomTint")
+    }
+}
+
+/// Draws a message's notification (see [Notices.arrived]).
+class NoticeShowService : Service() {
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    /// messages being drawn, and the last start (one that comes just as the last ends keeps the service)
+    private var going = 0
+    private var last = 0
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        last = startId
+        val d = intent?.extras
+        if (d == null) {
+            if (going == 0) stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        going++
+        Notices.start(this)
+        Notices.arrived(applicationContext, d) { if (--going == 0) stopSelf(last) }
+        return START_NOT_STICKY
     }
 }
 

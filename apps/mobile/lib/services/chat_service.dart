@@ -6,7 +6,6 @@ import 'package:flutter/widgets.dart';
 import 'package:stacked/stacked.dart';
 
 import '../app/app.locator.dart';
-import '../constants/oc_brand.dart';
 import '../constants/oc_features.dart';
 import '../constants/oc_storage_keys.dart';
 import '../models/gif.dart';
@@ -922,7 +921,8 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     return list;
   }
 
-  String get _agentName => _config.config?.agentName ?? agent?.profile.name ?? OcBrand.name;
+  /// the help chat's name: the app's own words ("TalkBie team"). The server's `agentName` is the website's team.
+  String get _agentName => _config.t('chat.agentDefault');
 
   bool _inTab(OcRoom r, OcRoomFilter f, bool unread) => switch (f) {
         OcRoomFilter.all => !r.isMatch,

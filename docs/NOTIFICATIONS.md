@@ -62,6 +62,14 @@ The same notifications (same people, same text, same muted groups) also go to th
   `push-unsubscribe { native: { kind, token } }` (see CHAT-MOBILE-API.md §8.7).
 - Each notification carries `data: { room, id, url }`: `room` is the conversation as the app names it (`support`,
   `pm:<id>`, `g:<id>`, `sup:<id>`, `lounge`, a match id) → open that chat on tap. Android channel id: `messages`.
+- **Names Google keeps for itself:** a data field called `from`, `message_type`, `notification`, or starting with `google` / `gcm` makes
+  Firebase refuse the whole push (400 `INVALID_ARGUMENT`). `fcmData` renames them: who calls is `from` for Apple, **`caller`** for Android.
+  Guard: `apps/api/tests/int/push-fcm.int.spec.ts`. Refusals are in the log: `sudo journalctl -u oddsclub-api -n 500 --no-pager | grep "\[push\]"`.
+- **Text of encrypted messages (Android):** the server can't read them and sends `sealed: "1"`. `Notices.kt` starts the app without its
+  screen, Dart opens the message (`NoticeService.read`), and the notification shows its words. After 6 s it shows "New message", which the
+  words replace when they come (18 s at most). "Show message text" off: nothing is opened. iPhone: not built (needs a Notification Service Extension), it says "New message".
+- **Pictures (Android):** `pic` / `tint` (the sender's photo and colours), `roomTint` (a group's colours; groups have no photo). `Faces.kt`
+  keeps the photos in the cache; without one, the initials as in the app. A call's ring shows `pic` too. Photo addresses use `NEXT_PUBLIC_SERVER_URL`.
 - A phone the service says is gone (Expo `DeviceNotRegistered`, FCM `UNREGISTERED`, Apple `410`) is forgotten. Apple's
   `BadDeviceToken` is **not**: it usually means `APNS_PRODUCTION` doesn't match the build, so check that setting.
 
@@ -101,6 +109,7 @@ What still can't ring: a phone that is off or has no network (the call shows as 
 | Settings per account (text on lock screen, muted groups) | `pushPreview` / `pushMuted` on `members` and `users` (hidden fields) |
 | Who to notify + sending | `src/chat/push.ts` (`pushForMessage`, called after every saved message in `createMessage`) |
 | Sending to phones (Expo / FCM / APNs) | `src/chat/push-native.ts` |
+| Android notifications: drawing, words, pictures | `apps/mobile/android/…/Notices.kt`, `Faces.kt`, `lib/services/notice_service.dart` |
 | The app: registering, ringing, Decline while closed | `apps/mobile/lib/services/push_service.dart`, `oc_ring.dart`, `ios/Runner/Notices.swift` |
 | API | `push-subscribe`, `push-unsubscribe`, `push-prefs` in `src/app/chat-api/[action]/route.ts` → `src/chat/service.ts` |
 | Showing the notification, opening the conversation | `public/sw.js` (service worker) |

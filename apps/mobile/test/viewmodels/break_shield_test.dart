@@ -82,13 +82,12 @@ void main() {
       expect(locator<StorageService>().read(OcStorageKeys.breakUntil), isNull);
     });
 
-    test('the chat list: paused, no offline banner, rooms do not open; ending it from the card', () async {
+    test('the chat list: paused, rooms do not open; ending it from the card', () async {
       final x = await member();
       final m = ChatListViewModel();
       BreakService.now = () => DateTime(2026, 12, 14, 22);
       await locator<BreakService>().start(OcBreakLength.tonight);
       expect(m.onBreak, isTrue);
-      expect(m.offline, isFalse);
       expect(m.breakUntil, t('app.breakUntil', {'time': '08:00'}));
       await m.open(locator<ChatService>().rooms.first);
       expect(x.nav.log, isEmpty);

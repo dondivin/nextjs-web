@@ -1254,6 +1254,15 @@ class E2eeService {
     }
   }
 
+  /// What [m] says is known here: null while it is being opened, false when it can't be opened on this phone.
+  bool? isOpen(ApiMessage m) {
+    if (m.cipher == null) return true;
+    if (!_loaded) return null;
+    if (_erased.contains(m.id)) return false;
+    final key = _key(m);
+    return _plain.containsKey(key) ? _plain[key] != null : null;
+  }
+
   final _shown = Expando<(int, ApiMessage)>();
 
   /// The message as the screens show it: a sealed one with what it says (or a line while it opens / when it

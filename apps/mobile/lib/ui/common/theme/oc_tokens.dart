@@ -10,6 +10,12 @@ abstract final class OcMotion {
   /// a springy curve for things that land (bubbles, chips, toggles): a little past its place, once. Never
   /// `Curves.elasticOut`: in the short times used here its waves are a shake.
   static const springy = Cubic(.2, 1.3, .4, 1);
+
+  /// the next page pushing this one out, a whole screen wide (`OcPushTransitions`), and coming back. A softer start than
+  /// [curve]: over that distance its first frame would already be a jump. The iPhone's own curve for pages.
+  static const page = Duration(milliseconds: 400);
+  static const pageBack = Duration(milliseconds: 340);
+  static const pageCurve = Curves.fastEaseInToSlowEaseOut;
   static const press = Duration(milliseconds: 180);
   static const pressScale = .93;
 

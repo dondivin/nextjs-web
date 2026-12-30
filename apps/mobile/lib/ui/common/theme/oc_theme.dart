@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../oc_transitions.dart';
 import 'oc_chat_look.dart';
 import 'oc_palette.dart';
 import 'oc_palettes.g.dart';
@@ -63,6 +64,7 @@ class OcTheme extends ThemeExtension<OcTheme> {
       canvasColor: p.ground,
       dividerColor: p.line,
       splashFactory: NoSplash.splashFactory,
+      pageTransitionsTheme: PageTransitionsTheme(builders: {for (final os in TargetPlatform.values) os: const OcPushTransitions()}),
       highlightColor: Colors.transparent,
       textSelectionTheme: TextSelectionThemeData(cursorColor: p.action, selectionColor: p.action.withValues(alpha: .25), selectionHandleColor: p.action),
       textTheme: TextTheme(

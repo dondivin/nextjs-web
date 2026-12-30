@@ -12,12 +12,14 @@ import 'break_service.dart';
 import 'call_service.dart';
 import 'chat_service.dart';
 import 'config_service.dart';
+import 'e2ee_service.dart';
 import 'live_service.dart';
 import 'logger_service.dart';
 import 'session_service.dart';
+import 'sync_service.dart';
 
-/// Message notifications on this phone: a reply written in one is sent, a tap opens its chat, reading a chat removes
-/// its notification. The only code that talks to the phone's side of it (Android: Notices.kt, which also draws them;
+/// Message notifications on this phone: an encrypted message is opened for its notification, a reply written in one is
+/// sent, a tap opens its chat, reading a chat removes its notification. The only code that talks to the phone's side of it (Android: Notices.kt, which also draws them;
 /// iPhone: Notices.swift).
 ///
 /// A reply goes through [ChatService] like any message: into the send queue, sealed where the chat is sealed, sent again
@@ -28,6 +30,9 @@ class NoticeService {
 
   /// off in tests (no phone there)
   static bool enabled = !Platform.environment.containsKey('FLUTTER_TEST');
+
+  /// how long opening an encrypted message for its notification may take (it shows "New message" meanwhile)
+  static Duration opensIn = const Duration(seconds: 15);
 
   /// how long a reply may wait for the app to be ready, then for the server (the phone gives about 30 s in all)
   static Duration readyIn = const Duration(seconds: 12), sentIn = const Duration(seconds: 12);
@@ -54,6 +59,8 @@ class NoticeService {
     switch (c.method) {
       case 'reply':
         return reply(room, a['text'] as String? ?? '', key: a['key'] as String? ?? '', messageId: a['id'] as String?);
+      case 'read':
+        return read(a['id'] as String? ?? '');
       case 'open':
         await open(room);
     }
@@ -79,7 +86,28 @@ class NoticeService {
     }
   }
 
-  /// the app has just been started for this reply: signed in, and the chats kept on the phone are read
+  // ---- what an encrypted message says ----
+  /// The server can't read it, so its push has no text: this phone takes the message, opens it and gives its words, as
+  /// the chat list shows them (`{said}`). Null: not here in time, or it can't be opened on this phone.
+  Future<Map<String, Object?>?> read(String id) async {
+    final until = DateTime.now().add(opensIn);
+    if (id.isEmpty || !await _ready()) return null;
+    final chat = locator<ChatService>(), e2ee = locator<E2eeService>();
+    if (chat.held(id) == null) unawaited(locator<SyncService>().run());   // (the live stream is closed in the background)
+    while (DateTime.now().isBefore(until)) {
+      final m = chat.held(id);
+      final open = m == null ? null : e2ee.isOpen(m);
+      if (open == false) return null;
+      if (open == true) {
+        final said = chat.messagePreview(m!).trim();
+        return said.isEmpty ? null : {'said': String.fromCharCodes(said.runes.take(400))};
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+    }
+    return null;
+  }
+
+  /// the app has just been started for this: signed in, and the chats kept on the phone are read
   Future<bool> _ready() async {
     final until = DateTime.now().add(readyIn);
     while (true) {

@@ -1698,7 +1698,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   String timeLabel(ApiMessage m) => m.edited == null ? time(m) : '${t('app.edited')} ${time(m)}';
 
   /// the team answers in the team's name
-  String get hint => room?.kind == OcRoomKind.sup ? t('app.replyAs', {'name': _config.config?.agentName ?? t('chat.agentDefault')}) : t('chat.placeholder');
+  String get hint => room?.kind == OcRoomKind.sup ? t('app.replyAs', {'name': t('chat.agentDefault')}) : t('chat.placeholder');
 
   /// open reports on a message (the team)
   int reportsOf(ApiMessage m) => chat.canEdit ? (chat.reports[m.id] ?? 0) : 0;

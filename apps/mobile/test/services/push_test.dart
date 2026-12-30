@@ -1,5 +1,7 @@
 // Calls that ring when the app is closed: an iPhone registers with Apple's own token (no Firebase), a server that starts
 // to send phone pushes is noticed, and Decline reaches the server when only the ring runs.
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_callkit_incoming/entities/entities.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -76,6 +78,46 @@ void main() {
     await pumpEventQueue();
     expect(told(s), isEmpty);
     await locator<PushService>().off();
+  });
+
+  test('a call push rings with who calls and their picture (Google keeps the name `from` for itself: `caller`)', () async {
+    final shown = <Map<Object?, Object?>>[];
+    TestWidgetsFlutterBinding.ensureInitialized();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('flutter_callkit_incoming'), (c) async {
+      if (c.method == 'showCallkitIncoming') shown.add(c.arguments as Map);
+      return null;
+    });
+    const push = {'kind': 'call', 'id': 'p1', 'name': 'Ben', 'video': '1', 'pic': 'https://api.example.com/ben.jpg'};
+    await OcRing.fromPush({...push, 'caller': ben});
+    await OcRing.fromPush({...push, 'from': ben});   // (Apple's)
+    expect(shown, hasLength(2));
+    for (final x in shown) {
+      expect(OcRing.callOf(x['extra'] as Map), (id: 'p1', from: ben, name: 'Ben', video: true));
+      expect(x['avatar'], 'https://api.example.com/ben.jpg');
+    }
+  });
+
+  test('it rings while the app is closed: the caller is told, only when something shows here', () async {
+    final s = FakeServer()..on('/chat-api/call-ring', (_) => <String, Object?>{});
+    Future<void> rings(Map<String, dynamic> push, {bool shows = true, String? token = 't'}) =>
+        ocRingsWhileClosed(push, shows: () async => shows, token: () async => token, transport: s);
+    await rings({'kind': 'call', 'id': 'p1', 'caller': ben});
+    expect(s.calls.single.$1, '/chat-api/call-ring');
+    expect(s.calls.single.$2, {'id': 'p1'});
+    await rings({'kind': 'call', 'id': 'p1', 'caller': ben}, shows: false);
+    await rings({'kind': 'call', 'id': 'p1', 'caller': ben}, token: null);
+    await rings({'kind': 'call', 'id': 'p1', 'caller': 'g:$ben'});
+    await rings({'kind': 'missedCall', 'id': 'p1', 'caller': ben});
+    expect(s.calls, hasLength(1));
+  });
+
+  test('everything the server puts in a message push reaches the Android notification', () {
+    final server = File('../api/src/chat/push-native.ts').readAsStringSync(), phone = File('android/app/src/main/kotlin/com/talkbie/app/Notices.kt').readAsStringSync();
+    final from = server.indexOf('export function drawnData'), drawn = server.substring(from, server.indexOf('\n}', from));
+    final sent = {for (final m in RegExp(r'[{,] ?\n? *(\w+): ').allMatches(drawn)) m[1]!};
+    final read = {for (final m in RegExp(r'"(\w+)"').allMatches(RegExp(r'val FIELDS = listOf\((.*)\)').firstMatch(phone)![1]!)) m[1]!};
+    expect(sent, containsAll(['who', 'said', 'sealed', 'pic', 'tint', 'roomTint']));
+    expect(sent.difference(read), isEmpty);
   });
 
   test('Decline while the app is closed reaches the server; a group’s, or one while signed out, does not', () async {

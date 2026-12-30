@@ -49,34 +49,3 @@ class OcNotice extends StatelessWidget {
     );
   }
 }
-
-/// A dark bar over the list (B1x "No connection. Showing chats from 20:05" · Retry).
-class OcBanner extends StatelessWidget {
-  const OcBanner({super.key, required this.text, this.icon = Icons.wifi_off_rounded, this.action, this.onAction});
-
-  final String text;
-  final IconData icon;
-  final String? action;
-  final VoidCallback? onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.oc;
-    final bg = p.dark ? p.card : p.ink, fg = p.dark ? p.ink : p.ground;
-    return Semantics(
-      liveRegion: true,
-      container: true,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-        decoration: BoxDecoration(color: bg, borderRadius: OcShapes.r(18)),
-        child: Row(children: [
-          Icon(icon, size: 20, color: fg),
-          const SizedBox(width: 12),
-          Expanded(child: Text(text, style: OcType.small.copyWith(color: fg))),
-          if (action != null)
-            TextButton(onPressed: onAction, child: Text(action!, style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: p.dark ? p.action : p.wash))),
-        ]),
-      ),
-    );
-  }
-}

@@ -144,7 +144,7 @@ class PushService with WidgetsBindingObserver {
   void _whileOpen(RemoteMessage m) {
     final d = m.data;
     if (d['kind'] != 'call' || d['id'] is! String) return;
-    unawaited(_calls.rungFromPush(id: d['id'] as String, from: '${d['from'] ?? ''}', video: d['video'] == '1').then((ok) {
+    unawaited(_calls.rungFromPush(id: d['id'] as String, from: OcRing.callerOf(d), video: d['video'] == '1').then((ok) {
       if (!ok) return;
       _calls.ringHere();   // rings on the app's own screen
     }));

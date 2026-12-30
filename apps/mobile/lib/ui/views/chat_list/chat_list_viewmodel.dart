@@ -28,7 +28,7 @@ import '../../common/oc_form_model.dart';
 
 /// How a room's picture is drawn.
 
-/// B1 Chat list (B1m/B1l tabs, B1x offline, B3 online strip, B4 requests, B6 row actions). Members only: the app
+/// B1 Chat list (B1m/B1l tabs, B3 online strip, B4 requests, B6 row actions). Members only: the app
 /// has no guests.
 class ChatListViewModel extends ReactiveViewModel with OcTexts {
   final chat = locator<ChatService>();
@@ -192,10 +192,6 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
     }
   }
 
-  // ---- B1x offline / connecting ----
-  bool get offline => !onBreak && chat.ready && (chat.fromKept || _live.state == OcLiveState.unavailable);
-  String get offlineText => t('app.offlineSince', {'time': chat.dataAt == null ? '' : OcFormat.time(chat.dataAt!)});
-  void retry() => _live.restart();
   // ---- B3 online now ----
   List<String> get online {
     final ids = chat.onlineIds.toList();

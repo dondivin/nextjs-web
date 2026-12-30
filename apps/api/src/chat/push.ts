@@ -22,11 +22,11 @@ import { createRequire } from 'module'
 import type { Payload } from 'payload'
 import { hasRole } from '../access'
 import { siteUrl } from '../lib/brand'
-import { chatConfig, isObjectId } from './data'
+import { chatConfig, isObjectId, profilesFor } from './data'
 import { groupIdOf, memberUids, posterUids } from './groups'
 import { peersList } from './hub'
 import { pmMembers } from './pm'
-import { nativeKinds, send as sendNative, voipOn, type NativeKind } from './push-native'
+import { nativeKinds, send as sendNative, voipOn, type Face, type NativeKind } from './push-native'
 
 export type PushKind = 'member' | 'staff'
 type Target = { kind: PushKind; uid: string; room: string; reply?: boolean }   // room: the conversation as that person's chat names it
@@ -83,6 +83,18 @@ function chatPath(locale: string, room: string, uid: string) {
   return base + '/' + encodeURIComponent(room.replace(/^(sup|pm|g):/, '$1-'))
 }
 
+/** a picture's address as a phone can open it from anywhere (the API gives its own files without the host) */
+function whole(url: string | null | undefined) {
+  if (!url || !url.startsWith('/')) return url || undefined
+  const base = (process.env.API_PUBLIC_URL || process.env.NEXT_PUBLIC_SERVER_URL || '').replace(/\/+$/, '')
+  return base ? base + url : undefined
+}
+/** the picture of a person (member or team) */
+async function faceOf(payload: Payload, uid: string): Promise<Face> {
+  const p = (await profilesFor(payload, [uid]).catch(() => ({}) as Awaited<ReturnType<typeof profilesFor>>))[uid]
+  return { pic: whole(p?.avatarUrl), tint: p?.gradient }
+}
+
 type Msg = { room: string; authorKind: 'member' | 'staff'; authorUid: string; authorName: string; text: string; kind: 'text' | 'photo' | 'voice' | 'video' | 'doc' | 'sticker' | 'poll' | 'location' | 'contact' | 'gif' | 'e2ee' | 'call'; replyTo?: string | null; id: string; expiresAt?: number | null }
 
 /** The phone services this server can deliver to (for the app's GET /chat-api/config). */
@@ -99,7 +111,8 @@ export function pushForMessage(payload: Payload, m: Msg) {
 async function run(payload: Payload, m: Msg) {
   const targets: Target[] = []
   const add = (t: Target) => { if (t.uid && !(t.kind === m.authorKind && t.uid === m.authorUid) && !targets.some((x) => x.kind === t.kind && x.uid === t.uid)) targets.push(t) }
-  let title = m.authorName, groupName = ''
+  const title = m.authorName
+  let groupName = '', groupTint: string | undefined
   const gid = groupIdOf(m.room)
 
   if (m.room.startsWith('pm:')) {
@@ -118,9 +131,10 @@ async function run(payload: Payload, m: Msg) {
       }
     }
   } else if (gid) {
-    const room = await payload.findByID({ collection: 'chat-rooms', id: gid, depth: 0, overrideAccess: true, disableErrors: true, select: { name: true, active: true } })
+    const room = await payload.findByID({ collection: 'chat-rooms', id: gid, depth: 0, overrideAccess: true, disableErrors: true, select: { name: true, active: true, gradient: true } })
     if (!room || room.active === false) return
     groupName = String(room.name || '')
+    groupTint = room.gradient || undefined
     for (const u of await memberUids(payload, gid)) add({ kind: 'member', uid: u, room: m.room })
   }
   // a reply to your message, in any room
@@ -150,13 +164,14 @@ async function run(payload: Payload, m: Msg) {
   const posters = gid && phones ? await posterUids(payload, gid) : null
   const loungeClosed = phones && m.room === 'lounge' && (await chatConfig(payload)).loungeTeamOnly
   const mayReply = (t: Target) => t.kind === 'staff' || (posters ? posters.has(t.uid) : !loungeClosed)
+  const face = phones ? await faceOf(payload, m.authorUid) : {}
   const icon = '/brand/icon/192'
   await Promise.all(subs.docs.map(async (s) => {
     const t = who.find((x) => x.uid === String(s.uid) && x.kind === s.kind); if (!t) return
     const pref = prefs.get(t.kind + ':' + t.uid) || { preview: true, muted: [] }
     if (gid && !t.reply && pref.muted.includes(m.room)) return   // muted group (a reply to them still gets through)
     const locale = s.locale || 'en', d = await dict(locale)
-    // a sealed message: the server can't read it, so the note never shows its text
+    // a sealed message: the server can't read it; an Android phone opens it itself and shows its text (Notices.kt)
     const what = m.kind === 'e2ee' ? (d['push.e2ee'] || 'New message') : m.kind === 'call' ? m.text : m.kind === 'photo' ? (d['push.photo'] || '📷 Photo') : m.kind === 'voice' ? (d['push.voice'] || '🎤 Voice message') : m.kind === 'video' ? (d['push.video'] || '🎬 Video') : m.kind === 'doc' ? (d['push.doc'] || '📄 Document') : m.kind === 'sticker' ? (d['push.sticker'] || 'Sticker') : m.kind === 'poll' ? (d['push.poll'] || '📊 Poll') : m.kind === 'location' ? (d['push.location'] || '📍 Location') : m.kind === 'contact' ? (d['push.contact'] || '👤 Contact') : m.kind === 'gif' ? (d['push.gif'] || '🎞️ GIF') : m.text
     const said = m.kind === 'text' || m.kind === 'e2ee' || m.kind === 'call' ? (m.kind === 'text' ? m.text : what) : what + (m.text ? ' · ' + m.text : '')
     let head = title, body = said
@@ -170,6 +185,7 @@ async function run(payload: Payload, m: Msg) {
       // the mobile app: `room` is the conversation as the app names it (support, pm:<id>, g:<id>, sup:<id>, lounge, <match>)
       const msg = {
         who: pref.preview ? m.authorName : '', said: (pref.preview ? said : data.body).slice(0, 180), reply: mayReply(t), draws: !!s.draws, ...(m.expiresAt ? { expiresAt: m.expiresAt } : {}),
+        sealed: m.kind === 'e2ee' && pref.preview, ...(pref.preview || !gid ? { face } : {}), ...(gid ? { roomFace: { tint: groupTint } } : {}),
         words: { reply: d['chat.reply'] || 'Reply', hint: d['push.replyHint'] || 'Write a reply', me: d['push.me'] || 'You', channel: d['push.channel'] || 'Messages', failed: d['push.notSent'] || 'Not sent' },
       }
       const r = await sendNative(channel as NativeKind, String(s.token || ''), { title: data.title, body: data.body, tag: t.room, data: { kind: 'msg', room: t.room, id: m.id, url: data.url }, msg })
@@ -196,6 +212,11 @@ async function run(payload: Payload, m: Msg) {
 export async function pushToMember(payload: Payload, uid: string, note0: { title: string; body: string; tag: string; data: Record<string, string>; call?: boolean; i18n?: { key: string; vars: Record<string, string> } }, device?: string) {
   try {
     const subs = await payload.find({ collection: 'push-subscriptions', where: { and: [{ kind: { equals: 'member' } }, { uid: { equals: uid } }, ...(device ? [{ or: [{ device: { equals: device } }, { device: { exists: false } }] }] : [])] }, pagination: false, depth: 0, overrideAccess: true })
+    // the ring shows who calls (a group has colours, no photo)
+    if (note0.call && isObjectId(note0.data.from) && subs.docs.length) {
+      const { pic } = await faceOf(payload, note0.data.from)
+      if (pic) note0 = { ...note0, data: { ...note0.data, pic } }
+    }
     await Promise.all(subs.docs.map(async (s) => {
       // i18n: the body in this device's language (body is the fallback)
       let note = note0.i18n ? { ...note0, body: fill((await dict(s.locale || 'en'))[note0.i18n.key] || note0.body, note0.i18n.vars) } : note0

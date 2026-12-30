@@ -53,6 +53,7 @@ void main() {
   keepingUp();
   rungOnThePhone();
   tones();
+  ringing();
   newCall();
   test('the calls history: kept on the phone (a new start offline shows it), missed calls marked, removed at once', () async {
     final s = await setUpServices(secrets: {OcStorageKeys.token: 't', OcStorageKeys.name: 'Ana Test'});
@@ -208,7 +209,13 @@ void callFlow() {
     expect(start['to'], ben);
     expect(start['kind'], 'video');
     expect(start['sdp'], 'v=0 offer');
-    expect(calls.current!.phase, OcCallPhase.ringing);
+    expect(calls.current!.phase, OcCallPhase.calling, reason: 'the server took the call: their phone may still be off');
+    s.live.emit({'type': 'callState', 'id': 'other', 'state': 'ringing'});
+    await pumpEventQueue();
+    expect(calls.current!.phase, OcCallPhase.calling);
+    s.live.emit({'type': 'callState', 'id': 'k1', 'state': 'ringing'});
+    await pumpEventQueue();
+    expect(calls.current!.phase, OcCallPhase.ringing, reason: 'their phone says it rings');
     expect(s.nav.log.last, contains('/call-view'));
 
     // my candidates go out in a batch
@@ -646,6 +653,24 @@ void rungOnThePhone() {
   });
 }
 
+/// "Ringing" is what their phone says, never a guess.
+void ringing() {
+  test('it rang there before the server had answered me: "Ringing" all the same', () async {
+    final s = await signedIn();
+    s.server.on('/chat-api/call-start', (_) {
+      s.live.emit({'type': 'callState', 'id': 'r1', 'state': 'ringing'});
+      return {'id': 'r1', 'status': 'ringing', 'iceServers': []};
+    });
+    final calls = CallService(engine: FakeEngine.new)..attach();
+    final starting = calls.start(ben);
+    await starting;
+    await pumpEventQueue();
+    expect(calls.current!.phase, OcCallPhase.ringing);
+    await calls.hangUp();
+    await Future<void>.delayed(const Duration(milliseconds: 1300));
+  });
+}
+
 /// The ringtone while a call rings here, the ringback tone while mine rings there, silence once answered or over.
 void tones() {
   test('tones: ringback while their phone rings, silence when they answer; ringtone for a call here, silence when I answer', () async {
@@ -664,6 +689,9 @@ void tones() {
     final calls = CallService(engine: FakeEngine.new, tones: sound)..attach();
 
     await calls.start(ben);
+    expect(sound.now, OcTone.none, reason: 'nothing rings there yet');
+    s.live.emit({'type': 'callState', 'id': 't1', 'state': 'ringing'});
+    await pumpEventQueue();
     expect(sound.now, OcTone.ringback);
     s.live.emit({'type': 'callAnswer', 'id': 't1', 'sdp': 'v=0 their answer'});
     await pumpEventQueue();

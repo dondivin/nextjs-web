@@ -220,6 +220,7 @@ loops only for what is live. **Reduce motion turns everything off** (`MediaQuery
 
 | Motion | Spec |
 |---|---|
+| The next page, and back | 400 ms / 340 ms: it **pushes this one out**. Both move a whole screen, edge to edge, no fade, on both phones (`OcPushTransitions`, in the theme) |
 | Press (every button and row) | 180 ms, scale .93, at most 8 points |
 | Arrive (sections of a screen that doesn't slide in) | 600 ms, rise 14 px, sections 70 ms apart |
 | Send (new bubble) | 500 ms, spring on the sender |
@@ -307,7 +308,7 @@ server needed) · ❌ needs new backend work (not started).
 | Screens | Status | API / notes |
 |---|---|---|
 | A1 splash, A2 unavailable | ✅ | `GET /chat-api/config`, stream `hello`; "chat off" from config settings |
-| A2n offline, B1x offline list | 📱 | local cache of the last `hello` / history |
+| A2n offline, B1x offline list (no bar over it) | 📱 | local cache of the last `hello` / history |
 | A3–A8 welcome, sign in, sign up, forgot, reset status, new password | ✅ | `login` / `signup` / `reset` with `x-oc-client: app` → token; `forgot`, `reset-status` |
 | A9 house rules | ✅ | `rules` |
 | B1 chat list, tabs, dark, guest, empty | ✅ (stories ❌) | stream `hello` (rooms, private chats, groups, unread), `match-api/list`; **stories row has no backend** |
@@ -530,7 +531,7 @@ if it ever must react to a specific error, add an `code` field on the server fir
    on the same screen (the app tries `teamLogin` when the member sign-in fails).
 2. Chat list (B1–B5, without stories). **Done 2026-12-13** (`ChatService` = all chat data from the stream;
    views `chat_list`, `search`; sheet `requests`). B1 with tabs All · Matches (unread count) · Live (count) ·
-   Upcoming · Groups · Unread, match cards, ~~B1g guest card~~ (removed 2026-12-14: the app has no guests), B1x offline banner (the last list is kept on the phone),
+   Upcoming · Groups · Unread, match cards, ~~B1g guest card~~ (removed 2026-12-14: the app has no guests), ~~B1x offline banner~~ (removed 2026-12-31, owner: no black bar; the list kept on the phone just shows),
    B3 online strip, B4 requests (Accept / Decline / Block), B6 long-press (mark read, mute, leave), B2 search (chats by
    name, people from `people`, recent searches, nothing found). Not done: **B5 notifications card** (needs the push
    service and the Firebase / Apple settings), stories in the top strip (no API: the strip shows who is online), pin /

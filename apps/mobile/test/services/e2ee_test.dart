@@ -11,6 +11,7 @@ import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart' show MethodCall;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talkbie/app/app.locator.dart';
 import 'package:talkbie/constants/oc_storage_keys.dart';
@@ -546,6 +547,44 @@ void main() {
         await benDb.close();
       });
     }
+
+    // the server can't read them: without this a notification only says "New message"
+    test('a notification says what an encrypted message says, with the app closed: private and group', () async {
+      final relay = FakeRelay();
+      final anaDb = OcDatabase(NativeDatabase.memory()), benDb = OcDatabase(NativeDatabase.memory());
+      await asUser(ben, relay: relay, db: benDb, pms: [pmRel(ana)], groups: [secretGroup()]);
+      await SyncStateRepository(benDb).setCursor(5);
+      final a = await asUser(ana, relay: relay, db: anaDb, pms: [pmRel(ben)], groups: [secretGroup()]);
+      await a.chat.send('pm:$ben', 'Are you coming tonight?');
+      await a.chat.send(groupRoom, 'Bring the ball');
+      await until(() => relay.sent.length == 2);
+
+      // Ben's phone: the app is started by the push, without its screen (no stream, no `hello`)
+      NoticeService.opensIn = const Duration(seconds: 6);
+      final s = await setUpServices(secrets: {OcStorageKeys.token: 'tok-$ben', OcStorageKeys.name: ben}, db: benDb);
+      relay.serve(s.server, ben);
+      final got = [
+        for (final (i, m) in relay.sent.indexed) wireMessage(id: m['id'] as String, by: ana, room: m['pmTo'] == null ? groupRoom : pmAnaBen, ts: 1000 + i, sentPayload: m),
+        // (one no key here opens)
+        wireMessage(id: 'broken1', by: ana, room: pmAnaBen, ts: 1100, sentPayload: {'text': '', 'cipher': {'t': 'msg', 'b': base64Encode(List.filled(80, 7)), 'n': 1}}),
+      ];
+      s.server.on('/chat-api/sync', (b) => {'cursor': 9, 'more': false, 'inbox': true, 'messages': b['cursor'] == 9 ? <Object?>[] : got});
+      await locator<ConfigService>().load();
+      await locator<SessionService>().restore();
+      locator<ChatService>().attach();
+      final n = locator<NoticeService>();
+      Future<Object?> said(String id) => n.handle(MethodCall('read', {'room': 'pm:$ana', 'id': id}));
+      expect(await Future.wait([said(relay.sent[0]['id'] as String), said(relay.sent[1]['id'] as String)]), [
+        {'said': 'Are you coming tonight?'},
+        {'said': 'Bring the ball'},
+      ]);
+      NoticeService.opensIn = const Duration(milliseconds: 400);
+      expect(await said('broken1'), isNull, reason: 'the notification keeps "New message", not an error line');
+      expect(await said('unknown'), isNull);
+      expect(locator<ChatService>().unread('pm:$ana'), greaterThan(0), reason: 'shown in a notification is not read');
+      await anaDb.close();
+      await benDb.close();
+    });
 
     test('edit re-seals the message and opens as updated text on other phone', () async {
       final relay = FakeRelay();

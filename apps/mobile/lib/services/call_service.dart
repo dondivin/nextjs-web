@@ -229,11 +229,7 @@ class CallService with ListenableServiceMixin, OcCallAudio {
       case ApiCallEvent():
         unawaited(_incoming(e));
       case ApiCallStateEvent(:final id, :final state):
-        final c = current;
-        if (c != null && c.id == id && c.phase == OcCallPhase.calling && state == ApiCallStateEventState.ringing) {
-          c.phase = OcCallPhase.ringing;
-          _changed();
-        }
+        if (state == ApiCallStateEventState.ringing) _ringsThere(id);
       case ApiCallAnswerEvent(:final id, :final sdp):
         if (current?.id == id) unawaited(_answered(sdp));
       case ApiCallIceEvent(:final id, :final candidates):
@@ -261,6 +257,22 @@ class CallService with ListenableServiceMixin, OcCallAudio {
     }
   }
 
+  /// Their phone says it rings (`call-ring`): only then does mine say "Ringing" and play the ringback tone. The server
+  /// having taken the call says nothing about it: their phone may be off, without a network, or not take pushes.
+  void _ringsThere(String id) {
+    final c = current;
+    if (c == null || !c.out || c.phase != OcCallPhase.calling) return;
+    if (c.id == null) {
+      _rang = id;   // (it rang before the server's answer to me was read)
+      return;
+    }
+    if (c.id != id) return;
+    c.phase = OcCallPhase.ringing;
+    _changed();
+  }
+
+  String? _rang;
+
   // ---- a call ----
   /// a call on this phone, with one person or in a group
   bool get busy => oneToOne || _group.busy;
@@ -271,6 +283,7 @@ class CallService with ListenableServiceMixin, OcCallAudio {
     if (busy) return _say(_t('calls.err.inCall'));
     if (!await allowed(video)) return;
     final c = current = OcCall(peer: peer, video: video, out: true, phase: OcCallPhase.calling)..speaker = video;
+    _rang = null;
     _changed();
     unawaited(_nav.navigateToCallView());
     try {
@@ -283,7 +296,7 @@ class CallService with ListenableServiceMixin, OcCallAudio {
       final r = await _api.callStart(ApiCallStartInput(to: peer, kind: video ? ApiMessageCallKind.video : ApiMessageCallKind.voice, sdp: sdp));
       c.id = r.id;
       if (r.status == ApiCallStartResultStatus.busy) return _finish('busy');
-      if (r.status == ApiCallStartResultStatus.ringing) c.phase = OcCallPhase.ringing;
+      if (_rang == r.id) _ringsThere(r.id);
       _changed();
       _sendCandidates();
     } on OcError catch (err) {
@@ -338,7 +351,7 @@ class CallService with ListenableServiceMixin, OcCallAudio {
         return false;
       }
       if (current?.id == id) return true;   // the stream said it meanwhile
-      current = OcCall(id: id, peer: from, video: video, out: false, phase: OcCallPhase.incoming)
+      current = OcCall(id: id, peer: from.isEmpty ? got.call.withValue : from, video: video, out: false, phase: OcCallPhase.incoming)
         ..offer = got.sdp
         ..speaker = video
         ..system = true;

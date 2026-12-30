@@ -37,10 +37,12 @@ class OcRing {
   }
 
   /// Ring for a call. [texts]: the button words in the phone's language (the push brings them).
-  static Future<void> show({required String id, required String from, required String name, required bool video, Map<String, String> texts = const {}}) =>
+  /// [photo]: their picture's address (none: the phone's own drawing).
+  static Future<void> show({required String id, required String from, required String name, required bool video, String? photo, Map<String, String> texts = const {}}) =>
       FlutterCallkitIncoming.showCallkitIncoming(CallKitParams(
         id: uuidOf(id),
         nameCaller: name,
+        avatar: photo,
         appName: OcBrand.name,
         handle: name,
         type: video ? 1 : 0,
@@ -77,6 +79,10 @@ class OcRing {
     } catch (_) {}
   }
 
+  /// Who calls, in a push: `caller` on Android (Google keeps the name `from` for itself and refuses a push that uses
+  /// it), `from` in Apple's.
+  static String callerOf(Map<String, dynamic> data) => '${data['caller'] ?? data['from'] ?? ''}';
+
   /// A push data message: ring for a call, stop ringing for one that ended (missed / caller hung up).
   static Future<void> fromPush(Map<String, dynamic> data) async {
     final kind = data['kind'], id = data['id'];
@@ -84,7 +90,8 @@ class OcRing {
     if (kind == 'call') {
       await show(
         id: id,
-        from: '${data['from'] ?? ''}',
+        from: callerOf(data),
+        photo: data['pic'] as String?,
         name: '${data['name'] ?? data['title'] ?? ''}',
         video: data['video'] == '1',
         texts: {for (final k in ['accept', 'decline', 'missed']) if (data[k] is String) k: data[k] as String},
@@ -102,20 +109,36 @@ Future<void> ocDeclineWhileClosed(CallEvent? e, {Future<String?> Function()? tok
   if (e is! CallEventActionCallDecline) return;
   final call = OcRing.callOf(e.callKitParams.extra);
   if (call == null || OcRoomIds.isGroup(call.from)) return;
+  await _whileClosed('the decline', token, transport, (api) => api.callEnd(ApiCallEndInput(id: call.id, reason: ApiCallEndInputReason.decline)));
+}
+
+/// The ring is on this phone's screen while the app is closed: the caller's phone may say "Ringing" (until then it says
+/// "Calling"). Not when notifications are off here: then nothing shows. Nobody waits for one phone of a group.
+Future<void> ocRingsWhileClosed(Map<String, dynamic> data, {Future<bool> Function()? shows, Future<String?> Function()? token, OcTransport? transport}) async {
+  final id = data['id'];
+  if (data['kind'] != 'call' || id is! String || id.isEmpty || OcRoomIds.isGroup(OcRing.callerOf(data))) return;
+  await _whileClosed('the ringing', token, transport, (api) async {
+    return await (shows ?? _noticesOn)() ? await api.callRing(ApiCallRingInput(id: id)) : null;
+  });
+}
+
+Future<bool> _noticesOn() async => (await FirebaseMessaging.instance.getNotificationSettings()).authorizationStatus == AuthorizationStatus.authorized;
+
+/// One call to the server without the app's services, with the sign-in kept on the phone.
+Future<void> _whileClosed(String what, Future<String?> Function()? token, OcTransport? transport, Future<Object?> Function(OcApi api) tell) async {
   try {
     final t = await (token ?? () => const FlutterSecureStorage().read(key: OcStorageKeys.token))();
     if (t == null) return;
-    final api = OcApi(transport ?? OcHttpTransport(baseUrl: OcEnv.apiBase, token: () => t, locale: () => 'en'));
-    await api.callEnd(ApiCallEndInput(id: call.id, reason: ApiCallEndInputReason.decline));
+    await tell(OcApi(transport ?? OcHttpTransport(baseUrl: OcEnv.apiBase, token: () => t, locale: () => 'en')));
   } catch (e) {
-    debugPrint('push: the decline did not reach the server ($e)');
+    debugPrint('push: $what did not reach the server ($e)');
   }
 }
 
 StreamSubscription<CallEvent?>? _pressed;
 
 /// Android: a push that arrives while the app is closed or in the background (its own isolate). Only calls are handled
-/// here; message notifications are shown by the system from the push itself.
+/// here; Notices.kt draws the message notifications.
 @pragma('vm:entry-point')
 Future<void> ocPushInBackground(RemoteMessage m) async {
   try {
@@ -124,6 +147,7 @@ Future<void> ocPushInBackground(RemoteMessage m) async {
   try {
     if (m.data['kind'] == 'call') _pressed ??= FlutterCallkitIncoming.onEvent.listen((e) => unawaited(ocDeclineWhileClosed(e)), onError: (_) {});
     await OcRing.fromPush(m.data);
+    await ocRingsWhileClosed(m.data);
   } catch (e) {
     debugPrint('push: the ring could not be shown ($e)');
   }

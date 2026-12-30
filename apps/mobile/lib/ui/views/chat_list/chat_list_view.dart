@@ -61,7 +61,6 @@ class ChatListView extends StackedView<ChatListViewModel> {
           ),
         ),
       if (m.onBreak) Padding(padding: const EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.m), child: _BreakCard(m)),
-      if (m.offline) Padding(padding: const EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.m), child: OcBanner(text: m.offlineText, action: m.t('mp.retry'), onAction: m.retry)),
       if (!m.onBreak && m.online.isNotEmpty && m.selectedTab == OcRoomFilter.all)
         Padding(
           padding: const EdgeInsets.only(bottom: OcSpace.s),
