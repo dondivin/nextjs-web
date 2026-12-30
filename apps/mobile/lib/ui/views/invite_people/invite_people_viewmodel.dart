@@ -9,9 +9,8 @@ import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/api_service.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/room_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// E6 Invite people: search members by username (`people {q, room}`), invite each one.
 class InvitePeopleViewModel extends BaseViewModel with OcTexts {
@@ -45,7 +44,7 @@ class InvitePeopleViewModel extends BaseViewModel with OcTexts {
         if (mine != _seq) return;
         people = r.where((x) => x.uid != chat.uid).toList();
       } on OcError catch (e) {
-        locator<ToastService>().show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+        locator<PageNoteService>().say(e.message ?? t('auth.err.generic'));
       }
       searching = false;
       rebuildUi();
@@ -62,9 +61,8 @@ class InvitePeopleViewModel extends BaseViewModel with OcTexts {
     try {
       await locator<RoomService>().member(groupId, x.uid, ApiRoomMemberInputAction.invite);
       invited.add(x.uid);
-      locator<ToastService>().show(t('rooms.invitedToast', {'name': x.name}), kind: OcToastKind.ok);
     } on OcError catch (e) {
-      locator<ToastService>().show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      locator<PageNoteService>().say(e.message ?? t('auth.err.generic'));
     } finally {
       busyWith = null;
       rebuildUi();

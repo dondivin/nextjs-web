@@ -15,10 +15,9 @@ import '../../../services/api_service.dart';
 import '../../../services/config_service.dart';
 import '../../../services/media_service.dart';
 import '../../../services/menu_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../common/oc_form_model.dart';
 import '../../widgets/common/oc_message_menu.dart';
-import '../../widgets/common/oc_toast.dart';
 
 enum EditTool { move, draw, sticker }
 
@@ -191,7 +190,7 @@ class PhotoEditorViewModel extends BaseViewModel with OcTexts {
       mine = [s, ...mine];
       addSticker(s.url);
     } on OcError catch (e) {
-      locator<ToastService>().show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      locator<PageNoteService>().say(e.message ?? t('auth.err.generic'));
     }
   }
 
@@ -206,7 +205,7 @@ class PhotoEditorViewModel extends BaseViewModel with OcTexts {
       mine = mine.where((x) => x.id != s.id).toList();
       rebuildUi();
     } on OcError catch (e) {
-      locator<ToastService>().show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      locator<PageNoteService>().say(e.message ?? t('auth.err.generic'));
     }
   }
 

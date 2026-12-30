@@ -6,9 +6,8 @@ import '../../../models/chat_room.dart';
 import '../../../models/oc_error.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/chat_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// C10 Forward to: up to 5 of my chats where I can write (not the one it comes from).
 class ForwardSheetModel extends ReactiveViewModel with OcTexts {
@@ -41,7 +40,7 @@ class ForwardSheetModel extends ReactiveViewModel with OcTexts {
     if (picked.contains(id)) {
       picked.remove(id);
     } else if (picked.length >= max) {
-      locator<ToastService>().show(t('fwd.max', {'n': max}));
+      locator<PageNoteService>().say(t('fwd.max', {'n': max}));
       return;
     } else {
       picked.add(id);
@@ -53,23 +52,16 @@ class ForwardSheetModel extends ReactiveViewModel with OcTexts {
 
   Future<void> send() async {
     if (picked.isEmpty) {
-      locator<ToastService>().show(t('fwd.err.none'));
+      locator<PageNoteService>().say(t('fwd.err.none'));
       return;
     }
     setBusy(true);
     try {
       final r = await chat.forward(message, List.of(picked));
-      final toast = locator<ToastService>();
-      if (r.failed.isNotEmpty) {
-        toast.show(r.failed.first.error, kind: OcToastKind.bad);
-      } else if (r.sent == 1) {
-        toast.show(t('fwd.done1', {'name': chat.rooms.firstWhere((x) => x.id == picked.first, orElse: () => rooms.first).title}), kind: OcToastKind.ok);
-      } else {
-        toast.show(t('fwd.done', {'n': r.sent}), kind: OcToastKind.ok);
-      }
+      if (r.failed.isNotEmpty) locator<PageNoteService>().say(r.failed.first.error);
       done();
     } on OcError catch (e) {
-      locator<ToastService>().show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      locator<PageNoteService>().say(e.message ?? t('auth.err.generic'));
     } finally {
       setBusy(false);
     }

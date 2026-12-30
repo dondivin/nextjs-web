@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:stacked/stacked.dart';
 import 'package:stacked_services/stacked_services.dart';
@@ -9,9 +11,8 @@ import '../../../models/oc_error.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/room_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// E7 Invite link: look (peek) · create · copy · make a new one · turn off.
 class InviteLinkViewModel extends BaseViewModel with OcTexts {
@@ -19,7 +20,7 @@ class InviteLinkViewModel extends BaseViewModel with OcTexts {
 
   final String groupId;
   final _rooms = locator<RoomService>();
-  final _toast = locator<ToastService>();
+  final _notes = locator<PageNoteService>();
 
   String? token;
   bool loaded = false;
@@ -27,12 +28,11 @@ class InviteLinkViewModel extends BaseViewModel with OcTexts {
   String get name => locator<ChatService>().groupOf(OcRoomIds.group(groupId))?.name ?? '';
   String? get url => token == null ? null : _rooms.inviteUrl(token!);
 
-  Future<void> _run(ApiRoomInviteInputAction a, {String? done}) async {
+  Future<void> _run(ApiRoomInviteInputAction a) async {
     try {
       token = await runBusyFuture(_rooms.inviteToken(groupId, a), throwException: true);
-      if (done != null) _toast.show(done, kind: OcToastKind.ok);
     } on OcError catch (e) {
-      _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      _notes.say(e.message ?? t('auth.err.generic'));
     }
     loaded = true;
     rebuildUi();
@@ -50,26 +50,42 @@ class InviteLinkViewModel extends BaseViewModel with OcTexts {
     try {
       token = await _rooms.inviteToken(groupId, ApiRoomInviteInputAction.peek);
     } on OcError catch (e) {
-      if (!known || !e.offline) _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      if (!known || !e.offline) _notes.say(e.message ?? t('auth.err.generic'));
     }
     loaded = true;
     rebuildUi();
   }
-  Future<void> create() => _run(ApiRoomInviteInputAction.get, done: t('rooms.inviteLinkCreated'));
+  Future<void> create() => _run(ApiRoomInviteInputAction.get);
 
   Future<void> copy() async {
     await Clipboard.setData(ClipboardData(text: url!));
-    _toast.show(t('rooms.linkCopied'), kind: OcToastKind.ok);
+    copied = true;
+    rebuildUi();
+    _copied?.cancel();
+    _copied = Timer(const Duration(seconds: 2), () {
+      copied = false;
+      rebuildUi();
+    });
+  }
+
+  /// just copied: the button itself says it for a moment
+  bool copied = false;
+  Timer? _copied;
+
+  @override
+  void dispose() {
+    _copied?.cancel();
+    super.dispose();
   }
 
   Future<bool> _sure(String title, String button) async =>
       (await locator<DialogService>().showCustomDialog(variant: DialogType.confirm, title: title, mainButtonTitle: button, secondaryButtonTitle: t('search.cancel'), data: true))?.confirmed == true;
 
   Future<void> reset() async {
-    if (await _sure(t('rooms.inviteLinkResetConfirm'), t('rooms.inviteLinkReset'))) await _run(ApiRoomInviteInputAction.reset, done: t('rooms.inviteLinkResetDone'));
+    if (await _sure(t('rooms.inviteLinkResetConfirm'), t('rooms.inviteLinkReset'))) await _run(ApiRoomInviteInputAction.reset);
   }
 
   Future<void> off() async {
-    if (await _sure(t('rooms.inviteLinkOffConfirm'), t('rooms.inviteLinkOff'))) await _run(ApiRoomInviteInputAction.off, done: t('rooms.inviteLinkOffDone'));
+    if (await _sure(t('rooms.inviteLinkOffConfirm'), t('rooms.inviteLinkOff'))) await _run(ApiRoomInviteInputAction.off);
   }
 }

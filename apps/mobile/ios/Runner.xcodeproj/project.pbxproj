@@ -12,6 +12,7 @@
 		2EC6734ADE60C2CB8B389418 /* TalkBieShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 3788ED53D8C263226EE8D822 /* TalkBieShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
+		513536D7B6AC29D1C992B5A4 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 6374859859BD2031F4045A0A /* GoogleService-Info.plist */; };
 		5B32A68518C14AA856A83219 /* SampleHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A150CD834ECF37777FC8B6D2 /* SampleHandler.swift */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		8B908162DC03E4A5724E4F02 /* AVKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C768A67003A38135F400DAE7 /* AVKit.framework */; };
@@ -19,6 +20,11 @@
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		9BB93FA9DCA2AE8BDBA0E89F /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6DBD1C67E6CC23C21BEF3C2A /* Foundation.framework */; };
+		A1C37E5B40D24F6E9B8A7D11 /* VoiceText.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C37E5B40D24F6E9B8A7D12 /* VoiceText.swift */; };
+		A1C37E5B40D24F6E9B8A7D21 /* Translate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C37E5B40D24F6E9B8A7D22 /* Translate.swift */; };
+		A1C37E5B40D24F6E9B8A7D31 /* Pictures.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C37E5B40D24F6E9B8A7D32 /* Pictures.swift */; };
+		A1C37E5B40D24F6E9B8A7D41 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1C37E5B40D24F6E9B8A7D42 /* PrivacyInfo.xcprivacy */; };
+		A1C37E5B40D24F6E9B8A7D51 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1C37E5B40D24F6E9B8A7D52 /* PrivacyInfo.xcprivacy */; };
 		A3D0F17C52E84B6E9B7C1D01 /* Notices.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3D0F17C52E84B6E9B7C1D02 /* Notices.swift */; };
 		AE81AF1B4DDD3D60F6C77B64 /* TalkBieScreen.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 34ACB19238E1735136238F12 /* TalkBieScreen.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		CCD591CCA46C59D9628048F7 /* CallPip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B0C82219B4DBC70672AAD9A /* CallPip.swift */; };
@@ -27,11 +33,6 @@
 		F19CDD9A502CEA018856EDD1 /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FB3A7538E1458B9C74B7C6E4 /* Pods_RunnerTests.framework */; };
 		FCFED4B02D0769D85F8B7646 /* Shares.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5159B51C5D1C354013CF2068 /* Shares.swift */; };
 		FCFED4B02D0769D85F8B7747 /* Places.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5159B51C5D1C354013CF2169 /* Places.swift */; };
-		A1C37E5B40D24F6E9B8A7D11 /* VoiceText.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C37E5B40D24F6E9B8A7D12 /* VoiceText.swift */; };
-		A1C37E5B40D24F6E9B8A7D21 /* Translate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C37E5B40D24F6E9B8A7D22 /* Translate.swift */; };
-		A1C37E5B40D24F6E9B8A7D31 /* Pictures.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C37E5B40D24F6E9B8A7D32 /* Pictures.swift */; };
-		A1C37E5B40D24F6E9B8A7D41 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1C37E5B40D24F6E9B8A7D42 /* PrivacyInfo.xcprivacy */; };
-		A1C37E5B40D24F6E9B8A7D51 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1C37E5B40D24F6E9B8A7D52 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -96,12 +97,8 @@
 		411049A9DA28CE9D6EB491F6 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		5159B51C5D1C354013CF2068 /* Shares.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Shares.swift; sourceTree = "<group>"; };
 		5159B51C5D1C354013CF2169 /* Places.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Places.swift; sourceTree = "<group>"; };
-		A1C37E5B40D24F6E9B8A7D12 /* VoiceText.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VoiceText.swift; sourceTree = "<group>"; };
-		A1C37E5B40D24F6E9B8A7D22 /* Translate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Translate.swift; sourceTree = "<group>"; };
-		A1C37E5B40D24F6E9B8A7D32 /* Pictures.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Pictures.swift; sourceTree = "<group>"; };
-		A1C37E5B40D24F6E9B8A7D42 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		A1C37E5B40D24F6E9B8A7D52 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		5D54CE793E1427B2513BA4FC /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
+		6374859859BD2031F4045A0A /* GoogleService-Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; name = "GoogleService-Info.plist"; path = "Runner/GoogleService-Info.plist"; sourceTree = "<group>"; };
 		6498DC476AAE00DEB1101496 /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
 		691796A500681CC0200F8F7C /* Pods_Runner.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Runner.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		69F882B4E570510B0ED80E9D /* TalkBieShare.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = TalkBieShare.entitlements; sourceTree = "<group>"; };
@@ -121,6 +118,11 @@
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A150CD834ECF37777FC8B6D2 /* SampleHandler.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SampleHandler.swift; sourceTree = "<group>"; };
+		A1C37E5B40D24F6E9B8A7D12 /* VoiceText.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VoiceText.swift; sourceTree = "<group>"; };
+		A1C37E5B40D24F6E9B8A7D22 /* Translate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Translate.swift; sourceTree = "<group>"; };
+		A1C37E5B40D24F6E9B8A7D32 /* Pictures.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Pictures.swift; sourceTree = "<group>"; };
+		A1C37E5B40D24F6E9B8A7D42 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		A1C37E5B40D24F6E9B8A7D52 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		A3D0F17C52E84B6E9B7C1D02 /* Notices.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Notices.swift; sourceTree = "<group>"; };
 		C768A67003A38135F400DAE7 /* AVKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/AVKit.framework; sourceTree = DEVELOPER_DIR; };
 		D0936F788AB75AF70D1C6C8F /* Pods-RunnerTests.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.profile.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.profile.xcconfig"; sourceTree = "<group>"; };
@@ -222,6 +224,7 @@
 				AA8B1F9A1F888C8A9D1FFEAD /* Frameworks */,
 				F4FC9CBB7A90A4691FA5EB2C /* TalkBieScreen */,
 				446F39BD2C33F0D88D2FF104 /* TalkBieShare */,
+				6374859859BD2031F4045A0A /* GoogleService-Info.plist */,
 			);
 			sourceTree = "<group>";
 		};
@@ -437,6 +440,7 @@
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
 				A1C37E5B40D24F6E9B8A7D41 /* PrivacyInfo.xcprivacy in Resources */,
+				513536D7B6AC29D1C992B5A4 /* GoogleService-Info.plist in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

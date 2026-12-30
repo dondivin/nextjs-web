@@ -38,6 +38,8 @@ final class Notices {
       case "words":
         self.words(a ?? [:])
         result(nil)
+      case "token":
+        self.token(result)
       case "clear":
         self.clear(a?["room"] as? String)
         result(nil)
@@ -60,6 +62,36 @@ final class Notices {
     center.getNotificationCategories { all in
       center.setNotificationCategories(Set(all.filter { $0.identifier != Notices.category }).union([mine]))
     }
+  }
+
+  // ---- Apple's address of this phone (the server sends to it; no Firebase on iPhones) ----
+  private var asking: [(String?) -> Void] = []
+
+  /// Asks once whether notifications may show, then Apple for the token. Calls ring without that permission (CallKit),
+  /// so the token is asked for whatever the answer is.
+  private func token(_ result: @escaping FlutterResult) {
+    UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { [weak self] _, _ in
+      DispatchQueue.main.async {
+        guard let self else { return result(nil) }
+        var answered = false
+        let answer: (String?) -> Void = { hex in
+          if !answered { result(hex) }
+          answered = true
+        }
+        self.asking.append(answer)
+        UIApplication.shared.registerForRemoteNotifications()
+        // (without a network Apple says nothing at all: the app asks again at its next start)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { answer(nil) }
+      }
+    }
+  }
+
+  /// from AppDelegate: Apple's answer (nil: refused)
+  func gotToken(_ token: Data?) {
+    let hex = token?.map { String(format: "%02x", $0) }.joined()
+    let waiting = asking
+    asking = []
+    waiting.forEach { $0(hex) }
   }
 
   /// one chat's notifications go (nil: every chat's)

@@ -1,22 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/app/app.router.dart';
-import 'package:oddsclub/constants/oc_storage_keys.dart';
-import 'package:oddsclub/services/chat_service.dart';
-import 'package:oddsclub/services/config_service.dart';
-import 'package:oddsclub/services/security_service.dart';
-import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/services/start_service.dart';
-import 'package:oddsclub/services/toast_service.dart';
-import 'package:oddsclub/ui/common/theme/oc_palettes.g.dart';
-import 'package:oddsclub/ui/common/theme/oc_style.dart';
-import 'package:oddsclub/ui/common/theme/oc_theme.dart';
-import 'package:oddsclub/ui/views/account/account_viewmodel.dart';
-import 'package:oddsclub/ui/views/security/security_view.dart';
-import 'package:oddsclub/ui/views/security/security_viewmodel.dart';
-import 'package:oddsclub/ui/views/two_step/two_step_view.dart';
-import 'package:oddsclub/ui/views/two_step/two_step_viewmodel.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/app/app.router.dart';
+import 'package:talkbie/constants/oc_storage_keys.dart';
+import 'package:talkbie/services/chat_service.dart';
+import 'package:talkbie/services/config_service.dart';
+import 'package:talkbie/services/security_service.dart';
+import 'package:talkbie/services/session_service.dart';
+import 'package:talkbie/services/start_service.dart';
+import 'package:talkbie/services/page_note_service.dart';
+import 'package:talkbie/ui/common/theme/oc_palettes.g.dart';
+import 'package:talkbie/ui/common/theme/oc_style.dart';
+import 'package:talkbie/ui/common/theme/oc_theme.dart';
+import 'package:talkbie/ui/views/account/account_viewmodel.dart';
+import 'package:talkbie/ui/views/security/security_view.dart';
+import 'package:talkbie/ui/views/security/security_viewmodel.dart';
+import 'package:talkbie/ui/views/two_step/two_step_view.dart';
+import 'package:talkbie/ui/views/two_step/two_step_viewmodel.dart';
 
 import '../helpers/oc_test_services.dart';
 
@@ -44,7 +44,7 @@ Future<({FakeServer server, FakeNavigation nav, FakeLive live})> member({bool tw
   s.live.emit(fixture('hello_member.json'));
   s.server.on('/chat-api/receipt', (_) => {'ok': true});
   s.server.on('/chat-api/presence', (_) => {'ok': true});
-  s.server.on('/chat-api/security', (_) => {'email': 'ana@oddsclub.test', 'twoStep': twoStep, 'hint': hint, 'resetAt': resetAt});
+  s.server.on('/chat-api/security', (_) => {'email': 'ana@talkbie.test', 'twoStep': twoStep, 'hint': hint, 'resetAt': resetAt});
   s.server.on('/chat-api/devices', (_) => devicesAnswer());
   return s;
 }
@@ -87,7 +87,7 @@ void main() {
     expect(s.server.paths.last, '/chat-api/two-step-reset-cancel');
     expect(m.resetNotice, isNull);
     expect(m.twoStep, isTrue);
-    expect(locator<ToastService>().last, t('app.security.resetStopped'));
+    expect(locator<PageNoteService>().last, isNull);
   });
 
   test('J10 offline: the offline words, no spinner left', () async {
@@ -124,7 +124,7 @@ void main() {
     expect(s.server.calls.last.$2, {'password': 'rex-2026!', 'hint': 'my dog'});
     expect(locator<SecurityService>().state?.twoStep, isTrue);
     expect(locator<SecurityService>().state?.hint, 'my dog');
-    expect(locator<ToastService>().last, t('app.twoStep.saved'));
+    expect(locator<PageNoteService>().last, isNull);
     expect(s.nav.last, startsWith('back'));
     expect(m.value('password'), isEmpty);
   });
@@ -147,7 +147,7 @@ void main() {
     m.field('current').text = 'rex-2026!';
     await m.save();
     expect(s.server.calls.last.$2, {'password': 'new-pass-1', 'current': 'rex-2026!'});
-    expect(locator<ToastService>().last, t('app.twoStep.changed'));
+    expect(locator<PageNoteService>().last, isNull);
   });
 
   test('J10b turn off: the current password, then a confirmation; cancelled = nothing sent', () async {
@@ -166,7 +166,7 @@ void main() {
     expect(s.server.paths.last, '/chat-api/two-step-off');
     expect(s.server.calls.last.$2, {'current': 'rex-2026!'});
     expect(locator<SecurityService>().state?.twoStep, isFalse);
-    expect(locator<ToastService>().last, t('app.twoStep.turnedOff'));
+    expect(locator<PageNoteService>().last, isNull);
   });
 
   test('signing out forgets what Security showed', () async {

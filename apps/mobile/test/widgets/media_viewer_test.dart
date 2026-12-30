@@ -3,12 +3,12 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/services/transfer_service.dart';
-import 'package:oddsclub/ui/common/oc_gallery.dart';
-import 'package:oddsclub/ui/common/oc_media_spots.dart';
-import 'package:oddsclub/ui/common/theme/oc_tokens.dart';
-import 'package:oddsclub/ui/views/media_viewer/media_viewer_view.dart';
-import 'package:oddsclub/ui/widgets/common/widgets.dart';
+import 'package:talkbie/services/transfer_service.dart';
+import 'package:talkbie/ui/common/oc_gallery.dart';
+import 'package:talkbie/ui/common/oc_media_spots.dart';
+import 'package:talkbie/ui/common/theme/oc_tokens.dart';
+import 'package:talkbie/ui/views/media_viewer/media_viewer_view.dart';
+import 'package:talkbie/ui/widgets/common/widgets.dart';
 import '../helpers/straight_edges.dart';
 
 /// a 1 x 1 picture

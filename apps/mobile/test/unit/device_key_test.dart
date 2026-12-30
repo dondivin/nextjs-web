@@ -2,10 +2,10 @@ import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/constants/oc_storage_keys.dart';
-import 'package:oddsclub/services/device_key_service.dart';
-import 'package:oddsclub/services/storage_service.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/constants/oc_storage_keys.dart';
+import 'package:talkbie/services/device_key_service.dart';
+import 'package:talkbie/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

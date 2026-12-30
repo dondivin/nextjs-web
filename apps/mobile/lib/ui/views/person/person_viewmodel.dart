@@ -14,12 +14,11 @@ import '../../../services/api_service.dart';
 import '../../../services/call_service.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/e2ee_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../../utils/format.dart';
 import '../../common/oc_gallery.dart';
 import '../../common/oc_media_spots.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// D1 Person card: someone's name, picture and presence, and what I can do with them (by relation).
 class PersonViewModel extends ReactiveViewModel with OcTexts {
@@ -30,7 +29,7 @@ class PersonViewModel extends ReactiveViewModel with OcTexts {
   final _e2ee = locator<E2eeService>();
   final _nav = locator<NavigationService>();
   final _translate = locator<TranslateService>()..ready().ignore();
-  final _toast = locator<ToastService>();
+  final _notes = locator<PageNoteService>();
 
   @override
   List<ListenableServiceMixin> get listenableServices => [chat, _translate];
@@ -110,12 +109,12 @@ class PersonViewModel extends ReactiveViewModel with OcTexts {
   }
 
   // ---- actions ----
-  // (no "done" toast: the page shows the new state itself, its chip and its card, like WhatsApp; only errors are told)
+  // (nothing says "done": the page shows the new state itself, its chip and its card, like WhatsApp; only errors are told)
   Future<void> _guard(Future<void> Function() work) async {
     try {
       await runBusyFuture(work(), throwException: true);
     } on OcError catch (e) {
-      _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      _notes.say(e.message ?? t('auth.err.generic'));
     }
   }
 

@@ -15,7 +15,7 @@ Against the API on this computer (test data):
 
 ```sh
 pnpm dev:api                          # from the repo root: http://localhost:3001 ; PUSH_TEST=on for the test push channel
-pnpm seed:test                        # ana / ben / cleo @oddsclub.test, password oddsclub-test-1
+pnpm seed:test                        # ana / ben / cleo @talkbie.test, password talkbie-test-1
 flutter run --dart-define=OC_API_BASE=local                    # iOS simulator → localhost:3001, Android emulator → 10.0.2.2:3001
 ```
 

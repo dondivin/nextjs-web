@@ -6,10 +6,8 @@ import '../../../models/chat_room.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/room_service.dart';
-import '../../../services/toast_service.dart';
 import '../../../utils/gradient.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// A question being edited (E4); [key] names its text fields.
 class OcQuestionDraft {
@@ -182,10 +180,8 @@ class RoomFormViewModel extends OcFormModel {
     if (!ok) return;
     final nav = locator<NavigationService>();
     if (creating) {
-      locator<ToastService>().show(t('rooms.created', {'name': value('name').trim()}), kind: OcToastKind.ok);
       await nav.replaceWithConversationView(roomId: OcRoomIds.group(id!));
     } else {
-      locator<ToastService>().show(t('rooms.saved'), kind: OcToastKind.ok);
       nav.back();
     }
   }

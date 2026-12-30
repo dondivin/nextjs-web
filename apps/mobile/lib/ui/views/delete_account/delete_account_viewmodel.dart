@@ -7,9 +7,8 @@ import '../../../app/app.router.dart';
 import '../../../models/oc_error.dart';
 import '../../../services/session_service.dart';
 import '../../../services/start_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// J5 Delete account: what goes, a break instead, type DELETE, then gone (back to the start).
 class DeleteAccountViewModel extends BaseViewModel with OcTexts {
@@ -29,10 +28,9 @@ class DeleteAccountViewModel extends BaseViewModel with OcTexts {
     try {
       await runBusyFuture(locator<SessionService>().deleteAccount(), throwException: true);
     } on OcError catch (e) {
-      locator<ToastService>().show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      locator<PageNoteService>().say(e.message ?? t('auth.err.generic'));
       return;
     }
-    locator<ToastService>().show(t('app.accountDeleted'), kind: OcToastKind.ok);
     await locator<StartService>().signedOut();
   }
 

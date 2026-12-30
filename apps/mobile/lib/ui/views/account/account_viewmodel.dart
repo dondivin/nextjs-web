@@ -17,10 +17,8 @@ import '../../../services/config_service.dart';
 import '../../../services/session_service.dart';
 import '../../../services/start_service.dart';
 import '../../../services/theme_service.dart';
-import '../../../services/toast_service.dart';
 import '../../../utils/format.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// F1 Account: me, look and feel, privacy, more, sign out.
 class AccountViewModel extends ReactiveViewModel with OcTexts {
@@ -132,7 +130,6 @@ class AccountViewModel extends ReactiveViewModel with OcTexts {
       if (r?.confirmed != true) return;
     }
     await runBusyFuture(_session.signOut());
-    locator<ToastService>().show(t('auth.signedOut'), kind: OcToastKind.ok, leaving: true);
     await locator<StartService>().signedOut();
   }
 }

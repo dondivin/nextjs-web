@@ -1,6 +1,6 @@
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/ui/widgets/common/oc_brand.dart';
+import 'package:talkbie/ui/widgets/common/oc_brand.dart';
 
 void main() {
   const base = TextStyle(color: Color(0xFF111111));

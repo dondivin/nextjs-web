@@ -7,17 +7,17 @@ import 'dart:typed_data';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/constants/oc_storage_keys.dart';
-import 'package:oddsclub/models/oc_error.dart';
-import 'package:oddsclub/services/api_service.dart';
-import 'package:oddsclub/services/chat_service.dart';
-import 'package:oddsclub/services/config_service.dart';
-import 'package:oddsclub/services/db/oc_database.dart';
-import 'package:oddsclub/services/devices_service.dart';
-import 'package:oddsclub/services/e2ee_service.dart';
-import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/services/sync_service.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/constants/oc_storage_keys.dart';
+import 'package:talkbie/models/oc_error.dart';
+import 'package:talkbie/services/api_service.dart';
+import 'package:talkbie/services/chat_service.dart';
+import 'package:talkbie/services/config_service.dart';
+import 'package:talkbie/services/db/oc_database.dart';
+import 'package:talkbie/services/devices_service.dart';
+import 'package:talkbie/services/e2ee_service.dart';
+import 'package:talkbie/services/session_service.dart';
+import 'package:talkbie/services/sync_service.dart';
 
 import 'oc_test_services.dart';
 

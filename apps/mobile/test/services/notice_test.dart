@@ -3,18 +3,18 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/app/app.router.dart';
-import 'package:oddsclub/constants/oc_storage_keys.dart';
-import 'package:oddsclub/models/chat_room.dart';
-import 'package:oddsclub/services/app_lock_service.dart';
-import 'package:oddsclub/services/chat_service.dart';
-import 'package:oddsclub/services/config_service.dart';
-import 'package:oddsclub/services/notice_service.dart';
-import 'package:oddsclub/services/phone_lock.dart';
-import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/services/start_service.dart';
-import 'package:oddsclub/services/sync_service.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/app/app.router.dart';
+import 'package:talkbie/constants/oc_storage_keys.dart';
+import 'package:talkbie/models/chat_room.dart';
+import 'package:talkbie/services/app_lock_service.dart';
+import 'package:talkbie/services/chat_service.dart';
+import 'package:talkbie/services/config_service.dart';
+import 'package:talkbie/services/notice_service.dart';
+import 'package:talkbie/services/phone_lock.dart';
+import 'package:talkbie/services/session_service.dart';
+import 'package:talkbie/services/start_service.dart';
+import 'package:talkbie/services/sync_service.dart';
 
 import '../helpers/oc_test_services.dart';
 

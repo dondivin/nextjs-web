@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/ui/common/theme/oc_type.dart';
+import 'package:talkbie/ui/common/theme/oc_type.dart';
 
 /// The owner's rule: text as big and as heavy as WhatsApp's, on every screen. So one scale (OcType), no size of its own
 /// anywhere, and nothing thinner than medium.

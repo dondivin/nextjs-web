@@ -9,12 +9,10 @@ import '../../../services/chat_service.dart';
 import '../../../services/logger_service.dart';
 import '../../../services/session_service.dart';
 import '../../../services/start_service.dart';
-import '../../../services/toast_service.dart';
 import '../../../utils/gradient.dart';
 import '../../../utils/validators.dart';
 import '../../common/oc_form_model.dart';
 import '../../common/profile_photo.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// A5 Create account (A5e = its errors), after a right code for an email with no account (`auth-name`): name, colours
 /// of the avatar and the Terms and agreements (no age limit: it is a chat with football scores, not betting). Ticking the box records the agreement too (`rules` right after)
@@ -119,7 +117,6 @@ class SignUpViewModel extends OcFormModel {
     } catch (e) {
       locator<LoggerService>().warn('sign up: rules not saved; A9 will ask', e);
     }
-    locator<ToastService>().show(t('auth.welcome', {'name': _session.name ?? ''}), kind: OcToastKind.ok);
     await locator<StartService>().signedIn();
   }
 

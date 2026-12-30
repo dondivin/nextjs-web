@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/ui/widgets/common/oc_composer.dart';
-import 'package:oddsclub/ui/widgets/common/oc_message_parts.dart';
+import 'package:talkbie/ui/widgets/common/oc_composer.dart';
+import 'package:talkbie/ui/widgets/common/oc_message_parts.dart';
 
 void main() {
   Widget wrap(Widget w) => MaterialApp(home: Scaffold(body: Center(child: w)));

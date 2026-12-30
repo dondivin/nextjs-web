@@ -182,7 +182,7 @@ class ChatListView extends StackedView<ChatListViewModel> {
           OcHomeTab.radio => Icons.podcasts_rounded,
           OcHomeTab.calls => Icons.call_outlined,
         };
-    return Scaffold(
+    return OcPageNotes(child: Scaffold(
       backgroundColor: Colors.transparent,
       extendBody: true,
       // the tabs side by side: swipe between them, or tap the dock and the pages slide there; each keeps its place
@@ -197,7 +197,7 @@ class ChatListView extends StackedView<ChatListViewModel> {
         child: SafeArea(
           bottom: false,
           // (no pull-to-refresh: the list is the phone's own copy, kept up to date by the stream and the sync)
-          child: CustomScrollView(slivers: [
+          child: _noted(CustomScrollView(slivers: [
               SliverList.list(children: top),
               // (the chats come in softly, once: after loading, and when another filter shows another list)
               TweenAnimationBuilder<double>(
@@ -218,7 +218,7 @@ class ChatListView extends StackedView<ChatListViewModel> {
                   ),
                 ),
               const SliverToBoxAdapter(child: SizedBox(height: OcDock.space)),
-            ]),
+            ])),
         ),
       ),
           },
@@ -234,13 +234,15 @@ class ChatListView extends StackedView<ChatListViewModel> {
         onSelect: m.dock,
         items: [for (final tab in m.homeTabs) OcDockItem(icon: tabIcon(tab), label: m.t('app.dock.${tab.name}'))],
       ),
-    );
+    ));
   }
 
   @override
   ChatListViewModel viewModelBuilder(BuildContext context) => ChatListViewModel();
 }
 
+/// a tab with the page's line at its top, in sight however far the list is scrolled
+Widget _noted(Widget list) => Column(children: [const OcPageNoteSlot(), Expanded(child: list)]);
 
 /// B4: "3 chat requests · Lena, Hari and 1 more want to chat"
 class _RequestsCard extends StatelessWidget {
@@ -463,7 +465,7 @@ class _TabPage extends StatelessWidget {
     return OcBackground(
       child: SafeArea(
         bottom: false,
-        child: CustomScrollView(slivers: [
+        child: _noted(CustomScrollView(slivers: [
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(OcSpace.screen, OcSpace.s, OcSpace.m, OcSpace.m),
@@ -484,7 +486,7 @@ class _TabPage extends StatelessWidget {
           ),
           ...slivers,
           const SliverToBoxAdapter(child: SizedBox(height: OcDock.space)),
-        ]),
+        ])),
       ),
     );
   }

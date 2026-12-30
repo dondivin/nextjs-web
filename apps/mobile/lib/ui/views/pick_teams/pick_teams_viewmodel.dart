@@ -7,9 +7,8 @@ import '../../../models/oc_error.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/match_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// J1 Who do you follow: the teams known from the matches, a search, tap to pick; their matches go to the top.
 class PickTeamsViewModel extends BaseViewModel with OcTexts {
@@ -49,7 +48,7 @@ class PickTeamsViewModel extends BaseViewModel with OcTexts {
       await runBusyFuture(_chat.setMyTeams(picked.toList()), throwException: true);
       locator<NavigationService>().back();
     } on OcError catch (e) {
-      locator<ToastService>().show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      locator<PageNoteService>().say(e.message ?? t('auth.err.generic'));
     }
   }
 

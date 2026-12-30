@@ -32,6 +32,7 @@ class SignInPasswordView extends StackedView<SignInPasswordViewModel> {
               autofocus: true,
               onSubmitted: (_) => m.submitPassword(),
             ))),
+            if (m.info != null) OcInset(OcNotice(text: m.info!, kind: OcNoticeKind.info)),
             OcArrive(index: 4, child: OcInset(Align(alignment: Alignment.centerRight, child: OcTextLink(label: m.t('auth.twoStepForgot'), onTap: m.forgot)))),
             OcArrive(index: 5, child: OcInset(OcButton(label: m.t('auth.submitSignIn'), busy: m.isBusy, onTap: m.submitPassword, expand: true))),
           ],

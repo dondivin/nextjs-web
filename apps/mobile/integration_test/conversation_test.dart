@@ -3,12 +3,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/main.dart' as app;
-import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/ui/widgets/common/widgets.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/main.dart' as app;
+import 'package:talkbie/services/session_service.dart';
+import 'package:talkbie/ui/widgets/common/widgets.dart';
 
-import 'package:oddsclub/ui/views/forward/forward_view.dart';
+import 'package:talkbie/ui/views/forward/forward_view.dart';
 
 import 'helpers.dart';
 
@@ -21,10 +21,9 @@ void main() {
     await until(tester, find.byWidgetPredicate((w) => w is Text && (w.data == t('app.getStarted') || w.data == t('app.dock.chats'))));
     await settle(tester);
     if (!locator<SessionService>().signedIn) {
-      await signInInApp(tester, 'ana@oddsclub.test');
+      await signInInApp(tester, 'ana@talkbie.test');
     }
     await until(tester, find.byWidgetPredicate((w) => w is OcChatRow && w.title == 'Ben Test'));
-    await noToast(tester);
 
     // C1: open the private chat with Ben
     await tester.tap(find.byWidgetPredicate((w) => w is OcChatRow && w.title == 'Ben Test'));
@@ -42,7 +41,7 @@ void main() {
     await shot(tester, 'C1-sent');
 
     // Ben answers through the API: it arrives live
-    final ben = await OtherMember.signIn('ben@oddsclub.test');
+    final ben = await OtherMember.signIn('ben@talkbie.test');
     final ana = await ben.idOf('Ana Test');
     await ben.call('send', {'text': 'Yes! Row F #$stamp', 'pmTo': ana});
     await until(tester, find.text('Yes! Row F #$stamp'));
@@ -82,7 +81,6 @@ void main() {
     await gone(tester, find.byType(ForwardView));
 
     // delete my first message (confirm)
-    await noToast(tester);
     await hold(tester, find.text('Kick-off at 8? #$stamp'));
     await until(tester, find.text(t('chat.delete')));
     await tapText(tester, t('chat.delete'));
@@ -91,7 +89,6 @@ void main() {
     await gone(tester, find.text('Kick-off at 8? #$stamp'));
 
     // the lounge: the forwarded message is there, marked "Forwarded"
-    await noToast(tester);   // ("Message deleted" sits over the header)
     await tester.tap(find.bySemanticsLabel(t('app.back')).first);
     await gone(tester, find.byType(OcComposer));
     await tester.pumpAndSettle();

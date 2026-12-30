@@ -8,9 +8,8 @@ import '../../../models/oc_error.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/story_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// The full-screen story viewer: [people] in the order of the stories row, opened at [start]. Everything shown comes
 /// from the phone's copy (StoryService); watching, reactions and answers are sent behind.
@@ -23,7 +22,7 @@ class StoryViewerViewModel extends ReactiveViewModel with OcTexts {
   final chat = locator<ChatService>();
   final _nav = locator<NavigationService>();
   final _dialogs = locator<DialogService>();
-  final _toast = locator<ToastService>();
+  final _notes = locator<PageNoteService>();
 
   @override
   List<ListenableServiceMixin> get listenableServices => [stories, chat];
@@ -55,20 +54,16 @@ class StoryViewerViewModel extends ReactiveViewModel with OcTexts {
 
   void watched(ApiStoryItem i) => stories.watched(i.id);
 
-  void react(ApiStoryItem i, String emoji) {
-    stories.react(i.id, emoji);
-    _toast.show(t('stories.replySent'), kind: OcToastKind.ok);
-  }
+  void react(ApiStoryItem i, String emoji) => stories.react(i.id, emoji);
 
   /// answer someone's story (a message in our private chat); false when it was not sent
   Future<bool> reply(ApiStoryItem i, String text) async {
     if (text.trim().isEmpty) return false;
     try {
       await stories.reply(i.id, text.trim());
-      _toast.show(t('stories.replySent'), kind: OcToastKind.ok);
       return true;
     } on OcError catch (e) {
-      _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      _notes.say(e.message ?? t('auth.err.generic'));
       return false;
     }
   }
@@ -85,10 +80,9 @@ class StoryViewerViewModel extends ReactiveViewModel with OcTexts {
     if (ok?.confirmed != true) return false;
     try {
       await stories.delete(i.id);
-      _toast.show(t('stories.deleted'), kind: OcToastKind.ok);
       return true;
     } on OcError catch (e) {
-      _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      _notes.say(e.message ?? t('auth.err.generic'));
       return false;
     }
   }
@@ -99,9 +93,8 @@ class StoryViewerViewModel extends ReactiveViewModel with OcTexts {
     final on = !muted(uid);
     try {
       await stories.mute(uid, on);
-      _toast.show(t(on ? 'stories.mutedToast' : 'stories.unmutedToast', {'name': chat.nameOf(uid)}), kind: OcToastKind.ok);
     } on OcError catch (e) {
-      _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      _notes.say(e.message ?? t('auth.err.generic'));
     }
   }
 

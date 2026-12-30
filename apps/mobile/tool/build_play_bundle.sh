@@ -36,6 +36,13 @@ TALKBIE_ANDROID_KEY_PROPERTIES="$props"; export TALKBIE_ANDROID_KEY_PROPERTIES
 echo "Upload key: $props"
 command -v keytool >/dev/null || fail "keytool not found (add Android Studio's JDK bin folder to PATH)."
 
+# Without the Firebase file the app builds and runs, but no call rings and no message shows when it is closed.
+firebase="android/app/google-services.json"
+if [ "${TALKBIE_WITHOUT_PUSH:-}" != "1" ]; then
+  [ -f "$firebase" ] || fail "$firebase is missing: calls would not ring when the app is closed (docs/NOTIFICATIONS.md). To build without it: TALKBIE_WITHOUT_PUSH=1 $0"
+  grep -q '"com.talkbie.app"' "$firebase" || fail "$firebase is not for com.talkbie.app."
+fi
+
 version="$(grep -E '^version:' pubspec.yaml | awk '{print $2}')"
 echo "Building TalkBie $version ($api_url)"
 flutter build appbundle --release --dart-define=OC_API_BASE="$api_url"

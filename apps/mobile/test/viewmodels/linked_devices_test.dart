@@ -2,37 +2,37 @@
 // the list in Security, signing out, and calls that ring on both.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/app/app.router.dart';
-import 'package:oddsclub/constants/oc_storage_keys.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/app/app.router.dart';
+import 'package:talkbie/constants/oc_storage_keys.dart';
 
-import 'package:oddsclub/services/call_service.dart';
-import 'package:oddsclub/services/config_service.dart';
-import 'package:oddsclub/services/db/oc_repositories.dart';
-import 'package:oddsclub/services/device_service.dart';
-import 'package:oddsclub/services/devices_service.dart';
-import 'package:oddsclub/services/e2ee_service.dart';
-import 'package:oddsclub/services/security_service.dart';
-import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/services/toast_service.dart';
-import 'package:oddsclub/ui/common/theme/oc_palettes.g.dart';
-import 'package:oddsclub/ui/common/theme/oc_style.dart';
-import 'package:oddsclub/ui/common/theme/oc_theme.dart';
-import 'package:oddsclub/ui/views/account/account_viewmodel.dart';
-import 'package:oddsclub/ui/views/backup/backup_viewmodel.dart';
-import 'package:oddsclub/ui/views/link_approve/link_approve_view.dart';
-import 'package:oddsclub/ui/views/link_approve/link_approve_viewmodel.dart';
-import 'package:oddsclub/ui/views/link_waiting/link_waiting_view.dart';
-import 'package:oddsclub/ui/views/link_waiting/link_waiting_viewmodel.dart';
-import 'package:oddsclub/ui/views/security/security_view.dart';
-import 'package:oddsclub/ui/views/security/security_viewmodel.dart';
-import 'package:oddsclub/ui/views/sign_in/sign_in_viewmodel.dart';
-import 'package:oddsclub/ui/views/sign_in_code/sign_in_code_viewmodel.dart';
-import 'package:oddsclub/ui/views/sign_in_devices/sign_in_devices_view.dart';
-import 'package:oddsclub/ui/views/sign_in_devices/sign_in_devices_viewmodel.dart';
-import 'package:oddsclub/ui/views/sign_in_password/sign_in_password_viewmodel.dart';
+import 'package:talkbie/services/call_service.dart';
+import 'package:talkbie/services/config_service.dart';
+import 'package:talkbie/services/db/oc_repositories.dart';
+import 'package:talkbie/services/device_service.dart';
+import 'package:talkbie/services/devices_service.dart';
+import 'package:talkbie/services/e2ee_service.dart';
+import 'package:talkbie/services/security_service.dart';
+import 'package:talkbie/services/session_service.dart';
+import 'package:talkbie/services/page_note_service.dart';
+import 'package:talkbie/ui/common/theme/oc_palettes.g.dart';
+import 'package:talkbie/ui/common/theme/oc_style.dart';
+import 'package:talkbie/ui/common/theme/oc_theme.dart';
+import 'package:talkbie/ui/views/account/account_viewmodel.dart';
+import 'package:talkbie/ui/views/backup/backup_viewmodel.dart';
+import 'package:talkbie/ui/views/link_approve/link_approve_view.dart';
+import 'package:talkbie/ui/views/link_approve/link_approve_viewmodel.dart';
+import 'package:talkbie/ui/views/link_waiting/link_waiting_view.dart';
+import 'package:talkbie/ui/views/link_waiting/link_waiting_viewmodel.dart';
+import 'package:talkbie/ui/views/security/security_view.dart';
+import 'package:talkbie/ui/views/security/security_viewmodel.dart';
+import 'package:talkbie/ui/views/sign_in/sign_in_viewmodel.dart';
+import 'package:talkbie/ui/views/sign_in_code/sign_in_code_viewmodel.dart';
+import 'package:talkbie/ui/views/sign_in_devices/sign_in_devices_view.dart';
+import 'package:talkbie/ui/views/sign_in_devices/sign_in_devices_viewmodel.dart';
+import 'package:talkbie/ui/views/sign_in_password/sign_in_password_viewmodel.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
-import 'package:oddsclub/services/db/oc_database.dart';
+import 'package:talkbie/services/db/oc_database.dart';
 import 'package:stacked_services/stacked_services.dart';
 
 import '../helpers/oc_phones.dart';
@@ -54,9 +54,9 @@ Future<FakeServer> atCode({Map<String, Object?>? answer}) async {
   final s = await setUpServices();
   await locator<ConfigService>().load();
   s.server
-    ..on('/chat-api/auth-start', (_) => {'ok': true, 'id': 'ch1', 'token': 'sec1', 'via': 'device', 'email': 'a***@oddsclub.test', 'expiresAt': _in10, 'resendIn': 60, 'device': {'name': 'Pixel 8', 'platform': 'android'}})
+    ..on('/chat-api/auth-start', (_) => {'ok': true, 'id': 'ch1', 'token': 'sec1', 'via': 'device', 'email': 'a***@talkbie.test', 'expiresAt': _in10, 'resendIn': 60, 'device': {'name': 'Pixel 8', 'platform': 'android'}})
     ..on('/chat-api/auth-verify', (_) => answer ?? asks());
-  final m = SignInViewModel()..field('email').text = 'ana@oddsclub.test';
+  final m = SignInViewModel()..field('email').text = 'ana@talkbie.test';
   await m.sendCode();
   final code = SignInCodeViewModel()..field('code').text = '123456';
   await code.verify();
@@ -151,7 +151,7 @@ void main() {
       w.dispose();
 
       final x = await asUser(ana, relay: relay, db: main, configure: (s) => s
-        ..on('/chat-api/security', (_) => {'email': 'ana@oddsclub.test', 'twoStep': false})
+        ..on('/chat-api/security', (_) => {'email': 'ana@talkbie.test', 'twoStep': false})
         ..on('/chat-api/devices', (_) => list([tablet(relay)])));
       final m = LinkApproveViewModel(id: 'dev-2')..init();
       await until(() => m.groups.isNotEmpty);
@@ -159,7 +159,7 @@ void main() {
       expect(m.groups, code);
       await m.approve();
       expect(relay.keys['$ana.2']!.linkSig, isNotNull);
-      expect(locator<ToastService>().last, t('app.devices.approved', {'device': 'Android tablet'}));
+      expect(locator<PageNoteService>().last, isNull);
       expect(x.server.paths, contains('/chat-api/device-approve'));
       expect(nav().log.last, startsWith('back'));
       m.dispose();
@@ -169,7 +169,7 @@ void main() {
       await asUser(ana, relay: relay, db: main);
       await asUser(ana, relay: relay, db: tab, n: 2);
       final x = await asUser(ana, relay: relay, db: main, configure: (s) => s
-        ..on('/chat-api/security', (_) => {'email': 'ana@oddsclub.test', 'twoStep': false})
+        ..on('/chat-api/security', (_) => {'email': 'ana@talkbie.test', 'twoStep': false})
         ..on('/chat-api/devices', (_) => list([tablet(relay)]))
         ..on('/chat-api/device-remove', (_) => {}));
       final m = LinkApproveViewModel(id: 'dev-2')..init();
@@ -187,7 +187,7 @@ void main() {
       await asUser(ana, relay: relay, db: tab, n: 2);
       final old = relay.keys['$ana.2']!.identityKey;
       await asUser(ana, relay: relay, db: main, configure: (s) => s
-        ..on('/chat-api/security', (_) => {'email': 'ana@oddsclub.test', 'twoStep': false})
+        ..on('/chat-api/security', (_) => {'email': 'ana@talkbie.test', 'twoStep': false})
         ..on('/chat-api/devices', (_) => list([tablet(relay)])));
       final m = LinkApproveViewModel(id: 'dev-2')..init();
       await until(() => m.groups.isNotEmpty);
@@ -206,14 +206,14 @@ void main() {
     test('its keys are not there yet: no approve button to press; nothing waits any more: the page closes', () async {
       var others = [{...tablet(relay), 'identityKey': null}];
       await asUser(ana, relay: relay, db: main, configure: (s) => s
-        ..on('/chat-api/security', (_) => {'email': 'ana@oddsclub.test', 'twoStep': false})
+        ..on('/chat-api/security', (_) => {'email': 'ana@talkbie.test', 'twoStep': false})
         ..on('/chat-api/devices', (_) => list(others)));
       final m = LinkApproveViewModel(id: 'dev-2')..init();
       await until(() => m.name.isNotEmpty);
       expect(m.name, 'Android tablet');
       expect(m.groups, isEmpty);
       await m.approve();
-      expect(locator<ToastService>().last, isNull);
+      expect(locator<PageNoteService>().last, isNull);
       others = [];
       await m.load();
       expect(nav().log.last, startsWith('back'));
@@ -232,7 +232,7 @@ void main() {
       expect(locator<SessionService>().signedIn, isFalse);
       expect(nav().log, isNot(contains('clear ${Routes.chatListView}')));
       expect(nav().last, 'clear ${Routes.welcomeView}');
-      expect(locator<ToastService>().last, t('app.devices.outByMain'));
+      expect(locator<PageNoteService>().last, t('app.devices.outByMain'));
       expect(await E2eeRepository(tab).text('unapproved'), isNot('1'), reason: 'nothing of the account is left');
       w.dispose();
     });
@@ -253,7 +253,7 @@ void main() {
       await tab.close();
     });
     void serve(FakeServer s, {required bool waiting}) => s
-      ..on('/chat-api/security', (_) => {'email': 'ana@oddsclub.test', 'twoStep': false})
+      ..on('/chat-api/security', (_) => {'email': 'ana@talkbie.test', 'twoStep': false})
       ..on('/chat-api/devices', (_) => list([tablet(relay, waiting: waiting)]))
       ..on('/chat-api/device-remove', (_) => {});
 
@@ -348,7 +348,7 @@ void main() {
       await asUser(ana, relay: relay, db: main);
       await asUser(ana, relay: relay, db: tab, n: 2);
       await asUser(ana, relay: relay, db: main, configure: (s) => s
-        ..on('/chat-api/security', (_) => {'email': 'ana@oddsclub.test', 'twoStep': false})
+        ..on('/chat-api/security', (_) => {'email': 'ana@talkbie.test', 'twoStep': false})
         ..on('/chat-api/devices', (_) => list([tablet(relay)])));
     });
     addTearDown(tester.view.reset);

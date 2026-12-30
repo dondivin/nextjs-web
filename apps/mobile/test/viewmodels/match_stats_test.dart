@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/models/match_details.dart';
-import 'package:oddsclub/services/config_service.dart';
-import 'package:oddsclub/ui/common/theme/oc_palettes.g.dart';
-import 'package:oddsclub/ui/common/theme/oc_style.dart';
-import 'package:oddsclub/ui/common/theme/oc_theme.dart';
-import 'package:oddsclub/ui/views/match_stats/match_stats_view.dart';
-import 'package:oddsclub/ui/views/match_stats/match_stats_viewmodel.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/models/match_details.dart';
+import 'package:talkbie/services/config_service.dart';
+import 'package:talkbie/ui/common/theme/oc_palettes.g.dart';
+import 'package:talkbie/ui/common/theme/oc_style.dart';
+import 'package:talkbie/ui/common/theme/oc_theme.dart';
+import 'package:talkbie/ui/views/match_stats/match_stats_view.dart';
+import 'package:talkbie/ui/views/match_stats/match_stats_viewmodel.dart';
 
 import '../helpers/oc_test_services.dart';
 

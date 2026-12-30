@@ -72,7 +72,7 @@ class PhotoEditorView extends StackedView<PhotoEditorViewModel> {
         );
     final img = m.image;
     final drawing = m.tool == EditTool.draw;
-    return Scaffold(
+    return OcPageNotes(child: Scaffold(
       backgroundColor: Colors.black,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
@@ -103,6 +103,7 @@ class PhotoEditorView extends StackedView<PhotoEditorViewModel> {
               ),
             ),
           ),
+          const OcPageNoteSlot(night: true),
           bar(OcSwap(
             child: m.tool == EditTool.sticker
                 ? _StickerTray(m)
@@ -186,7 +187,7 @@ class PhotoEditorView extends StackedView<PhotoEditorViewModel> {
           ),
         ]),
       ),
-    );
+    ));
   }
 
   /// the photo with what is on it: this is what gets saved. One tree for every tool, so nothing on it starts over.

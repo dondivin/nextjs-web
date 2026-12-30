@@ -3,16 +3,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/main.dart' as app;
-import 'package:oddsclub/services/break_service.dart';
-import 'package:oddsclub/services/chat_service.dart';
-import 'package:oddsclub/services/live_service.dart';
-import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/ui/views/account/account_view.dart';
-import 'package:oddsclub/ui/views/conversation/conversation_view.dart';
-import 'package:oddsclub/ui/views/take_break/take_break_view.dart';
-import 'package:oddsclub/ui/widgets/common/widgets.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/main.dart' as app;
+import 'package:talkbie/services/break_service.dart';
+import 'package:talkbie/services/chat_service.dart';
+import 'package:talkbie/services/live_service.dart';
+import 'package:talkbie/services/session_service.dart';
+import 'package:talkbie/ui/views/account/account_view.dart';
+import 'package:talkbie/ui/views/conversation/conversation_view.dart';
+import 'package:talkbie/ui/views/take_break/take_break_view.dart';
+import 'package:talkbie/ui/widgets/common/widgets.dart';
 
 import 'helpers.dart';
 
@@ -24,12 +24,11 @@ void main() {
     await until(tester, find.byWidgetPredicate((w) => w is Text && (w.data == t('app.getStarted') || w.data == t('app.dock.chats'))));
     await settle(tester);
     if (!locator<SessionService>().signedIn) {
-      await signInInApp(tester, 'ana@oddsclub.test');
+      await signInInApp(tester, 'ana@talkbie.test');
     }
     if (locator<BreakService>().on) await locator<BreakService>().stop();   // (left by an earlier run)
     await until(tester, find.text(t('chat.lounge')));
-    await noToast(tester);
-    final ben = await OtherMember.signIn('ben@oddsclub.test');
+    final ben = await OtherMember.signIn('ben@talkbie.test');
     final stamp = DateTime.now().millisecondsSinceEpoch % 100000;
 
     // J3: the lounge with the shield on; Ben's score is blurred until tapped
@@ -55,7 +54,6 @@ void main() {
     await gone(tester, find.text(t('app.shieldNotice')));
     await tester.tap(find.bySemanticsLabel(t('app.back')).first);
     await gone(tester, find.byType(ConversationView));
-    await noToast(tester);
 
     // I7: from the account, an hour's break
     await tester.tap(find.bySemanticsLabel(t('auth.accountAria')));
@@ -77,7 +75,6 @@ void main() {
     await tapText(tester, t('chat.lounge'));
     await settle(tester, const Duration(seconds: 1));
     expect(find.byType(ConversationView), findsNothing);
-    await noToast(tester);
 
     // end it: the stream again, the message that waited is there
     await tester.tap(find.byKey(const Key('break-end')));

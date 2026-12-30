@@ -3,9 +3,7 @@ import 'package:stacked_services/stacked_services.dart';
 import '../../../app/app.dialogs.dart';
 import '../../../app/app.locator.dart';
 import '../../../services/security_service.dart';
-import '../../../services/toast_service.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// J10b Two-step password: turn it on (password twice, optional hint), change it or turn it off (both need the
 /// current one). Asked after the code when signing in on a new phone.
@@ -61,7 +59,6 @@ class TwoStepViewModel extends OcFormModel {
     for (final f in ['current', 'password', 'repeat', 'hint']) {
       field(f).clear();
     }
-    locator<ToastService>().show(text, kind: OcToastKind.ok);
     locator<NavigationService>().back();
   }
 }

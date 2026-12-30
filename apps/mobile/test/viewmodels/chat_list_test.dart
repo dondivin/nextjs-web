@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/constants/oc_storage_keys.dart';
-import 'package:oddsclub/models/chat_room.dart';
-import 'package:oddsclub/services/chat_service.dart';
-import 'package:oddsclub/services/config_service.dart';
-import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/services/api_service.dart';
-import 'package:oddsclub/ui/views/requests/requests_viewmodel.dart';
-import 'package:oddsclub/ui/views/chat_list/chat_list_viewmodel.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/constants/oc_storage_keys.dart';
+import 'package:talkbie/models/chat_room.dart';
+import 'package:talkbie/services/chat_service.dart';
+import 'package:talkbie/services/config_service.dart';
+import 'package:talkbie/services/session_service.dart';
+import 'package:talkbie/services/api_service.dart';
+import 'package:talkbie/ui/views/requests/requests_viewmodel.dart';
+import 'package:talkbie/ui/views/chat_list/chat_list_viewmodel.dart';
 
 import '../helpers/oc_test_services.dart';
 

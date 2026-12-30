@@ -22,7 +22,9 @@ class CallView extends StackedView<CallViewModel> {
   void onViewModelReady(CallViewModel viewModel) => viewModel.start();
 
   @override
-  Widget builder(BuildContext context, CallViewModel m, Widget? child) {
+  Widget builder(BuildContext context, CallViewModel m, Widget? child) => OcPageNotes(id: CallService.page, child: Builder(builder: (context) => _page(context, m)));
+
+  Widget _page(BuildContext context, CallViewModel m) {
     final p = context.oc;
     final c = m.call;
     final who = m.who;
@@ -55,7 +57,7 @@ class CallView extends StackedView<CallViewModel> {
     final theirScreen = remote != null && m.theyShare;
 
     // the buttons: Decline / Accept while it rings here, else audio · camera or video · mute · share · end
-    final buttons = Padding(
+    final buttons = Column(mainAxisSize: MainAxisSize.min, children: [const OcPageNoteSlot(night: true, padding: EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.l)), Padding(
       padding: const EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.xl),
       child: m.incoming
           ? Row(
@@ -91,7 +93,7 @@ class CallView extends StackedView<CallViewModel> {
                 OcCallButton(key: const Key('call-end'), icon: Icons.call_end_rounded, label: m.t('calls.end'), color: p.bad, onTap: m.hangUp),
               ],
             ),
-    );
+    )]);
 
     // a weak link: said quietly, like WhatsApp (it goes when the link is fine again)
     final poorLine = AnimatedSwitcher(

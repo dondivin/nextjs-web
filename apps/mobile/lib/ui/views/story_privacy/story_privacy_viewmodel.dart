@@ -7,16 +7,15 @@ import '../../../models/oc_error.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/story_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// Story privacy: who my stories are hidden from, and whose stories I muted. The phone's copy shows at once.
 class StoryPrivacyViewModel extends ReactiveViewModel with OcTexts {
   final chat = locator<ChatService>();
   final _stories = locator<StoryService>();
   final _nav = locator<NavigationService>();
-  final _toast = locator<ToastService>();
+  final _notes = locator<PageNoteService>();
 
   @override
   List<ListenableServiceMixin> get listenableServices => [chat];
@@ -45,7 +44,7 @@ class StoryPrivacyViewModel extends ReactiveViewModel with OcTexts {
       await f();
       settings = await _stories.settings();
     } on OcError catch (e) {
-      _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      _notes.say(e.message ?? t('auth.err.generic'));
     }
     rebuildUi();
   }

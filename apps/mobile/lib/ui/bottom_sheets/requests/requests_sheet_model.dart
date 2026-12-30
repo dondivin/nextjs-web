@@ -7,9 +7,8 @@ import '../../../models/oc_error.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/api_service.dart';
 import '../../../services/chat_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// B4: answer private-chat requests (`chat-respond`); the stream updates the list.
 class RequestsSheetModel extends ReactiveViewModel with OcTexts {
@@ -65,9 +64,9 @@ class RequestsSheetModel extends ReactiveViewModel with OcTexts {
     answering = r.uid;
     rebuildUi();
     try {
-      await chat.respond(r.uid, action);   // (the person leaves the list: no toast)
+      await chat.respond(r.uid, action);   // (the person leaves the list: that says it)
     } on OcError catch (e) {
-      locator<ToastService>().show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      locator<PageNoteService>().say(e.message ?? t('auth.err.generic'));
     } finally {
       answering = null;
       _closeWhenDone();

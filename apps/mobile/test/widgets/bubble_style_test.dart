@@ -3,15 +3,15 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/services/config_service.dart';
-import 'package:oddsclub/ui/common/theme/oc_bubble_style.dart';
-import 'package:oddsclub/ui/common/theme/oc_chat_look.dart';
-import 'package:oddsclub/ui/common/theme/oc_palettes.g.dart';
-import 'package:oddsclub/ui/common/theme/oc_style.dart';
-import 'package:oddsclub/ui/common/theme/oc_theme.dart';
-import 'package:oddsclub/ui/views/appearance/appearance_view.dart';
-import 'package:oddsclub/ui/widgets/common/widgets.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/services/config_service.dart';
+import 'package:talkbie/ui/common/theme/oc_bubble_style.dart';
+import 'package:talkbie/ui/common/theme/oc_chat_look.dart';
+import 'package:talkbie/ui/common/theme/oc_palettes.g.dart';
+import 'package:talkbie/ui/common/theme/oc_style.dart';
+import 'package:talkbie/ui/common/theme/oc_theme.dart';
+import 'package:talkbie/ui/views/appearance/appearance_view.dart';
+import 'package:talkbie/ui/widgets/common/widgets.dart';
 
 import '../helpers/oc_test_services.dart';
 

@@ -1,15 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/constants/oc_storage_keys.dart';
-import 'package:oddsclub/models/oc_error.dart';
-import 'package:oddsclub/models/oc_renew.dart';
-import 'package:oddsclub/services/api/http_transport.dart';
-import 'package:oddsclub/services/device_key_service.dart';
-import 'package:oddsclub/services/device_service.dart';
-import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/services/storage_service.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/constants/oc_storage_keys.dart';
+import 'package:talkbie/models/oc_error.dart';
+import 'package:talkbie/models/oc_renew.dart';
+import 'package:talkbie/services/api/http_transport.dart';
+import 'package:talkbie/services/device_key_service.dart';
+import 'package:talkbie/services/device_service.dart';
+import 'package:talkbie/services/session_service.dart';
+import 'package:talkbie/services/storage_service.dart';
 
 import '../helpers/oc_test_services.dart';
 

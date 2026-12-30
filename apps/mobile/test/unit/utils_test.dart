@@ -1,9 +1,9 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/utils/format.dart';
-import 'package:oddsclub/utils/gradient.dart';
-import 'package:oddsclub/utils/validators.dart';
+import 'package:talkbie/utils/format.dart';
+import 'package:talkbie/utils/gradient.dart';
+import 'package:talkbie/utils/validators.dart';
 
 void main() {
   group('OcFormat', () {
@@ -64,7 +64,7 @@ void main() {
 
   group('OcValidators (same rules as the server)', () {
     test('email', () {
-      expect(OcValidators.email('ana@oddsclub.test'), isNull);
+      expect(OcValidators.email('ana@talkbie.test'), isNull);
       expect(OcValidators.email(' Ana@Example.COM '), isNull);
       expect(OcValidators.email('ana@x'), 'auth.err.email');
       expect(OcValidators.email('a b@c.de'), 'auth.err.email');

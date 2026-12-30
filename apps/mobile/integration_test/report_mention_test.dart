@@ -4,12 +4,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/main.dart' as app;
-import 'package:oddsclub/services/chat_service.dart';
-import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/ui/views/conversation/conversation_view.dart';
-import 'package:oddsclub/ui/views/report/report_view.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/main.dart' as app;
+import 'package:talkbie/services/chat_service.dart';
+import 'package:talkbie/services/session_service.dart';
+import 'package:talkbie/ui/views/conversation/conversation_view.dart';
+import 'package:talkbie/ui/views/report/report_view.dart';
 
 import 'helpers.dart';
 
@@ -21,13 +21,12 @@ void main() {
     await until(tester, find.byWidgetPredicate((w) => w is Text && (w.data == t('app.getStarted') || w.data == t('app.dock.chats'))));
     await settle(tester);
     if (!locator<SessionService>().signedIn) {
-      await signInInApp(tester, 'ana@oddsclub.test');
+      await signInInApp(tester, 'ana@talkbie.test');
     }
     await until(tester, find.text(t('chat.lounge')));
-    await noToast(tester);
     final chat = locator<ChatService>();
-    final ben = await OtherMember.signIn('ben@oddsclub.test');
-    final benId = await (await OtherMember.signIn('cleo@oddsclub.test')).idOf('Ben Test');
+    final ben = await OtherMember.signIn('ben@talkbie.test');
+    final benId = await (await OtherMember.signIn('cleo@talkbie.test')).idOf('Ben Test');
     if (chat.hidesAuthor('lounge', benId)) await chat.hideAuthor('lounge', benId, false);   // (left by an earlier run)
     final stamp = DateTime.now().millisecondsSinceEpoch % 100000;
 

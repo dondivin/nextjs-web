@@ -7,7 +7,7 @@ import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/api_service.dart';
 import '../../../services/config_service.dart';
 import '../../../services/live_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../common/oc_form_model.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
@@ -44,7 +44,7 @@ class LanguageViewModel extends ReactiveViewModel with OcTexts {
       await _config.load(locale: l.code);
       locator<LiveService>().restart();   // the stream's texts in the new language
     } on OcError catch (e) {
-      locator<ToastService>().show(e.message ?? t('auth.err.generic'));
+      locator<PageNoteService>().say(e.message ?? t('auth.err.generic'));
     } finally {
       busyWith = null;
       rebuildUi();

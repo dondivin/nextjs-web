@@ -4,7 +4,7 @@ import 'dart:math';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:sqlcipher_flutter_libs/sqlcipher_flutter_libs.dart';
@@ -243,7 +243,7 @@ class OcDatabase extends _$OcDatabase {
 /// - No SQLCipher in this build: nothing is written to disk (a database in memory), never a plain file.
 LazyDatabase _open() => LazyDatabase(() async {
       final dir = await getApplicationSupportDirectory();
-      final file = File('${dir.path}/oddsclub-chat.sqlite');
+      final file = ocChatFile(dir);
       if (Platform.isAndroid) await applyWorkaroundToOpenSqlCipherOnOldAndroidVersions();
       _useCipher();
       if (!_cipherAvailable()) {
@@ -259,6 +259,31 @@ LazyDatabase _open() => LazyDatabase(() async {
       }
       return NativeDatabase.createInBackground(file, isolateSetup: _useCipher, setup: (db) => db.execute(_keyPragma(key)));
     });
+
+/// The chat file in [dir]. An app up to 1.0.3 named it otherwise: moved once, the file itself last, so a move that was
+/// cut short goes on at the next start. If it can't be moved, it is used where it is: no chat is lost for a name.
+@visibleForTesting
+File ocChatFile(Directory dir) {
+  final file = File('${dir.path}/talkbie-chat.sqlite'), old = File('${dir.path}/oddsclub-chat.sqlite');
+  if (file.existsSync() || !old.existsSync()) return file;
+  void move(File from, File to) {
+    for (final part in ['-wal', '-shm', '-journal', '']) {
+      final f = File('${from.path}$part');
+      if (f.existsSync()) f.renameSync('${to.path}$part');
+    }
+  }
+
+  try {
+    move(old, file);
+    return file;
+  } catch (e) {
+    debugPrint('[OcDatabase] the chat file keeps its old name: $e');
+    try {
+      move(file, old);   // (its parts belong together: the last messages may be in `-wal`)
+    } catch (_) {}
+    return old;
+  }
+}
 
 /// SQLCipher instead of SQLite (in each isolate that opens a database)
 void _useCipher() {

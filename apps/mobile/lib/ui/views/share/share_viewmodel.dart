@@ -10,11 +10,10 @@ import '../../../models/oc_error.dart';
 import '../../../services/api/oc_watch.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/share_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../../utils/links.dart';
 import '../../common/oc_chat_picks.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// Send to: what another app shared, a message with it, up to 5 chats. One chat: it opens, with what was sent.
 class ShareViewModel extends ReactiveViewModel with OcTexts, OcChatPicks {
@@ -90,7 +89,7 @@ class ShareViewModel extends ReactiveViewModel with OcTexts, OcChatPicks {
       for (final room in picked) {
         final why = chat.problem(room, words);
         if (why == null) continue;
-        locator<ToastService>().show(picked.length == 1 ? why : '${titleOf(room)}: $why', kind: OcToastKind.bad);
+        locator<PageNoteService>().say(picked.length == 1 ? why : '${titleOf(room)}: $why');
         return;
       }
     }

@@ -5,23 +5,23 @@
  *   pnpm seed:test            create them, or put them back as they were (safe to run again)
  *   pnpm seed:test --remove   remove them
  *
- * Password of every account: oddsclub-test-1
- *   ana@oddsclub.test    member, house rules accepted, role "Test: creator" (may create groups and channels, send pictures)
- *   ben@oddsclub.test    member, already in a private chat with Ana
- *   cleo@oddsclub.test   member, anyone may message her (pmPolicy everyone)
- *   team@oddsclub.test   team account (role moderator: help chats, moderation). Only made when the main admin exists,
+ * Password of every account: talkbie-test-1
+ *   ana@talkbie.test    member, house rules accepted, role "Test: creator" (may create groups and channels, send pictures)
+ *   ben@talkbie.test    member, already in a private chat with Ana
+ *   cleo@talkbie.test   member, anyone may message her (pmPolicy everyone)
+ *   team@talkbie.test   team account (role moderator: help chats, moderation). Only made when the main admin exists,
  *                        so it never becomes the back office's first owner.
  * Sample matches come from `pnpm seed`. Test notifications: PUSH_TEST=on (see /docs → Testing).
  */
 process.env.OC_AUTO_SEED = 'false'
 
-const PASSWORD = 'oddsclub-test-1'
+const PASSWORD = 'talkbie-test-1'
 const MEMBERS = [
-  { email: 'ana@oddsclub.test', displayName: 'Ana Test', pmPolicy: 'request' as const, creator: true, avatarGradient: 'linear-gradient(135deg, #2F6FE0, #7CC242)' },
-  { email: 'ben@oddsclub.test', displayName: 'Ben Test', pmPolicy: 'request' as const, creator: false, avatarGradient: 'linear-gradient(135deg, #E0592F, #F2B33D)' },
-  { email: 'cleo@oddsclub.test', displayName: 'Cleo Test', pmPolicy: 'everyone' as const, creator: false, avatarGradient: 'linear-gradient(135deg, #8E44E0, #E04F9B)' },
+  { email: 'ana@talkbie.test', displayName: 'Ana Test', pmPolicy: 'request' as const, creator: true, avatarGradient: 'linear-gradient(135deg, #2F6FE0, #7CC242)' },
+  { email: 'ben@talkbie.test', displayName: 'Ben Test', pmPolicy: 'request' as const, creator: false, avatarGradient: 'linear-gradient(135deg, #E0592F, #F2B33D)' },
+  { email: 'cleo@talkbie.test', displayName: 'Cleo Test', pmPolicy: 'everyone' as const, creator: false, avatarGradient: 'linear-gradient(135deg, #8E44E0, #E04F9B)' },
 ]
-const STAFF = { email: 'team@oddsclub.test', name: 'Team Test' }
+const STAFF = { email: 'team@talkbie.test', name: 'Team Test' }
 const ROLE = 'Test: creator'
 
 async function main() {
@@ -31,7 +31,9 @@ async function main() {
   const { pairKey } = await import('../chat/pm')
   const { autoJoin } = await import('../chat/service')
   const payload = await getPayload({ config })
-  const find = async (collection: 'members' | 'users', email: string) => (await payload.find({ collection, where: { email: { equals: email } }, limit: 1, depth: 0, overrideAccess: true })).docs[0]
+  const by = async (collection: 'members' | 'users', email: string) => (await payload.find({ collection, where: { email: { equals: email } }, limit: 1, depth: 0, overrideAccess: true })).docs[0]
+  // (accounts made before 30 Dec 2026 have the old address: the same accounts, they get the new one)
+  const find = async (collection: 'members' | 'users', email: string) => (await by(collection, email)) || (await by(collection, email.replace('@talkbie.', '@oddsclub.')))
 
   if (process.argv.includes('--remove')) {
     for (const m of MEMBERS) {
@@ -63,7 +65,7 @@ async function main() {
   }
 
   // Ana ↔ Ben: an open private chat
-  const a = ids['ana@oddsclub.test'], b = ids['ben@oddsclub.test']
+  const a = ids['ana@talkbie.test'], b = ids['ben@talkbie.test']
   const key = pairKey(a, b)
   const pair = await payload.find({ collection: 'chat-requests', where: { pairKey: { equals: key } }, limit: 1, depth: 0, overrideAccess: true })
   const req = { pairKey: key, from: a, to: b, status: 'accepted' as const, blockedBy: null, note: 'Test chat', respondedAt: new Date().toISOString() }

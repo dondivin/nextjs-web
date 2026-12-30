@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/services/api/generated/api_models.g.dart';
+import 'package:talkbie/services/api/generated/api_models.g.dart';
 
 /// The answers captured from a real server (test accounts only, test/fixtures/) must read into the generated models,
 /// and writing them back must give the same JSON: the models and the API description agree.

@@ -27,7 +27,7 @@ class RestoreBackupViewModel extends OcFormModel {
 
   String get doneText => t('app.backup.doneText', {'n': OcFormat.count(restored ?? 0)});
 
-  /// a wrong password shows under the field; anything else as a toast
+  /// a wrong password shows under the field; anything else in the line of the page
   @override
   Map<String, List<String>> get serverErrors => const {'password': ['app.backup.err.password']};
 

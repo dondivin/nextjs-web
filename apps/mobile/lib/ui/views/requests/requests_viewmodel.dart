@@ -7,17 +7,16 @@ import '../../../models/oc_error.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/api_service.dart';
 import '../../../services/chat_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../../utils/format.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// D3 Chat requests: Received (accept / decline) and Sent (withdraw). The stream keeps both lists current.
 class RequestsViewModel extends ReactiveViewModel with OcTexts {
   RequestsViewModel({this.sentTab = false});
 
   final chat = locator<ChatService>();
-  final _toast = locator<ToastService>();
+  final _notes = locator<PageNoteService>();
 
   @override
   List<ListenableServiceMixin> get listenableServices => [chat];
@@ -49,14 +48,14 @@ class RequestsViewModel extends ReactiveViewModel with OcTexts {
   /// who is being answered now (their buttons wait)
   String? busyWith;
 
-  /// answer / withdraw / unblock, with the person's buttons waiting and a toast after
+  /// answer / withdraw / unblock, with the person's buttons waiting
   Future<void> answer(String uid, ApiChatRespondInputAction a) async {
     busyWith = uid;
     rebuildUi();
     try {
-      await chat.respond(uid, a);   // (the person leaves the list: no toast)
+      await chat.respond(uid, a);   // (the person leaves the list: that says it)
     } on OcError catch (e) {
-      _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      _notes.say(e.message ?? t('auth.err.generic'));
     } finally {
       busyWith = null;
       rebuildUi();

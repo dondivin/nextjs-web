@@ -3,14 +3,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/main.dart' as app;
-import 'package:oddsclub/services/chat_service.dart';
-import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/ui/views/group_info/group_info_view.dart';
-import 'package:oddsclub/ui/views/room_form/room_form_view.dart';
-import 'package:oddsclub/ui/views/room_members/room_members_view.dart';
-import 'package:oddsclub/ui/widgets/common/widgets.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/main.dart' as app;
+import 'package:talkbie/services/chat_service.dart';
+import 'package:talkbie/services/session_service.dart';
+import 'package:talkbie/ui/views/group_info/group_info_view.dart';
+import 'package:talkbie/ui/views/room_form/room_form_view.dart';
+import 'package:talkbie/ui/views/room_members/room_members_view.dart';
+import 'package:talkbie/ui/widgets/common/widgets.dart';
 
 import 'helpers.dart';
 
@@ -22,10 +22,9 @@ void main() {
     await until(tester, find.byWidgetPredicate((w) => w is Text && (w.data == t('app.getStarted') || w.data == t('app.dock.chats'))));
     await settle(tester);
     if (!locator<SessionService>().signedIn) {
-      await signInInApp(tester, 'ana@oddsclub.test');
+      await signInInApp(tester, 'ana@talkbie.test');
     }
     await until(tester, find.byWidgetPredicate((w) => w is OcChatRow && w.title == 'Ben Test'));
-    await noToast(tester);
     final chat = locator<ChatService>();
     final name = 'Watch Party ${DateTime.now().millisecondsSinceEpoch % 100000}';
 
@@ -46,7 +45,6 @@ void main() {
     await tester.tap(find.text(t('rooms.create')).last);
     await until(tester, find.byType(OcComposer));   // the owner writes at once (no questions for admins)
     final g = chat.groups.firstWhere((x) => x.name == name);
-    await noToast(tester);
     await shot(tester, 'C1g-new-group');
 
     // E1: info from the header
@@ -61,13 +59,12 @@ void main() {
     await tapText(tester, t('rooms.inviteLinkCreate'));
     await until(tester, find.textContaining('/chat/join-'));
     await shot(tester, 'E7-invite-link');
-    await noToast(tester);
     await tester.tap(find.bySemanticsLabel(t('app.back')).last);
     await until(tester, find.byType(GroupInfoView));
     await tester.pumpAndSettle();
 
     // Ben asks to join with his answer (API)
-    final ben = await OtherMember.signIn('ben@oddsclub.test');
+    final ben = await OtherMember.signIn('ben@talkbie.test');
     await ben.call('group-join', {'id': g.id, 'answers': {g.questions.single.id: 'B'}});
 
     // E5: the request with its answer → Accept → Ben co-admin

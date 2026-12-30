@@ -1,24 +1,24 @@
 // Sending where I am, and sending a TalkBie contact.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/app/app.router.dart';
-import 'package:oddsclub/constants/oc_storage_keys.dart';
-import 'package:oddsclub/models/place.dart';
-import 'package:oddsclub/services/api/generated/api_models.g.dart';
-import 'package:oddsclub/services/chat_service.dart';
-import 'package:oddsclub/services/config_service.dart';
-import 'package:oddsclub/services/menu_service.dart';
-import 'package:oddsclub/services/permission_service.dart';
-import 'package:oddsclub/services/place_service.dart';
-import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/ui/common/theme/oc_palettes.g.dart';
-import 'package:oddsclub/ui/common/theme/oc_style.dart';
-import 'package:oddsclub/ui/common/theme/oc_theme.dart';
-import 'package:oddsclub/ui/views/contact_pick/contact_pick_view.dart';
-import 'package:oddsclub/ui/views/conversation/conversation_viewmodel.dart';
-import 'package:oddsclub/ui/views/place_send/place_send_view.dart';
-import 'package:oddsclub/ui/widgets/common/widgets.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/app/app.router.dart';
+import 'package:talkbie/constants/oc_storage_keys.dart';
+import 'package:talkbie/models/place.dart';
+import 'package:talkbie/services/api/generated/api_models.g.dart';
+import 'package:talkbie/services/chat_service.dart';
+import 'package:talkbie/services/config_service.dart';
+import 'package:talkbie/services/menu_service.dart';
+import 'package:talkbie/services/permission_service.dart';
+import 'package:talkbie/services/place_service.dart';
+import 'package:talkbie/services/session_service.dart';
+import 'package:talkbie/ui/common/theme/oc_palettes.g.dart';
+import 'package:talkbie/ui/common/theme/oc_style.dart';
+import 'package:talkbie/ui/common/theme/oc_theme.dart';
+import 'package:talkbie/ui/views/contact_pick/contact_pick_view.dart';
+import 'package:talkbie/ui/views/conversation/conversation_viewmodel.dart';
+import 'package:talkbie/ui/views/place_send/place_send_view.dart';
+import 'package:talkbie/ui/widgets/common/widgets.dart';
 
 import '../helpers/oc_test_services.dart';
 

@@ -4,7 +4,7 @@ import 'package:stacked/stacked.dart';
 import '../../../app/app.locator.dart';
 import '../../../models/oc_error.dart';
 import '../../../services/chat_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../common/oc_form_model.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
@@ -27,7 +27,7 @@ class NotificationSettingsViewModel extends ReactiveViewModel with OcTexts {
     try {
       await runBusyFuture(work(), throwException: true);
     } on OcError catch (e) {
-      locator<ToastService>().show(e.message ?? t('auth.err.generic'));
+      locator<PageNoteService>().say(e.message ?? t('auth.err.generic'));
     }
   }
 

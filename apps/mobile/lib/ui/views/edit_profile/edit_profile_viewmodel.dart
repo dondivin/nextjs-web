@@ -5,13 +5,12 @@ import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/api_service.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/session_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../../models/oc_error.dart';
 import '../../../utils/gradient.dart';
 import '../../../utils/validators.dart';
 import '../../common/oc_form_model.dart';
 import '../../common/profile_photo.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// F2 Edit profile: photo (add, change, remove), name, @username, about and colours.
 class EditProfileViewModel extends OcFormModel {
@@ -59,9 +58,8 @@ class EditProfileViewModel extends OcFormModel {
     try {
       await chat.uploadPhoto(file);
       removePhoto = false;
-      locator<ToastService>().show(t('profile.photoSaved'), kind: OcToastKind.ok);
     } catch (e) {
-      locator<ToastService>().show(e is OcError ? (e.offline ? t('chat.offline') : e.message ?? t('auth.err.generic')) : t('auth.err.generic'), kind: OcToastKind.bad);
+      locator<PageNoteService>().say(e is OcError ? (e.offline ? t('chat.offline') : e.message ?? t('auth.err.generic')) : t('auth.err.generic'));
     } finally {
       photoBusy = false;
       rebuildUi();
@@ -96,7 +94,6 @@ class EditProfileViewModel extends OcFormModel {
       await chat.saveProfile(name: clean, gradient: gradient, removePhoto: removePhoto);
     });
     if (!ok) return;
-    locator<ToastService>().show(t('auth.profileSaved'), kind: OcToastKind.ok);
     locator<NavigationService>().back();
   }
 }

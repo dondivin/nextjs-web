@@ -83,5 +83,8 @@ class ThemeService with ListenableServiceMixin {
     }
   }
 
-  static String? _valid(String? id) => id != null && ocPalettes.containsKey(id) ? id : null;
+  static String? _valid(String? kept) {
+    final id = kept == 'oddsclub' ? 'claret' : kept;   // (its name in the app up to 1.0.3)
+    return id != null && ocPalettes.containsKey(id) ? id : null;
+  }
 }

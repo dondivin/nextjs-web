@@ -4,15 +4,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/main.dart' as app;
-import 'package:oddsclub/models/chat_room.dart';
-import 'package:oddsclub/services/chat_service.dart';
-import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/ui/views/account/account_view.dart';
-import 'package:oddsclub/ui/views/archived/archived_view.dart';
-import 'package:oddsclub/ui/views/conversation/conversation_view.dart';
-import 'package:oddsclub/ui/views/delete_account/delete_account_view.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/main.dart' as app;
+import 'package:talkbie/models/chat_room.dart';
+import 'package:talkbie/services/chat_service.dart';
+import 'package:talkbie/services/session_service.dart';
+import 'package:talkbie/ui/views/account/account_view.dart';
+import 'package:talkbie/ui/views/archived/archived_view.dart';
+import 'package:talkbie/ui/views/conversation/conversation_view.dart';
+import 'package:talkbie/ui/views/delete_account/delete_account_view.dart';
 
 import 'helpers.dart';
 
@@ -25,9 +25,8 @@ void main() {
     await settle(tester);
     Future<void> signIn(String email) => signInInApp(tester, email);
 
-    if (!locator<SessionService>().signedIn) await signIn('ana@oddsclub.test');
+    if (!locator<SessionService>().signedIn) await signIn('ana@talkbie.test');
     await until(tester, find.text(t('chat.lounge')));
-    await noToast(tester);
     final stamp = DateTime.now().millisecondsSinceEpoch % 100000;
     final chat = locator<ChatService>();
     for (final id in [...chat.pinned]) {
@@ -62,7 +61,6 @@ void main() {
     await shot(tester, 'C1-edited');
     await tester.tap(find.bySemanticsLabel(t('app.back')).first);
     await gone(tester, find.byType(ConversationView));
-    await noToast(tester);
 
     // pin Ben's chat: first in the list, with a pin
     await hold(tester, find.text('Ben Test').first);
@@ -80,7 +78,6 @@ void main() {
     await until(tester, find.text(t('app.archive')));
     await tapText(tester, t('app.archive'));
     await until(tester, find.byKey(const Key('archived-row')));
-    await noToast(tester);
     await tester.tap(find.byKey(const Key('archived-row')));
     await until(tester, find.byType(ArchivedView));
     await until(tester, find.text(t('chat.lounge')));
@@ -94,16 +91,14 @@ void main() {
     await chat.setPin(chat.rooms.firstWhere((r) => r.title == 'Ben Test').id, false);
 
     // J5: a throwaway account signs in and deletes itself
-    await noToast(tester);
     await tester.tap(find.bySemanticsLabel(t('auth.accountAria')));
     await until(tester, find.byType(AccountView));
     await tapText(tester, t('auth.signOut'));
     await until(tester, find.text(t('app.getStarted')));
-    final email = 'gone$stamp@oddsclub.test';
+    final email = 'gone$stamp@talkbie.test';
     await OtherMember.signUp(email, 'Gone $stamp');
     await signIn(email);
     await until(tester, find.text(t('chat.lounge')));
-    await noToast(tester);
     await tester.tap(find.bySemanticsLabel(t('auth.accountAria')));
     await until(tester, find.byType(AccountView));
     await tester.scrollUntilVisible(find.byKey(const Key('account-delete')), 250, scrollable: mainScroll());

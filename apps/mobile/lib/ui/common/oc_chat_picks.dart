@@ -4,7 +4,7 @@ import 'package:stacked/stacked.dart';
 import '../../app/app.locator.dart';
 import '../../models/chat_room.dart';
 import '../../services/chat_service.dart';
-import '../../services/toast_service.dart';
+import '../../services/page_note_service.dart';
 import 'oc_form_model.dart';
 
 /// Picking up to 5 of my chats where I can write (Forward to, Send to); drawn by `OcChatPicker`.
@@ -38,7 +38,7 @@ mixin OcChatPicks on ReactiveViewModel, OcTexts {
     if (picked.contains(id)) {
       picked.remove(id);
     } else if (picked.length >= max) {
-      locator<ToastService>().show(t(maxKey, {'n': max}));
+      locator<PageNoteService>().say(t(maxKey, {'n': max}));
       return;
     } else {
       picked.add(id);

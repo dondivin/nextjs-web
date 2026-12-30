@@ -2,17 +2,17 @@
 // closing is at the one on screen (owner, 30 December 2026).
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/app/app.router.dart';
-import 'package:oddsclub/constants/oc_storage_keys.dart';
-import 'package:oddsclub/services/chat_service.dart';
-import 'package:oddsclub/services/config_service.dart';
-import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/services/theme_service.dart';
-import 'package:oddsclub/ui/common/oc_media_spots.dart';
-import 'package:oddsclub/ui/common/theme/oc_tokens.dart';
-import 'package:oddsclub/ui/views/conversation/conversation_view.dart';
-import 'package:oddsclub/ui/views/media_viewer/media_viewer_view.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/app/app.router.dart';
+import 'package:talkbie/constants/oc_storage_keys.dart';
+import 'package:talkbie/services/chat_service.dart';
+import 'package:talkbie/services/config_service.dart';
+import 'package:talkbie/services/session_service.dart';
+import 'package:talkbie/services/theme_service.dart';
+import 'package:talkbie/ui/common/oc_media_spots.dart';
+import 'package:talkbie/ui/common/theme/oc_tokens.dart';
+import 'package:talkbie/ui/views/conversation/conversation_view.dart';
+import 'package:talkbie/ui/views/media_viewer/media_viewer_view.dart';
 
 import '../helpers/oc_test_services.dart';
 

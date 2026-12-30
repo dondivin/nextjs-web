@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/ui/widgets/common/oc_text_field.dart';
+import 'package:talkbie/ui/widgets/common/oc_text_field.dart';
 
 void main() {
   Widget app(String? error) => MaterialApp(home: Scaffold(body: Padding(padding: const EdgeInsets.all(16), child: OcTextField(label: 'Code', help: 'Six digits', error: error))));

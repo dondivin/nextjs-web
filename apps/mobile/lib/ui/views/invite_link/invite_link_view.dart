@@ -23,7 +23,7 @@ class InviteLinkView extends StackedView<InviteLinkViewModel> {
       title: m.t('app.inviteLinkTitle'),
       actions: [
         if (m.loaded && m.token == null) OcButton(label: m.t('rooms.inviteLinkCreate'), icon: Icons.link_rounded, busy: m.isBusy, onTap: m.create, expand: true),
-        if (m.url != null) OcButton(label: m.t('rooms.copy'), icon: Icons.copy_rounded, onTap: m.copy, expand: true),
+        if (m.url != null) OcButton(label: m.copied ? m.t('rooms.linkCopied') : m.t('rooms.copy'), icon: m.copied ? Icons.check_rounded : Icons.copy_rounded, onTap: m.copy, expand: true),
       ],
       children: [
         OcInset(Text(m.t('rooms.inviteLinkHint'), style: OcType.body.copyWith(height: 1.45, color: p.inkSoft))),

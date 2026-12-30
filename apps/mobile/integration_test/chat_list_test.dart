@@ -3,12 +3,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/main.dart' as app;
-import 'package:oddsclub/services/chat_service.dart';
-import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/ui/views/search/search_view.dart';
-import 'package:oddsclub/ui/widgets/common/widgets.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/main.dart' as app;
+import 'package:talkbie/services/chat_service.dart';
+import 'package:talkbie/services/session_service.dart';
+import 'package:talkbie/ui/views/search/search_view.dart';
+import 'package:talkbie/ui/widgets/common/widgets.dart';
 
 import 'helpers.dart';
 
@@ -21,16 +21,15 @@ void main() {
     await until(tester, find.byWidgetPredicate((w) => w is Text && (w.data == t('app.getStarted') || w.data == t('app.dock.chats'))));
     await settle(tester);
     if (!locator<SessionService>().signedIn) {
-      await signInInApp(tester, 'ana@oddsclub.test');
+      await signInInApp(tester, 'ana@talkbie.test');
     }
     // B1: the rooms from hello
     await until(tester, find.text('Ben Test'));
     await until(tester, find.text(t('chat.lounge')));
-    await noToast(tester);
     await shot(tester, 'B1-list');
 
     // B4: Cleo asks Ana for a private chat (first undo a chat left by an earlier run)
-    final cleo = await OtherMember.signIn('cleo@oddsclub.test');
+    final cleo = await OtherMember.signIn('cleo@talkbie.test');
     final anaId = await cleo.idOf('Ana Test');
     await forget(cleo, anaId);
     await settle(tester, const Duration(seconds: 2));
@@ -43,15 +42,13 @@ void main() {
     await tapText(tester, t('pm.accept'));
     // the card opens the requests screen (D3): accepted, back to the list, Cleo's chat is there
     await until(tester, find.text(t('app.noReceived')));
-    await noToast(tester);
     await tester.tap(find.bySemanticsLabel(t('app.back')).last);
     await gone(tester, find.text(t('app.noReceived')));
     await until(tester, find.byWidgetPredicate((w) => w is OcChatRow && w.title == 'Cleo Test'));
     expect(locator<ChatService>().requests, isEmpty);
-    await noToast(tester);
 
     // a live message from Ben: his chat goes up with an unread count
-    final ben = await OtherMember.signIn('ben@oddsclub.test');
+    final ben = await OtherMember.signIn('ben@talkbie.test');
     await ben.call('send', {'text': 'Line-ups are out!', 'pmTo': anaId});
     await until(tester, find.text('Line-ups are out!'));
     await shot(tester, 'B1-new-message');

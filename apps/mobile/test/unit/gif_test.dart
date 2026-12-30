@@ -4,11 +4,11 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/models/gif.dart';
-import 'package:oddsclub/models/oc_error.dart';
-import 'package:oddsclub/services/config_service.dart';
-import 'package:oddsclub/services/gif_service.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/models/gif.dart';
+import 'package:talkbie/models/oc_error.dart';
+import 'package:talkbie/services/config_service.dart';
+import 'package:talkbie/services/gif_service.dart';
 
 import '../helpers/oc_test_services.dart';
 

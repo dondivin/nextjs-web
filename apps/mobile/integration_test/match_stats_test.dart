@@ -4,12 +4,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/main.dart' as app;
-import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/ui/views/conversation/conversation_view.dart';
-import 'package:oddsclub/ui/views/match_stats/match_stats_view.dart';
-import 'package:oddsclub/ui/widgets/common/widgets.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/main.dart' as app;
+import 'package:talkbie/services/session_service.dart';
+import 'package:talkbie/ui/views/conversation/conversation_view.dart';
+import 'package:talkbie/ui/views/match_stats/match_stats_view.dart';
+import 'package:talkbie/ui/widgets/common/widgets.dart';
 
 import 'helpers.dart';
 
@@ -21,10 +21,9 @@ void main() {
     await until(tester, find.byWidgetPredicate((w) => w is Text && (w.data == t('app.getStarted') || w.data == t('app.dock.chats'))));
     await settle(tester);
     if (!locator<SessionService>().signedIn) {
-      await signInInApp(tester, 'ana@oddsclub.test');
+      await signInInApp(tester, 'ana@talkbie.test');
     }
     await until(tester, find.text(t('chat.lounge')));
-    await noToast(tester);
 
     // the Matches tab, the match room, then its header → C12
     await tester.tap(find.text(t('app.dock.matches')).last);

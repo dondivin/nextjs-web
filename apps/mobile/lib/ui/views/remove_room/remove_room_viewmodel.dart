@@ -7,9 +7,7 @@ import '../../../models/chat_room.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/room_service.dart';
-import '../../../services/toast_service.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// E9 Archive or delete a room (owner / team). Deleting needs the room's name typed, then a confirm.
 class RemoveRoomViewModel extends OcFormModel {
@@ -43,7 +41,6 @@ class RemoveRoomViewModel extends OcFormModel {
     if (ok?.confirmed != true) return;
     final done = await submit(() => locator<RoomService>().remove(groupId, mode));
     if (!done) return;
-    locator<ToastService>().show(deleting ? t('rooms.deleted', {'name': name}) : t('rooms.archived', {'name': name}), kind: OcToastKind.ok);
     await locator<NavigationService>().clearStackAndShow(Routes.chatListView);
   }
 }

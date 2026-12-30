@@ -47,12 +47,12 @@ big = font('IBMPlexSans-Bold.ttf', 60)
 d.text((x0, 168 * S), 'Every chat,', font=big, fill=INK + (255,), anchor='lm')
 d.text((x0, 238 * S), 'in one place.', font=big, fill=GREEN + (255,), anchor='lm')
 small = font('SofiaSans-Regular.ttf', 27)
-d.text((x0, 316 * S), 'Private chats, groups and live', font=small, fill=(0x4B, 0x57, 0x48, 255), anchor='lm')
-d.text((x0, 350 * S), 'football scores in one app.', font=small, fill=(0x4B, 0x57, 0x48, 255), anchor='lm')
+d.text((x0, 316 * S), 'Private chats, groups, calls', font=small, fill=(0x4B, 0x57, 0x48, 255), anchor='lm')
+d.text((x0, 350 * S), 'and stories in one app.', font=small, fill=(0x4B, 0x57, 0x48, 255), anchor='lm')
 # chips
 chip = font('SofiaSans-SemiBold.ttf', 21)
 x = x0
-for label in ('Encrypted', 'Groups', 'Live scores'):
+for label in ('Encrypted', 'Groups', 'Calls', 'Stories'):
     wd = d.textlength(label, font=chip)
     pw = int(wd) + 38 * S
     d.rounded_rectangle((x, 400 * S, x + pw, 444 * S), radius=22 * S, fill=(255, 255, 255, 235), outline=(0x1F, 0x7A, 0x3D, 90), width=S)

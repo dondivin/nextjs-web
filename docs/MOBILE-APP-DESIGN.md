@@ -285,7 +285,7 @@ screen existed there; letters after the number are variants/states.
 | D People | D1–D3 | 11 | person card in every relation (ask first, team, chatting, request sent, wants to chat, blocked, others), send request, requests received/sent, blocked people |
 | E Groups and channels | E1–E9 | 10 | group info, join with rules/questions, create, settings, members and requests, invite people, invite link, join by link (+broken), archive/delete |
 | F Me and settings | F1–F9 | 9 | account, edit profile, who can message me, notifications, appearance theme/bubbles/wallpaper/font, language |
-| G Foundations and shared | G1–G5 | 8 | confirm dialogs (leave, delete, block), toasts, avatars, skeletons, empty states, foundations |
+| G Foundations and shared | G1–G5 | 8 | confirm dialogs (leave, delete, block), lines of the page, avatars, skeletons, empty states, foundations |
 | H Team | H1–H2 | 3 | team inbox, moderation on a message, help chat seen by the team |
 | I Proposed in the doc | I1–I8 | 11 | follow a match, prediction poll + my predictions, bet slip card, live score on lock screen, saved messages, folders and pinned chats, take a break (+list during break), mentions, mention picker |
 | J What the doc forgot | J1–J14 | 16 | choose your teams, while you were away, spoiler shield, report (+sent), delete account, permission primer/denied, shared media, search in chat, translated messages, security, data and storage, update needed, travel through the match, share my profile |
@@ -376,7 +376,7 @@ likely used, in 2 or more places), it goes into the foundation **first**, then t
 | Colours, themes, night twins | `design/mobile/tokens.json` (17 tokens × 13 palettes, `dark_variant`, `picker_order`, default) | **Generate** the Dart theme file from it with a script; never type colour values by hand |
 | Surface styles | `design/mobile/styles.css` (the 6 `data-st` rules) + §4.3 | one `OcSurfaces` helper that turns those rules into decorations |
 | Type, motion, shapes, gestures | §4.4–4.7, `tokens.json` → `fonts`, `motion`; boards G5 Foundations, N1 Motion guide, N2 Gestures | one constants file each |
-| Shared screens / widgets | group **G**: G1 confirm dialogs (leave, delete, block), G2 toasts, G3 avatars, G4 skeletons, G4e empty states, G5 foundations (actions: one filled action per screen, text link, filter chips with counts; story rings) | the core widget set (7.2 step 2) |
+| Shared screens / widgets | group **G**: G1 confirm dialogs (leave, delete, block), G2 lines of the page (no toasts), G3 avatars, G4 skeletons, G4e empty states, G5 foundations (actions: one filled action per screen, text link, filter chips with counts; story rings) | the core widget set (7.2 step 2) |
 | Copy | `design/mobile/SCREEN-TEXT.md`; the server sends texts in `GET /chat-api/config` | one translation layer; no string literals in widgets |
 | Avatar gradient rules | `packages/shared/gradient.ts` (format `linear-gradient(135deg, #RRGGBB, #RRGGBB)`, random readable pair, first colour for names) | port **once** to `lib/utils/gradient.dart`, same regex and rules as the server |
 | Settings, stickers, wallpapers, rules, languages, push kinds | `GET /chat-api/config` (`CHAT-MOBILE-API.md`) | one `ConfigService`, loaded at start, cached |
@@ -454,17 +454,21 @@ tool/gen_tokens.*             tokens.json → ui/common/theme/oc_colors.g.dart
   `ThemeService`, `ChatService`). Use `setBusy`, `runBusyFuture` and `setError` instead of own loading flags.
 - ViewModels get services through the locator (`locator<ChatService>()`); they never call each other and never hold
   another screen's state. Shared state belongs in a service.
-- Navigation, dialogs, sheets and toasts only through `NavigationService`, `DialogService`, `BottomSheetService`,
-  `SnackbarService` (custom-styled to G2 toasts), so ViewModels stay testable.
-- **No toast over a chat** (owner's rule): `ToastService` leaves confirmations out while a chat is on top and gives problems to it as a line over the
-  message box (`OcChatNote`). Nothing to do in new code; a guard test keeps `.show(` out of the conversation page.
+- Navigation, dialogs and sheets only through `NavigationService`, `DialogService` and `MenuService`, so ViewModels stay testable.
+- **No toasts, nowhere** (owner's rule, 30 December 2026; before that only not over a chat). Nothing floats over a screen:
+  - *it worked*: nothing is said, the screen shows it. When nothing on the screen changes (a link copied, a photo saved, a story answered, a new code sent)
+    the button itself says it for a moment;
+  - *it did not work*, or something has to be known: `PageNoteService.say(...)`, a line that is part of the page. `OcPage` has it (over its buttons, else under
+    its header); a page with its own frame adds `OcPageNotes` and an `OcPageNoteSlot`; a chat has it over the message box. It goes by itself after 8 seconds or
+    with a tap; a form keeps it until the next try. `leaving: true`: the page closes, so the one after it says it.
+  - Guards: `test/widgets/no_toast_test.dart`, `test/widgets/said_by_button_test.dart`.
 - Anything two ViewModels need goes into a service or `utils/` first (the foundations rule).
 - Variant screens (`A4e`, `C1s`, `G4`, `G4e`) are states of one View + ViewModel, not separate routes.
 
 | Step | What | Done when |
 |---|---|---|
 | 1 | **Tokens and theme**: script `tool/gen_tokens.dart` (or Python) → `oc_colors.g.dart`; `ThemeExtension<OcColors>`; light/night via `dark_variant`; `myBubble` as a decoration (gradient in Dusk); `OcStyle` enum + `OcSurfaces` (background, card, softCard, theirBubble, myBubble, dock, actionButton); fonts bundled (Sofia Sans, Sofia Sans Extra Condensed, OFL); tabular figures; motion and shape constants; reduce-motion respected | a gallery screen shows G5 Foundations correctly in **all 8 themes × light/night × 6 styles** |
-| 2 | **Core widgets** (each with its loading, empty, error state where it applies): `OcButton` (filled action, quiet, text link; pill 54 high, radius 27; press scale .93 / 180 ms), `OcIconButton` (44 pt target), `OcTextField` (+ error text, password eye), `OcChip`/filter tabs with counts, `OcAvatar` (initials on gradient, sizes, online dot, story ring: turning while unseen, hairline when seen), `OcListRow` (chat row, person row, settings row with switch / chevron), `OcSwitch`, `OcSegmented`, `OcSheet` (grabber, 450 ms), `OcConfirmDialog` (G1), `OcToast` (G2), `OcSkeleton` (G4), `OcEmptyState` (G4e), `OcErrorState`/offline banner (A3, B1 offline), `OcHeader` (back, title, actions), `OcDock` (Chats · Calls · Radio · Watch), `OcSearchField`, `OcBadge` (unread count), `OcLiveDot`/match score chip, message bubbles (`OcBubble`: mine/theirs, reply quote, reactions row, time + ticks) | every widget appears in the gallery in every theme and style; no widget reads a colour that isn't a token |
+| 2 | **Core widgets** (each with its loading, empty, error state where it applies): `OcButton` (filled action, quiet, text link; pill 54 high, radius 27; press scale .93 / 180 ms), `OcIconButton` (44 pt target), `OcTextField` (+ error text, password eye), `OcChip`/filter tabs with counts, `OcAvatar` (initials on gradient, sizes, online dot, story ring: turning while unseen, hairline when seen), `OcListRow` (chat row, person row, settings row with switch / chevron), `OcSwitch`, `OcSegmented`, `OcSheet` (grabber, 450 ms), `OcConfirmDialog` (G1), `OcNoteLine` (G2), `OcSkeleton` (G4), `OcEmptyState` (G4e), `OcErrorState`/offline banner (A3, B1 offline), `OcHeader` (back, title, actions), `OcDock` (Chats · Calls · Radio · Watch), `OcSearchField`, `OcBadge` (unread count), `OcLiveDot`/match score chip, message bubbles (`OcBubble`: mine/theirs, reply quote, reactions row, time + ticks) | every widget appears in the gallery in every theme and style; no widget reads a colour that isn't a token |
 | 3 | **Utils and helpers**: gradient, time/score/number formatting, validators matching the server rules, string and list extensions | unit tests for each |
 | 4 | **Core services** (Stacked services registered in `app.dart`): generated API client + one auth interceptor (`Authorization: JWT <token>`, `x-oc-client: app`, `locale`), `refresh` before expiry, error mapping to `OcError`; session (secure storage); config; live stream (one per app, reconnect, replace state on `hello`, close in background); storage; push; logger; router; env | sign in → config → stream works against a dev API from service tests, with no feature screen yet; `test_helpers.dart` mocks every service |
 | 5 | **Shared models and errors**: one per concept, mappers from API types | no feature defines its own model |
@@ -514,7 +518,7 @@ if it ever must react to a specific error, add an `code` field on the server fir
 ## 8. Suggested build order (proposal)
 
 0. **Shared foundation** (section 7.2, steps 1–7, and the API foundation in 7.3). **Done 2026-12-13** except the
-   push service (needs the Firebase / Apple settings), `OcSegmented` and `OcToast` (built with their first screen). No feature screen starts before
+   push service (needs the Firebase / Apple settings), `OcSegmented` and `OcNoteLine` (built with their first screen). No feature screen starts before
    it is done. Output: the gallery app showing every core widget in every theme and style, and sign in → config →
    stream working from a test.
 1. Start and account (A1–A9). **Done 2026-12-13** (`lib/ui/views/`: startup, chat_unavailable, welcome, sign_in,

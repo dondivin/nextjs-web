@@ -77,7 +77,7 @@ networks).
 | App header | `x-oc-client: app` on sign-in calls (needed to receive the token; harmless on the others). |
 | Configuration | `GET /chat-api/config?locale=en` — see §3.1. |
 | Team accounts | Team members (back-office accounts) do **not** use `login`: they sign in with `POST /api/users/login { email, password }` → `{ token, exp, user: { id, email, name, roles } }`, then use that token the same way (`Authorization: JWT <token>`). The stream then says `staff: true`. |
-| Test accounts | Not in production: `pnpm seed:test` (again = reset; `--remove` deletes them) makes `ana@oddsclub.test` (has the role "Test: creator"), `ben@…`, `cleo@…` (anyone may message her), all with password `oddsclub-test-1`, rules accepted, Ana ↔ Ben already chatting; and `team@oddsclub.test` as moderator when a team account exists. Listed on `/docs` too. |
+| Test accounts | Not in production: `pnpm seed:test` (again = reset; `--remove` deletes them) makes `ana@talkbie.test` (has the role "Test: creator"), `ben@…`, `cleo@…` (anyone may message her), all with password `talkbie-test-1`, rules accepted, Ana ↔ Ben already chatting; and `team@talkbie.test` as moderator when a team account exists. Listed on `/docs` too. |
 | Postman | `docs/api/oddsclub.postman_collection.json` (generated with the spec): variables `baseUrl`, `token`, `locale`; the sign-in calls save the token by themselves. |
 | Typed description | `docs/api/openapi.json`: every action has typed input, answer and **error list** (status → the error texts it can give); the stream events are the `StreamEvent` schema. The Flutter client is generated from it (`apps/mobile/lib/services/api/generated/`, `pnpm api:docs`); CI fails when the spec or the client is out of date or a change would break the app (`pnpm api:check`). |
 | Auth (website) | cookie `payload-token` (SameSite=Lax), set by `login` / `signup` / `reset`, cleared by `logout`. |
@@ -115,7 +115,7 @@ offline starts. Unknown language → the default one (`locale` in the answer say
 // success
 { "ok": true, /* action-specific fields */ }
 // failure (HTTP status ≠ 200)
-{ "error": "Slow mode: wait 4 s" }   // already translated: show it as a toast
+{ "error": "Slow mode: wait 4 s" }   // already translated: show it as it is (the app: a line of the page)
 ```
 
 | Status | Meaning in the chat |
@@ -788,8 +788,8 @@ token, an iPhone with its Apple token and `voip` (PushKit token). A call push (`
 (background push handler), CallKit on iPhones (VoIP push, AppDelegate). Answer reads the call (`call-get`) and answers
 it as usual; Decline sends `call-end decline`. While that screen rings, the app checks `call-get` every 4 s and stops
 the ring when the call is no longer ringing (a `missedCall` push does the same on Android). With the app open, the
-app's own call screen rings instead. Needs `google-services.json` / `GoogleService-Info.plist`, the server's FCM and
-APNs keys, and `APNS_VOIP=on`.
+app's own call screen rings instead. With an Android app that is closed, Decline is sent by the push's own
+isolate (`ocDeclineWhileClosed`). Setting it up: `docs/NOTIFICATIONS.md`, "Calls that ring when the app is closed".
 
 ### 8.15 Encrypted backup
 
@@ -1211,7 +1211,7 @@ WhatsApp and Telegram are general. Our edge: **we are where the match is**. Ever
 ### C. App quality that makes it feel better than the rest
 
 - **Instant start**: cache the last `hello` on disk, draw it immediately, then refresh.
-- **Optimistic everything**: messages, reactions, joins appear at once; roll back with a toast on error.
+- **Optimistic everything**: messages, reactions, joins appear at once; roll back and say why on error.
 - **Haptics**: light tick on reaction, success on send, heavy on goal events.
 - **Spring motion** like the website (`Spring`, `LiquidPill`): message lift menu, sliding pill on tabs.
 - **Accessibility**: Dynamic Type, VoiceOver labels (the web strings already have `...Aria` keys), reduced motion.

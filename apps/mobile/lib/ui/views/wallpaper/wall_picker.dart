@@ -9,7 +9,7 @@ import '../../../services/api_service.dart';
 import '../../../services/config_service.dart';
 import '../../../services/logger_service.dart';
 import '../../../services/theme_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../../services/wallpaper_service.dart';
 import '../../common/oc_form_model.dart';
 import '../../common/theme/oc_chat_look.dart';
@@ -85,7 +85,7 @@ class WallPickerModel extends ReactiveViewModel with OcTexts {
       if (w != null) await pick(w);
     } catch (e) {
       locator<LoggerService>().warn('wallpaper: not taken', e);
-      locator<ToastService>().show(t('app.wall.failed'), kind: OcToastKind.bad);
+      locator<PageNoteService>().say(t('app.wall.failed'));
     } finally {
       busyWith = null;
       if (!disposed) rebuildUi();

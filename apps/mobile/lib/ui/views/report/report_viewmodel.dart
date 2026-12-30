@@ -6,9 +6,8 @@ import '../../../models/oc_error.dart';
 import '../../../models/chat_room.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/chat_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// J4 Report a message: why (and a line when it's something else), then "Thanks, we've got it" with block / hide.
 class ReportViewModel extends ReactiveViewModel with OcTexts {
@@ -47,7 +46,7 @@ class ReportViewModel extends ReactiveViewModel with OcTexts {
       sent = true;
       rebuildUi();
     } on OcError catch (e) {
-      locator<ToastService>().show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      locator<PageNoteService>().say(e.message ?? t('auth.err.generic'));
     }
   }
 
@@ -61,7 +60,7 @@ class ReportViewModel extends ReactiveViewModel with OcTexts {
     try {
       await chat.respond(author!, on ? ApiChatRespondInputAction.block : ApiChatRespondInputAction.unblock);
     } on OcError catch (e) {
-      locator<ToastService>().show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      locator<PageNoteService>().say(e.message ?? t('auth.err.generic'));
     }
   }
 

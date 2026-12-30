@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/utils/links.dart';
-import 'package:oddsclub/utils/message_rules.dart';
+import 'package:talkbie/utils/links.dart';
+import 'package:talkbie/utils/message_rules.dart';
 
 void main() {
   test('links: refused in groups, allowed in a private chat; the other rules still count around them', () {

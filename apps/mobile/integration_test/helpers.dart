@@ -3,11 +3,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/constants/oc_env.dart';
-import 'package:oddsclub/services/config_service.dart';
-import 'package:oddsclub/ui/widgets/common/oc_page.dart';
-import 'package:oddsclub/ui/widgets/common/oc_toast.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/constants/oc_env.dart';
+import 'package:talkbie/services/config_service.dart';
+import 'package:talkbie/ui/widgets/common/oc_page.dart';
 
 /// Shared steps of the end-to-end tests (dev API with `pnpm seed:test` only).
 String t(String key, [Map<String, Object> vars = const {}]) => locator<ConfigService>().t(key, vars);
@@ -87,13 +86,6 @@ Finder mainScroll() {
   return find.byType(Scrollable).first;
 }
 
-/// let a toast go (it may cover the header)
-Future<void> noToast(WidgetTester tester) async {
-  for (var i = 0; i < 30 && find.byType(OcToast).evaluate().isNotEmpty; i++) {
-    await tester.pump(const Duration(milliseconds: 200));
-  }
-}
-
 /// The newest sign-in code sent to [email], read from the dev server's test mailbox (`MAIL_TEST=on`, see
 /// GET /docs/test-mail). Waits for it to arrive.
 Future<String> codeSentTo(String email, {DateTime? after}) async {
@@ -128,13 +120,13 @@ class OtherMember {
   final String token;
 
   static Future<OtherMember> signIn(String email) async {
-    final r = await _post('/chat-api/login', {'email': email, 'password': 'oddsclub-test-1'}, null);
+    final r = await _post('/chat-api/login', {'email': email, 'password': 'talkbie-test-1'}, null);
     return OtherMember._(r['token'] as String);
   }
 
   /// a new throwaway account (for tests that delete one)
   static Future<OtherMember> signUp(String email, String name) async {
-    final r = await _post('/chat-api/signup', {'email': email, 'password': 'oddsclub-test-1', 'name': name}, null);
+    final r = await _post('/chat-api/signup', {'email': email, 'password': 'talkbie-test-1', 'name': name}, null);
     return OtherMember._(r['token'] as String);
   }
 

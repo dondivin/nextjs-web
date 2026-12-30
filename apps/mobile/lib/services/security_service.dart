@@ -5,7 +5,6 @@ import 'package:stacked_services/stacked_services.dart';
 
 import '../app/app.dialogs.dart';
 import '../app/app.locator.dart';
-import '../ui/widgets/common/oc_toast.dart';
 import 'api/generated/api_client.g.dart';
 import 'api/generated/api_models.g.dart';
 import 'api_service.dart';
@@ -14,7 +13,7 @@ import 'live_service.dart';
 import 'logger_service.dart';
 import 'session_service.dart';
 import 'start_service.dart';
-import 'toast_service.dart';
+import 'page_note_service.dart';
 
 /// Sign-in security on the phone that is signed in (docs/CHAT-MOBILE-API.md §8.11):
 /// - `authCode`: someone is signing in to this account on another device: show the code, with "It wasn't me"
@@ -96,23 +95,23 @@ class SecurityService with ListenableServiceMixin {
     if (r?.confirmed != true) return;
     try {
       await locator<ApiService>().api.authDeny(ApiAuthDenyInput(id: e.id));
-      locator<ToastService>().show(_t('auth.denied'), kind: OcToastKind.ok);
+      locator<PageNoteService>().say(_t('auth.denied'), problem: false);   // (nothing on any screen shows it)
     } catch (err) {
       _log.warn('security: sign-in not refused', err);
-      locator<ToastService>().show(_t('auth.err.generic'), kind: OcToastKind.bad);
+      locator<PageNoteService>().say(_t('auth.err.generic'));
     }
   }
 
   Future<void> _out(ApiSignedOutEvent e) async {
     final session = locator<SessionService>();
     if (!session.signedIn) return;
-    locator<ToastService>().show(
+    locator<PageNoteService>().say(
       switch (e.reason) {
         ApiSignedOutEventReason.removed => _t('app.devices.outByMain'),
         ApiSignedOutEventReason.main => _t('app.devices.outWithMain'),
         _ => _t('auth.replaced', {'device': e.device.name}),
       },
-      kind: OcToastKind.info,
+      problem: false,
       leaving: true,
     );
     await session.ended();   // (the token already stopped working: no logout call)

@@ -6,9 +6,7 @@ import '../../../models/chat_room.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/room_service.dart';
-import '../../../services/toast_service.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// E2 Join a group: its rules and its questions; send → `group-join` (or `group-answers` when [edit]).
 class JoinQuestionsViewModel extends OcFormModel {
@@ -79,15 +77,11 @@ class JoinQuestionsViewModel extends OcFormModel {
       }
     });
     if (!ok) return;
-    final toast = locator<ToastService>();
     if (edit) {
-      toast.show(t('app.answersSaved'), kind: OcToastKind.ok);
       locator<NavigationService>().back();
     } else if (status == ApiGroupJoinResultStatus.member) {
-      toast.show(t('groups.joined', {'name': name}), kind: OcToastKind.ok);
       await locator<NavigationService>().replaceWithConversationView(roomId: OcRoomIds.group(groupId));
     } else {
-      toast.show(t('groups.requested'), kind: OcToastKind.ok);
       locator<NavigationService>().back();
     }
   }

@@ -15,24 +15,26 @@ server: take it out if there is no key. The App Store's texts are in `../apple/a
 
 ## Pictures
 
-**Make these again before sending them** (2026-12-30): they show matches, which are switched off, the old welcome text and an old
-"Partner" tag.
+Made on 2026-12-30 from the app as it is now.
 
-| File | Size | Play Console field |
+| File | Size | Where |
 |---|---|---|
-| `icon_512.png` | 512 × 512 | App icon |
-| `feature_graphic_1024x500.png` | 1024 × 500 | Feature graphic |
-| `screenshots/phone_1_welcome.png` … `phone_4_matches.png` | 1080 × 1920 | Phone screenshots (2 to 8) |
+| `icon_512.png` | 512 × 512 | Play Console: App icon |
+| `feature_graphic_1024x500.png` | 1024 × 500 | Play Console: Feature graphic |
+| `screenshots/phone_1…7` | 1080 × 1920 | Play Console: Phone screenshots (2 to 8) |
+| `../apple/iphone/1…7` | 1320 × 2868 | App Store Connect: iPhone 6.9" |
+| `../apple/ipad/1…7` | 2064 × 2752 | App Store Connect: iPad 13" (the app also runs on iPad) |
 
-The screenshots are the app's real screens (real fonts and icons) with made-up people, messages and matches. To redo them
-after a design change, from `apps/mobile`:
+The screens are the app's own, with made-up people and messages. After a design change, from `apps/mobile`:
 
 ```sh
 mkdir -p /tmp/talkbie-renders
-OUT=/tmp/talkbie-renders flutter test test/tool/render_store_test.dart       # draws welcome, chats, conversation, matches
-python3 store/play/make_screenshots.py /tmp/talkbie-renders store/play/screenshots
+OUT=/tmp/talkbie-renders flutter test test/tool/render_store_test.dart
+python3 store/make_screenshots.py /tmp/talkbie-renders play
+python3 store/make_screenshots.py /tmp/talkbie-renders iphone
+python3 store/make_screenshots.py /tmp/talkbie-renders ipad
 python3 store/play/make_feature_graphic.py store/play/feature_graphic_1024x500.png
 ```
 
-Needs Pillow (`pip3 install pillow`). The fake people and texts are in `test/tool/render_store_test.dart`; the headlines
-and colours are in `make_screenshots.py`. The colour emoji font is not available in tests, so the pictures use no emoji.
+Needs Pillow (`pip3 install pillow`). The people and messages are in `test/tool/render_store_test.dart`, the headlines and colours in
+`../make_screenshots.py`. Tests have no emoji font, so the pictures have no emoji. `test/unit/store_texts_test.dart` checks the sizes and the words.

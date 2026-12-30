@@ -3,17 +3,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/main.dart' as app;
-import 'package:oddsclub/services/api/generated/api_models.g.dart';
-import 'package:oddsclub/services/chat_service.dart';
-import 'package:oddsclub/services/config_service.dart';
-import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/services/theme_service.dart';
-import 'package:oddsclub/ui/common/theme/oc_chat_look.dart';
-import 'package:oddsclub/ui/common/theme/oc_style.dart';
-import 'package:oddsclub/ui/views/account/account_view.dart';
-import 'package:oddsclub/ui/widgets/common/widgets.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/main.dart' as app;
+import 'package:talkbie/services/api/generated/api_models.g.dart';
+import 'package:talkbie/services/chat_service.dart';
+import 'package:talkbie/services/config_service.dart';
+import 'package:talkbie/services/session_service.dart';
+import 'package:talkbie/services/theme_service.dart';
+import 'package:talkbie/ui/common/theme/oc_chat_look.dart';
+import 'package:talkbie/ui/common/theme/oc_style.dart';
+import 'package:talkbie/ui/views/account/account_view.dart';
+import 'package:talkbie/ui/widgets/common/widgets.dart';
 
 import 'helpers.dart';
 
@@ -25,10 +25,9 @@ void main() {
     await until(tester, find.byWidgetPredicate((w) => w is Text && (w.data == t('app.getStarted') || w.data == t('app.dock.chats'))));
     await settle(tester);
     if (!locator<SessionService>().signedIn) {
-      await signInInApp(tester, 'ana@oddsclub.test');
+      await signInInApp(tester, 'ana@talkbie.test');
     }
     await until(tester, find.byWidgetPredicate((w) => w is OcChatRow && w.title == 'Ben Test'));
-    await noToast(tester);
     final chat = locator<ChatService>(), theme = locator<ThemeService>();
     final before = (palette: theme.palette.id, style: theme.style, look: theme.look);
 
@@ -46,18 +45,16 @@ void main() {
     await tapText(tester, t('auth.saveProfile'));
     await until(tester, find.text('Ana Tester'));
     expect(chat.profiles[chat.uid]!.name, 'Ana Tester');
-    await noToast(tester);
 
     // F3
     await tapText(tester, t('app.whoCanMessage'));
     await until(tester, find.text(t('app.pm.anyoneHint')));
     await tapText(tester, t('pm.policy.everyone'));
-    await until(tester, find.text(t('pm.policy.saved')));
+    await settle(tester, const Duration(seconds: 1));
     expect(chat.pmPolicy, ApiMePmPolicy.everyone);
     await shot(tester, 'F3-who-can-message');
     await tapText(tester, t('pm.policy.request'));
     await settle(tester, const Duration(seconds: 1));
-    await noToast(tester);
     await tester.tap(find.bySemanticsLabel(t('app.back')).last);
     await until(tester, find.byType(AccountView));
     await tester.pumpAndSettle();

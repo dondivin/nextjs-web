@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:stacked/stacked.dart';
 
+import '../../../services/call_service.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
@@ -18,7 +19,7 @@ class GroupCallView extends StackedView<GroupCallViewModel> {
   @override
   Widget builder(BuildContext context, GroupCallViewModel m, Widget? child) {
     final group = m.group;
-    return PopScope(
+    return OcPageNotes(id: CallService.page, child: PopScope(
       canPop: m.over,
       child: Scaffold(
         backgroundColor: ocCallGround,
@@ -31,7 +32,7 @@ class GroupCallView extends StackedView<GroupCallViewModel> {
           ),
         ),
       ),
-    );
+    ));
   }
 
   @override
@@ -82,6 +83,7 @@ class _Ringing extends StatelessWidget {
         const Spacer(),
         OcPulse(size: 230, child: OcAvatar(name: g.name, gradient: g.gradient, photo: g.photo, size: 128)),
         const Spacer(flex: 2),
+        const OcPageNoteSlot(night: true, padding: EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.l)),
         Padding(
           padding: const EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.xl),
           child: Row(
@@ -139,6 +141,7 @@ class _InCall extends StatelessWidget {
           ),
         ),
         const SizedBox(height: OcSpace.l),
+        const OcPageNoteSlot(night: true, padding: EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.l)),
         Padding(
           padding: const EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.xl),
           child: OcCallButtons(

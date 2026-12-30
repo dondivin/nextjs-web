@@ -1,10 +1,19 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_callkit_incoming/entities/entities.dart';
 import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../constants/oc_brand.dart';
+import '../constants/oc_env.dart';
+import '../constants/oc_storage_keys.dart';
+import '../models/chat_room.dart';
+import 'api/generated/api_client.g.dart';
+import 'api/generated/api_models.g.dart';
+import 'api/http_transport.dart';
 
 /// The phone's own ringing screen for a call (CallKit on iPhones, a full-screen call notification on Android), shown
 /// from a push when the app is closed or in the background. Plain static code: it also runs in the background
@@ -86,6 +95,25 @@ class OcRing {
   }
 }
 
+/// Decline pressed on the ring while the app is closed (Android): nothing of the app runs then but this isolate, so it
+/// tells the server itself, or the caller would hear it ring until the 45 s are over. When the app runs too, both tell
+/// it: the second one changes nothing. A group call only stops ringing here.
+Future<void> ocDeclineWhileClosed(CallEvent? e, {Future<String?> Function()? token, OcTransport? transport}) async {
+  if (e is! CallEventActionCallDecline) return;
+  final call = OcRing.callOf(e.callKitParams.extra);
+  if (call == null || OcRoomIds.isGroup(call.from)) return;
+  try {
+    final t = await (token ?? () => const FlutterSecureStorage().read(key: OcStorageKeys.token))();
+    if (t == null) return;
+    final api = OcApi(transport ?? OcHttpTransport(baseUrl: OcEnv.apiBase, token: () => t, locale: () => 'en'));
+    await api.callEnd(ApiCallEndInput(id: call.id, reason: ApiCallEndInputReason.decline));
+  } catch (e) {
+    debugPrint('push: the decline did not reach the server ($e)');
+  }
+}
+
+StreamSubscription<CallEvent?>? _pressed;
+
 /// Android: a push that arrives while the app is closed or in the background (its own isolate). Only calls are handled
 /// here; message notifications are shown by the system from the push itself.
 @pragma('vm:entry-point')
@@ -94,6 +122,7 @@ Future<void> ocPushInBackground(RemoteMessage m) async {
     await Firebase.initializeApp();
   } catch (_) {}
   try {
+    if (m.data['kind'] == 'call') _pressed ??= FlutterCallkitIncoming.onEvent.listen((e) => unawaited(ocDeclineWhileClosed(e)), onError: (_) {});
     await OcRing.fromPush(m.data);
   } catch (e) {
     debugPrint('push: the ring could not be shown ($e)');

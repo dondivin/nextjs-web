@@ -8,14 +8,13 @@ import 'package:stacked/stacked.dart';
 import '../app/app.locator.dart';
 import '../app/app.router.dart';
 import '../constants/oc_storage_keys.dart';
-import '../ui/widgets/common/oc_toast.dart';
 import 'call_service.dart';
 import 'config_service.dart';
 import 'logger_service.dart';
 import 'phone_lock.dart';
 import 'session_service.dart';
 import 'storage_service.dart';
-import 'toast_service.dart';
+import 'page_note_service.dart';
 
 /// How long the app may be away before it locks.
 enum OcLockAfter {
@@ -140,7 +139,7 @@ class AppLockService with ListenableServiceMixin, WidgetsBindingObserver {
       case OcUnlock.noPhoneLock:
         // the phone's lock was removed since (only its owner can): nothing to ask with, so nobody is shut out
         await clear();
-        locator<ToastService>().show(locator<ConfigService>().t('app.lock.gone'), kind: OcToastKind.info);
+        locator<PageNoteService>().say(locator<ConfigService>().t('app.lock.gone'), problem: false);
     }
   }
 

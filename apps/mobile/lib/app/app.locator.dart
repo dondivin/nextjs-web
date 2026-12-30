@@ -9,7 +9,6 @@
 
 import 'package:stacked_services/src/dialog/dialog_service.dart';
 import 'package:stacked_services/src/navigation/navigation_service.dart';
-import 'package:stacked_services/src/snackbar/snackbar_service.dart';
 import 'package:stacked_shared/stacked_shared.dart';
 
 import '../services/api_service.dart';
@@ -51,7 +50,7 @@ import '../services/storage_service.dart';
 import '../services/story_service.dart';
 import '../services/sync_service.dart';
 import '../services/theme_service.dart';
-import '../services/toast_service.dart';
+import '../services/page_note_service.dart';
 import '../services/transfer_service.dart';
 import '../services/translate_service.dart';
 import '../services/voice_text_service.dart';
@@ -72,7 +71,6 @@ Future<void> setupLocator({
   // Register dependencies
   locator.registerLazySingleton(() => NavigationService());
   locator.registerLazySingleton(() => DialogService());
-  locator.registerLazySingleton(() => SnackbarService());
   final storageService = StorageService();
   await storageService.init();
   locator.registerSingleton(storageService);
@@ -96,7 +94,7 @@ Future<void> setupLocator({
   locator.registerLazySingleton(() => ConfigService());
   locator.registerLazySingleton(() => ThemeService());
   locator.registerLazySingleton(() => LiveService());
-  locator.registerLazySingleton(() => ToastService());
+  locator.registerLazySingleton(() => PageNoteService());
   locator.registerLazySingleton(() => ChatService());
   locator.registerLazySingleton(() => RoomService());
   locator.registerLazySingleton(() => StartService());

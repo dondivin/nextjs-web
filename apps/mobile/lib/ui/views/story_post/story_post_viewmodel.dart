@@ -16,12 +16,11 @@ import '../../../services/api/oc_watch.dart';
 import '../../../services/media_service.dart';
 import '../../../services/permission_service.dart';
 import '../../../services/story_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../../services/transfer_service.dart';
 import '../../../utils/gradient.dart';
 import '../../common/oc_form_model.dart';
 import '../../common/theme/oc_type.dart';
-import '../../widgets/common/oc_toast.dart';
 import 'story_layers.dart';
 
 /// How a new story starts: typed text, a photo or a video from the library, or the camera.
@@ -38,7 +37,7 @@ class StoryPostViewModel extends BaseViewModel with OcTexts {
   final _stories = locator<StoryService>();
   final _media = locator<MediaService>();
   final _nav = locator<NavigationService>();
-  final _toast = locator<ToastService>();
+  final _notes = locator<PageNoteService>();
 
   static const maxText = 700;
   static const maxVideoSeconds = 60;
@@ -109,9 +108,9 @@ class StoryPostViewModel extends BaseViewModel with OcTexts {
     } on OcStopped {
       return;   // (left while the video was made smaller)
     } on OcMediaLimit catch (e) {
-      _toast.show(t(e.key, e.args), kind: OcToastKind.bad);
+      _notes.say(t(e.key, e.args), leaving: true);
     } catch (_) {
-      _toast.show(t('app.photoFailed'), kind: OcToastKind.bad);
+      _notes.say(t('app.photoFailed'), leaving: true);
     }
     if (_gone) return;
     if (photo == null && look == null) {
@@ -165,7 +164,7 @@ class StoryPostViewModel extends BaseViewModel with OcTexts {
 
   void _refuse(String why) {
     if (_gone && !sending) return;   // (left without sharing: nothing to say)
-    _toast.show(why, kind: OcToastKind.bad);
+    _notes.say(why, leaving: !_gone);
     if (_gone) return;
     // (a sheet may be open over the editor: it goes too)
     _nav.popUntil((r) => r.settings.name == Routes.storyPostView || r.isFirst);
@@ -289,10 +288,9 @@ class StoryPostViewModel extends BaseViewModel with OcTexts {
               ? OcStoryDraft.video(file: v.upload, thumb: v.thumb, seconds: v.seconds, text: text.trim(), overlay: painted)
               : OcStoryDraft.photo(file: painted ?? photo!.upload, text: text.trim());
       await _stories.post(draft, OcStoryOptions(audience: audience, people: people, hours: hours, replies: replies));
-      _toast.show(t('stories.posted'), kind: OcToastKind.ok);
       if (!_gone) _nav.back();
     } on OcError catch (e) {
-      _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      _notes.say(e.message ?? t('auth.err.generic'));
     } finally {
       sending = false;
       if (!_gone) rebuildUi();

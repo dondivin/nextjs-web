@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/ui/widgets/common/oc_arrive.dart';
-import 'package:oddsclub/ui/widgets/common/oc_composer.dart';
+import 'package:talkbie/ui/widgets/common/oc_arrive.dart';
+import 'package:talkbie/ui/widgets/common/oc_composer.dart';
 
 void main() {
   testWidgets('the microphone turns into Send when there is text, and back when it is cleared', (t) async {

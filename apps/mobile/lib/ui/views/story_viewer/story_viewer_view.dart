@@ -13,7 +13,9 @@ import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
 import '../../widgets/common/oc_avatar.dart';
+import '../../widgets/common/oc_change.dart';
 import '../../widgets/common/oc_message_menu.dart';
+import '../../widgets/common/oc_page_note.dart';
 import 'story_viewer_viewmodel.dart';
 import '../../widgets/common/oc_pressable.dart';
 import '../emoji_tray/emoji_tray.dart';
@@ -104,7 +106,7 @@ class _ViewerState extends State<_Viewer> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final still = context.reduceMotion;
     final shrink = (1 - (_drag / 900)).clamp(.75, 1.0);
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    return OcPageNotes(child: AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         // (the sheet lets the chats show behind it as it is swiped down)
@@ -170,7 +172,7 @@ class _ViewerState extends State<_Viewer> with SingleTickerProviderStateMixin {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -193,9 +195,11 @@ class _PersonStories extends StatefulWidget {
 }
 
 class _PersonStoriesState extends State<_PersonStories> with SingleTickerProviderStateMixin {
-  late final _timer = AnimationController(vsync: this)..addStatusListener(_ended);
+  late final AnimationController _timer;
   final _reply = TextEditingController();
   final _replyFocus = FocusNode();
+  bool _sent = false;
+  Timer? _sentTimer;
   late int _index = widget.m.startOf(widget.uid);
   VideoPlayerController? _video;
   bool _held = false;
@@ -210,6 +214,8 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
   @override
   void initState() {
     super.initState();
+    // (made here: a story that is already gone never starts it, and closing it must still work)
+    _timer = AnimationController(vsync: this)..addStatusListener(_ended);
     _replyFocus.addListener(() => _replyFocus.hasFocus ? _pause() : _resume());
     widget.up.addListener(_swipedUp);
     if (widget.active) WidgetsBinding.instance.addPostFrameCallback((_) => _start());
@@ -359,8 +365,13 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
   Future<void> _send(ApiStoryItem item) async {
     final text = _reply.text;
     if (await m.reply(item, text)) {
+      if (!mounted) return;
       _reply.clear();
       _replyFocus.unfocus();
+      // the button says it went, for a moment
+      setState(() => _sent = true);
+      _sentTimer?.cancel();
+      _sentTimer = Timer(const Duration(seconds: 2), () => setState(() => _sent = false));
     }
   }
 
@@ -368,6 +379,7 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
   void dispose() {
     widget.up.removeListener(_swipedUp);
     _run++;
+    _sentTimer?.cancel();
     _timer.dispose();
     _video?.dispose();
     _reply.dispose();
@@ -417,7 +429,13 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
                 const SizedBox(width: OcSpace.s),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(m.name(widget.uid), maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
+                    Row(children: [
+                      Flexible(child: Text(m.name(widget.uid), maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(color: Colors.white, fontWeight: FontWeight.w700))),
+                      if (m.muted(widget.uid)) ...[
+                        const SizedBox(width: 6),
+                        Icon(Icons.visibility_off_outlined, key: const Key('story-muted'), size: 16, color: Colors.white.withValues(alpha: .8), semanticLabel: m.t('stories.mutedToast', {'name': m.name(widget.uid)})),
+                      ],
+                    ]),
                     Text(m.ago(item), style: OcType.meta.copyWith(color: Colors.white.withValues(alpha: .8))),
                   ]),
                 ),
@@ -443,6 +461,7 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(OcSpace.l, OcSpace.xl, OcSpace.l, OcSpace.m),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  if (widget.active) const OcPageNoteSlot(night: true, padding: EdgeInsets.only(bottom: OcSpace.m)),
                   if (caption.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(bottom: OcSpace.m),
@@ -471,7 +490,14 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
                             radius: 28,
                             child: SizedBox.square(
                               dimension: 44,
-                              child: Center(child: Text(e, style: TextStyle(fontSize: item.reaction == e ? 30 : 26))),
+                              // (mine stands on a light disc and is bigger: that is how it says it was sent)
+                              child: AnimatedContainer(
+                                duration: context.motion(OcMotion.pop),
+                                curve: OcMotion.curve,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: item.reaction == e ? .28 : 0)),
+                                child: AnimatedScale(scale: item.reaction == e ? 1.12 : 1, duration: context.motion(OcMotion.pop), curve: OcMotion.curve, child: Text(e, style: const TextStyle(fontSize: 26))),
+                              ),
                             ),
                           ),
                         )),
@@ -516,10 +542,11 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
                       ),
                       const SizedBox(width: OcSpace.s),
                       IconButton.filled(
-                        tooltip: m.t('fwd.send'),
+                        key: const Key('story-send'),
+                        tooltip: _sent ? m.t('stories.replySent') : m.t('fwd.send'),
                         style: IconButton.styleFrom(backgroundColor: p.action, minimumSize: const Size.square(48)),
                         onPressed: () => _send(item),
-                        icon: Icon(Icons.send_rounded, color: p.onAction),
+                        icon: OcChange.pop(value: _sent, child: Icon(_sent ? Icons.check_rounded : Icons.send_rounded, color: p.onAction)),
                       ),
                     ]),
                   ],

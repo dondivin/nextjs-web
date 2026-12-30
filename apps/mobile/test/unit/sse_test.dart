@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/utils/sse.dart';
+import 'package:talkbie/utils/sse.dart';
 
 void main() {
   test('reads data events, skips comments, retry lines and broken JSON', () async {

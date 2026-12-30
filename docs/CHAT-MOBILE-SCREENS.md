@@ -74,7 +74,7 @@ hard-coded. "Web:" names the matching part of the website (`/<lang>/chat`) so yo
 | F9 | Language | Screen | 👤 | App language |
 | **G** | **Shared pieces** | | | |
 | G1 | Confirm dialog | Dialog | 👤 | "Are you sure?" |
-| G2 | Toast | Overlay | 👤 | Short messages and errors |
+| G2 | Line of the page (no toasts) | In the page | 👤 | What went wrong or has to be known |
 | G3 | Avatar | Component | 👤 | Photo, or colour gradient with initials, online dot |
 | G4 | Skeletons & empty states | Component | 👤 | Loading placeholders, "nothing here" |
 | **H** | **Team (staff)** | | | |
@@ -212,7 +212,7 @@ Deep links: /<lang>/chat/<room> ─► C1 · /<lang>/chat/join-<token> ─► E8
 ### B4 · Chat requests (on the list)
 - **What it does:** incoming private-chat requests at the top of the list, with count.
 - **Each card:** avatar, name, their note in quotes (or "wants to chat"), **Accept** (primary), **Decline**, **Block** (text, with G1 confirm) → `chat-respond`.
-- New request while the app is open → toast "Ana wants to chat". Web: `#pplReq`.
+- New request while the app is open → the requests card on the chat list (no toast). Web: `#pplReq`.
 
 ### B5 · Notifications card
 - **What it does:** offers notifications once to signed-in users: "Get notified of new messages".
@@ -311,7 +311,7 @@ Deep links: /<lang>/chat/<room> ─► C1 · /<lang>/chat/join-<token> ─► E8
 - **What it does:** send a copy of a message to up to **5** of my chats → `forward`.
 - **On screen:** preview of what is forwarded, search box, list of chats I can post in (checkboxes, avatars), counter
   "2 / 5", **Send**.
-- **After:** toast "Sent to 2 chats" (or which failed and why); opens the first chat.
+- **After:** nothing is said when it went (the chats show it); what was refused is a line of the page.
 - Hidden for messages that can't be forwarded (room setting, no-save media, locked). Web: `#fwdSheet`.
 
 ### C11 · Match header & events (match rooms)
@@ -374,7 +374,7 @@ Deep links: /<lang>/chat/<room> ─► C1 · /<lang>/chat/join-<token> ─► E8
 - **Calls:** `chat-request`, `chat-respond`. Web: `#personSheet`.
 
 ### D2 · Send chat request
-- Part of D1: optional note (≤ 140 characters, rules apply) sent with the request. After sending: toast + the chat
+- Part of D1: optional note (≤ 140 characters, rules apply) sent with the request. After sending: "Request sent" on the page + the chat
   appears in the list as "Waiting for an answer". Limits: 10 pending, 20 a day, 7 days before asking again after a decline.
 
 ### D3 · Requests & blocked ⭐
@@ -509,9 +509,9 @@ Deep links: /<lang>/chat/<room> ─► C1 · /<lang>/chat/join-<token> ─► E8
 - "Are you sure?" in the chat's theme: title (the question), explanation, **Cancel**, action button (red when it
   destroys something). Used for: leave group, block, delete message, archive / delete room, remove member.
 
-### G2 · Toast
-- Short bar at the bottom: every server error (already translated) and confirmations ("Copied", "Reported",
-  "Sent to 2 chats", "Ana accepted your request", "You're invited to <group>", "Your request was accepted").
+### G2 · Line of the page (there are no toasts, owner's rule of 30 December 2026; see `MOBILE-APP-DESIGN.md` §7)
+- Every server error (already translated) and what has to be known, as a line that is part of the page. What worked is not said: the
+  screen shows it, or the button says it for a moment ("Link copied").
 
 ### G3 · Avatar
 - Photo, or the person's colour gradient with initials; groups: photo or room colours; matches: team logos; the team:

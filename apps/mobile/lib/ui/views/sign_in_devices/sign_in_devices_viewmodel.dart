@@ -1,9 +1,7 @@
 import '../../../app/app.locator.dart';
 import '../../../services/session_service.dart';
 import '../../../services/start_service.dart';
-import '../../../services/toast_service.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// The last step of signing in while my main phone is signed in: use TalkBie on both, or only on this device.
 class SignInDevicesViewModel extends OcFormModel {
@@ -30,7 +28,6 @@ class SignInDevicesViewModel extends OcFormModel {
       rebuildUi();
       return;
     }
-    if (!both) locator<ToastService>().show(t('auth.welcome', {'name': _session.name ?? ''}), kind: OcToastKind.ok);
     await locator<StartService>().signedIn();
   }
 }

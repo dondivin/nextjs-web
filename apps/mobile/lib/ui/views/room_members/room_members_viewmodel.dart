@@ -14,10 +14,9 @@ import '../../../services/api_service.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/menu_service.dart';
 import '../../../services/room_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../widgets/common/oc_message_menu.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// E5 Members & requests (admins): members (owner, co-admins, members), requests with answers, invitations.
 class RoomMembersViewModel extends BaseViewModel with OcTexts {
@@ -26,7 +25,7 @@ class RoomMembersViewModel extends BaseViewModel with OcTexts {
   final String groupId;
   final chat = locator<ChatService>();
   final _rooms = locator<RoomService>();
-  final _toast = locator<ToastService>();
+  final _notes = locator<PageNoteService>();
 
   ApiRoomMembersResult? data;
   int tab = 0;
@@ -45,7 +44,7 @@ class RoomMembersViewModel extends BaseViewModel with OcTexts {
     try {
       data = await _rooms.members(groupId);
     } on OcError catch (e) {
-      if (data == null || !e.offline) _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      if (data == null || !e.offline) _notes.say(e.message ?? t('auth.err.generic'));
     }
     rebuildUi();
   }
@@ -84,15 +83,14 @@ class RoomMembersViewModel extends BaseViewModel with OcTexts {
 
   String? busyWith;
 
-  Future<void> act(ApiRoomMemberRow r, ApiRoomMemberInputAction action, {String? done}) async {
+  Future<void> act(ApiRoomMemberRow r, ApiRoomMemberInputAction action) async {
     busyWith = r.uid;
     rebuildUi();
     try {
       await _rooms.member(groupId, r.uid, action);
-      if (done != null) _toast.show(done, kind: OcToastKind.ok);
       await load();
     } on OcError catch (e) {
-      _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      _notes.say(e.message ?? t('auth.err.generic'));
     } finally {
       busyWith = null;
       rebuildUi();

@@ -1,11 +1,11 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/constants/oc_storage_keys.dart';
-import 'package:oddsclub/services/storage_service.dart';
-import 'package:oddsclub/services/start_service.dart';
-import 'package:oddsclub/utils/version.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/constants/oc_storage_keys.dart';
+import 'package:talkbie/services/storage_service.dart';
+import 'package:talkbie/services/start_service.dart';
+import 'package:talkbie/utils/version.dart';
 
 import '../helpers/oc_test_services.dart';
 

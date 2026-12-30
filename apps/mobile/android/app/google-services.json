@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "611152966122",
+    "project_id": "talkbie",
+    "storage_bucket": "talkbie.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:611152966122:android:c0d23d4e490fcab4ca4293",
+        "android_client_info": {
+          "package_name": "com.talkbie.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAUi093LvgeLjHIY7pZI3jMZg9CS66zbF4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

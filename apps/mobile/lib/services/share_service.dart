@@ -8,7 +8,6 @@ import 'package:stacked_services/stacked_services.dart';
 import '../app/app.locator.dart';
 import '../app/app.router.dart';
 import '../models/oc_error.dart';
-import '../ui/widgets/common/oc_toast.dart';
 import 'api/oc_watch.dart';
 import 'api/generated/api_models.g.dart';
 import 'break_service.dart';
@@ -18,7 +17,7 @@ import 'config_service.dart';
 import 'logger_service.dart';
 import 'media_service.dart';
 import 'session_service.dart';
-import 'toast_service.dart';
+import 'page_note_service.dart';
 
 /// Something shared into TalkBie from another app: its text, and how many files come with it.
 typedef OcShared = ({String id, String text, int files});
@@ -123,9 +122,8 @@ class ShareService with WidgetsBindingObserver {
   /// Sends it to each chat; the text goes with the first file. All of it is kept in the send queue before the first upload
   /// starts: closing the app then loses nothing. What is refused is said, and stays in its chat to send again.
   Future<void> send(OcShared s, List<String> rooms, String text, List<OcSharedItem> items, {ApiMessagePreview? preview}) async {
-    final chat = locator<ChatService>(), toast = locator<ToastService>(), t = locator<ConfigService>().t;
+    final chat = locator<ChatService>(), notes = locator<PageNoteService>(), t = locator<ConfigService>().t;
     final held = <String>[];
-    var gone = false;
     String? failed;
     Future<void> tryIt(Future<void> Function() work) async {
       try {
@@ -158,12 +156,8 @@ class ShareService with WidgetsBindingObserver {
       }
     }
     await done(s);   // (the queue has its own copies)
-    await tryIt(() async => gone = await chat.sendHeld(held));
-    if (failed case final why?) {
-      toast.show(why, kind: OcToastKind.bad);
-    } else if (gone && rooms.length > 1) {
-      toast.show(t('share.done', {'n': rooms.length}), kind: OcToastKind.ok);   // (one chat: it is on screen; no network: they wait, nothing is claimed)
-    }
+    await tryIt(() => chat.sendHeld(held));
+    if (failed case final why?) notes.say(why);   // (sent: the chats show it)
   }
 
   /// sent, or left: the phone's copies go

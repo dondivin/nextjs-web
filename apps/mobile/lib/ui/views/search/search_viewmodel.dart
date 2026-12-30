@@ -15,7 +15,7 @@ import '../../../services/api_service.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/session_service.dart';
 import '../../../services/storage_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../common/oc_form_model.dart';
 
 enum OcSearchFilter { everything, people, groups, matches }
@@ -157,7 +157,7 @@ class SearchViewModel extends ReactiveViewModel with OcTexts {
     } on OcError catch (e) {
       if (mine != _seq) return;
       _people = const [];
-      locator<ToastService>().show(e.message ?? t('auth.err.generic'));
+      locator<PageNoteService>().say(e.message ?? t('auth.err.generic'));
     }
     searchingPeople = false;
     rebuildUi();

@@ -5,7 +5,7 @@ import '../../../app/app.locator.dart';
 import '../../../constants/oc_brand.dart' as brand;
 import '../../../services/app_lock_service.dart';
 import '../../../services/phone_lock.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../common/oc_form_model.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
@@ -22,7 +22,7 @@ class AppLockViewModel extends ReactiveViewModel with OcTexts {
 
   Future<void> toggle(bool on) async {
     final r = await (on ? lock.turnOn() : lock.turnOff());
-    if (on && r == OcUnlock.noPhoneLock) locator<ToastService>().show(t('app.lock.needPhone'), kind: OcToastKind.bad);
+    if (on && r == OcUnlock.noPhoneLock) locator<PageNoteService>().say(t('app.lock.needPhone'));
   }
 }
 

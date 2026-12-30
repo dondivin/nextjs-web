@@ -5,7 +5,7 @@ import '../../../app/app.locator.dart';
 import '../../../models/oc_error.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/chat_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../common/oc_form_model.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../widgets/common/widgets.dart';
@@ -23,9 +23,8 @@ class WhoCanMessageViewModel extends ReactiveViewModel with OcTexts {
     if (p == policy) return;
     try {
       await runBusyFuture(chat.setPmPolicy(p), throwException: true);
-      locator<ToastService>().show(t('pm.policy.saved'), kind: OcToastKind.ok);
     } on OcError catch (e) {
-      locator<ToastService>().show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      locator<PageNoteService>().say(e.message ?? t('auth.err.generic'));
     }
   }
 }

@@ -37,7 +37,7 @@ export 'oc_username_field.dart';
 export 'oc_page.dart';
 export 'oc_sections.dart';
 export 'oc_change.dart';
-export 'oc_toast.dart';
+export 'oc_page_note.dart';
 export 'oc_chat_row.dart';
 export 'oc_match_card.dart';
 export 'oc_people_strip.dart';

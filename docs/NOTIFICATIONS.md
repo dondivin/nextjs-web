@@ -65,6 +65,34 @@ The same notifications (same people, same text, same muted groups) also go to th
 - A phone the service says is gone (Expo `DeviceNotRegistered`, FCM `UNREGISTERED`, Apple `410`) is forgotten. Apple's
   `BadDeviceToken` is **not**: it usually means `APNS_PRODUCTION` doesn't match the build, so check that setting.
 
+## Calls that ring when the app is closed
+
+A closed app runs nothing: only Google (Android) or Apple (iPhone) can wake the phone. Until both sides below are set up,
+the app rings only while it is on screen. It leaves the live stream when it goes to the background, on purpose (battery).
+
+Is the server ready? `curl -s https://api.avitburundi.com/chat-api/config | grep -o '"native":[^]]*]'` must show `"fcm"` (Android) and
+`"apns"` (iPhone). On 2026-12-30 it showed `"native":[]`: nothing.
+
+**Android**
+
+1. console.firebase.google.com → Add project → Add app → Android, package `com.talkbie.app`. Download `google-services.json` into
+   `apps/mobile/android/app/`. (It holds no secret.) Without it `tool/build_play_bundle.sh` refuses to build.
+2. Firebase → Project settings → Service accounts → Generate new private key. **This file is secret**: never in the repository.
+   On the Mac: `base64 -i <the file> | tr -d '\n' | pbcopy`, then in the server's `/srv/oddsclub/shared/.env`: `FCM_SERVICE_ACCOUNT=<paste>`.
+3. Restart the API (`sudo systemctl restart oddsclub-api`), build the app again, install it, open it once, allow notifications.
+4. Play Console → App content → Full-screen intent: "Yes, making and receiving calls". Without it Android 14+ shows a
+   call as a small notification, not the full screen.
+
+**iPhone** (no Firebase file needed: the app asks Apple itself)
+
+1. developer.apple.com → Keys → + → Apple Push Notifications service. Download the `.p8` (only once).
+2. In the server's `.env`: `APNS_KEY=<base64 of the .p8>`, `APNS_KEY_ID=<10 characters>`, `APNS_TEAM_ID=CNRD25AWR9`, `APNS_BUNDLE_ID=com.talkbie.app`,
+   `APNS_VOIP=on`, and `APNS_PRODUCTION=true` for TestFlight / the App Store (leave it out for an app started from Xcode). Restart the API.
+3. The push permission is in `Runner.entitlements`; Xcode adds it to the App ID when signing.
+
+What still can't ring: a phone that is off or has no network (the call shows as missed later), an Android app stopped with
+"Force stop", and some brands (Tecno, Infinix, Xiaomi, Huawei…) until the app is allowed to run in the background in the phone's battery settings.
+
 ## How it works (for developers)
 
 | Part | File |
@@ -73,6 +101,7 @@ The same notifications (same people, same text, same muted groups) also go to th
 | Settings per account (text on lock screen, muted groups) | `pushPreview` / `pushMuted` on `members` and `users` (hidden fields) |
 | Who to notify + sending | `src/chat/push.ts` (`pushForMessage`, called after every saved message in `createMessage`) |
 | Sending to phones (Expo / FCM / APNs) | `src/chat/push-native.ts` |
+| The app: registering, ringing, Decline while closed | `apps/mobile/lib/services/push_service.dart`, `oc_ring.dart`, `ios/Runner/Notices.swift` |
 | API | `push-subscribe`, `push-unsubscribe`, `push-prefs` in `src/app/chat-api/[action]/route.ts` → `src/chat/service.ts` |
 | Showing the notification, opening the conversation | `public/sw.js` (service worker) |
 | Switch, card, mute, sign-out | `src/site/engine/chatBackend.ts` (search "Web Push") |

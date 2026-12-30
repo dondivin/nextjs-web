@@ -2003,7 +2003,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
         pick(m);
       case 'pin':
       case 'unpin':
-        await _guard(() => chat.setPinned(m, action == 'pin'));   // (the bar shows it: no toast)
+        await _guard(() => chat.setPinned(m, action == 'pin'));   // (the bar shows it)
       case 'info':
         await _nav.navigateToMessageInfoView(roomId: roomId, messageId: m.id);
       case 'report':
@@ -2050,7 +2050,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
           secondaryButtonTitle: t('search.cancel'),
           data: true,
         );
-        if (ok?.confirmed == true) await _guard(() => chat.hideForMe(m));   // (it leaves the chat: no toast)
+        if (ok?.confirmed == true) await _guard(() => chat.hideForMe(m));   // (it leaves the chat)
       default:
         if (ChatService.reactionEmoji.containsKey(action)) await react(m, action);
     }

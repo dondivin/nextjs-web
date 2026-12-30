@@ -8,7 +8,6 @@ import 'package:stacked/stacked.dart';
 
 import '../../../utils/links.dart';
 import '../../../constants/oc_features.dart';
-import '../../../app/app.locator.dart';
 import '../../../models/gif.dart';
 import '../../../models/chat_room.dart';
 import '../../../models/place.dart';
@@ -16,7 +15,6 @@ import '../../../models/poll.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/chat_service.dart';
 import '../../../utils/format.dart';
-import '../../../services/toast_service.dart';
 import '../../common/oc_media_spots.dart';
 import '../../common/theme/oc_bubble_style.dart';
 import '../../common/theme/oc_chat_look.dart';
@@ -482,7 +480,7 @@ class ConversationView extends StackedView<ConversationViewModel> {
                       : Padding(
                           key: ValueKey(m.note),
                           padding: const EdgeInsets.fromLTRB(OcSpace.m, OcSpace.xs, OcSpace.m, OcSpace.xs),
-                          child: OcChatNote(m.note!, onClose: m.unsay, closeLabel: m.t('md.close')),
+                          child: OcNoteLine(m.note!, onClose: m.unsay, closeLabel: m.t('md.close')),
                         ),
                 ),
                 OcTrayHost(
@@ -526,7 +524,7 @@ class ConversationView extends StackedView<ConversationViewModel> {
       onPopInvokedWithResult: (popped, _) {
         if (!popped) m.stopPicking();
       },
-      child: _NoToasts(say: m.say, child: page),
+      child: OcPageNotes(say: m.say, child: page),
     );
   }
 
@@ -539,45 +537,6 @@ class ConversationView extends StackedView<ConversationViewModel> {
 
 /// the words of an empty chat, on a card when there is a wallpaper
 Widget _onCard(Widget w) => Builder(builder: (context) => OcOnWall.of(context) ? Padding(padding: const EdgeInsets.all(OcSpace.l), child: OcOnWall.plate(context, w, padding: EdgeInsets.zero, radius: 22)) : w);
-
-/// Nothing floats over a chat: while this page is on top, toasts are left out or said by [say] (ToastService), and one from
-/// the page before goes as soon as the chat is back.
-class _NoToasts extends StatefulWidget {
-  const _NoToasts({required this.say, required this.child});
-  final void Function(String text) say;
-  final Widget child;
-
-  @override
-  State<_NoToasts> createState() => _NoToastsState();
-}
-
-class _NoToastsState extends State<_NoToasts> {
-  final _toasts = locator<ToastService>();
-  ModalRoute<Object?>? _route;
-  late final OcToastPlace _place = (onScreen: () => mounted && (_route?.isCurrent ?? true), say: (t) => widget.say(t));
-
-  @override
-  void initState() {
-    super.initState();
-    _toasts.enterChat(_place);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _route = ModalRoute.of(context);   // (called again when a page over the chat closes)
-    if (_route?.isCurrent ?? true) WidgetsBinding.instance.addPostFrameCallback((_) => _toasts.hide());
-  }
-
-  @override
-  void dispose() {
-    _toasts.leaveChat(_place);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
-}
 
 /// The message list: newest at the bottom; scrolling up loads older messages.
 class _Messages extends StatefulWidget {

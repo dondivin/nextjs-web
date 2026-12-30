@@ -8,10 +8,9 @@ import '../../../models/oc_error.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/backup_service.dart';
 import '../../../services/e2ee_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../../utils/format.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// Settings → Chat backup: on (the last one, back up now, by itself, password, delete), off with a backup on the
 /// server (restore it, or start again), or off with none (what it is for, turn it on).
@@ -87,7 +86,7 @@ class BackupViewModel extends ReactiveViewModel with OcTexts {
     try {
       await work();
     } catch (e) {
-      locator<ToastService>().show(_words(e), kind: OcToastKind.bad);
+      locator<PageNoteService>().say(_words(e));
     }
   }
 

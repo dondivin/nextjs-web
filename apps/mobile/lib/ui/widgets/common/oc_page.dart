@@ -4,13 +4,15 @@ import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_tokens.dart';
 import 'oc_back_button.dart';
 import 'oc_header.dart';
+import 'oc_page_note.dart';
 import 'oc_sections.dart';
 
 export 'oc_inset.dart';
 
 /// The frame of a screen: the style's background, the safe area, a header with the back chevron, the content
 /// (scrolls; [gap] between the pieces) and [actions] kept at the bottom, above the keyboard. Its pieces arrive one after
-/// another, and so does what comes later ([OcSections]): a page needs no motion of its own for that.
+/// another, and so does what comes later ([OcSections]): a page needs no motion of its own for that. What went wrong is a line
+/// of the page ([PageNoteService]): over the actions, or under the header when there are none.
 class OcPage extends StatelessWidget {
   const OcPage({
     super.key,
@@ -68,12 +70,13 @@ class OcPage extends StatelessWidget {
                   ...headerActions,
                 ]),
               );
-    return Scaffold(
+    return OcPageNotes(child: Scaffold(
       backgroundColor: Colors.transparent,
       body: OcBackground(
         child: SafeArea(
           child: Column(children: [
             ?head,
+            if (actions.isEmpty) const OcPageNoteSlot(padding: EdgeInsets.fromLTRB(OcSpace.screen, OcSpace.s, OcSpace.screen, OcSpace.s)),
             Expanded(
               child: OcSections(
                 builder: (context, pieces) => middle ? _middle(_spaced(pieces, gap)) : ListView(
@@ -84,7 +87,8 @@ class OcPage extends StatelessWidget {
                 children: children,
               ),
             ),
-            if (actions.isNotEmpty)
+            if (actions.isNotEmpty) ...[
+              const OcPageNoteSlot(padding: EdgeInsets.fromLTRB(OcSpace.screen, OcSpace.s, OcSpace.screen, 0)),
               Padding(
                 padding: const EdgeInsets.fromLTRB(OcSpace.screen, OcSpace.s, OcSpace.screen, OcSpace.l),
                 child: OcSections(
@@ -93,10 +97,11 @@ class OcPage extends StatelessWidget {
                   children: actions,
                 ),
               ),
+            ],
           ]),
         ),
       ),
-    );
+    ));
   }
 
   static List<Widget> _spaced(List<Widget> pieces, double gap) => [

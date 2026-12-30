@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/utils/message_rules.dart';
+import 'package:talkbie/utils/message_rules.dart';
 
 String? key(String text, {bool team = false, bool shared = true, int slow = 0, String? last, DateTime? lastAt, List<String> banned = const []}) =>
     OcMessageRules.check(text, maxLength: 20, team: team, shared: shared, slowLeft: slow, lastText: last, lastAt: lastAt, bannedWords: banned)?.$1;

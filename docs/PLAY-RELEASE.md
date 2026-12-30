@@ -38,6 +38,9 @@ tool/build_play_bundle.sh                              # production API: https:/
 tool/build_play_bundle.sh https://api.other-server.com # another API (a test server)
 ```
 
+It needs `android/app/google-services.json` (docs/NOTIFICATIONS.md): without it calls don't ring when the app is closed, so the script refuses.
+`TALKBIE_WITHOUT_PUSH=1` in front builds anyway.
+
 The script refuses a plain-http or local server address and a missing key, then checks that the bundle is signed
 with the upload key. Output: `apps/mobile/build/app/outputs/bundle/release/app-release.aab`. Raise the `+N` in
 `pubspec.yaml` before each upload.

@@ -188,7 +188,7 @@ class _EditorState extends State<_Editor> {
   @override
   Widget build(BuildContext context) {
     final busy = m.photo == null && m.look == null && !m.isText;   // (the picker is open)
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    return OcPageNotes(child: AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: PopScope(
         canPop: _tool == _Tool.none,
@@ -211,7 +211,7 @@ class _EditorState extends State<_Editor> {
                 ]),
         ),
       ),
-    );
+    ));
   }
 
   /// something over the picture: a bar at the [top] or the [bottom], or (both) all over it. It slides in from its side
@@ -444,6 +444,7 @@ class _EditorState extends State<_Editor> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(OcSpace.m, OcSpace.l, OcSpace.m, OcSpace.m),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const OcPageNoteSlot(night: true, padding: EdgeInsets.only(bottom: OcSpace.s)),
               if (!m.isText)
                 Padding(
                   padding: const EdgeInsets.only(bottom: OcSpace.s),

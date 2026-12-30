@@ -5,8 +5,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/services/live_service.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/services/live_service.dart';
 
 import '../helpers/oc_test_services.dart';
 

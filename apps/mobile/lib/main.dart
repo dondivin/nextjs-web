@@ -1,4 +1,6 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:talkbie/firebase_options.dart';
 
 import 'app/app.dialogs.dart';
 import 'app/app.locator.dart';
@@ -9,6 +11,9 @@ import 'services/notice_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+);
   await setupLocator();
   setupDialogUi();
   if (!await locator<NoticeService>().begin()) {

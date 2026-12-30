@@ -21,7 +21,7 @@ import 'live_service.dart';
 import 'e2ee_service.dart';
 import 'logger_service.dart';
 import 'oc_ring.dart';
-import 'toast_service.dart';
+import 'page_note_service.dart';
 
 /// Where I am in a group call.
 enum OcGroupPhase {
@@ -148,7 +148,12 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
   OcApi get _api => locator<ApiService>().api;
   NavigationService get _nav => locator<NavigationService>();
   String _t(String k) => locator<ConfigService>().t(k);
-  void _toast(String text) => locator<ToastService>().show(text);
+  /// [over]: the call is over for me, so its screen closes in a moment: the page behind it says it
+  void _note(String text, {bool over = false}) {
+    final notes = locator<PageNoteService>();
+    notes.say(text, leaving: over && notes.at(CallService.page));
+  }
+
 
   bool get busy => current != null && current!.phase != OcGroupPhase.ended;
   bool has(String id) => current?.info.id == id;
@@ -334,7 +339,7 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
   // ---- going in ----
   /// Start a call in the group [room], or go into the one that is on.
   Future<void> start(String room, {required bool video}) async {
-    if (_calls.busy) return _toast(_t('calls.err.inCall'));
+    if (_calls.busy) return _note(_t('calls.err.inCall'));
     if (!await _calls.allowed(video) || _calls.busy) return;
     final kind = video ? ApiMessageCallKind.video : ApiMessageCallKind.voice;
     final c = current = OcGroupCall(
@@ -395,7 +400,7 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
     } on OcError catch (err) {
       if (current == c) {
         _finish();
-        _toast(err.message ?? _t('calls.failed'));
+        _note(err.message ?? _t('calls.failed'), over: true);
       }
     } catch (err, s) {
       _log.error('group calls: could not go in', err, s);
@@ -709,7 +714,7 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
           await engine?.setCamera(true);
         } catch (err, s) {
           _log.error('group calls: the camera did not start', err, s);
-          _toast(_t('calls.needCamera'));
+          _note(_t('calls.needCamera'));
           return _say(c, cam: false);
         }
         c.cam = true;
@@ -717,7 +722,7 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
         await soundForPictures();
       }
     } on OcError catch (err) {
-      _toast(err.message ?? _t('calls.failed'));
+      _note(err.message ?? _t('calls.failed'));
     } catch (err, s) {
       _log.error('group calls: the camera could not be switched', err, s);
     } finally {
@@ -734,7 +739,7 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
     if (c == null || c.phase == OcGroupPhase.ended) return;
     if (c.sid.isNotEmpty) _tellLeft(c.info.id, c.sid);
     _finish();
-    if (say != null) _toast(say);
+    if (say != null) _note(say, over: true);
   }
 
   void _tellLeft(String id, String sid) {

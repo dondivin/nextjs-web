@@ -9,7 +9,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../../app/app.locator.dart';
 import '../../../services/media_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../common/oc_gallery.dart';
 import '../../common/oc_media_source.dart';
 import '../../common/oc_media_spots.dart';
@@ -72,6 +72,10 @@ class _MediaViewerViewState extends State<MediaViewerView> with TickerProviderSt
   final _asked = <String>{};
   bool _saving = false;
 
+  /// the one just saved: its button is a tick for a moment
+  String? _saved;
+  Timer? _savedTimer;
+
   @override
   void initState() {
     super.initState();
@@ -122,6 +126,7 @@ class _MediaViewerViewState extends State<MediaViewerView> with TickerProviderSt
   @override
   void dispose() {
     g.removeListener(_changed);
+    _savedTimer?.cancel();
     _route?.removeStatusListener(_status);
     final hidden = g.spots.hidden;
     if (hidden.value != null) WidgetsBinding.instance.addPostFrameCallback((_) => hidden.value = null);
@@ -238,15 +243,19 @@ class _MediaViewerViewState extends State<MediaViewerView> with TickerProviderSt
   }
 
   Future<void> _save() async {
-    final s = _shot, toast = locator<ToastService>(), media = locator<MediaService>();
+    final s = _shot, notes = locator<PageNoteService>(), media = locator<MediaService>();
     setState(() => _saving = true);
     try {
       final at = _at[s.id] ?? s.url ?? await g.bring(s);
       if (at == null) return;
       await (s.video ? media.saveVideo(at) : media.savePhoto(at));
-      if (g.savedLabel != null) toast.show(g.savedLabel!, kind: OcToastKind.ok);
+      if (!mounted) return;
+      setState(() => _saved = s.id);
+      _savedTimer?.cancel();
+      _savedTimer = Timer(const Duration(seconds: 2), () => setState(() => _saved = null));
     } catch (_) {
-      if (g.saveFailedLabel != null) toast.show(g.saveFailedLabel!, kind: OcToastKind.bad);
+      if (mounted) setState(() => _bars = true);
+      if (g.saveFailedLabel != null) notes.say(g.saveFailedLabel!);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -311,7 +320,7 @@ class _MediaViewerViewState extends State<MediaViewerView> with TickerProviderSt
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context), route = _route;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    return OcPageNotes(child: AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Material(
         type: MaterialType.transparency,
@@ -334,7 +343,7 @@ class _MediaViewerViewState extends State<MediaViewerView> with TickerProviderSt
           child: _gallery(screen),
         ),
       ),
-    );
+    ));
   }
 
   /// the picture between its bubble and the whole screen: cut like the bubble there, and never over the bars around the chat
@@ -523,15 +532,19 @@ class _MediaViewerViewState extends State<MediaViewerView> with TickerProviderSt
               if (s.canSave && g.saveLabel != null)
                 IconButton(
                   key: const Key('viewer-save'),
-                  tooltip: g.saveLabel,
+                  tooltip: _saved == s.id ? g.savedLabel ?? g.saveLabel : g.saveLabel,
                   onPressed: _saving ? null : _save,
-                  icon: OcChange.pop(value: _saving, child: _saving ? const OcRing(part: null, size: 24, back: Colors.transparent) : const Icon(Icons.download_rounded, color: Colors.white)),
+                  icon: OcChange.pop(
+                    value: (_saving, _saved == s.id),
+                    child: _saving ? const OcRing(part: null, size: 24, back: Colors.transparent) : Icon(_saved == s.id ? Icons.check_rounded : Icons.download_rounded, color: Colors.white),
+                  ),
                 ),
             ]),
           ),
         ),
       ),
       const Spacer(),
+      const OcPageNoteSlot(night: true),
       if (words.isNotEmpty || s.video)
         DecoratedBox(
           decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [shade, Color(0x00000000)])),

@@ -44,7 +44,7 @@ import '../services/permission_service.dart';
 import '../services/start_service.dart';
 import '../services/storage_service.dart';
 import '../services/theme_service.dart';
-import '../services/toast_service.dart';
+import '../services/page_note_service.dart';
 import '../ui/dialogs/name/name_dialog.dart';
 import '../ui/dialogs/send_request/send_request_dialog.dart';
 import '../ui/dialogs/confirm/confirm_dialog.dart';
@@ -229,7 +229,6 @@ import '../ui/views/welcome/welcome_view.dart';
   dependencies: [
     LazySingleton(classType: NavigationService),
     LazySingleton(classType: DialogService),
-    LazySingleton(classType: SnackbarService),
     InitializableSingleton(classType: StorageService),
     LazySingleton(classType: LoggerService),
     LazySingleton(classType: ApiService),
@@ -247,7 +246,7 @@ import '../ui/views/welcome/welcome_view.dart';
     LazySingleton(classType: ConfigService),
     LazySingleton(classType: ThemeService),
     LazySingleton(classType: LiveService),
-    LazySingleton(classType: ToastService),
+    LazySingleton(classType: PageNoteService),
     LazySingleton(classType: ChatService),
     LazySingleton(classType: RoomService),
     LazySingleton(classType: StartService),

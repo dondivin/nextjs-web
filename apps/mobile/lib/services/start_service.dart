@@ -6,7 +6,6 @@ import 'package:stacked_services/stacked_services.dart';
 import '../app/app.locator.dart';
 import '../app/app.router.dart';
 import '../models/oc_error.dart';
-import '../ui/widgets/common/oc_toast.dart';
 import '../utils/version.dart';
 import 'app_lock_service.dart';
 import 'backup_service.dart';
@@ -25,7 +24,7 @@ import 'story_service.dart';
 import 'sync_service.dart';
 import 'session_service.dart';
 import 'share_service.dart';
-import 'toast_service.dart';
+import 'page_note_service.dart';
 import 'translate_service.dart';
 import 'voice_text_service.dart';
 import 'wallpaper_service.dart';
@@ -163,7 +162,7 @@ class StartService {
 
   /// the server ended the sign-in (expired / revoked token): say so, back to the start screens
   Future<void> _endedByServer() async {
-    locator<ToastService>().show(_config.t('auth.signedOut'), kind: OcToastKind.info, leaving: true);
+    locator<PageNoteService>().say(_config.t('auth.signedOut'), problem: false, leaving: true);
     await signedOut();
   }
 

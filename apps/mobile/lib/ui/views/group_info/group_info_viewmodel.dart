@@ -13,12 +13,11 @@ import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/api_service.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/room_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../../utils/format.dart';
 import '../../common/oc_gallery.dart';
 import '../../common/oc_media_spots.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// E1 Group info: about a group / channel, its members, and what I can do (join, mute, answers, manage, leave).
 class GroupInfoViewModel extends ReactiveViewModel with OcTexts {
@@ -29,7 +28,7 @@ class GroupInfoViewModel extends ReactiveViewModel with OcTexts {
   final _rooms = locator<RoomService>();
   final _nav = locator<NavigationService>();
   final _translate = locator<TranslateService>()..ready().ignore();
-  final _toast = locator<ToastService>();
+  final _notes = locator<PageNoteService>();
 
   @override
   List<ListenableServiceMixin> get listenableServices => [chat, _translate];
@@ -51,7 +50,7 @@ class GroupInfoViewModel extends ReactiveViewModel with OcTexts {
     } on OcError catch (e) {
       if (info == null || !e.offline) {
         failed = info == null;
-        _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+        _notes.say(e.message ?? t('auth.err.generic'));
       }
     }
     rebuildUi();
@@ -108,12 +107,13 @@ class GroupInfoViewModel extends ReactiveViewModel with OcTexts {
   }
 
   // ---- actions ----
-  Future<void> _guard(Future<void> Function() work, {String? done}) async {
+  Future<bool> _guard(Future<void> Function() work) async {
     try {
       await runBusyFuture(work(), throwException: true);
-      if (done != null) _toast.show(done, kind: OcToastKind.ok);
+      return true;
     } on OcError catch (e) {
-      _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      _notes.say(e.message ?? t('auth.err.generic'));
+      return false;
     }
   }
 
@@ -123,8 +123,7 @@ class GroupInfoViewModel extends ReactiveViewModel with OcTexts {
       await _nav.navigateToJoinQuestionsView(groupId: groupId);
       return;
     }
-    final open = group?.join == ApiGroupJoin.open || group?.status == ApiGroupStatus.invited;
-    await _guard(() => _rooms.join(groupId), done: open ? t('groups.joined', {'name': name}) : t('groups.requested'));
+    await _guard(() => _rooms.join(groupId));
     unawaited(load());
   }
 
@@ -139,7 +138,7 @@ class GroupInfoViewModel extends ReactiveViewModel with OcTexts {
       data: true,
     );
     if (ok?.confirmed != true) return;
-    await _guard(() => chat.leave(groupId), done: t('groups.left', {'name': name}));
+    if (!await _guard(() => chat.leave(groupId))) return;   // (still in it: the page says why)
     await _nav.clearStackAndShow(Routes.chatListView);
   }
 

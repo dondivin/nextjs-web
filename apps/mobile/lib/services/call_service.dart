@@ -25,7 +25,7 @@ import 'e2ee_service.dart';
 import 'logger_service.dart';
 import 'oc_ring.dart';
 import 'permission_service.dart';
-import 'toast_service.dart';
+import 'page_note_service.dart';
 
 /// Where a call stands, as the call screen says it.
 enum OcCallPhase {
@@ -268,7 +268,7 @@ class CallService with ListenableServiceMixin, OcCallAudio {
 
   /// Call [peer] (mine). Says why when it can't.
   Future<void> start(String peer, {bool video = false}) async {
-    if (busy) return _toast(_t('calls.err.inCall'));
+    if (busy) return _say(_t('calls.err.inCall'));
     if (!await allowed(video)) return;
     final c = current = OcCall(peer: peer, video: video, out: true, phase: OcCallPhase.calling)..speaker = video;
     _changed();
@@ -650,7 +650,7 @@ class CallService with ListenableServiceMixin, OcCallAudio {
     try {
       await e?.close();
     } catch (_) {}
-    if (say != null) _toast(say);
+    if (say != null) _say(say, over: true);
     // (the screen shows "Call ended" a moment, then goes)
     Timer(const Duration(milliseconds: 1200), () {
       if (current == c) {
@@ -707,7 +707,7 @@ class CallService with ListenableServiceMixin, OcCallAudio {
       // (said no on the phone's own question: nothing to say)
     } catch (err, s) {
       _log.error('calls: sharing the screen failed', err, s);
-      _toast(_t('calls.share.err'));
+      _say(_t('calls.share.err'));
     }
   }
 
@@ -746,7 +746,7 @@ class CallService with ListenableServiceMixin, OcCallAudio {
       }
     } catch (err, s) {
       _log.error('calls: turning the camera on failed', err, s);
-      _toast(_t('calls.needCamera'));
+      _say(_t('calls.needCamera'));
     }
   }
 
@@ -762,17 +762,24 @@ class CallService with ListenableServiceMixin, OcCallAudio {
   Future<bool> allowed(bool video) async {
     final perms = locator<PermissionService>();
     if (await perms.request(OcPermission.microphone) != OcPermissionState.granted) {
-      _toast(_t('calls.needMic'));
+      _say(_t('calls.needMic'));
       return false;
     }
     if (video && await perms.request(OcPermission.camera) != OcPermissionState.granted) {
-      _toast(_t('calls.needCamera'));
+      _say(_t('calls.needCamera'));
       return false;
     }
     return true;
   }
 
-  void _toast(String text) => locator<ToastService>().show(text);
+  /// [over]: the call ended, so its screen closes in a moment: the page behind it says it
+  void _say(String text, {bool over = false}) {
+    final notes = locator<PageNoteService>();
+    notes.say(text, leaving: over && notes.at(page));
+  }
+
+  /// the call screens' name for [PageNoteService.at]
+  static const page = 'call';
   NavigationService get _nav => locator<NavigationService>();
 
   Future<void> _useKept() async {

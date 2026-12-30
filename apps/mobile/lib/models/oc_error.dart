@@ -1,4 +1,4 @@
-/// Any failed call. [message] is already translated by the server (show it as is, e.g. in a toast); it is null when
+/// Any failed call. [message] is already translated by the server (show it as is, in the page or under the field); it is null when
 /// the server could not be reached ([offline]) or answered something unexpected.
 class OcError implements Exception {
   const OcError({required this.status, this.message, this.path});

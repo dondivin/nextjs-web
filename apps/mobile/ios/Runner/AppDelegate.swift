@@ -37,6 +37,18 @@ import flutter_callkit_incoming
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
+  // Apple's address of this phone, for messages (Notices.swift hands it to Dart)
+  override func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Foundation.Data) {
+    Notices.shared.gotToken(deviceToken)
+    super.application(application, didRegisterForRemoteNotificationsWithDeviceToken: deviceToken)
+  }
+
+  override func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+    NSLog("push: Apple gave no token: %@", error.localizedDescription)
+    Notices.shared.gotToken(nil)
+    super.application(application, didFailToRegisterForRemoteNotificationsWithError: error)
+  }
+
   // talkbie://share: the share extension left something (Shares.swift)
   override func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
     if url.scheme == "talkbie" {

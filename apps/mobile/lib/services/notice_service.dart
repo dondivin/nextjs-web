@@ -121,6 +121,9 @@ class NoticeService {
     await tell('words', {'reply': t('chat.reply'), 'send': t('fwd.send'), 'hint': t('push.replyHint'), 'failed': t('push.notSent')});
   }
 
+  /// iPhone: asks once whether notifications may show, then gives Apple's address of this phone (null: Apple gave none).
+  Future<String?> appleToken() async => await tell('token') as String?;
+
   /// This chat was read: its notification goes.
   Future<void> clear(String room) => tell('clear', {'room': room});
 

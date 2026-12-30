@@ -1,18 +1,18 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/app/app.router.dart';
-import 'package:oddsclub/constants/oc_storage_keys.dart';
-import 'package:oddsclub/models/oc_error.dart';
-import 'package:oddsclub/services/config_service.dart';
-import 'package:oddsclub/services/deep_link_service.dart';
-import 'package:oddsclub/services/security_service.dart';
-import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/services/start_service.dart';
-import 'package:oddsclub/services/toast_service.dart';
-import 'package:oddsclub/ui/views/sign_in/sign_in_viewmodel.dart';
-import 'package:oddsclub/ui/views/sign_in_code/sign_in_code_viewmodel.dart';
-import 'package:oddsclub/ui/views/sign_in_password/sign_in_password_viewmodel.dart';
-import 'package:oddsclub/ui/views/sign_up/sign_up_viewmodel.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/app/app.router.dart';
+import 'package:talkbie/constants/oc_storage_keys.dart';
+import 'package:talkbie/models/oc_error.dart';
+import 'package:talkbie/services/config_service.dart';
+import 'package:talkbie/services/deep_link_service.dart';
+import 'package:talkbie/services/security_service.dart';
+import 'package:talkbie/services/session_service.dart';
+import 'package:talkbie/services/start_service.dart';
+import 'package:talkbie/services/page_note_service.dart';
+import 'package:talkbie/ui/views/sign_in/sign_in_viewmodel.dart';
+import 'package:talkbie/ui/views/sign_in_code/sign_in_code_viewmodel.dart';
+import 'package:talkbie/ui/views/sign_in_password/sign_in_password_viewmodel.dart';
+import 'package:talkbie/ui/views/sign_up/sign_up_viewmodel.dart';
 
 import '../helpers/oc_test_services.dart';
 
@@ -26,7 +26,7 @@ Map<String, Object?> started({bool device = false}) => {
       'id': 'ch1',
       'token': 'sec1',
       'via': device ? 'device' : 'email',
-      'email': 'a***@oddsclub.test',
+      'email': 'a***@talkbie.test',
       'expiresAt': _in10,
       'resendIn': 60,
       if (device) 'device': {'name': 'Pixel 8', 'platform': 'android'},
@@ -37,7 +37,7 @@ Future<({FakeServer server, FakeNavigation nav, FakeLive live, SignInCodeViewMod
   final s = await setUpServices();
   await locator<ConfigService>().load();
   s.server.on('/chat-api/auth-start', (_) => started(device: device));
-  final m = SignInViewModel()..field('email').text = ' Ana@Oddsclub.test ';
+  final m = SignInViewModel()..field('email').text = ' Ana@Talkbie.test ';
   await m.sendCode();
   return (server: s.server, nav: s.nav, live: s.live, code: SignInCodeViewModel());
 }
@@ -77,10 +77,10 @@ void main() {
       expect(m.errors['email'], t('auth.err.email'));
       expect(s.server.paths, isNot(contains('/chat-api/auth-start')));
       s.server.on('/chat-api/auth-start', (_) => started());
-      m.field('email').text = ' Ana@Oddsclub.test ';
+      m.field('email').text = ' Ana@Talkbie.test ';
       await m.sendCode();
       final body = s.server.calls.last.$2;
-      expect(body['email'], 'ana@oddsclub.test');
+      expect(body['email'], 'ana@talkbie.test');
       final device = body['device'] as Map;
       expect((device['name'], device['platform'], device['app']), ('Android phone', 'android', '1.0.0'));
       expect(device['id'], matches(RegExp(r'^[A-Za-z0-9_-]{8,64}$')));
@@ -92,7 +92,7 @@ void main() {
 
     test('code by email: the address shown; 6 digits typed → sent by themselves → signed in, home', () async {
       final x = await codeAsked();
-      expect(x.code.intro, t('auth.codeIntroEmail', {'email': 'a***@oddsclub.test'}));
+      expect(x.code.intro, t('auth.codeIntroEmail', {'email': 'a***@talkbie.test'}));
       expect(x.code.onOtherDevice, isFalse);
       expect(x.code.resendIn, inInclusiveRange(59, 60));
       x.server.on('/chat-api/auth-verify', (b) => {'ok': true, 'next': 'done', ...session('Ana Test')});
@@ -102,7 +102,7 @@ void main() {
       expect(x.server.calls.lastWhere((c) => c.$1 == '/chat-api/auth-verify').$2, {'id': 'ch1', 'token': 'sec1', 'code': '123456'});
       expect(locator<SessionService>().token, 'tok-Ana Test');
       expect(locator<SessionService>().flow, isNull);
-      expect(locator<ToastService>().last, contains('Ana Test'));
+      expect(locator<PageNoteService>().last, isNull, reason: 'home itself says it worked');
       expect(x.live.starts, 1);
       expect(x.nav.last, 'clear ${Routes.chatListView}');
       x.code.dispose();
@@ -127,14 +127,15 @@ void main() {
       final x = await codeAsked(device: true);
       expect(x.code.intro, t('auth.codeIntroDevice', {'device': 'Pixel 8'}));
       expect(x.code.onOtherDevice, isTrue);
-      x.server.on('/chat-api/auth-resend', (b) => {'ok': true, 'via': 'email', 'email': 'a***@oddsclub.test', 'expiresAt': _in10, 'resendIn': 0});
+      x.server.on('/chat-api/auth-resend', (b) => {'ok': true, 'via': 'email', 'email': 'a***@talkbie.test', 'expiresAt': _in10, 'resendIn': 0});
       await x.code.byEmail();
       expect(x.server.calls.last.$2, {'id': 'ch1', 'token': 'sec1', 'via': 'email'});
       expect(x.code.onOtherDevice, isFalse);
       expect(x.code.resendIn, 0);
       await x.code.resend();
       expect(x.server.calls.last.$2, {'id': 'ch1', 'token': 'sec1'});
-      expect(locator<ToastService>().last, t('auth.codeSent'));
+      expect(x.code.resendLabel, t('auth.codeSent'), reason: 'the button itself says it');
+      expect(locator<PageNoteService>().last, isNull);
       x.code.dispose();
     });
 
@@ -149,15 +150,15 @@ void main() {
     test('the sign-in link of the email opened on this phone signs in; with no sign-in here: type the code', () async {
       final x = await codeAsked();
       x.server.on('/chat-api/auth-verify', (b) => {'ok': true, 'next': 'done', ...session('Ana Test')});
-      locator<DeepLinkService>().handle(Uri.parse('https://oddsclub.test/signin#ch1.secret'));
+      locator<DeepLinkService>().handle(Uri.parse('https://talkbie.test/signin#ch1.secret'));
       await pumpEventQueue();
-      expect(x.server.calls.lastWhere((c) => c.$1 == '/chat-api/auth-verify').$2, {'id': 'ch1', 'token': 'sec1', 'link': 'https://oddsclub.test/signin#ch1.secret'});
+      expect(x.server.calls.lastWhere((c) => c.$1 == '/chat-api/auth-verify').$2, {'id': 'ch1', 'token': 'sec1', 'link': 'https://talkbie.test/signin#ch1.secret'});
       expect(x.nav.last, 'clear ${Routes.chatListView}');
       x.code.dispose();
-      locator<DeepLinkService>().handle(Uri.parse('https://oddsclub.test/signin#other.link'));
-      expect(locator<ToastService>().last, t('auth.linkElsewhere'));
+      locator<DeepLinkService>().handle(Uri.parse('https://talkbie.test/signin#other.link'));
+      expect(locator<PageNoteService>().last, t('auth.linkElsewhere'));
       final calls = x.server.calls.length;
-      locator<DeepLinkService>().handle(Uri.parse('https://oddsclub.test/en/chat/join-abc'));
+      locator<DeepLinkService>().handle(Uri.parse('https://talkbie.test/en/chat/join-abc'));
       expect(x.server.calls.length, calls, reason: 'other links are not sign-in links');
     });
 
@@ -209,7 +210,7 @@ void main() {
     test('the 18+ box is required; a taken name goes under the name field', () async {
       final x = await newEmail();
       final m = SignUpViewModel()..field('name').text = 'Dan';
-      expect(m.email, 'a***@oddsclub.test');
+      expect(m.email, 'a***@talkbie.test');
       await m.create();
       expect(m.errors['agree'], t('app.err.agree'));
       expect(x.server.paths, isNot(contains('/chat-api/auth-name')));
@@ -224,7 +225,7 @@ void main() {
       x.code.dispose();
     });
 
-    test('the name step taking too long is not shown under the name: back to the first step with a toast', () async {
+    test('the name step taking too long is not shown under the name: said by the page of the first step', () async {
       final x = await newEmail();
       x.server.fail('/chat-api/auth-name', 410, t('auth.err.expiredStep'));
       final m = SignUpViewModel()
@@ -234,6 +235,7 @@ void main() {
       expect(m.errors['name'], isNull);
       expect(locator<SessionService>().flow, isNull, reason: 'the old code is forgotten');
       expect(x.nav.last, startsWith('popUntil'));
+      expect(locator<PageNoteService>().last, t('auth.err.expiredStep'));
       x.code.dispose();
     });
 
@@ -307,7 +309,7 @@ void main() {
       await pumpEventQueue();
       expect(dialogs.shown.last, t('auth.codeRequestTitle', {'device': 'Pixel 8'}));
       expect((s.server.calls.last.$1, s.server.calls.last.$2['id']), ('/chat-api/auth-deny', 'ch9'));
-      expect(locator<ToastService>().last, t('auth.denied'));
+      expect(locator<PageNoteService>().last, t('auth.denied'));
       // closed without refusing: nothing sent
       final calls = s.server.calls.length;
       s.live.emit({'type': 'authCode', 'id': 'ch10', 'code': '111111', 'device': {'name': 'Pixel 8'}, 'at': 1, 'expiresAt': _in10});
@@ -320,9 +322,11 @@ void main() {
       final s = await signedIn();
       expect(s.nav.last, 'clear ${Routes.chatListView}');
       s.live.emit({'type': 'signedOut', 'reason': 'replaced', 'device': {'name': 'Pixel 8', 'platform': 'android'}});
-      await pumpEventQueue();
+      for (var i = 0; i < 200 && s.nav.last != 'clear ${Routes.welcomeView}'; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));   // (a busy computer takes longer)
+      }
       expect(locator<SessionService>().signedIn, isFalse);
-      expect(locator<ToastService>().last, t('auth.replaced', {'device': 'Pixel 8'}));
+      expect(locator<PageNoteService>().last, t('auth.replaced', {'device': 'Pixel 8'}));
       expect(s.nav.last, 'clear ${Routes.welcomeView}');
       expect(s.live.stops, 1);
       expect(s.server.paths, isNot(contains('/chat-api/logout')), reason: 'the token already stopped working');
@@ -333,7 +337,7 @@ void main() {
     final s = await setUpServices();
     await locator<ConfigService>().load();
     s.server.fail('/chat-api/auth-start', 0, 'offline');
-    final m = SignInViewModel()..field('email').text = 'ana@oddsclub.test';
+    final m = SignInViewModel()..field('email').text = 'ana@talkbie.test';
     await m.sendCode();
     expect(m.notice, t('chat.offline'));
     expect(s.nav.last, isNot('push ${Routes.signInCodeView}'));

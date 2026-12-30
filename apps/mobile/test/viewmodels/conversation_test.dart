@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
-import 'package:oddsclub/services/api/generated/api_models.g.dart';
-import 'package:oddsclub/services/toast_service.dart';
+import 'package:talkbie/services/api/generated/api_models.g.dart';
+import 'package:talkbie/services/page_note_service.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/constants/oc_storage_keys.dart';
-import 'package:oddsclub/services/chat_service.dart';
-import 'package:oddsclub/services/config_service.dart';
-import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/ui/common/theme/oc_palettes.g.dart';
-import 'package:oddsclub/ui/common/theme/oc_style.dart';
-import 'package:oddsclub/ui/common/theme/oc_theme.dart';
-import 'package:oddsclub/ui/views/conversation/conversation_items.dart';
-import 'package:oddsclub/ui/views/conversation/conversation_view.dart';
-import 'package:oddsclub/ui/views/conversation/conversation_viewmodel.dart';
-import 'package:oddsclub/ui/widgets/common/widgets.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/constants/oc_storage_keys.dart';
+import 'package:talkbie/services/chat_service.dart';
+import 'package:talkbie/services/config_service.dart';
+import 'package:talkbie/services/session_service.dart';
+import 'package:talkbie/ui/common/theme/oc_palettes.g.dart';
+import 'package:talkbie/ui/common/theme/oc_style.dart';
+import 'package:talkbie/ui/common/theme/oc_theme.dart';
+import 'package:talkbie/ui/views/conversation/conversation_items.dart';
+import 'package:talkbie/ui/views/conversation/conversation_view.dart';
+import 'package:talkbie/ui/views/conversation/conversation_viewmodel.dart';
+import 'package:talkbie/ui/widgets/common/widgets.dart';
 
 import '../helpers/oc_test_services.dart';
 
@@ -72,8 +72,8 @@ void main() {
     expect(m.flashId, isNull, reason: 'lit for a moment only');
     final gone = ApiMessage.fromJson(msg('r2', live, ana, 'And this?', 0, {'reply': {'id': 'nope', 'by': ben, 'text': 'x'}}));
     await m.openQuote(gone);
-    expect(m.note, t('chat.quoteGone'), reason: 'a line in the chat, not a toast');
-    expect(locator<ToastService>().last, isNull);
+    expect(m.note, t('chat.quoteGone'), reason: 'a line in the chat');
+    expect(locator<PageNoteService>().last, isNull);
     expect(m.jumps, 1);
   });
 

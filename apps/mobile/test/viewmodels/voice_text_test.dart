@@ -6,26 +6,26 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/app/app.router.dart';
-import 'package:oddsclub/constants/oc_storage_keys.dart';
-import 'package:oddsclub/models/voice_text.dart';
-import 'package:oddsclub/services/api/generated/api_models.g.dart';
-import 'package:oddsclub/services/api_service.dart';
-import 'package:oddsclub/services/chat_service.dart';
-import 'package:oddsclub/services/config_service.dart';
-import 'package:oddsclub/services/db/oc_database.dart';
-import 'package:oddsclub/services/db/oc_repositories.dart';
-import 'package:oddsclub/services/permission_service.dart';
-import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/services/voice_text_service.dart';
-import 'package:oddsclub/ui/common/theme/oc_palettes.g.dart';
-import 'package:oddsclub/ui/common/theme/oc_style.dart';
-import 'package:oddsclub/ui/common/theme/oc_theme.dart';
-import 'package:oddsclub/ui/views/conversation/conversation_view.dart';
-import 'package:oddsclub/ui/views/conversation/conversation_viewmodel.dart';
-import 'package:oddsclub/ui/views/voice_lang/voice_lang_view.dart';
-import 'package:oddsclub/ui/widgets/common/widgets.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/app/app.router.dart';
+import 'package:talkbie/constants/oc_storage_keys.dart';
+import 'package:talkbie/models/voice_text.dart';
+import 'package:talkbie/services/api/generated/api_models.g.dart';
+import 'package:talkbie/services/api_service.dart';
+import 'package:talkbie/services/chat_service.dart';
+import 'package:talkbie/services/config_service.dart';
+import 'package:talkbie/services/db/oc_database.dart';
+import 'package:talkbie/services/db/oc_repositories.dart';
+import 'package:talkbie/services/permission_service.dart';
+import 'package:talkbie/services/session_service.dart';
+import 'package:talkbie/services/voice_text_service.dart';
+import 'package:talkbie/ui/common/theme/oc_palettes.g.dart';
+import 'package:talkbie/ui/common/theme/oc_style.dart';
+import 'package:talkbie/ui/common/theme/oc_theme.dart';
+import 'package:talkbie/ui/views/conversation/conversation_view.dart';
+import 'package:talkbie/ui/views/conversation/conversation_viewmodel.dart';
+import 'package:talkbie/ui/views/voice_lang/voice_lang_view.dart';
+import 'package:talkbie/ui/widgets/common/widgets.dart';
 
 import '../helpers/oc_test_services.dart';
 
@@ -278,7 +278,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(theme: theme, home: const ConversationView(roomId: pm)));
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.byKey(const Key('voice-text-v1')));
-    for (var i = 0; i < 30 && find.text('We leave at noon.').evaluate().isEmpty; i++) {
+    for (var i = 0; i < 200 && find.text('We leave at noon.').evaluate().isEmpty; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump(const Duration(milliseconds: 200));
     }

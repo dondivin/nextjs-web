@@ -113,7 +113,7 @@ class SearchView extends StackedView<SearchViewModel> {
       }
     }
 
-    return Scaffold(
+    return OcPageNotes(child: Scaffold(
       backgroundColor: Colors.transparent,
       body: OcBackground(
         child: SafeArea(
@@ -136,6 +136,7 @@ class SearchView extends StackedView<SearchViewModel> {
                   labelOf: label,
                 ),
               ),
+            const OcPageNoteSlot(padding: EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.s)),
             Expanded(
               child: OcSections(
                 builder: (context, pieces) => ListView(
@@ -149,7 +150,7 @@ class SearchView extends StackedView<SearchViewModel> {
           ]),
         ),
       ),
-    );
+    ));
   }
 
   @override

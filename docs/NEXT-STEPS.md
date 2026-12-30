@@ -209,26 +209,25 @@ See `docs/PROGRESS.md` (2026-12-15 entries) for detail.
 
 ### B. Owner actions waiting (remind the owner; don't do them)
 
-- [x] `flutter pub add "sqlcipher_flutter_libs:^0.6.8"` (A1).
-- [ ] `pnpm seed` in `apps/api` (French texts of all new keys) and `pnpm seed --force-strings` ("Delete" →
-      "Delete for everyone").
-- [ ] Website domain for sign-in links: `ocSiteHost=…` in `apps/mobile/android/gradle.properties`, `OC_SITE_HOST`
-      in `apps/mobile/ios/Flutter/Debug.xcconfig` + `Release.xcconfig`; on the website `ANDROID_CERT_SHA256` (Play
-      Console) and `APPLE_APP_ID` (`CNRD25AWR9.com.oddsclub.oddsclub`).
-- [ ] Deploy API + website (nothing of steps 2–9 is live).
-- [ ] Firebase project files + Apple push key (push, step 4).
-- [ ] A TURN server (calls, step 8).
-- [ ] Decide "Lock the app" (face / fingerprint) on the Security screen: needs `local_auth`.
-- [ ] Commit the work (branch `split-api`).
+Looked at on the live server on 2026-12-30: deployed, texts and the 16 terms seeded in both languages, `/privacy` and `/delete-account` open, Android's link file filled in.
+
+- [ ] **First: calls and messages don't reach a closed app.** The Firebase file and Google's and Apple's keys are missing (the live server says
+      `"native":[]`). Steps: `docs/NOTIFICATIONS.md`, "Calls that ring when the app is closed".
+- [ ] Back office → Site settings → **Who runs TalkBie** (still empty: the policy says only "the TalkBie team").
+- [ ] `APPLE_APP_ID=CNRD25AWR9.com.talkbie.app` in the website's settings (Apple's link file is empty: the link of the sign-in email doesn't open the iPhone app).
+- [ ] Build again for Google Play: the bundle of 15:42 (1.0.3+4) still has the toasts.
+- [ ] The stores: pictures and texts (`apps/mobile/store/`), forms and the reviewers' note (`docs/STORE-FORMS.md`), sign in once with each review address.
+- [ ] Keys, when wanted: `KLIPY_KEY` (GIFs), `GOOGLE_TRANSLATE_KEY` (the store text names Google Translate: take the line out without it).
+- [ ] Try it on real phones (A11 and every "Left" below); open `ios/Runner.xcworkspace` once for signing.
 
 ### C. After E2EE (each: read the server section first, foundations first, tests, docs)
 
-- [ ] **C1. Push on the phone** (when keys arrive): FCM / APNs token → `push-subscribe`; a push = run
+- [ ] **C1. Push on the phone** (written, `PushService`; never tried for real: the keys are missing, see B): FCM / APNs token → `push-subscribe`; a push = run
       `SyncService.run()`; never show sealed text in a notification ("New message").
-- [ ] **C2. Stories** (CHAT-MOBILE-API §8.13, chat-rebuilding §11): new Drift tables, "waiting to publish" in the
+- [x] **C2. Stories** (CHAT-MOBILE-API §8.13, chat-rebuilding §11): new Drift tables, "waiting to publish" in the
       send queue, audiences (contacts / chosen / except), 24 h expiry, hide / mute, encrypted stories (story key
       via `inbox-send kind: story`).
-- [ ] **C3. Calls** (§8.14): 1-to-1 voice + video over WebRTC (needs a package — ask the owner), signalling
+- [x] **C3. Calls** (§8.14): 1-to-1 voice + video over WebRTC (needs a package — ask the owner), signalling
       events, history, TURN credentials from the server.
 - [x] **C4. Encrypted backup** (§8.15, 2026-12-27): `BackupService`, Settings → Chat backup, offered after sign-in. Left: try it between two real phones.
 - [x] **C4b. Small daily features** (2026-12-27): drafts, mark as unread, clear chat, pinned messages, select several, voice speed, link previews. Members may send links in accepted private chats (owner, 2026-12-27). Left: try on real phones. Next: hide last seen / read receipts, then app lock.
@@ -264,7 +263,7 @@ See `docs/PROGRESS.md` (2026-12-15 entries) for detail.
 - [x] **C4p. Motion on every page** (2026-12-29): `OcSections` in `OcPage` and the pieces in MOBILE-APP-DESIGN §4.6; a guard test for new pages.
 - [x] **C4q. Voice messages as text** (2026-12-29, ENCRYPTION §9e): `VoiceTextService`, `VoiceText.swift`, `VoiceText.kt`, `VoiceLangView`. On the phone only. To try on real phones.
 - [x] **C4r. The website's bubble shapes** (2026-12-29): `oc_bubble_style.dart` (10 shapes).
-- [x] **C4s. No toasts over a chat** (owner's rule, 2026-12-29): `ToastService.enterChat`, `OcChatNote`; a guard test.
+- [x] **C4s. No toasts at all** (owner's rule; over a chat 2026-12-29, everywhere 2026-12-30): `PageNoteService`, `OcPageNotes`, `OcNoteLine`; guard tests.
 - [x] **C4t. Wallpapers** (2026-12-30): for all chats or one; my photo, the team's, 6 patterns, 12 colours, darken. `WallpaperService`, `WallPicker`, `OcWall`. On the phone only (not in the backup).
 - [x] **C4u. Motion that felt wrong** (2026-12-30, MOBILE-APP-DESIGN §4.6): measured frame by frame, fixed in the shared parts, guarded by `motion_feel_test.dart`.
 - [x] **C4v. The website's 8 chat themes and its fonts** (2026-12-30, CHAT-MOBILE-SCREENS F5–F8): for all chats or one; 13 fonts, all in the app. The back office's "Chat theme" page sets the

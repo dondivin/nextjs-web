@@ -9,11 +9,10 @@ import '../../models/oc_error.dart';
 import '../../services/session_service.dart';
 import '../../services/logger_service.dart';
 import '../../services/config_service.dart';
-import '../../services/toast_service.dart';
+import '../../services/page_note_service.dart';
 import '../../services/transfer_service.dart';
 import '../../utils/format.dart';
 import '../../utils/web.dart';
-import '../widgets/common/oc_toast.dart';
 
 /// Texts of the server for view models: `t('auth.email')` (docs/MOBILE-APP-DESIGN.md: every text comes from the server).
 mixin OcTexts {
@@ -22,7 +21,7 @@ mixin OcTexts {
   String raw(String key, [Map<String, Object> vars = const {}]) => _texts.raw(key, vars);
 
   Future<void> privacyPolicy() async {
-    if (!await OcWeb.open(_texts.privacyUrl)) locator<ToastService>().show(t('app.linkFailed'), kind: OcToastKind.bad);
+    if (!await OcWeb.open(_texts.privacyUrl)) locator<PageNoteService>().say(t('app.linkFailed'));
   }
 
   /// a file on its way: "Preparing 40%", "2.1 MB of 3.4 MB"; null: it waits its turn
@@ -47,23 +46,27 @@ abstract class OcFormModel extends BaseViewModel with OcTexts {
 
   /// an error that isn't about one field (A4e: "can't reach the server", "wrong code"). A screen whose only field the
   /// error is about ([noticeField]: the email, the code, the password) shows it under that field, with the red ring;
-  /// any other form shows it as a toast that slides down from the top. The last one stays here for the screen and
-  /// the tests.
+  /// any other form says it in the line of its page, over its button, until the next try. The last one stays here for the
+  /// screen and the tests.
   String? get notice => _notice;
   String? _notice;
   set notice(String? message) {
+    if (_notice != null && message == null && !ownNotice) locator<PageNoteService>().clear();
     _notice = message;
-    if (message == null) return;
+    if (message == null || ownNotice) return;
     final f = noticeField;
     if (f != null && _controllers.containsKey(f)) {
       errors[f] = message;
     } else {
-      locator<ToastService>().show(message, kind: OcToastKind.bad);
+      locator<PageNoteService>().say(message, stays: true);
     }
   }
 
-  /// the field a general error of this screen is about (null: show it as a toast)
+  /// the field a general error of this screen is about (null: the page's line says it)
   String? get noticeField => null;
+
+  /// a sheet or a dialog that draws [notice] itself
+  bool get ownNotice => false;
 
   /// a screen that handles some failures its own way (true = handled, nothing is shown here)
   bool placeError(OcError e) => false;
@@ -111,7 +114,7 @@ abstract class OcFormModel extends BaseViewModel with OcTexts {
     if (placeError(e)) return;
     // the name or password step took longer than 10 minutes after the code was accepted: start again at the email
     if (e.message != null && e.message == t('auth.err.expiredStep')) {
-      locator<ToastService>().show(e.message!, kind: OcToastKind.bad);
+      locator<PageNoteService>().say(e.message!, leaving: true);
       locator<SessionService>().cancelCode();
       locator<NavigationService>().popUntil((r) => r.settings.name == Routes.signInView || r.isFirst);
       return;
@@ -128,6 +131,7 @@ abstract class OcFormModel extends BaseViewModel with OcTexts {
 
   void _edited(String name) {
     if (errors.remove(name) != null) rebuildUi();
+    if (_notice != null) notice = null;
   }
 
   /// a validator's key → the error under [name]; returns whether the value is fine

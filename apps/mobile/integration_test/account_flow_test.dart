@@ -1,16 +1,16 @@
 // End to end against a dev API with the test accounts (`pnpm seed:test`):
 //   flutter test integration_test -d <simulator> --dart-define=OC_API_BASE=http://localhost:3001
 // The API must keep test emails (MAIL_TEST=on) so the test can read the sign-in codes.
-// Never against production: it creates an account (dan…@oddsclub.test).
+// Never against production: it creates an account (dan…@talkbie.test).
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/main.dart' as app;
-import 'package:oddsclub/services/config_service.dart';
-import 'package:oddsclub/services/session_service.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/main.dart' as app;
+import 'package:talkbie/services/config_service.dart';
+import 'package:talkbie/services/session_service.dart';
 
-import 'package:oddsclub/ui/views/account/account_view.dart';
+import 'package:talkbie/ui/views/account/account_view.dart';
 
 import 'helpers.dart';
 
@@ -20,7 +20,6 @@ void main() {
 
   /// home is the chat list: sign out from the account sheet
   Future<void> signOut(WidgetTester tester) async {
-    await noToast(tester);
     await tester.tap(find.bySemanticsLabel(t('auth.accountAria')));
     await until(tester, find.byType(AccountView));
     await tapText(tester, t('auth.signOut'));   // (scrolls: it is below the settings)
@@ -44,7 +43,7 @@ void main() {
     await until(tester, find.text(t('auth.err.email')));
     await shot(tester, 'A4e-email-checked');
     var asked = DateTime.now();
-    await type(tester, 0, 'ana@oddsclub.test');
+    await type(tester, 0, 'ana@talkbie.test');
     await tapText(tester, t('auth.sendCode'));
     await until(tester, find.text(t('auth.codeTitle')));
     await shot(tester, 'A4c-code');
@@ -52,7 +51,7 @@ void main() {
     await settle(tester);
     expect(locator<SessionService>().signedIn, isFalse);
     await shot(tester, 'A4c-wrong-code');
-    await type(tester, 0, await codeSentTo('ana@oddsclub.test', after: asked));   // (6 digits: sent by itself)
+    await type(tester, 0, await codeSentTo('ana@talkbie.test', after: asked));   // (6 digits: sent by itself)
     await until(tester, find.text(t('app.dock.chats')));
     expect(locator<SessionService>().name, 'Ana Test');
     await shot(tester, 'home-signed-in');
@@ -63,10 +62,10 @@ void main() {
     await tapText(tester, t('app.getStarted'));
     await until(tester, find.text(t('app.signInTitle')));
     asked = DateTime.now();
-    await type(tester, 0, 'dan$n@oddsclub.test');
+    await type(tester, 0, 'dan$n@talkbie.test');
     await tapText(tester, t('auth.sendCode'));
     await until(tester, find.text(t('auth.codeTitle')));
-    await type(tester, 0, await codeSentTo('dan$n@oddsclub.test', after: asked));
+    await type(tester, 0, await codeSentTo('dan$n@talkbie.test', after: asked));
     await until(tester, find.text(t('auth.newAccountTitle')));
     await shot(tester, 'A5-new-account');
     await type(tester, 0, 'Ana Test');   // taken

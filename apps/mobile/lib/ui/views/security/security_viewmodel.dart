@@ -9,10 +9,9 @@ import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/devices_service.dart';
 import '../../../services/security_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../../utils/format.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// J10 Security: the two-step password (on / off, change, a pending removal to stop), the phone the account is
 /// signed in on, my other devices (approve or sign out, from the main phone) and the earlier ones, then blocked people
@@ -73,7 +72,7 @@ class SecurityViewModel extends ReactiveViewModel with OcTexts {
     try {
       await devices.remove(d.id);
     } on OcError catch (e) {
-      locator<ToastService>().show(e.offline ? t('chat.offline') : (e.message ?? t('auth.err.generic')), kind: OcToastKind.bad);
+      locator<PageNoteService>().say(e.offline ? t('chat.offline') : (e.message ?? t('auth.err.generic')));
     }
   }
 
@@ -88,7 +87,7 @@ class SecurityViewModel extends ReactiveViewModel with OcTexts {
     } catch (_) {
       loadError = t('auth.err.generic');
     }
-    if (loadError != null) locator<ToastService>().show(loadError!, kind: OcToastKind.bad);
+    if (loadError != null) locator<PageNoteService>().say(loadError!);
     rebuildUi();
   }
 
@@ -120,9 +119,8 @@ class SecurityViewModel extends ReactiveViewModel with OcTexts {
   Future<void> stopReset() async {
     try {
       await security.cancelReset();
-      locator<ToastService>().show(t('app.security.resetStopped'), kind: OcToastKind.ok);
     } on OcError catch (e) {
-      locator<ToastService>().show(e.offline ? t('chat.offline') : (e.message ?? t('auth.err.generic')), kind: OcToastKind.bad);
+      locator<PageNoteService>().say(e.offline ? t('chat.offline') : (e.message ?? t('auth.err.generic')));
     }
   }
 

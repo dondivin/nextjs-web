@@ -25,11 +25,15 @@ import 'oc_ring.dart';
 ///   iPhone: the VoIP push is handled natively (AppDelegate) and rings through CallKit.
 /// - Answer / Decline / Hang up on the phone's own call screen reach [CallService].
 ///
-/// Does nothing when the phone has no Firebase files (google-services.json / GoogleService-Info.plist) or the server
-/// sends no phone push: the app still rings while it is open (the live stream).
+/// Only Android goes through Firebase (google-services.json); an iPhone asks Apple itself and needs no Firebase file.
+/// Without that file, or when the server sends no phone push (`push.native`), the app rings only while it is on screen
+/// (the live stream): docs/NOTIFICATIONS.md, "Calls that ring when the app is closed".
 class PushService with WidgetsBindingObserver {
   /// off in widget tests (no phone plugins there)
   static bool enabled = !Platform.environment.containsKey('FLUTTER_TEST');
+
+  /// (tests are neither)
+  static bool iphone = Platform.isIOS;
 
   final _log = locator<LoggerService>();
   OcApi get _api => locator<ApiService>().api;
@@ -45,19 +49,30 @@ class PushService with WidgetsBindingObserver {
     if (_on || !enabled) return;
     _on = true;
     unawaited(locator<NoticeService>().words());
-    locator<ConfigService>().addListener(_words);   // (another language)
+    locator<ConfigService>().addListener(_configured);
     WidgetsBinding.instance.addObserver(this);
     _ringSub = FlutterCallkitIncoming.onEvent.listen((e) => unawaited(_onRing(e)), onError: (_) {});
     unawaited(_pickUp());
     await _register();
   }
 
-  void _words() => unawaited(locator<NoticeService>().words());
+  /// Another language, or the server sends phone pushes since now: the phone is registered without a new start.
+  void _configured() {
+    unawaited(locator<NoticeService>().words());
+    if (_ready && _mine == null) unawaited(_send());
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) => _state = state;
 
+  /// the phone may be asked for its token (an iPhone always; Android once Firebase is up)
+  bool _ready = false;
+
   Future<void> _register() async {
+    if (iphone) {
+      _ready = true;
+      return _send();
+    }
     try {
       await Firebase.initializeApp();
     } catch (e) {
@@ -69,6 +84,7 @@ class PushService with WidgetsBindingObserver {
       FirebaseMessaging.onBackgroundMessage(ocPushInBackground);
       _msgSub = FirebaseMessaging.onMessage.listen(_whileOpen);
       await fm.requestPermission();
+      _ready = true;
       await _send();
       // the registration token, which the server sends to (FCM HTTP v1 `token`); the newer register()/onRegistered gives
       // an installation id the server doesn't send to yet
@@ -79,25 +95,30 @@ class PushService with WidgetsBindingObserver {
     }
   }
 
-  /// Give the server this phone's tokens (again when one changes).
+  Future<void>? _sending;
+
+  /// Give the server this phone's tokens (again when one changes; one at a time).
   Future<void> _send() async {
+    while (_sending != null) {
+      await _sending;
+    }
+    await (_sending = _tell().whenComplete(() => _sending = null));
+  }
+
+  Future<void> _tell() async {
+    if (!_on) return;
     final kinds = locator<ConfigService>().config?.push.native ?? const <ApiPushInfoNativeItem>[];
-    final fm = FirebaseMessaging.instance;
     try {
       ApiPushInfoNativeItem kind;
       String? token, voip;
-      if (Platform.isIOS && kinds.contains(ApiPushInfoNativeItem.apns)) {
+      if (iphone && kinds.contains(ApiPushInfoNativeItem.apns)) {
         kind = ApiPushInfoNativeItem.apns;
-        // Apple's token can take a moment after the permission
-        for (var i = 0; i < 5 && token == null; i++) {
-          token = await fm.getAPNSToken();
-          if (token == null) await Future<void>.delayed(const Duration(seconds: 2));
-        }
+        token = await locator<NoticeService>().appleToken();
         voip = await FlutterCallkitIncoming.getDevicePushTokenVoIP();
-      } else if (kinds.contains(ApiPushInfoNativeItem.fcm)) {
+      } else if (!iphone && kinds.contains(ApiPushInfoNativeItem.fcm)) {
         kind = ApiPushInfoNativeItem.fcm;
         // ignore: deprecated_member_use
-        token = await fm.getToken();
+        token = await FirebaseMessaging.instance.getToken();
       } else {
         _log.info('push: the server sends no push this phone can take');
         return;
@@ -107,9 +128,9 @@ class PushService with WidgetsBindingObserver {
         native: ApiPushSubscribeInputNative(
           kind: kind,
           token: token,
-          platform: Platform.isIOS ? ApiPushSubscribeInputNativePlatform.ios : ApiPushSubscribeInputNativePlatform.android,
+          platform: iphone ? ApiPushSubscribeInputNativePlatform.ios : ApiPushSubscribeInputNativePlatform.android,
           voip: voip == null || voip.isEmpty ? null : voip,
-          draws: Platform.isAndroid ? true : null,   // (Notices.kt draws them, with a Reply button)
+          draws: iphone ? null : true,   // (Notices.kt draws them, with a Reply button)
         ),
         locale: locator<ConfigService>().locale,
       ));
@@ -193,7 +214,7 @@ class PushService with WidgetsBindingObserver {
     }
     _ringSub = _tokenSub = _msgSub = null;
     WidgetsBinding.instance.removeObserver(this);
-    locator<ConfigService>().removeListener(_words);
-    _on = false;
+    locator<ConfigService>().removeListener(_configured);
+    _on = _ready = false;
   }
 }

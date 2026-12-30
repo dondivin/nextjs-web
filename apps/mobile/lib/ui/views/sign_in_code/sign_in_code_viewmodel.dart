@@ -7,9 +7,7 @@ import '../../../app/app.router.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/session_service.dart';
 import '../../../services/start_service.dart';
-import '../../../services/toast_service.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// A4c The code: typed (6 digits, sent by itself when complete) or the sign-in link of the email opened on this phone
 /// ([SessionService.link]). Then home, the two-step password, "use both?" (my main phone is signed in), or the new
@@ -43,7 +41,11 @@ class SignInCodeViewModel extends OcFormModel {
     return s <= 0 ? 0 : (s / 1000).ceil();
   }
 
-  String get resendLabel => resendIn > 0 ? t('auth.resendIn', {'s': resendIn}) : t('auth.resend');
+  DateTime? _sentAt;
+  static const _saidFor = Duration(seconds: 4);
+  bool get justSent => _sentAt != null && DateTime.now().difference(_sentAt!) < _saidFor;
+
+  String get resendLabel => justSent ? t('auth.codeSent') : resendIn > 0 ? t('auth.resendIn', {'s': resendIn}) : t('auth.resend');
 
   @override
   String? get noticeField => 'code';
@@ -70,7 +72,6 @@ class SignInCodeViewModel extends OcFormModel {
     if (!ok) return;
     switch (next) {
       case ApiAuthStepNext.done:
-        locator<ToastService>().show(t('auth.welcome', {'name': _session.name ?? ''}), kind: OcToastKind.ok);
         await locator<StartService>().signedIn();
       case ApiAuthStepNext.password:
         await _nav.navigateToSignInPasswordView();
@@ -86,11 +87,17 @@ class SignInCodeViewModel extends OcFormModel {
 
   Future<void> resend() async {
     if (resendIn > 0) return;
-    if (await submit(() => _session.resendCode(), checks: false)) locator<ToastService>().show(t('auth.codeSent'), kind: OcToastKind.ok);
+    if (await submit(() => _session.resendCode(), checks: false)) _sent();
   }
 
   Future<void> byEmail() async {
-    if (await submit(() => _session.resendCode(byEmail: true), checks: false)) locator<ToastService>().show(t('auth.codeSent'), kind: OcToastKind.ok);
+    if (await submit(() => _session.resendCode(byEmail: true), checks: false)) _sent();
+  }
+
+  /// the button itself says it for a moment, then counts down to the next one
+  void _sent() {
+    _sentAt = DateTime.now();
+    rebuildUi();
   }
 
   void otherEmail() {

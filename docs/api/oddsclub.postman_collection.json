@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "TalkBie API",
-    "description": "One API for the website and the mobile app.\n\n**Try it:** call `login` (it sends `x-oc-client: app`), copy `token` from the answer, click **Authorize** and paste it. Every signed-in call then sends `Authorization: Bearer <token>`.\n\n**Test accounts (development and staging only):** `pnpm seed:test` on the API server creates `ana@oddsclub.test`, `ben@oddsclub.test`, `cleo@oddsclub.test` (members) and `team@oddsclub.test` (team), all with the password `oddsclub-test-1`. Ana and Ben already have a private chat. Sample matches come from `pnpm seed`; test notifications: `PUSH_TEST=on`, see **Testing**.\n\nAnswers are `{ ok: true, … }` or `{ error: \"<already translated>\" }`. Language of the errors: header `x-oc-locale`. Each action lists its possible error keys under its error statuses.\n\n**Offline and retries:** the actions marked with `opId` run once per account and opId (kept 7 days). `hello.cursor` + **sync** give what changed while away.\n\nFull guide: docs/CHAT-MOBILE-API.md. This description as a file: GET /docs/openapi.json (Postman: docs/api/oddsclub.postman_collection.json).",
+    "description": "One API for the website and the mobile app.\n\n**Try it:** call `login` (it sends `x-oc-client: app`), copy `token` from the answer, click **Authorize** and paste it. Every signed-in call then sends `Authorization: Bearer <token>`.\n\n**Test accounts (development and staging only):** `pnpm seed:test` on the API server creates `ana@talkbie.test`, `ben@talkbie.test`, `cleo@talkbie.test` (members) and `team@talkbie.test` (team), all with the password `talkbie-test-1`. Ana and Ben already have a private chat. Sample matches come from `pnpm seed`; test notifications: `PUSH_TEST=on`, see **Testing**.\n\nAnswers are `{ ok: true, … }` or `{ error: \"<already translated>\" }`. Language of the errors: header `x-oc-locale`. Each action lists its possible error keys under its error statuses.\n\n**Offline and retries:** the actions marked with `opId` run once per account and opId (kept 7 days). `hello.cursor` + **sync** give what changed while away.\n\nFull guide: docs/CHAT-MOBILE-API.md. This description as a file: GET /docs/openapi.json (Postman: docs/api/oddsclub.postman_collection.json).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -105,7 +105,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"ana@oddsclub.test\",\n  \"password\": \"oddsclub-test-1\"\n}",
+              "raw": "{\n  \"email\": \"ana@talkbie.test\",\n  \"password\": \"talkbie-test-1\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -629,7 +629,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"ana@oddsclub.test\",\n  \"note\": \"I changed phone\"\n}",
+              "raw": "{\n  \"email\": \"ana@talkbie.test\",\n  \"note\": \"I changed phone\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1824,7 +1824,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"ana@oddsclub.test\",\n  \"device\": {\n    \"id\": \"a1b2c3d4e5f6\",\n    \"name\": \"Pixel 8\",\n    \"platform\": \"android\",\n    \"app\": \"1.0.0\"\n  }\n}",
+              "raw": "{\n  \"email\": \"ana@talkbie.test\",\n  \"device\": {\n    \"id\": \"a1b2c3d4e5f6\",\n    \"name\": \"Pixel 8\",\n    \"platform\": \"android\",\n    \"app\": \"1.0.0\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5132,7 +5132,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"team@oddsclub.test\",\n  \"password\": \"oddsclub-test-1\"\n}",
+              "raw": "{\n  \"email\": \"team@talkbie.test\",\n  \"password\": \"talkbie-test-1\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

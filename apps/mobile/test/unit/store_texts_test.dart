@@ -1,5 +1,6 @@
 // The texts of both stores: inside the stores' limits, in both languages, and with what they must say.
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 
@@ -30,6 +31,31 @@ void main() {
       expect(field(block(apple, lang), 'whats_new'), block(play('whats_new'), lang));
     });
   }
+
+  test('the pictures: the stores’ sizes, not see-through (Apple refuses that), no more than allowed', () {
+    // width, height and colour type of a PNG, from its first bytes
+    (int, int, int) of(File f) {
+      final b = ByteData.sublistView(f.readAsBytesSync(), 0, 32);
+      return (b.getUint32(16), b.getUint32(20), b.getUint8(25));
+    }
+
+    for (final (dir, w, h, most) in [('play/screenshots', 1080, 1920, 8), ('apple/iphone', 1320, 2868, 10), ('apple/ipad', 2064, 2752, 10)]) {
+      final all = Directory('store/$dir').listSync().whereType<File>().where((f) => f.path.endsWith('.png')).toList();
+      expect(all.length, inInclusiveRange(4, most), reason: dir);
+      for (final f in all) {
+        expect(of(f), (w, h, 2), reason: f.path);
+      }
+    }
+    expect(of(File('store/play/feature_graphic_1024x500.png')), (1024, 500, 2));
+    expect(of(File('store/play/icon_512.png')).$1, 512);
+  });
+
+  test('the words on the pictures are about chatting', () {
+    for (final f in ['store/make_screenshots.py', 'store/play/make_feature_graphic.py', 'test/tool/render_store_test.dart']) {
+      final words = File(f).readAsLinesSync().where((l) => !l.trimLeft().startsWith('//')).join('\n');
+      expect(words, isNot(contains(RegExp(r'\b(football|scores?|match(es)?|bet|bets|betting|odds|derby|kick-off|bonus)\b', caseSensitive: false))), reason: f);
+    }
+  });
 
   test('Apple’s privacy file is in the app and in the Share extension', () {
     final project = File('ios/Runner.xcodeproj/project.pbxproj').readAsStringSync();

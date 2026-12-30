@@ -4,10 +4,10 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:oddsclub/models/oc_error.dart';
-import 'package:oddsclub/services/api/generated/api_client.g.dart';
-import 'package:oddsclub/services/api/generated/api_models.g.dart';
-import 'package:oddsclub/services/api/http_transport.dart';
+import 'package:talkbie/models/oc_error.dart';
+import 'package:talkbie/services/api/generated/api_client.g.dart';
+import 'package:talkbie/services/api/generated/api_models.g.dart';
+import 'package:talkbie/services/api/http_transport.dart';
 
 void main() {
   late http.Request last;
@@ -33,14 +33,14 @@ void main() {
 
   test('sends the headers and reads the answer', () async {
     final r = await api((_) => http.Response(jsonEncode({'name': 'Ana Test', 'token': 't0k', 'exp': 1800000000}), 200))
-        .login(const ApiLoginInput(email: 'ana@oddsclub.test', password: 'oddsclub-test-1'));
+        .login(const ApiLoginInput(email: 'ana@talkbie.test', password: 'talkbie-test-1'));
     expect(r.name, 'Ana Test');
     expect(r.token, 't0k');
     expect(last.url.toString(), 'http://api.test/chat-api/login');
     expect(last.headers['x-oc-locale'], 'fr');
     expect(last.headers['x-oc-client'], 'app');
     expect(last.headers.containsKey('authorization'), isFalse);
-    expect(jsonDecode(last.body), {'email': 'ana@oddsclub.test', 'password': 'oddsclub-test-1'});
+    expect(jsonDecode(last.body), {'email': 'ana@talkbie.test', 'password': 'talkbie-test-1'});
   });
 
   test('adds the token when signed in', () async {

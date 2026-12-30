@@ -8,9 +8,8 @@ import '../../../models/oc_error.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/devices_service.dart';
 import '../../../services/e2ee_service.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// On the main phone: a device wants to be used beside it. Its code is compared, then it is approved or signed out.
 class LinkApproveViewModel extends ReactiveViewModel with OcTexts {
@@ -66,16 +65,15 @@ class LinkApproveViewModel extends ReactiveViewModel with OcTexts {
 
   String _words(OcError e) => e.offline ? t('chat.offline') : (e.message ?? t('auth.err.generic'));
 
-  Future<void> approve() => _answer(true, () => _devices.approve(device!), 'app.devices.approved', OcToastKind.ok);
-  Future<void> refuse() => _answer(false, () => _devices.remove(id), 'app.devices.refused', OcToastKind.info);
+  Future<void> approve() => _answer(true, () => _devices.approve(device!));
+  Future<void> refuse() => _answer(false, () => _devices.remove(id));
 
-  Future<void> _answer(bool yes, Future<void> Function() work, String said, OcToastKind kind) async {
+  Future<void> _answer(bool yes, Future<void> Function() work) async {
     if (answering != null || (yes && groups.isEmpty)) return;
     answering = yes;
     rebuildUi();
     try {
       await work();
-      locator<ToastService>().show(t(said, {'device': name}), kind: kind);
       return _close();
     } on OcError catch (e) {
       // (its keys changed meanwhile: another code to compare)
@@ -83,9 +81,9 @@ class LinkApproveViewModel extends ReactiveViewModel with OcTexts {
         groups = const [];
         unawaited(load());
       }
-      locator<ToastService>().show(_words(e), kind: OcToastKind.bad);
+      locator<PageNoteService>().say(_words(e));
     } catch (_) {
-      locator<ToastService>().show(t('auth.err.generic'), kind: OcToastKind.bad);
+      locator<PageNoteService>().say(t('auth.err.generic'));
     }
     answering = null;
     if (!disposed) rebuildUi();

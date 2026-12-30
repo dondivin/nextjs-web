@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/ui/common/theme/oc_palettes.g.dart';
-import 'package:oddsclub/ui/common/theme/oc_style.dart';
-import 'package:oddsclub/ui/common/theme/oc_theme.dart';
-import 'package:oddsclub/ui/widgets/common/oc_bubble.dart';
-import 'package:oddsclub/ui/widgets/common/oc_message_menu.dart';
-import 'package:oddsclub/ui/widgets/common/oc_message_parts.dart';
+import 'package:talkbie/ui/common/theme/oc_palettes.g.dart';
+import 'package:talkbie/ui/common/theme/oc_style.dart';
+import 'package:talkbie/ui/common/theme/oc_theme.dart';
+import 'package:talkbie/ui/widgets/common/oc_bubble.dart';
+import 'package:talkbie/ui/widgets/common/oc_message_menu.dart';
+import 'package:talkbie/ui/widgets/common/oc_message_parts.dart';
 
 void main() {
   const bubble = SizedBox(key: Key('bubble'), width: 160, height: 40);

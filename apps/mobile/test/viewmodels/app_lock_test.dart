@@ -2,22 +2,22 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/app/app.router.dart';
-import 'package:oddsclub/constants/oc_storage_keys.dart';
-import 'package:oddsclub/services/app_lock_service.dart';
-import 'package:oddsclub/services/call_service.dart';
-import 'package:oddsclub/services/config_service.dart';
-import 'package:oddsclub/services/phone_lock.dart';
-import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/services/start_service.dart';
-import 'package:oddsclub/services/storage_service.dart';
-import 'package:oddsclub/services/toast_service.dart';
-import 'package:oddsclub/ui/common/theme/oc_palettes.g.dart';
-import 'package:oddsclub/ui/common/theme/oc_style.dart';
-import 'package:oddsclub/ui/common/theme/oc_theme.dart';
-import 'package:oddsclub/ui/views/app_lock/app_lock_view.dart';
-import 'package:oddsclub/ui/views/locked/lock_gate.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/app/app.router.dart';
+import 'package:talkbie/constants/oc_storage_keys.dart';
+import 'package:talkbie/services/app_lock_service.dart';
+import 'package:talkbie/services/call_service.dart';
+import 'package:talkbie/services/config_service.dart';
+import 'package:talkbie/services/phone_lock.dart';
+import 'package:talkbie/services/session_service.dart';
+import 'package:talkbie/services/start_service.dart';
+import 'package:talkbie/services/storage_service.dart';
+import 'package:talkbie/services/page_note_service.dart';
+import 'package:talkbie/ui/common/theme/oc_palettes.g.dart';
+import 'package:talkbie/ui/common/theme/oc_style.dart';
+import 'package:talkbie/ui/common/theme/oc_theme.dart';
+import 'package:talkbie/ui/views/app_lock/app_lock_view.dart';
+import 'package:talkbie/ui/views/locked/lock_gate.dart';
 
 import '../helpers/oc_test_services.dart';
 
@@ -191,7 +191,7 @@ void main() {
     phone.next = OcUnlock.noPhoneLock;
     await lock.unlock();
     expect(lock.on, isFalse);
-    expect(locator<ToastService>().last, t('app.lock.gone'));
+    expect(locator<PageNoteService>().last, t('app.lock.gone'));
 
     (lock, phone) = await open(kept: '0');
     await locator<StartService>().signedOut();
@@ -291,7 +291,7 @@ void main() {
     phone.next = OcUnlock.noPhoneLock;
     await tap(use);
     expect(lock.on, isFalse);
-    expect(locator<ToastService>().last, t('app.lock.needPhone'));
+    expect(locator<PageNoteService>().last, t('app.lock.needPhone'));
     expect(find.text(t('app.lock.after15')), findsNothing);
     phone.next = OcUnlock.yes;
     await tap(use);

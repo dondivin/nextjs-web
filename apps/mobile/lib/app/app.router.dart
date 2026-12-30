@@ -12,105 +12,105 @@ import 'dart:ui' as _i86;
 import 'package:flutter/material.dart' as _i80;
 import 'package:flutter/material.dart';
 import 'package:flutter/widgets.dart' as _i82;
-import 'package:oddsclub/models/photo_edit.dart' as _i87;
-import 'package:oddsclub/services/api/generated/api_models.g.dart' as _i83;
-import 'package:oddsclub/services/media_service.dart' as _i85;
-import 'package:oddsclub/services/permission_service.dart' as _i84;
-import 'package:oddsclub/ui/common/oc_gallery.dart' as _i88;
-import 'package:oddsclub/ui/common/oc_transitions.dart' as _i81;
-import 'package:oddsclub/ui/views/account/account_view.dart' as _i62;
-import 'package:oddsclub/ui/views/app_lock/app_lock_view.dart' as _i68;
-import 'package:oddsclub/ui/views/appearance/appearance_view.dart' as _i70;
-import 'package:oddsclub/ui/views/archived/archived_view.dart' as _i75;
-import 'package:oddsclub/ui/views/backup/backup_view.dart' as _i30;
-import 'package:oddsclub/ui/views/backup_password/backup_password_view.dart'
+import 'package:talkbie/models/photo_edit.dart' as _i87;
+import 'package:talkbie/services/api/generated/api_models.g.dart' as _i83;
+import 'package:talkbie/services/media_service.dart' as _i85;
+import 'package:talkbie/services/permission_service.dart' as _i84;
+import 'package:talkbie/ui/common/oc_gallery.dart' as _i88;
+import 'package:talkbie/ui/common/oc_transitions.dart' as _i81;
+import 'package:talkbie/ui/views/account/account_view.dart' as _i62;
+import 'package:talkbie/ui/views/app_lock/app_lock_view.dart' as _i68;
+import 'package:talkbie/ui/views/appearance/appearance_view.dart' as _i70;
+import 'package:talkbie/ui/views/archived/archived_view.dart' as _i75;
+import 'package:talkbie/ui/views/backup/backup_view.dart' as _i30;
+import 'package:talkbie/ui/views/backup_password/backup_password_view.dart'
     as _i31;
-import 'package:oddsclub/ui/views/blocked/blocked_view.dart' as _i53;
-import 'package:oddsclub/ui/views/call/call_view.dart' as _i49;
-import 'package:oddsclub/ui/views/catch_up/catch_up_view.dart' as _i20;
-import 'package:oddsclub/ui/views/chat_list/chat_list_view.dart' as _i13;
-import 'package:oddsclub/ui/views/chat_unavailable/chat_unavailable_view.dart'
+import 'package:talkbie/ui/views/blocked/blocked_view.dart' as _i53;
+import 'package:talkbie/ui/views/call/call_view.dart' as _i49;
+import 'package:talkbie/ui/views/catch_up/catch_up_view.dart' as _i20;
+import 'package:talkbie/ui/views/chat_list/chat_list_view.dart' as _i13;
+import 'package:talkbie/ui/views/chat_unavailable/chat_unavailable_view.dart'
     as _i3;
-import 'package:oddsclub/ui/views/contact_pick/contact_pick_view.dart' as _i36;
-import 'package:oddsclub/ui/views/conversation/conversation_view.dart' as _i15;
-import 'package:oddsclub/ui/views/data_storage/data_storage_view.dart' as _i26;
-import 'package:oddsclub/ui/views/delete_account/delete_account_view.dart'
+import 'package:talkbie/ui/views/contact_pick/contact_pick_view.dart' as _i36;
+import 'package:talkbie/ui/views/conversation/conversation_view.dart' as _i15;
+import 'package:talkbie/ui/views/data_storage/data_storage_view.dart' as _i26;
+import 'package:talkbie/ui/views/delete_account/delete_account_view.dart'
     as _i76;
-import 'package:oddsclub/ui/views/edit_profile/edit_profile_view.dart' as _i63;
-import 'package:oddsclub/ui/views/find_groups/find_groups_view.dart' as _i47;
-import 'package:oddsclub/ui/views/forward/forward_view.dart' as _i17;
-import 'package:oddsclub/ui/views/foundations/foundations_view.dart' as _i79;
-import 'package:oddsclub/ui/views/group_call/group_call_view.dart' as _i48;
-import 'package:oddsclub/ui/views/group_info/group_info_view.dart' as _i54;
-import 'package:oddsclub/ui/views/invite_link/invite_link_view.dart' as _i59;
-import 'package:oddsclub/ui/views/invite_people/invite_people_view.dart'
+import 'package:talkbie/ui/views/edit_profile/edit_profile_view.dart' as _i63;
+import 'package:talkbie/ui/views/find_groups/find_groups_view.dart' as _i47;
+import 'package:talkbie/ui/views/forward/forward_view.dart' as _i17;
+import 'package:talkbie/ui/views/foundations/foundations_view.dart' as _i79;
+import 'package:talkbie/ui/views/group_call/group_call_view.dart' as _i48;
+import 'package:talkbie/ui/views/group_info/group_info_view.dart' as _i54;
+import 'package:talkbie/ui/views/invite_link/invite_link_view.dart' as _i59;
+import 'package:talkbie/ui/views/invite_people/invite_people_view.dart'
     as _i58;
-import 'package:oddsclub/ui/views/join_link/join_link_view.dart' as _i60;
-import 'package:oddsclub/ui/views/join_questions/join_questions_view.dart'
+import 'package:talkbie/ui/views/join_link/join_link_view.dart' as _i60;
+import 'package:talkbie/ui/views/join_questions/join_questions_view.dart'
     as _i55;
-import 'package:oddsclub/ui/views/language/language_view.dart' as _i71;
-import 'package:oddsclub/ui/views/last_seen/last_seen_view.dart' as _i65;
-import 'package:oddsclub/ui/views/link_approve/link_approve_view.dart' as _i10;
-import 'package:oddsclub/ui/views/link_waiting/link_waiting_view.dart' as _i9;
-import 'package:oddsclub/ui/views/match_stats/match_stats_view.dart' as _i78;
-import 'package:oddsclub/ui/views/media_viewer/media_viewer_view.dart' as _i39;
-import 'package:oddsclub/ui/views/message_info/message_info_view.dart' as _i16;
-import 'package:oddsclub/ui/views/new_call/new_call_view.dart' as _i45;
-import 'package:oddsclub/ui/views/new_chat/new_chat_view.dart' as _i46;
-import 'package:oddsclub/ui/views/notification_settings/notification_settings_view.dart'
+import 'package:talkbie/ui/views/language/language_view.dart' as _i71;
+import 'package:talkbie/ui/views/last_seen/last_seen_view.dart' as _i65;
+import 'package:talkbie/ui/views/link_approve/link_approve_view.dart' as _i10;
+import 'package:talkbie/ui/views/link_waiting/link_waiting_view.dart' as _i9;
+import 'package:talkbie/ui/views/match_stats/match_stats_view.dart' as _i78;
+import 'package:talkbie/ui/views/media_viewer/media_viewer_view.dart' as _i39;
+import 'package:talkbie/ui/views/message_info/message_info_view.dart' as _i16;
+import 'package:talkbie/ui/views/new_call/new_call_view.dart' as _i45;
+import 'package:talkbie/ui/views/new_chat/new_chat_view.dart' as _i46;
+import 'package:talkbie/ui/views/notification_settings/notification_settings_view.dart'
     as _i69;
-import 'package:oddsclub/ui/views/once_viewer/once_viewer_view.dart' as _i67;
-import 'package:oddsclub/ui/views/permission/permission_view.dart' as _i24;
-import 'package:oddsclub/ui/views/person/person_view.dart' as _i50;
-import 'package:oddsclub/ui/views/photo_crop/photo_crop_view.dart' as _i38;
-import 'package:oddsclub/ui/views/photo_editor/photo_editor_view.dart' as _i37;
-import 'package:oddsclub/ui/views/pick_teams/pick_teams_view.dart' as _i23;
-import 'package:oddsclub/ui/views/place_send/place_send_view.dart' as _i35;
-import 'package:oddsclub/ui/views/poll_new/poll_new_view.dart' as _i33;
-import 'package:oddsclub/ui/views/poll_votes/poll_votes_view.dart' as _i34;
-import 'package:oddsclub/ui/views/predictions/predictions_view.dart' as _i22;
-import 'package:oddsclub/ui/views/remove_room/remove_room_view.dart' as _i61;
-import 'package:oddsclub/ui/views/report/report_view.dart' as _i19;
-import 'package:oddsclub/ui/views/requests/requests_view.dart' as _i52;
-import 'package:oddsclub/ui/views/restore_backup/restore_backup_view.dart'
+import 'package:talkbie/ui/views/once_viewer/once_viewer_view.dart' as _i67;
+import 'package:talkbie/ui/views/permission/permission_view.dart' as _i24;
+import 'package:talkbie/ui/views/person/person_view.dart' as _i50;
+import 'package:talkbie/ui/views/photo_crop/photo_crop_view.dart' as _i38;
+import 'package:talkbie/ui/views/photo_editor/photo_editor_view.dart' as _i37;
+import 'package:talkbie/ui/views/pick_teams/pick_teams_view.dart' as _i23;
+import 'package:talkbie/ui/views/place_send/place_send_view.dart' as _i35;
+import 'package:talkbie/ui/views/poll_new/poll_new_view.dart' as _i33;
+import 'package:talkbie/ui/views/poll_votes/poll_votes_view.dart' as _i34;
+import 'package:talkbie/ui/views/predictions/predictions_view.dart' as _i22;
+import 'package:talkbie/ui/views/remove_room/remove_room_view.dart' as _i61;
+import 'package:talkbie/ui/views/report/report_view.dart' as _i19;
+import 'package:talkbie/ui/views/requests/requests_view.dart' as _i52;
+import 'package:talkbie/ui/views/restore_backup/restore_backup_view.dart'
     as _i32;
-import 'package:oddsclub/ui/views/room_form/room_form_view.dart' as _i56;
-import 'package:oddsclub/ui/views/room_members/room_members_view.dart' as _i57;
-import 'package:oddsclub/ui/views/room_space/room_space_view.dart' as _i27;
-import 'package:oddsclub/ui/views/saved/saved_view.dart' as _i21;
-import 'package:oddsclub/ui/views/search/search_view.dart' as _i14;
-import 'package:oddsclub/ui/views/security/security_view.dart' as _i28;
-import 'package:oddsclub/ui/views/security_code/security_code_view.dart'
+import 'package:talkbie/ui/views/room_form/room_form_view.dart' as _i56;
+import 'package:talkbie/ui/views/room_members/room_members_view.dart' as _i57;
+import 'package:talkbie/ui/views/room_space/room_space_view.dart' as _i27;
+import 'package:talkbie/ui/views/saved/saved_view.dart' as _i21;
+import 'package:talkbie/ui/views/search/search_view.dart' as _i14;
+import 'package:talkbie/ui/views/security/security_view.dart' as _i28;
+import 'package:talkbie/ui/views/security_code/security_code_view.dart'
     as _i51;
-import 'package:oddsclub/ui/views/share/share_view.dart' as _i18;
-import 'package:oddsclub/ui/views/sign_in/sign_in_view.dart' as _i5;
-import 'package:oddsclub/ui/views/sign_in_code/sign_in_code_view.dart' as _i6;
-import 'package:oddsclub/ui/views/sign_in_devices/sign_in_devices_view.dart'
+import 'package:talkbie/ui/views/share/share_view.dart' as _i18;
+import 'package:talkbie/ui/views/sign_in/sign_in_view.dart' as _i5;
+import 'package:talkbie/ui/views/sign_in_code/sign_in_code_view.dart' as _i6;
+import 'package:talkbie/ui/views/sign_in_devices/sign_in_devices_view.dart'
     as _i8;
-import 'package:oddsclub/ui/views/sign_in_password/sign_in_password_view.dart'
+import 'package:talkbie/ui/views/sign_in_password/sign_in_password_view.dart'
     as _i7;
-import 'package:oddsclub/ui/views/sign_up/sign_up_view.dart' as _i11;
-import 'package:oddsclub/ui/views/startup/startup_view.dart' as _i2;
-import 'package:oddsclub/ui/views/story_people/story_people_view.dart' as _i43;
-import 'package:oddsclub/ui/views/story_post/story_post_view.dart' as _i41;
-import 'package:oddsclub/ui/views/story_post/story_post_viewmodel.dart' as _i89;
-import 'package:oddsclub/ui/views/story_privacy/story_privacy_view.dart'
+import 'package:talkbie/ui/views/sign_up/sign_up_view.dart' as _i11;
+import 'package:talkbie/ui/views/startup/startup_view.dart' as _i2;
+import 'package:talkbie/ui/views/story_people/story_people_view.dart' as _i43;
+import 'package:talkbie/ui/views/story_post/story_post_view.dart' as _i41;
+import 'package:talkbie/ui/views/story_post/story_post_viewmodel.dart' as _i89;
+import 'package:talkbie/ui/views/story_privacy/story_privacy_view.dart'
     as _i44;
-import 'package:oddsclub/ui/views/story_viewer/story_viewer_view.dart' as _i40;
-import 'package:oddsclub/ui/views/story_viewers/story_viewers_view.dart'
+import 'package:talkbie/ui/views/story_viewer/story_viewer_view.dart' as _i40;
+import 'package:talkbie/ui/views/story_viewers/story_viewers_view.dart'
     as _i42;
-import 'package:oddsclub/ui/views/take_break/take_break_view.dart' as _i77;
-import 'package:oddsclub/ui/views/terms/terms_view.dart' as _i12;
-import 'package:oddsclub/ui/views/timer/timer_view.dart' as _i66;
-import 'package:oddsclub/ui/views/translate_lang/translate_lang_view.dart'
+import 'package:talkbie/ui/views/take_break/take_break_view.dart' as _i77;
+import 'package:talkbie/ui/views/terms/terms_view.dart' as _i12;
+import 'package:talkbie/ui/views/timer/timer_view.dart' as _i66;
+import 'package:talkbie/ui/views/translate_lang/translate_lang_view.dart'
     as _i73;
-import 'package:oddsclub/ui/views/two_step/two_step_view.dart' as _i29;
-import 'package:oddsclub/ui/views/update_required/update_required_view.dart'
+import 'package:talkbie/ui/views/two_step/two_step_view.dart' as _i29;
+import 'package:talkbie/ui/views/update_required/update_required_view.dart'
     as _i25;
-import 'package:oddsclub/ui/views/voice_lang/voice_lang_view.dart' as _i72;
-import 'package:oddsclub/ui/views/wallpaper/wallpaper_view.dart' as _i74;
-import 'package:oddsclub/ui/views/welcome/welcome_view.dart' as _i4;
-import 'package:oddsclub/ui/views/who_can_message/who_can_message_view.dart'
+import 'package:talkbie/ui/views/voice_lang/voice_lang_view.dart' as _i72;
+import 'package:talkbie/ui/views/wallpaper/wallpaper_view.dart' as _i74;
+import 'package:talkbie/ui/views/welcome/welcome_view.dart' as _i4;
+import 'package:talkbie/ui/views/who_can_message/who_can_message_view.dart'
     as _i64;
 import 'package:stacked/stacked.dart' as _i1;
 import 'package:stacked_services/stacked_services.dart' as _i90;

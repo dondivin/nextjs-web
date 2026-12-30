@@ -6,8 +6,8 @@ import 'oc_palette.dart';
 
 /// Every colour theme of the design, by id.
 const ocPalettes = <String, OcPalette>{
-  'oddsclub': OcPalette(
-    id: 'oddsclub',
+  'claret': OcPalette(
+    id: 'claret',
     label: 'Claret',
     subtitle: 'Claret and sky',
     dark: false,
@@ -297,7 +297,7 @@ const ocPalettes = <String, OcPalette>{
 };
 
 /// The themes offered on F5 "Appearance, theme", in this order.
-const ocPickerOrder = <String>['meadow', 'meadownight', 'oddsclub', 'night', 'cloud', 'silver', 'dusk', 'ink'];
+const ocPickerOrder = <String>['meadow', 'meadownight', 'claret', 'night', 'cloud', 'silver', 'dusk', 'ink'];
 
 const ocDefaultPalette = 'meadow';
 const ocDefaultStyle = 'flat';

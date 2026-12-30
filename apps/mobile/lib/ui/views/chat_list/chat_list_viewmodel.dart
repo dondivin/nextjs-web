@@ -21,11 +21,10 @@ import '../../../services/live_service.dart';
 import '../../../services/session_service.dart';
 import '../../../services/story_service.dart';
 import '../story_post/story_post_viewmodel.dart';
-import '../../../services/toast_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../../utils/format.dart';
 import '../../widgets/common/oc_message_menu.dart';
 import '../../common/oc_form_model.dart';
-import '../../widgets/common/oc_toast.dart';
 
 /// How a room's picture is drawn.
 
@@ -40,7 +39,7 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
   final _translate = locator<TranslateService>()..ready().ignore();
   final _menus = locator<MenuService>();
   final _dialogs = locator<DialogService>();
-  final _toast = locator<ToastService>();
+  final _notes = locator<PageNoteService>();
 
   @override
   List<ListenableServiceMixin> get listenableServices => [chat, _live, _session, _config, _break, stories, calls];
@@ -256,7 +255,7 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
 
   // ---- actions ----
   Future<void> open(OcRoom r) async {
-    if (onBreak) return locator<ToastService>().show(t('app.pausedToast'), kind: OcToastKind.info);
+    if (onBreak) return locator<PageNoteService>().say(t('app.pausedToast'), problem: false);
     await _nav.navigateToConversationView(roomId: r.id);
   }
 
@@ -315,7 +314,7 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
       tabIndex = i;
       rebuildUi();
     } else {
-      _toast.show(t('app.soon'));   // switched on in OcFeatures but not built yet
+      _notes.say(t('app.soon'));   // switched on in OcFeatures but not built yet
     }
   }
 
@@ -359,7 +358,7 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
       case 'translate':
         await locator<NavigationService>().navigateToTranslateLangView(room: r.id);
       case 'archive':
-        await _guard(() => chat.setArchive(r.id, true));   // (it leaves the list: no toast)
+        await _guard(() => chat.setArchive(r.id, true));   // (it leaves the list: that says it)
       case 'unarchive':
         await _guard(() => chat.setArchive(r.id, false));
       case 'read':
@@ -375,7 +374,7 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
           secondaryButtonTitle: t('search.cancel'),
           data: true,
         );
-        if (sure?.confirmed == true) await chat.clearChat(r.id);   // (the row says it: no toast)
+        if (sure?.confirmed == true) await chat.clearChat(r.id);   // (the row says it)
       case 'mute':
       case 'unmute':
         await _guard(() => chat.setMuted(r.id, res == 'mute'));
@@ -388,8 +387,7 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
           data: true,
         );
         if (ok?.confirmed == true) {
-          final done = await _guard(() => chat.leave(g!.id));
-          if (done) _toast.show(t('groups.left', {'name': r.title}), kind: OcToastKind.ok);
+          await _guard(() => chat.leave(g!.id));
         }
     }
   }
@@ -418,7 +416,7 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
       await work();
       return true;
     } on OcError catch (e) {
-      _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
+      _notes.say(e.message ?? t('auth.err.generic'));
       return false;
     }
   }

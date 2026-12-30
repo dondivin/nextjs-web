@@ -3679,7 +3679,7 @@ Copied from the way the sister project does it (`bazame-mobile/tool`), adapted t
 - **Server**: members can no longer post the bookmakers' own promo codes in the chat (they were the one exception). The team still can post anything.
 - The store texts no longer mention betting at all. The website is unchanged.
 - **Guard**: `test/unit/for_everyone_test.dart` reads every text the app or the chat server uses, in both languages.
-- **Not done**: the four store pictures have to be made again (needs Pillow): one shows matches, one the old welcome text, one a small "Partner" tag. (The Terms and agreements: rewritten, see below.)
+- **Not done then, done later the same day**: the store pictures. (The Terms and agreements: rewritten, see below.)
 
 ### 2026-12-30 (evening): the stores' reviewers can sign in
 - Owner's yes. `REVIEW_EMAILS` and `REVIEW_CODE` in the server's `.env` (`src/chat/review.ts`): these addresses sign in with a code that never changes, nothing is emailed to them.
@@ -3697,3 +3697,40 @@ Copied from the way the sister project does it (`bazame-mobile/tool`), adapted t
 - The app's Terms page has room for two-figure numbers. The guard against betting texts reads the terms too.
 - **Checked**: `tests/int/terms.int.spec.ts` on a database of its own (new, old, changed, forced), the real command on another, the page drawn at 402 and at 320 wide with big text,
   all app tests. **Not checked**: by a lawyer; on the live server.
+
+### 2026-12-30 (night): no toasts anywhere in the app
+- Owner: "remove all the remaining toasts". `ToastService`, `OcToast` and the unused `SnackbarService` are gone; nothing floats over a screen any more.
+- **It worked**: nothing is said (welcome, signed out, saved, joined, posted, forwarded…). Where the screen showed nothing, the button says it for a moment: "Link copied", a tick
+  on Save in the photo viewer and on Send in a story, "A new code is on its way". My reaction to a story stands on a light disc; muted stories have a small crossed eye.
+- **It did not work**: a line of the page (`PageNoteService`, `OcPageNotes`), in `OcPage`, home, search, stories, the photo editor, the photo viewer and calls.
+  Why a call failed is said on the page behind the call, which closes; why the phone was signed out, on the start page.
+- **Fixed on the way**: leaving a group that failed still went home as if it had worked; "Forgot it?" for the two-step password told its date only in a toast (now on the page);
+  closing a story that no longer exists raised an error.
+- **Checked**: all app tests, the analyzer, nine screens drawn (day, night, 320 wide with big text). **Not tried**: a real phone; the tests in `integration_test/` (changed, not run).
+
+### 2026-12-30 (night, later): the stores' pictures
+- Seven new pictures (start page, chats, a chat, a group with a poll, a group call, stories, chat themes) in three sets: Google Play, iPhone 6.9", iPad 13" (the app also runs on
+  iPad, so Apple asks for them). Drawn from the app itself with everyday people and messages: `test/tool/render_store_test.dart`, `store/make_screenshots.py`.
+- The feature graphic still said "live football scores" with a "Live scores" tag; now chats, groups, calls and stories. The old four pictures are gone.
+- **Guard**: `store_texts_test.dart` checks the sizes, that they aren't see-through, and that their words have no football or betting.
+- **The live server, looked at from outside**: the deploy and the terms are there. Open: "Who runs TalkBie" and `APPLE_APP_ID` (NEXT-STEPS §5 B, which was out of date and is rewritten).
+- **Not tried**: `integration_test/` on a simulator (6 GB free on the disk: an Xcode build does not fit safely); the store consoles.
+
+### 2026-12-30 (night, later): why a closed app does not ring
+- Owner: "the app cannot ring in the background or when it is closed". **Cause:** a closed app is woken only by Google or Apple; the app has no
+  `google-services.json` and the live server offers no phone push (`push.native: []`, so neither FCM nor APNs is set). The code was there since 15 Dec, never on.
+- iPhones no longer need Firebase: `Notices.swift` asks Apple for the token (`NoticeService.appleToken`). `aps-environment` added to `Runner.entitlements` (it was missing).
+- **Bug fixed (Android):** Decline while the app is closed never reached the server; the caller heard it ring for 45 s. Now the push's isolate tells it.
+- A server that starts to send pushes is noticed when the configuration is read again (no new start).
+- `build_play_bundle.sh` refuses to build without the Firebase file (`TALKBIE_WITHOUT_PUSH=1` to build anyway), so this can't go unnoticed again.
+- Tests: `test/services/push_test.dart` (4). Swift only type-checked. **Not tried:** a real push or a real ring (needs the owner's keys and phones).
+
+### 2026-12-30 (evening): the old name leaves the mobile app
+- Owner: "replace this oddsclub everywhere you hardcoded it in the mobile app". The Dart package is now `talkbie` (every import), the chat file is
+  `talkbie-chat.sqlite`, the colour theme `oddsclub` is `claret` (also in `design/mobile/tokens.json`), the test accounts are `…@talkbie.test` with the password
+  `talkbie-test-1` (also `pnpm seed:test`, the API docs). Run `pnpm seed:test` once on a development database: the same accounts get the new address.
+- **Phones with an older version**: the chat file is moved with its `-wal` at the first start (`ocChatFile`; if it can't be moved it is used where it is), and a picked
+  theme stays picked. These are the only two places that still name it. Guard: `test/unit/old_name_test.dart`.
+- **Not renamed**: the repository's folder, the `Oc…` class prefix, the server and the website (service names, Redis prefix, `theme.oddsclub.*` texts of the website).
+- The owner ran FlutterFire: Android is right (`com.talkbie.app`). For iPhone it registered the screen-sharing extension (`com.talkbie.app.TalkBieScreen`), not the app;
+  no effect on ringing (iPhones ask Apple), to be put right if Firebase is ever used there.

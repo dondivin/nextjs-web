@@ -1,24 +1,24 @@
 // Polls: making one, voting (at once, offline, refused), and who chose what.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/app/app.router.dart';
-import 'package:oddsclub/constants/oc_storage_keys.dart';
-import 'package:oddsclub/models/oc_error.dart';
-import 'package:oddsclub/models/poll.dart';
-import 'package:oddsclub/services/api/generated/api_models.g.dart';
-import 'package:oddsclub/services/chat_service.dart';
-import 'package:oddsclub/services/config_service.dart';
-import 'package:oddsclub/services/menu_service.dart';
-import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/services/sync_service.dart';
-import 'package:oddsclub/ui/common/theme/oc_palettes.g.dart';
-import 'package:oddsclub/ui/common/theme/oc_style.dart';
-import 'package:oddsclub/ui/common/theme/oc_theme.dart';
-import 'package:oddsclub/ui/views/conversation/conversation_viewmodel.dart';
-import 'package:oddsclub/ui/views/poll_new/poll_new_view.dart';
-import 'package:oddsclub/ui/views/poll_votes/poll_votes_view.dart';
-import 'package:oddsclub/ui/widgets/common/widgets.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/app/app.router.dart';
+import 'package:talkbie/constants/oc_storage_keys.dart';
+import 'package:talkbie/models/oc_error.dart';
+import 'package:talkbie/models/poll.dart';
+import 'package:talkbie/services/api/generated/api_models.g.dart';
+import 'package:talkbie/services/chat_service.dart';
+import 'package:talkbie/services/config_service.dart';
+import 'package:talkbie/services/menu_service.dart';
+import 'package:talkbie/services/session_service.dart';
+import 'package:talkbie/services/sync_service.dart';
+import 'package:talkbie/ui/common/theme/oc_palettes.g.dart';
+import 'package:talkbie/ui/common/theme/oc_style.dart';
+import 'package:talkbie/ui/common/theme/oc_theme.dart';
+import 'package:talkbie/ui/views/conversation/conversation_viewmodel.dart';
+import 'package:talkbie/ui/views/poll_new/poll_new_view.dart';
+import 'package:talkbie/ui/views/poll_votes/poll_votes_view.dart';
+import 'package:talkbie/ui/widgets/common/widgets.dart';
 
 import '../helpers/oc_test_services.dart';
 

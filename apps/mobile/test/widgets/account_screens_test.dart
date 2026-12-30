@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oddsclub/app/app.locator.dart';
-import 'package:oddsclub/services/config_service.dart';
-import 'package:oddsclub/services/session_service.dart';
-import 'package:oddsclub/ui/common/theme/oc_palettes.g.dart';
-import 'package:oddsclub/ui/common/theme/oc_style.dart';
-import 'package:oddsclub/ui/common/theme/oc_theme.dart';
-import 'package:oddsclub/ui/views/chat_unavailable/chat_unavailable_view.dart';
-import 'package:oddsclub/ui/views/terms/terms_view.dart';
-import 'package:oddsclub/ui/views/sign_in/sign_in_view.dart';
-import 'package:oddsclub/ui/views/sign_in_code/sign_in_code_view.dart';
-import 'package:oddsclub/ui/views/sign_in_password/sign_in_password_view.dart';
-import 'package:oddsclub/ui/views/sign_up/sign_up_view.dart';
-import 'package:oddsclub/ui/views/welcome/welcome_view.dart';
-import 'package:oddsclub/ui/widgets/common/oc_rich_text.dart';
+import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/services/config_service.dart';
+import 'package:talkbie/services/session_service.dart';
+import 'package:talkbie/ui/common/theme/oc_palettes.g.dart';
+import 'package:talkbie/ui/common/theme/oc_style.dart';
+import 'package:talkbie/ui/common/theme/oc_theme.dart';
+import 'package:talkbie/ui/views/chat_unavailable/chat_unavailable_view.dart';
+import 'package:talkbie/ui/views/terms/terms_view.dart';
+import 'package:talkbie/ui/views/sign_in/sign_in_view.dart';
+import 'package:talkbie/ui/views/sign_in_code/sign_in_code_view.dart';
+import 'package:talkbie/ui/views/sign_in_password/sign_in_password_view.dart';
+import 'package:talkbie/ui/views/sign_up/sign_up_view.dart';
+import 'package:talkbie/ui/views/welcome/welcome_view.dart';
+import 'package:talkbie/ui/widgets/common/oc_rich_text.dart';
 
 import '../helpers/oc_test_services.dart';
 
@@ -29,8 +29,8 @@ void main() {
       s = await setUpServices();
       await locator<ConfigService>().load();
       await locator<SessionService>().restore();
-      s.server.on('/chat-api/auth-start', (_) => {'ok': true, 'id': 'c', 'token': 't', 'via': 'device', 'email': 'a***@oddsclub.test', 'expiresAt': 4102444800000, 'resendIn': 30, 'device': {'name': 'Pixel 8'}});
-      await locator<SessionService>().startCode('ana@oddsclub.test');
+      s.server.on('/chat-api/auth-start', (_) => {'ok': true, 'id': 'c', 'token': 't', 'via': 'device', 'email': 'a***@talkbie.test', 'expiresAt': 4102444800000, 'resendIn': 30, 'device': {'name': 'Pixel 8'}});
+      await locator<SessionService>().startCode('ana@talkbie.test');
     });
     final screens = <String, Widget>{
       'A2': const ChatUnavailableView(offline: false),
