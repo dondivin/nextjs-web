@@ -77,7 +77,7 @@ Future<Phone> start({List<Object?>? langs}) async {
   for (final p in ['receipt', 'presence']) {
     server.on('/chat-api/$p', (_) => {'ok': true});
   }
-  locator<ApiService>().download = (_) async => Uint8List.fromList([0, 0, 0, 24, ...'ftypM4A '.codeUnits, 1, 2, 3, 4]);
+  locator<ApiService>().download = (_, {watch}) async => Uint8List.fromList([0, 0, 0, 24, ...'ftypM4A '.codeUnits, 1, 2, 3, 4]);
   final dir = Directory.systemTemp.createTempSync('voice');
   VoiceTextService.tempDir = () async => dir;
   addTearDown(() => dir.deleteSync(recursive: true));
@@ -116,6 +116,10 @@ void main() {
     expect(m.voiceWords(held('v1')), 'We leave at noon.');
     expect(phone.reads.single, containsPair('lang', 'fr-FR'));
     expect(phone.files.single, endsWith('.m4a'), reason: 'a file the phone knows by its ending');
+    // (deleted in the background: a busy computer needs a moment)
+    for (var i = 0; i < 200 && File(phone.files.single).existsSync(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
     expect(File(phone.files.single).existsSync(), isFalse, reason: 'the copy is deleted after');
     expect([for (final r in await rows()) (r.id, r.lang, r.words, r.open)], [('v1', 'fr-FR', 'We leave at noon.', true)]);
     expect(server.calls, isEmpty, reason: 'neither the recording nor the text goes to the server');

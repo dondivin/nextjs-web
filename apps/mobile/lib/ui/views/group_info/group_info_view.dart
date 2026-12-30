@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:stacked/stacked.dart';
 
+import '../../common/oc_gallery.dart';
+import '../../common/oc_media_spots.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
@@ -55,7 +57,7 @@ class GroupInfoView extends StackedView<GroupInfoViewModel> {
           // (a tap opens the photo; without one the picture is not a button, so it is not faded like one)
           child: m.photo == null
               ? OcAvatar(name: m.name, gradient: m.gradient, size: 100)
-              : OcPressable(onTap: m.openPhoto, label: m.t('rooms.photoView'), child: OcAvatar(name: m.name, gradient: m.gradient, photo: m.photo, size: 100)),
+              : OcPressable(onTap: m.openPhoto, label: m.t('rooms.photoView'), child: OcMediaSpot(spots: m.spots, id: OcOnePhoto.id, corners: BorderRadius.circular(50), child: OcAvatar(name: m.name, gradient: m.gradient, photo: m.photo, size: 100))),
         ),
         Column(children: [
           Semantics(header: true, child: Text(m.name, textAlign: TextAlign.center, style: OcType.title.copyWith(color: p.ink))),
@@ -93,6 +95,10 @@ class GroupInfoView extends StackedView<GroupInfoViewModel> {
             OcSwitchRow(title: m.t('app.muteGroup'), value: m.muted, onChanged: m.isBusy ? null : m.setMuted),
             Divider(height: 1, color: p.line),
             OcListRow(key: const Key('group-wallpaper'), leading: Icon(Icons.wallpaper_rounded, color: p.ink), title: m.t('app.themeWall'), trailing: Icon(Icons.chevron_right_rounded, color: p.inkSoft), onTap: m.openWallpaper),
+            if (m.canTranslate) ...[
+              Divider(height: 1, color: p.line),
+              OcListRow(key: const Key('group-translate'), leading: Icon(Icons.translate_rounded, color: p.ink), title: m.t('tr.chat'), subtitle: m.translated, trailing: Icon(Icons.chevron_right_rounded, color: p.inkSoft), onTap: m.openTranslate),
+            ],
             if (m.showTimer) ...[
               Divider(height: 1, color: p.line),
               OcListRow(key: const Key('group-timer'), leading: Icon(Icons.timer_outlined, color: p.ink), title: m.t('timer.title'), subtitle: m.timer, trailing: Icon(Icons.chevron_right_rounded, color: p.inkSoft), onTap: m.openTimer),

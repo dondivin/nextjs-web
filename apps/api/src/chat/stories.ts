@@ -15,6 +15,7 @@
  * New stories: the audience hears it live (`stories` event), through sync (stream s:<author>; u:<uid> for chosen people
  * who aren't contacts) and with a silent push that wakes the app to sync. An ended story is logged too (sync drops it).
  */
+import { oneEmoji } from './emoji'
 import { randomBytes } from 'crypto'
 import sharp from 'sharp'
 import type { Payload } from 'payload'
@@ -300,7 +301,7 @@ export async function storyView(ctx: Ctx, b: Body) {
   const author = relId(s.author)
   if (!canSee(s, me, false, { ...(await circle(ctx.payload, me)), hidden: await hiddenBy(ctx.payload, [author]) })) throw new ChatError(ctx.t('stories.err.gone'), 404)
   if (author === me) return {}
-  const reaction = typeof b.reaction === 'string' ? [...b.reaction].slice(0, 4).join('') : undefined
+  const reaction = typeof b.reaction === 'string' ? oneEmoji(b.reaction) ?? '' : undefined
   const had = await ctx.payload.find({ collection: 'story-views', where: { and: [{ story: { equals: s.id } }, { viewer: { equals: me } }] }, limit: 1, depth: 0, overrideAccess: true })
   if (had.docs[0]) {
     if (reaction !== undefined && reaction !== had.docs[0].reaction) await ctx.payload.update({ collection: 'story-views', id: had.docs[0].id, overrideAccess: true, data: { reaction: reaction || null } })

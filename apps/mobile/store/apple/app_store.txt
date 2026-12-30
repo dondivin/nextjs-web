@@ -1,0 +1,110 @@
+# App Store texts (App Store Connect → the app → each language)
+# One block a language. Limits: name 30, subtitle 30, promo 170, keywords 100, description and what's new 4,000.
+<en-US>
+[name]
+TalkBie: Chat and Calls
+[subtitle]
+Private chats, groups, stories
+[promo]
+Chat, call and share with your people. Private chats are end-to-end encrypted, groups can call together, and your messages open at once.
+[keywords]
+chat,message,messenger,call,video,group,channel,encrypted,stories,friends,translate,voice,text
+[description]
+TalkBie is the chat app for your people. Talk one to one, in groups or in channels, call each other, and share your day in stories.
+
+CHAT YOUR WAY
+- Private chats with people you know: ask to chat, and they say yes.
+- Groups and channels for friends, family, clubs and communities.
+- Reply, react with any emoji, edit, forward, pin or save a message.
+- Polls, disappearing messages, and folders to keep your chats in order.
+- Chat themes, wallpapers, bubble shapes and fonts, for all chats or just one.
+
+CALL
+- Voice and video calls, one to one or in a group of up to 8.
+- Share your screen during a call.
+
+SHARE MORE THAN TEXT
+- Photos, videos, voice messages and documents, and you see how far each one is.
+- Photos that can be opened only once in encrypted chats.
+- Your location or a contact, only when you choose to send it.
+- Stories that go away after 6 to 48 hours. You choose who sees them.
+
+PRIVATE AND SECURE
+- Chats marked with a lock are end-to-end encrypted: only the people in the chat can read them.
+- No password to remember: sign in with a code sent to your email. Add a two-step password for extra protection.
+- Lock the app with your fingerprint, your face or your phone's code.
+- Encrypted backup of your chats, with a password only you know.
+- Delete your account at any time, in the app.
+
+IN YOUR LANGUAGE
+- Translate a message, or a whole chat as you read it. In private chats, your phone does it by itself.
+- In open rooms, translation is powered by Google Translate: https://cloud.google.com/translate
+- See voice messages as text, written by your phone (on phones that support it).
+
+FAST, EVEN ON A WEAK CONNECTION
+- Your chats are kept on your phone, so they open at once.
+- A message you write offline is sent as soon as you are back online.
+- The app is in English and French.
+
+Create your account in a minute and start talking. Questions or ideas? Write to the TalkBie team from inside the app.
+[whats_new]
+- Safer: private messages waiting to be sent are always encrypted.
+- Photos and videos show how far they are, and one viewer slides through them all.
+- React with any emoji, add emoji to photos, send polls and your location.
+- Translate a message or a whole chat.
+- Group calls, chat themes, wallpapers, disappearing messages, app lock and chat backup.
+</en-US>
+<fr-FR>
+[name]
+TalkBie : chat et appels
+[subtitle]
+Discussions, groupes, stories
+[promo]
+Discutez, appelez et partagez avec vos proches. Discussions privées chiffrées de bout en bout, appels de groupe et messages qui s'ouvrent aussitôt.
+[keywords]
+discussion,message,messagerie,appel,vidéo,groupe,canal,chiffré,stories,amis,traduire,vocal
+[description]
+TalkBie est l'application de discussion pour vos proches. Discutez en tête-à-tête, en groupe ou dans des canaux, appelez-vous et partagez votre journée en stories.
+
+DISCUTEZ À VOTRE FAÇON
+- Discussions privées avec les personnes que vous connaissez : vous demandez à discuter, elles acceptent.
+- Groupes et canaux pour les amis, la famille, les clubs et les communautés.
+- Répondez, réagissez avec n'importe quel emoji, modifiez, transférez, épinglez ou gardez un message.
+- Sondages, messages éphémères, et dossiers pour ranger vos discussions.
+- Thèmes, fonds d'écran, formes de bulles et polices, pour toutes les discussions ou une seule.
+
+APPELEZ
+- Appels vocaux et vidéo, à deux ou en groupe jusqu'à 8 personnes.
+- Partagez votre écran pendant un appel.
+
+PARTAGEZ PLUS QUE DU TEXTE
+- Photos, vidéos, messages vocaux et documents, avec la progression de chaque envoi.
+- Photos à ouvrir une seule fois dans les discussions chiffrées.
+- Votre position ou un contact, seulement quand vous décidez de l'envoyer.
+- Des stories qui disparaissent après 6 à 48 heures. Vous choisissez qui les voit.
+
+PRIVÉ ET SÉCURISÉ
+- Les discussions marquées d'un cadenas sont chiffrées de bout en bout : seules les personnes de la discussion peuvent les lire.
+- Aucun mot de passe à retenir : connectez-vous avec un code envoyé par e-mail. Ajoutez un mot de passe en deux étapes pour plus de protection.
+- Verrouillez l'application avec votre empreinte, votre visage ou le code du téléphone.
+- Sauvegarde chiffrée de vos discussions, avec un mot de passe que vous seul connaissez.
+- Supprimez votre compte à tout moment, dans l'application.
+
+DANS VOTRE LANGUE
+- Traduisez un message, ou toute une discussion au fil de la lecture. Dans les discussions privées, votre téléphone le fait lui-même.
+- Dans les salons ouverts, la traduction est faite par Google Traduction : https://cloud.google.com/translate
+- Lisez les messages vocaux en texte, écrits par votre téléphone (sur les téléphones compatibles).
+
+RAPIDE, MÊME AVEC UNE CONNEXION FAIBLE
+- Vos discussions sont gardées sur votre téléphone : elles s'ouvrent aussitôt.
+- Un message écrit hors ligne part dès que vous êtes de nouveau connecté.
+- L'application est en français et en anglais.
+
+Créez votre compte en une minute et commencez à discuter. Des questions ou des idées ? Écrivez à l'équipe TalkBie depuis l'application.
+[whats_new]
+- Plus sûr : les messages privés en attente d'envoi sont toujours chiffrés.
+- Photos et vidéos : progression visible, et une seule visionneuse pour toutes.
+- Réagissez avec n'importe quel emoji, ajoutez-en aux photos, envoyez sondages et position.
+- Traduisez un message ou toute une discussion.
+- Appels de groupe, thèmes, fonds d'écran, messages éphémères, verrouillage et sauvegarde.
+</fr-FR>

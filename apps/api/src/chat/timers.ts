@@ -96,7 +96,7 @@ async function spend(payload: Payload, doc: ChatMessage) {
 const FILES = [['image', 'chat-images'], ['voice', 'chat-voice'], ['attachment', 'chat-attachments'], ['file', 'chat-files']] as const
 
 /** Delete a message's files. `ok` false: one couldn't be deleted now (storage away): it stays named, to try again. */
-async function dropFiles(payload: Payload, doc: ChatMessage) {
+export async function dropFiles(payload: Payload, doc: ChatMessage) {
   const data: Partial<Record<(typeof FILES)[number][0], null>> = {}
   let ok = true
   for (const [field, collection] of FILES) {

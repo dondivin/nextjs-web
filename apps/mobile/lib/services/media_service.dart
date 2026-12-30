@@ -16,7 +16,9 @@ import 'package:stacked/stacked.dart';
 import '../app/app.locator.dart';
 import 'api/generated/api_client.g.dart';
 import 'api/generated/api_models.g.dart';
+import 'api/oc_watch.dart';
 import 'app_lock_service.dart';
+import 'oc_pictures.dart';
 import 'api_service.dart';
 import 'storage_service.dart';
 import '../constants/oc_storage_keys.dart';
@@ -35,6 +37,16 @@ class OcPickedVideo {
 
   /// the first frame (JPEG, small)
   final OcUpload thumb;
+  final int width, height;
+  final double seconds;
+}
+
+/// A video as it was picked: what the chat shows of it while it is made smaller.
+class OcVideoLook {
+  const OcVideoLook({required this.thumb, required this.width, required this.height, required this.seconds});
+
+  /// a frame of it (JPEG; empty: none)
+  final Uint8List thumb;
   final int width, height;
   final double seconds;
 }
@@ -103,12 +115,17 @@ class MediaService with ListenableServiceMixin {
     return [for (final f in files.take(limit)) await _photo(f)];
   }
 
-  /// a picture from bytes (the editor's output: PNG)
-  static OcPickedPhoto photoOf(List<int> png, int width, int height) => OcPickedPhoto(
-    upload: OcUpload(bytes: png, filename: 'photo.png', contentType: 'image/png'),
-    width: width,
-    height: height,
-  );
+  /// a picture from the editor's bytes (PNG): sent as a JPEG, several times smaller, when the phone can make one
+  static Future<OcPickedPhoto> photoOf(Uint8List png, int width, int height) async {
+    final jpeg = await OcPictures.jpeg(png);
+    return OcPickedPhoto(
+      upload: jpeg != null && jpeg.length < png.length
+          ? OcUpload(bytes: jpeg, filename: 'photo.jpg', contentType: 'image/jpeg')
+          : OcUpload(bytes: png, filename: 'photo.png', contentType: 'image/png'),
+      width: width,
+      height: height,
+    );
+  }
 
   // ---- videos and documents (the server's limits: video 64 MB and 120 s, document 50 MB) ----
   static const maxVideoSeconds = 120, maxVideoMb = 64, maxDocMb = 50;
@@ -130,15 +147,58 @@ class MediaService with ListenableServiceMixin {
     'rtf': 'application/rtf',
   };
 
-  /// a video from the library, squeezed to fit; null when cancelled. Throws [OcMediaLimit] when it can't be sent.
-  Future<OcPickedVideo?> pickVideo({bool camera = false}) async {
+  /// a video from the library, or recorded now: where it is; null when cancelled
+  Future<String?> pickVideoFile({bool camera = false}) async {
     final f = await _lock.picking(() => _picker.pickVideo(source: camera ? ImageSource.camera : ImageSource.gallery, maxDuration: const Duration(seconds: maxVideoSeconds)));
-    return f == null ? null : videoFrom(f.path);
+    return f?.path;
+  }
+
+  /// What the video at [path] looks like, before it is made smaller: said in a moment. Throws [tooLong] over [most] seconds.
+  Future<OcVideoLook> lookOf(String path, {int most = maxVideoSeconds, OcMediaLimit tooLong = const OcMediaLimit('app.videoTooLong', {'n': maxVideoSeconds})}) async {
+    var seconds = 0.0;
+    try {
+      seconds = ((await VideoCompress.getMediaInfo(path)).duration ?? 0) / 1000;
+    } catch (_) {
+      // (it is measured again once it is smaller)
+    }
+    if (seconds > most + .5) throw tooLong;
+    Uint8List? frame;
+    try {
+      frame = await VideoThumbnail.thumbnailData(video: path, imageFormat: ImageFormat.JPEG, maxWidth: 480, quality: 60);
+    } catch (_) {
+      // (shown without a picture)
+    }
+    // (the frame is upright; the video's own numbers may lie on their side)
+    final size = frame == null ? (0, 0) : await _sizeOf(frame);
+    return OcVideoLook(thumb: frame ?? Uint8List(0), width: size.$1, height: size.$2, seconds: seconds);
   }
 
   /// the video at [path], squeezed to fit. Throws [OcMediaLimit] when it can't be sent.
-  Future<OcPickedVideo> videoFrom(String path) async {
-    final info = await VideoCompress.compressVideo(path, quality: VideoQuality.MediumQuality, includeAudio: true);
+  /// [onPart] says how far it is (0–1); stopping [watch] stops it ([OcStopped]).
+  Future<OcPickedVideo> videoFrom(String path, {OcWatch? watch, void Function(double part)? onPart}) {
+    final mine = _squeezing.then((_) => _videoFrom(path, watch, onPart));
+    _squeezing = mine.then((_) {}, onError: (Object _) {});
+    return mine;
+  }
+
+  /// (the phone makes one smaller at a time)
+  Future<void> _squeezing = Future.value();
+
+  Future<OcPickedVideo> _videoFrom(String path, OcWatch? watch, void Function(double part)? onPart) async {
+    if (watch?.isStopped ?? false) throw const OcStopped();
+    final follows = VideoCompress.compressProgress$.subscribe((p) => onPart?.call((p / 100).clamp(0.0, 1.0)));
+    var going = true;
+    unawaited(watch?.stopped.then((_) {
+      if (going) unawaited(VideoCompress.cancelCompression());
+    }));
+    final MediaInfo? info;
+    try {
+      info = await VideoCompress.compressVideo(path, quality: VideoQuality.MediumQuality, includeAudio: true);
+    } finally {
+      going = false;
+      follows.unsubscribe();
+    }
+    if (watch?.isStopped ?? false) throw const OcStopped();
     final out = info?.file;
     if (info == null || out == null) throw const OcMediaLimit('app.pickFailed');
     final seconds = (info.duration ?? 0) / 1000;

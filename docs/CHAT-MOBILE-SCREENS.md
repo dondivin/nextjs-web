@@ -45,7 +45,7 @@ hard-coded. "Web:" names the matching part of the website (`/<lang>/chat`) so yo
 | C9 | Picture viewer | Overlay | 👤 | A picture full screen, save it |
 | C10 | Forward to… | Sheet | 🔒 | Send a copy to up to 5 chats |
 | C11 | Match header & events | Part of C1 | 👤 | Score, minute, goals and cards in a match room |
-| C12 | Match stats | Screen | 👤 | Statistics, line-ups, timeline, odds |
+| C12 | Match stats | Screen | 👤 | Statistics, line-ups, timeline (no odds in the app) |
 | C13 | Locked / join gate | Part of C1 | 👤 | Why you can't read or write here |
 | C14 | Message info ⭐ | Screen | 🔒 | Who received / read my message |
 | **D** | **People & private chats** | | | |
@@ -254,9 +254,9 @@ Deep links: /<lang>/chat/<room> ─► C1 · /<lang>/chat/join-<token> ─► E8
 - Web: `#messenger .convo`, `#wall`, `.c-head`.
 
 ### C2 · Message menu
-- **What it does:** long-press (or ⋯): the message **lifts** over a blurred background, 5 reactions above, actions below
+- **What it does:** long-press (or ⋯): the message **lifts** over a blurred background, 8 reactions and a **+** above, actions below
   (iOS context-menu style).
-- **Reactions:** ⚽ goal · 🔥 fire · 😂 laugh · 👏 clap · 😮 wow — one per person, tapping mine again removes it → `react`.
+- **Reactions:** ❤️ 👍 😂 😮 😢 🙏 🔥 👏, and + for any emoji (sheet with search) — one per person, tapping mine again removes it → `react`.
 - **Actions (only those allowed show):** Reply · Copy (text) · Save (picture/voice, unless no-save) · Forward (→ C10) ·
   Report / Reported (others' messages) · Mute <name> / Unmute (🛡) · Delete (mine, or any for 🛡, after G1) ·
   Info ⭐ (→ C14, my messages in groups).
@@ -283,7 +283,7 @@ Deep links: /<lang>/chat/<room> ─► C1 · /<lang>/chat/join-<token> ─► E8
 
 ### C6 · Photo picker & album
 - **What it does:** choose one or several photos (up to 10 in one album) from the gallery or the camera → opens C7.
-- **Notes:** photos sent together share a `batch` id so slow mode counts them as one post. Shown in the chat as they upload, each with a progress ring.
+- **Notes:** photos sent together share a `batch` id so slow mode counts them as one post. Shown in the chat as they upload, each with a progress ring and its place ("2 of 4").
 
 ### C7 · Photo editor
 - **What it does:** edit before sending (WhatsApp/Telegram style).
@@ -295,11 +295,16 @@ Deep links: /<lang>/chat/<room> ─► C1 · /<lang>/chat/join-<token> ─► E8
 ### C8 · Sticker tray
 - **What it does:** stickers to put on a photo in the editor: **team stickers** (config) and **my stickers**
   (`stickers`); **+** turns any picture into a personal sticker (`sticker`, max 60); long-press mine → remove
-  (`sticker-remove`).
+  (`sticker-remove`). The first tile puts any **emoji** on the photo.
 
 ### C9 · Picture viewer
-- **What it does:** a picture full screen. Opens from the bubble's exact spot; closes by tap, ✕, Back or drag down.
-- **On screen:** picture (pinch-zoom in the app ⭐), **Save** (hidden when the room disallows saving), sender + time ⭐.
+- **What it does:** the photos and videos of the chat, full screen. The one tapped grows out of its bubble; sliding goes
+  through all the others (older ones are loaded on the way); ✕, Back or a drag up or down closes.
+- **Closing goes to the one on screen, not to the first one:** the chat follows behind (`ConversationGallery.show`), and the
+  picture flies back into its own bubble (`OcMediaSpots`).
+- **On screen:** pinch or double tap to zoom, **Save** (hidden when the room disallows saving), sender + time, caption, and a
+  video's bar. A tap hides the bars. The video tapped plays at once; one slid to waits for a tap.
+- Left out: view-once photos, locked or expired ones, GIFs.
 - Also used for profile photos and group photos (tap the big avatar in D1 / E1).
 
 ### C10 · Forward to…
@@ -316,7 +321,7 @@ Deep links: /<lang>/chat/<room> ─► C1 · /<lang>/chat/join-<token> ─► E8
 
 ### C12 · Match stats
 - **What it does:** details of a match → `GET /match-api/detail?id=` (API-Football matches only).
-- **Tabs:** statistics (possession, shots…), line-ups, timeline, odds before kick-off (winner marked when finished),
+- **Tabs:** statistics (possession, shots…), line-ups, timeline, no odds (the app is for everyone; the website has them),
   round / venue / referee. Web: the match details sheet (`md*` in engine.ts).
 
 ### C13 · Locked / join gate (bottom of C1)
@@ -447,7 +452,8 @@ Deep links: /<lang>/chat/<room> ─► C1 · /<lang>/chat/join-<token> ─► E8
 - **What it does:** the signed-in user's hub. Web: `#authSheet` account mode.
 - **On screen:** avatar, "Signed in as Ana", email (team: "Edit in the back office"), **Edit profile** (→ F2),
   **Who can message me** (F3), **Notifications** (F4), **Appearance** (→ F5), **Language** (→ F9),
-  **Requests & blocked** (→ D3 ⭐), **House rules** (A9), **Sign out** (`logout` + stop notifications on this phone).
+  **Requests & blocked** (→ D3 ⭐), **House rules** (A9), **Sign out** (`logout` + stop notifications on this phone),
+  **Privacy policy** (the website's page, inside the app; also linked beside the terms at sign-up).
 
 ### F2 · Edit profile
 - **What it does:** change name (`profile {name}`), photo (`avatar`, or remove), colours (`profile {gradient}`).

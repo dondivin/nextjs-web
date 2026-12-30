@@ -38,6 +38,7 @@ import { isGradient, randomGradient } from '@oddsclub/shared/gradient'
 import { mailReady, sendMail } from './mail'
 import { mailHtml, paragraphs } from './mail-template'
 import { pushToMember } from './push'
+import { reviewCode, reviewNote } from './review'
 import { dropIdentity } from './e2ee'
 import { deviceOfSid, endDevice, endLinked, LINKED_MAX, linkedDevices, nextNumber, numberOf } from './devices'
 import { autoJoin, ChatError, checkAbout, checkName, checkUsername, EMAIL_RE, type Ctx } from './service'
@@ -94,8 +95,10 @@ async function checkPassword(pw: string, stored: string | null | undefined) {
 }
 
 const col = (payload: Payload, slug: string) => (payload.db as unknown as { collections: Record<string, { collection: { createIndex: (s: object, o: object) => Promise<unknown> } }> }).collections[slug]
-/** At start: challenges go a day after they end. */
+/** At start: challenges go a day after they end; and whether the store reviewers' fixed code is on. */
 export async function authIndexes(payload: Payload) {
+  const note = reviewNote()
+  if (note) payload.logger.warn(note)
   try { await col(payload, 'auth-challenges').collection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 86400, name: 'expires_ttl' }) } catch (e) { payload.logger.warn({ err: e, msg: '[auth] index not made' }) }
 }
 
@@ -201,15 +204,17 @@ export async function authStart(ctx: Ctx, b: Body) {
   const email = str(b.email, 200).trim().toLowerCase()
   if (!EMAIL_RE.test(email)) throw new ChatError(ctx.t('auth.err.email'))
   const dev = deviceOf(ctx, b)
-  const hour = await p.count({ collection: 'auth-challenges', where: { and: [{ email: { equals: email } }, { createdAt: { greater_than: new Date(Date.now() - 3600e3).toISOString() } }] }, overrideAccess: true })
-  if (hour.totalDocs >= PER_HOUR) throw new ChatError(ctx.t('auth.err.tooMany'), 429)
   const found = await p.find({ collection: 'members', where: { email: { equals: email } }, limit: 1, depth: 0, overrideAccess: true })
   const member = found.docs[0] || null
+  const fixed = reviewCode(email, member)   // (a store reviewer: a code that never changes, sent nowhere)
+  // (several reviewers use one address: only the sign-ins that didn't end well count for them)
+  const hour = await p.count({ collection: 'auth-challenges', where: { and: [{ email: { equals: email } }, { createdAt: { greater_than: new Date(Date.now() - 3600e3).toISOString() } }, ...(fixed ? [{ stage: { not_equals: 'done' } }] : [])] }, overrideAccess: true })
+  if (hour.totalDocs >= PER_HOUR) throw new ChatError(ctx.t('auth.err.tooMany'), 429)
   // the code goes to the device signed in now, unless it is this very device (app reinstalled) or there is none
-  const other = member ? await activeDevice(p, String(member.id)) : null
+  const other = member && !fixed ? await activeDevice(p, String(member.id)) : null
   const via: 'email' | 'device' = other && other.deviceId !== dev.id && b.via !== 'email' ? 'device' : 'email'
-  if (via === 'email' && !(await mailReady(ctx.payload))) throw new ChatError(ctx.t('auth.err.mailOff'), 503)
-  const token = randomBytes(32).toString('base64url'), code = newCode()
+  if (via === 'email' && !fixed && !(await mailReady(ctx.payload))) throw new ChatError(ctx.t('auth.err.mailOff'), 503)
+  const token = randomBytes(32).toString('base64url'), code = fixed ?? newCode()
   const ch = await p.create({
     collection: 'auth-challenges', overrideAccess: true,
     data: {
@@ -218,9 +223,9 @@ export async function authStart(ctx: Ctx, b: Body) {
       ...(dev.key ? { deviceKey: dev.key } : {}), ...(dev.link ? { canLink: true } : {}),
     },
   })
-  const link = via === 'email' ? newLink(String(ch.id)) : null
+  const link = via === 'email' && !fixed ? newLink(String(ch.id)) : null
   await p.update({ collection: 'auth-challenges', id: ch.id, overrideAccess: true, data: { codeHash: codeHash(String(ch.id), code), ...(via === 'device' ? { codeBox: seal(code, String(ch.id)) } : {}), ...(link ? { linkHash: link.hash } : {}) } })
-  if (!(await deliver(ctx, ch, code, { via, memberId: member ? String(member.id) : undefined }, link?.url))) throw new ChatError(ctx.t('auth.err.mailOff'), 503)
+  if (!fixed && !(await deliver(ctx, ch, code, { via, memberId: member ? String(member.id) : undefined }, link?.url))) throw new ChatError(ctx.t('auth.err.mailOff'), 503)
   return {
     id: String(ch.id), token, via, email: emailHint(email), expiresAt: Date.parse(ch.expiresAt), resendIn: RESEND_MS / 1000,
     ...(via === 'device' && other ? { device: { name: other.name || 'Device', platform: other.platform || null } } : {}),
@@ -247,23 +252,30 @@ export async function authStatus(ctx: Ctx, b: Body) {
   return { stage: ch.stage, via: ch.via, expiresAt: Date.parse(ch.expiresAt) }
 }
 
+/** The account a sign-in is for (its role decides about the reviewers' code). */
+async function reviewed(ctx: Ctx, ch: AuthChallenge) {
+  const id = relId(ch.member)
+  return id ? ctx.payload.findByID({ collection: 'members', id, depth: 0, overrideAccess: true, disableErrors: true }) : null
+}
+
 /** Send the code again (after a minute), or by email instead of the other device (`via: 'email'`). A new code each time. */
 export async function authResend(ctx: Ctx, b: Body) {
   const ch = await loadChallenge(ctx, b)
   if (ch.stage !== 'code') throw new ChatError(ctx.t('auth.err.challenge'), 409)
   const toEmail = b.via === 'email' || ch.via === 'email'
+  const fixed = reviewCode(ch.email, await reviewed(ctx, ch))
   const wait = (ch.sentAt ? Date.parse(ch.sentAt) : 0) + RESEND_MS - Date.now()
   // switching to email is allowed at once; another send to the same place waits a minute
   if ((!toEmail || ch.via === 'email') && wait > 0) throw new ChatError(ctx.t('auth.err.wait', { s: Math.ceil(wait / 1000) }), 429)
   if ((ch.sends || 0) >= MAX_SENDS) throw new ChatError(ctx.t('auth.err.tooMany'), 429)
-  if (toEmail && !(await mailReady(ctx.payload))) throw new ChatError(ctx.t('auth.err.mailOff'), 503)
-  const code = newCode(), id = String(ch.id), via = toEmail ? 'email' : 'device'
-  const link = via === 'email' ? newLink(id) : null
+  if (toEmail && !fixed && !(await mailReady(ctx.payload))) throw new ChatError(ctx.t('auth.err.mailOff'), 503)
+  const code = fixed ?? newCode(), id = String(ch.id), via = toEmail ? 'email' : 'device'
+  const link = via === 'email' && !fixed ? newLink(id) : null
   const upd = await ctx.payload.update({
     collection: 'auth-challenges', id, overrideAccess: true,
     data: { via, codeHash: codeHash(id, code), codeBox: via === 'device' ? seal(code, id) : null, linkHash: link ? link.hash : null, tries: 0, sends: (ch.sends || 0) + 1, sentAt: now().toISOString(), expiresAt: new Date(Date.now() + CODE_TTL).toISOString() },
   })
-  if (!(await deliver(ctx, upd, code, { via, memberId: relId(ch.member) || undefined }, link?.url))) throw new ChatError(ctx.t('auth.err.mailOff'), 503)
+  if (!fixed && !(await deliver(ctx, upd, code, { via, memberId: relId(ch.member) || undefined }, link?.url))) throw new ChatError(ctx.t('auth.err.mailOff'), 503)
   return { via, email: emailHint(ch.email), expiresAt: Date.parse(upd.expiresAt), resendIn: RESEND_MS / 1000 }
 }
 
@@ -311,6 +323,11 @@ export async function authVerify(ctx: Ctx, b: Body) {
   let m = await memberWithSecrets(ctx.payload, mid)
   if (!m) throw new ChatError(ctx.t('auth.err.challenge'), 404)
   m = await settleReset(ctx.payload, m)
+  if (m.twoStepHash && reviewCode(ch.email, m)) {
+    // (a reviewer who tried the two-step password would lock the next one out)
+    m = (await ctx.payload.update({ collection: 'members', id: mid, overrideAccess: true, data: { twoStepHash: null, twoStepHint: null, twoStepResetAt: null, twoStepFails: null } })) as Member
+    m.twoStepHash = null
+  }
   if (m.twoStepHash) {
     await ctx.payload.update({ collection: 'auth-challenges', id: ch.id, overrideAccess: true, data: { stage: 'password', member: mid, codeHash: null, codeBox: null, linkHash: null, expiresAt: longer } })
     return { next: 'password', hint: m.twoStepHint || null, resetAt: m.twoStepResetAt ? Date.parse(m.twoStepResetAt) : null }

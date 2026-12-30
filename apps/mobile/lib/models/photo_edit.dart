@@ -39,6 +39,12 @@ class OcStickerLayer extends OcPlaced {
   final String url;
 }
 
+/// an emoji
+class OcEmojiLayer extends OcPlaced {
+  OcEmojiLayer({required this.emoji, super.center, super.scale, super.rotation});
+  final String emoji;
+}
+
 /// C7c the crop: a part of the picture (0–1 of the turned picture) and quarter turns clockwise
 class OcCrop {
   const OcCrop({this.rect = const Rect.fromLTWH(0, 0, 1, 1), this.turns = 0});

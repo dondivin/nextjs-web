@@ -8,7 +8,9 @@ import '../app/app.locator.dart';
 import '../models/oc_error.dart';
 import 'api/generated/api_client.g.dart';
 import 'api/generated/api_models.g.dart';
+import 'api/oc_watch.dart';
 import 'api_service.dart';
+import 'transfer_service.dart';
 import 'chat_service.dart';
 import 'db/oc_repositories.dart';
 import 'e2ee/oc_sealed.dart';
@@ -227,9 +229,7 @@ class StoryService with ListenableServiceMixin {
       if (url == null || key == null) return null;
       final f = await _localFile(i.id, part);
       if (!await f.exists()) {
-        final data = await api.download(api.fileUrl(url));
-        if (sha != null && sha.isNotEmpty && OcFileCrypto.sha256Hex(data) != sha) throw const FormatException('checksum');
-        await f.writeAsBytes(OcFileCrypto.decrypt(data, key), flush: true);
+        await f.writeAsBytes(await OcFileCrypto.openAway(await api.download(api.fileUrl(url)), key: key, sha: sha), flush: true);
       }
       return f.uri.toString();
     }
@@ -269,20 +269,20 @@ class StoryService with ListenableServiceMixin {
   }
 
   /// Encrypt a new story: the files (each with its own key) and what it says; the keys go to the viewers later.
-  ({OcUpload? file, OcUpload? thumb, OcUpload? overlay, String cipher, String? sha, String? thumbSha, String? overlaySha, String keys, Map<String, List<int>> plain}) _seal(OcStoryDraft d) {
+  Future<({OcUpload? file, OcUpload? thumb, OcUpload? overlay, String cipher, String? sha, String? thumbSha, String? overlaySha, String keys, Map<String, List<int>> plain})> _seal(OcStoryDraft d) async {
     final keys = <String, String>{}, shas = <String, String>{}, plain = <String, List<int>>{};
-    OcUpload? up(OcUpload? u, String k, String part) {
+    Future<OcUpload?> up(OcUpload? u, String k, String part) async {
       if (u == null) return null;
-      final e = OcFileCrypto.encrypt(u.bytes);
+      final e = await OcFileCrypto.encryptAway(u.bytes);
       keys[k] = e.key;
       shas[k] = e.sha;
       plain[part] = u.bytes;
       return OcUpload(bytes: e.data, filename: 'story.bin', contentType: 'application/octet-stream');
     }
 
-    final file = up(d.file, 'f', d.kind == ApiMessageStoryKind.video ? 'f.mp4' : 'f.img');
-    final thumb = up(d.thumb, 't', 't.img');
-    final overlay = up(d.overlay, 'o', 'o.png');
+    final file = await up(d.file, 'f', d.kind == ApiMessageStoryKind.video ? 'f.mp4' : 'f.img');
+    final thumb = await up(d.thumb, 't', 't.img');
+    final overlay = await up(d.overlay, 'o', 'o.png');
     final words = OcFileCrypto.encrypt(utf8.encode(jsonEncode({
       if (d.text.trim().isNotEmpty) 'text': d.text.trim(),
       'gradient': ?d.gradient,
@@ -385,18 +385,22 @@ class StoryService with ListenableServiceMixin {
   }
 
   // ---- my stories ----
+  /// the story being sent, in TransferService
+  static const postingKey = 'story';
+
   /// post a story (my ring shows it as being sent meanwhile); throws OcError when the server refuses it
   Future<void> post(OcStoryDraft d, OcStoryOptions o) async {
     posting = d;
     _changed();
+    final transfers = locator<TransferService>(), watch = transfers.begin(postingKey);
     try {
       // for my contacts or chosen people: encrypted end to end (a story for everyone stays open, like a channel)
       final e2ee = locator<E2eeService>();
       if (o.audience != ApiStoryItemAudience.everyone && e2ee.on) {
-        final s = _seal(d);
+        final s = await _seal(d);
         final r = await _api.storyPost(
           kind: d.kind.wire,
-          file: s.file,
+          file: s.file == null ? null : OcWatchedUpload(s.file!, watch),
           thumb: s.thumb,
           overlay: s.overlay,
           sealed: 'true',
@@ -420,7 +424,7 @@ class StoryService with ListenableServiceMixin {
       } else {
         await _api.storyPost(
           kind: d.kind.wire,
-          file: d.file,
+          file: d.file == null ? null : OcWatchedUpload(d.file!, watch),
           thumb: d.thumb,
           text: d.text.trim().isEmpty ? null : d.text.trim(),
           gradient: d.gradient,
@@ -435,6 +439,7 @@ class StoryService with ListenableServiceMixin {
         );
       }
     } finally {
+      transfers.end(postingKey, watch);
       posting = null;
       _changed();
     }

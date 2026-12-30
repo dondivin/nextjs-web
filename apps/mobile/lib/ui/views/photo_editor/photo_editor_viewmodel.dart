@@ -173,8 +173,10 @@ class PhotoEditorViewModel extends BaseViewModel with OcTexts {
     }
   }
 
-  void addSticker(String url) {
-    final l = OcStickerLayer(url: stickerUrl(url));
+  void addSticker(String url) => _place(OcStickerLayer(url: stickerUrl(url)));
+  void addEmoji(String emoji) => _place(OcEmojiLayer(emoji: emoji));
+
+  void _place(OcPlaced l) {
     layers.add(l);
     selected = l;
     tool = EditTool.move;
@@ -225,7 +227,7 @@ class PhotoEditorViewModel extends BaseViewModel with OcTexts {
       final png = await runBusyFuture(capture(ratio));
       still = false;
       if (png == null) return rebuildUi();
-      out = MediaService.photoOf(png, (shown.width * ratio).round(), (shown.height * ratio).round());
+      out = await MediaService.photoOf(png, (shown.width * ratio).round(), (shown.height * ratio).round());
     }
     locator<NavigationService>().back(result: (photo: out, caption: caption.text.trim(), once: once));
   }

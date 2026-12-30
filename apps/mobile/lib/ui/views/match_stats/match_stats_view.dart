@@ -10,8 +10,8 @@ import '../../common/theme/oc_type.dart';
 import '../../widgets/common/widgets.dart';
 import 'match_stats_viewmodel.dart';
 
-/// C12 Match stats: the score, then tabs for the statistics (C12), the line-ups on a pitch (C12l), the timeline
-/// (C12t) and the odds before kick-off (C12o).
+/// C12 Match stats: the score, then tabs for the statistics (C12), the line-ups on a pitch (C12l) and the timeline
+/// (C12t).
 class MatchStatsView extends StackedView<MatchStatsViewModel> {
   const MatchStatsView({super.key, required this.matchId, this.match, this.fromRoom = false});
 
@@ -62,7 +62,6 @@ class MatchStatsView extends StackedView<MatchStatsViewModel> {
             MatchTab.stats => _stats(context, m),
             MatchTab.lineups => _lineups(context, m),
             MatchTab.timeline => _timeline(context, m),
-            MatchTab.odds => _odds(context, m),
           },
         ],
       ],
@@ -129,36 +128,6 @@ class MatchStatsView extends StackedView<MatchStatsViewModel> {
         for (final x in m.moments)
           OcTimelineRow(clock: x.clock, title: x.title, text: x.text, right: x.right, goal: x.goal, centre: x.centre, tint: x.card ? (x.title == m.t('ev.yellow') ? const Color(0xFFB98900) : p.bad) : null),
       ])),
-    ];
-  }
-
-  List<Widget> _odds(BuildContext context, MatchStatsViewModel m) {
-    final p = context.oc;
-    return [
-      OcInset(OcSurface(
-        kind: OcSurfaceKind.card,
-        radius: 24,
-        padding: const EdgeInsets.all(OcSpace.l),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(m.t('md.preOdds'), style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: p.ink)),
-          const SizedBox(height: OcSpace.m),
-          Row(children: [
-            for (var i = 0; i < m.odds.length; i++) ...[
-              if (i > 0) const SizedBox(width: OcSpace.s),
-              Expanded(child: OcOddCell(label: m.odds[i].label, odd: m.odds[i].odd, won: m.odds[i].won)),
-            ],
-          ]),
-          if (m.outcome != null) ...[
-            const SizedBox(height: OcSpace.m),
-            Row(children: [
-              Icon(Icons.check_rounded, size: 16, color: p.ok),
-              const SizedBox(width: 6),
-              Expanded(child: Text(m.outcome!, style: OcType.meta.copyWith(color: p.ok, fontWeight: FontWeight.w700))),
-            ]),
-          ],
-        ]),
-      )),
-      OcInset(Text(m.t('board.note'), style: OcType.tiny.copyWith(color: p.inkSoft))),
     ];
   }
 

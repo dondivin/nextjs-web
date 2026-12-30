@@ -1,3 +1,4 @@
+import { reactionKey } from './emoji'
 import { createHash, randomBytes, timingSafeEqual } from 'crypto'
 import { createLocalReq, logoutOperation, refreshOperation, type Payload } from 'payload'
 import { hasRole } from '../access'
@@ -41,8 +42,6 @@ export class ChatError extends Error {
 
 export type Ctx = { payload: Payload; viewer: Viewer; member: Member | null; staff: User | null; perms: Perms; t: (k: string, v?: Record<string, string | number>) => string; auth?: Record<string, string>; sid?: string }
 
-// (same list as REACTION_KEYS in api-docs/schemas.ts; 'goal' only so an old one can still be taken back)
-const REACTIONS = new Set(['love', 'like', 'laugh', 'wow', 'sad', 'pray', 'fire', 'clap', 'goal'])
 const ROOM_RE = /^(lounge|support|(sup|pm|g):[a-f0-9]{24}|[a-f0-9]{24})$/i
 
 /* ---------- who is asking ---------- */
@@ -172,8 +171,7 @@ export function checkText(ctx: Ctx, cfg: ChatConfig, text: string, opts: { links
   if (staff) return null // the partner team may share links, codes and contact details
   if (!opts.links && hasLink(text)) return t('rule.links')
   if (opts.links) text = withoutLinks(text)   // (a link's own numbers aren't a phone number)
-  const upper = text.toUpperCase()
-  if (/(promo\s*-?\s*code|promocode|bonus\s*code|ref(erral)?\s*(code|link)|invite\s*(code|link)|use\s*(my|this)\s*code|code\s*[:=])/i.test(text) && !cfg.promoCodes.some((c) => upper.includes(c.toUpperCase()))) return t('rule.codes')
+  if (/(promo\s*-?\s*code|promocode|bonus\s*code|ref(erral)?\s*(code|link)|invite\s*(code|link)|use\s*(my|this)\s*code|code\s*[:=])/i.test(text)) return t('rule.codes')   // (no exception: the chat is for everyone, the bookmakers' codes are on the website only)
   if (/[^\s@]+@[^\s@]+\.[^\s@]+/.test(text)) return t('rule.emails')
   if (/(\+?\d[\d\s().-]{7,}\d)/.test(text) && text.replace(/\D/g, '').length >= 8) return t('rule.phones')
   if (/(fixed\s*-?\s*match|sure\s*(odds|win|tips?)|guaranteed\s*(win|odds|profit)|vip\s*tips?|send\s*(me\s*)?money|mobile\s*money|inbox\s*me|dm\s*me|whatsapp\s*me|telegram\s*me)/i.test(text)) return t('rule.scams')
@@ -423,8 +421,8 @@ export async function sendVoice(ctx: Ctx, form: FormData) {
 
 export async function react(ctx: Ctx, b: Body) {
   needPoster(ctx)
-  const key = str(b.key, 20)
-  if (!REACTIONS.has(key)) throw new ChatError(ctx.t('chat.reactionFailed'))
+  const key = reactionKey(b.key)
+  if (!key) throw new ChatError(ctx.t('chat.reactionFailed'))
   const doc = await loadMessage(ctx, b.id)
   const uid = ctx.viewer.uid as string
   const rx = (doc.reactions && typeof doc.reactions === 'object' ? { ...(doc.reactions as Record<string, Record<string, boolean>>) } : {}) as Record<string, Record<string, boolean>>
@@ -434,6 +432,7 @@ export async function react(ctx: Ctx, b: Body) {
   if (b.on) set[uid] = true
   else delete set[uid]
   rx[key] = set
+  for (const k of Object.keys(rx)) if (!rx[k] || !Object.keys(rx[k]).length) delete rx[k]   // (nobody's any more)
   // the latest reaction (who, which, when) — the chat list shows it like WhatsApp; taking it back clears it
   const prev = doc.lastReact as { by?: string } | null | undefined
   const lastReact = b.on ? { by: uid, k: key, at: Date.now() } : prev && prev.by === uid ? null : prev || null

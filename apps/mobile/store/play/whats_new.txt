@@ -1,0 +1,14 @@
+<en-US>
+- Safer: private messages waiting to be sent are always encrypted.
+- Photos and videos show how far they are, and one viewer slides through them all.
+- React with any emoji, add emoji to photos, send polls and your location.
+- Translate a message or a whole chat.
+- Group calls, chat themes, wallpapers, disappearing messages, app lock and chat backup.
+</en-US>
+<fr-FR>
+- Plus sûr : les messages privés en attente d'envoi sont toujours chiffrés.
+- Photos et vidéos : progression visible, et une seule visionneuse pour toutes.
+- Réagissez avec n'importe quel emoji, ajoutez-en aux photos, envoyez sondages et position.
+- Traduisez un message ou toute une discussion.
+- Appels de groupe, thèmes, fonds d'écran, messages éphémères, verrouillage et sauvegarde.
+</fr-FR>

@@ -16,6 +16,7 @@ import '../services/data_service.dart';
 import '../services/space_service.dart';
 import '../services/call_service.dart';
 import '../services/emoji_service.dart';
+import '../services/transfer_service.dart';
 import '../services/translate_service.dart';
 import '../services/voice_text_service.dart';
 import '../services/wallpaper_service.dart';
@@ -79,8 +80,7 @@ import '../ui/views/foundations/foundations_view.dart';
 import '../ui/views/terms/terms_view.dart';
 import '../ui/views/message_info/message_info_view.dart';
 import '../ui/views/person/person_view.dart';
-import '../ui/views/picture_viewer/picture_viewer_view.dart';
-import '../ui/views/video_player/video_player_view.dart';
+import '../ui/views/media_viewer/media_viewer_view.dart';
 import '../ui/views/story_viewer/story_viewer_view.dart';
 import '../ui/views/story_post/story_post_view.dart';
 import '../ui/views/story_viewers/story_viewers_view.dart';
@@ -174,8 +174,7 @@ import '../ui/views/welcome/welcome_view.dart';
     MaterialRoute(page: ContactPickView),
     CustomRoute(page: PhotoEditorView, transitionsBuilder: ocSlideUp),
     CustomRoute(page: PhotoCropView, transitionsBuilder: ocFade, durationInMilliseconds: 240, reverseDurationInMilliseconds: 160),
-    CustomRoute(page: PictureViewerView, opaque: false, transitionsBuilder: ocFade),
-    CustomRoute(page: VideoPlayerView, transitionsBuilder: ocFade),
+    CustomRoute(page: MediaViewerView, opaque: false, transitionsBuilder: ocOwnMotion, durationInMilliseconds: 340, reverseDurationInMilliseconds: 300),   // (OcMotion.flyOut, flyBack)
     // stories
     // a sheet over the whole screen: it slides up, and the chats show behind it while it is swiped down
     CustomRoute(page: StoryViewerView, transitionsBuilder: ocSlideUp, durationInMilliseconds: 320, reverseDurationInMilliseconds: 260, opaque: false),
@@ -272,6 +271,7 @@ import '../ui/views/welcome/welcome_view.dart';
     LazySingleton(classType: GifService),
     LazySingleton(classType: EmojiService),
     LazySingleton(classType: VoiceTextService),
+    LazySingleton(classType: TransferService),
     LazySingleton(classType: TranslateService),
     LazySingleton(classType: PhoneLockService),
     LazySingleton(classType: AppLockService),

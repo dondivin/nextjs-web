@@ -52,6 +52,7 @@ import '../services/story_service.dart';
 import '../services/sync_service.dart';
 import '../services/theme_service.dart';
 import '../services/toast_service.dart';
+import '../services/transfer_service.dart';
 import '../services/translate_service.dart';
 import '../services/voice_text_service.dart';
 import '../services/wallpaper_service.dart';
@@ -119,6 +120,7 @@ Future<void> setupLocator({
   locator.registerLazySingleton(() => GifService());
   locator.registerLazySingleton(() => EmojiService());
   locator.registerLazySingleton(() => VoiceTextService());
+  locator.registerLazySingleton(() => TransferService());
   locator.registerLazySingleton(() => TranslateService());
   locator.registerLazySingleton(() => PhoneLockService());
   locator.registerLazySingleton(() => AppLockService());

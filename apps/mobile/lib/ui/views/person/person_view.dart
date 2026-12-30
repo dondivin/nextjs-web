@@ -3,6 +3,8 @@ import 'package:stacked/stacked.dart';
 
 import '../../../models/chat_room.dart';
 import '../../../services/api/generated/api_models.g.dart';
+import '../../common/oc_gallery.dart';
+import '../../common/oc_media_spots.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
@@ -52,7 +54,7 @@ class PersonView extends StackedView<PersonViewModel> {
               : OcPressable(
                   onTap: m.openPhoto,
                   label: m.t('chat.viewImage'),
-                  child: OcAvatar(name: m.name, gradient: m.gradient, photo: m.photo, size: 108, online: m.online && m.relation != OcRelation.me),
+                  child: OcMediaSpot(spots: m.spots, id: OcOnePhoto.id, corners: BorderRadius.circular(54), child: OcAvatar(name: m.name, gradient: m.gradient, photo: m.photo, size: 108, online: m.online && m.relation != OcRelation.me)),
                 ),
           const SizedBox(height: OcSpace.m),
           Semantics(header: true, child: Text(m.name, textAlign: TextAlign.center, style: OcType.title.copyWith(color: p.ink))),
@@ -148,6 +150,17 @@ class PersonView extends StackedView<PersonViewModel> {
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: m.openWallpaper,
             ),
+            if (m.canTranslate) ...[
+              Divider(height: 1, indent: 56, color: p.line),
+              OcListRow(
+                key: const Key('person-translate'),
+                leading: Icon(Icons.translate_rounded, color: p.action),
+                title: m.t('tr.chat'),
+                subtitle: m.translated,
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: m.openTranslate,
+              ),
+            ],
             if (m.showTimer) ...[
               Divider(height: 1, indent: 56, color: p.line),
               OcListRow(

@@ -12,6 +12,7 @@
  * Development only (NODE_ENV ≠ production) with MAIL_TEST=on: nothing is sent; the last 200 emails are kept in memory and
  * shown by GET /docs/test-mail?to=<address>, so sign-in can be tried without an SMTP account.
  */
+import { isReviewEmail } from './review'
 import type { Payload } from 'payload'
 import { createRequire } from 'module'
 import { openWithMaster, sealWithMaster } from './crypto'
@@ -121,6 +122,7 @@ async function note(payload: Payload, ok: boolean, error?: string) {
 
 /** Send one email; true when it left (or was kept as a test email). Never throws. */
 export async function sendMail(payload: Payload, m: Mail): Promise<boolean> {
+  if (isReviewEmail(m.to)) return true   // (the store reviewers' addresses don't exist: a letter would only come back)
   if (testMailOn()) {
     const box = (testBox.__ocTestMail ||= [])
     box.unshift({ ...m, at: Date.now() })

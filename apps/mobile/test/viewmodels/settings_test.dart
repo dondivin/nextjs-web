@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:oddsclub/utils/web.dart';
+import 'package:oddsclub/ui/views/sign_up/sign_up_view.dart';
+import 'package:oddsclub/constants/oc_env.dart';
 import 'package:oddsclub/app/app.locator.dart';
 import 'package:stacked_services/stacked_services.dart';
 import 'package:oddsclub/constants/oc_storage_keys.dart';
@@ -125,6 +128,37 @@ void main() {
     await tester.tap(row);
     await tester.pump();
     expect((locator<NavigationService>() as FakeNavigation).last, contains('/story-privacy-view'));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the privacy policy is one tap away in Settings and at sign-up, in the app’s language', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final opened = <String>[];
+    OcWeb.fake = (u) async {
+      opened.add('$u');
+      return true;
+    };
+    addTearDown(() => OcWeb.fake = null);
+    await tester.runAsync(() async {
+      await member();
+    });
+    for (final page in [const AccountView(), const SignUpView()]) {
+      await tester.pumpWidget(MediaQuery(
+        key: ValueKey(page.runtimeType),
+        data: const MediaQueryData(size: Size(390, 844), disableAnimations: true),
+        child: MaterialApp(theme: OcTheme.build(ocPalettes[ocDefaultPalette]!, OcStyle.values.first), home: page),
+      ));
+      await tester.pump();
+      final row = find.text(t('app.privacyPolicy'));
+      await tester.scrollUntilVisible(row, 120, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(row);
+      await tester.pump();
+      await tester.tap(row);
+      await tester.pump();
+    }
+    expect(opened, List.filled(2, '${OcEnv.productionSite}/en/privacy'), reason: 'the server names no website here: the real one');
     await tester.pumpWidget(const SizedBox());
   });
 

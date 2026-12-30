@@ -64,7 +64,7 @@ export async function saveSiteSettings(input: SiteForm) {
     const payload = await payloadClient()
     await payload.updateGlobal({
       slug: 'site-settings',
-      data: { siteName: d.siteName, defaultPartner: d.defaultPartner || null, agentName: d.agentName, helpline: clean(d.helpline), companyLine: clean(d.companyLine), seoDescription: clean(d.seoDescription) },
+      data: { siteName: d.siteName, defaultPartner: d.defaultPartner || null, agentName: d.agentName, helpline: clean(d.helpline), companyLine: clean(d.companyLine), legalName: d.legalName, legalAddress: d.legalAddress, privacyEmail: d.privacyEmail || null, seoDescription: clean(d.seoDescription) },
     })
     clearChatCache()
     revalidatePath('/admin', 'layout')

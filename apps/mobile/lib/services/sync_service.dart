@@ -8,6 +8,7 @@ import '../app/app.locator.dart';
 import '../models/oc_error.dart';
 import 'api/generated/api_client.g.dart';
 import 'api/generated/api_models.g.dart';
+import 'api/oc_watch.dart';
 import 'api_service.dart';
 import 'config_service.dart';
 import 'db/oc_database.dart';
@@ -15,6 +16,7 @@ import 'db/oc_repositories.dart';
 import 'e2ee_service.dart';
 import 'expiry_service.dart';
 import 'logger_service.dart';
+import 'transfer_service.dart';
 
 /// What the sync engine did, for ChatService to show.
 sealed class OcSyncEvent {
@@ -46,6 +48,12 @@ class OcRefused extends OcSyncEvent {
 
   /// what was refused (a change: to undo it)
   final OcQueued? item;
+}
+
+/// I stopped it before it was all there: it is out of the queue
+class OcDropped extends OcSyncEvent {
+  const OcDropped(this.clientId);
+  final String clientId;
 }
 
 /// a page of `sync` (already saved on the phone)
@@ -131,27 +139,33 @@ class SyncService {
 
   // ---- the send queue ----
   /// Send what waits, oldest first ([all]: also what waits for its next try). False: the network is gone (the
-  /// rest waits).
+  /// rest waits). Files have a line of their own: a video that takes minutes never holds up what I write meanwhile (each
+  /// message has its place by when it was written, whichever arrives first).
   Future<bool> push({bool all = false}) async {
-    for (final q in await _outbox.due(all ? 1 << 53 : now())) {
-      final e = await _deliver(q);
-      if (e is OcWaiting) {
-        _schedule();
-        return !e.error.offline;
+    final due = await _outbox.due(all ? 1 << 53 : now());
+    Future<bool> line(bool files) async {
+      for (final q in due) {
+        if ((q.file != null) != files) continue;
+        final e = await _deliver(q);
+        if (e is OcWaiting) return !e.error.offline;
       }
+      return true;
     }
+
+    final there = await Future.wait([line(false), line(true)]);
     _schedule();
-    return true;
+    return there.every((x) => x);
   }
 
   /// Send one queued message now (its first try, or Retry), after the older ones still waiting, so a chat keeps its
-  /// order. Already on its way (a run took it): waits for that answer. Null: not in the queue.
+  /// order (files after files, the rest after the rest: see [push]). Already on its way (a run took it): waits for that answer.
+  /// Null: not in the queue.
   Future<OcSyncEvent?> deliver(String clientId) async {
     final all = await _outbox.all();
     final at = all.indexWhere((x) => x.clientId == clientId);
     if (at < 0) return null;
     for (final older in all.take(at)) {
-      if (older.failed) continue;
+      if (older.failed || (older.file != null) != (all[at].file != null)) continue;
       final e = await _deliver(older);
       if (e is OcWaiting) {
         // (the older one waits: this one waits behind it)
@@ -168,14 +182,32 @@ class SyncService {
     return e;
   }
 
+  /// what I stopped or threw away: a run may still hold it in its list
+  final _dropped = <String>{};
+
+  /// A message of mine that hasn't gone is not to go: its file stops on its way, and it leaves the queue. (Once all of it is
+  /// at the server it is sent: nothing can stop it then.)
+  Future<void> drop(String clientId) async {
+    _dropped.add(clientId);
+    locator<TransferService>().stop(clientId);
+    await _outbox.remove(clientId);
+  }
+
   Future<OcSyncEvent> _deliver(OcQueued q) => _inFlight[q.opId] ??= _try(q);
 
   Future<OcSyncEvent> _try(OcQueued q) async {
     OcSyncEvent e;
+    final transfers = locator<TransferService>();
+    OcWatch? watch;
     try {
-      final id = await _call(q);
+      if (_dropped.contains(q.clientId)) throw const OcStopped();
+      if (q.file != null) watch = transfers.begin(q.clientId);
+      final id = await _call(q, watch);
       await _outbox.remove(q.clientId);
       e = OcSent(clientId: q.clientId, room: q.room, id: id, item: q, result: _results.remove(q.opId));
+    } on OcStopped {
+      await _outbox.remove(q.clientId);
+      e = OcDropped(q.clientId);
     } on OcError catch (err) {
       // (409: someone has another device since it was sealed: sealed again for all of them, and sent)
       final again = err.status == 409 && await _sealAgain(q);
@@ -192,6 +224,7 @@ class SyncService {
       if (!q.kind.isMessage) await _outbox.remove(q.clientId);
       e = OcRefused(clientId: q.clientId, error: failure, item: q);
     } finally {
+      if (watch != null) transfers.end(q.clientId, watch);
       unawaited(_inFlight.remove(q.opId));
     }
     _events.add(e);
@@ -228,7 +261,7 @@ class SyncService {
 
   final _results = <String, Map<String, Object?>>{};
 
-  Future<String> _call(OcQueued q) async {
+  Future<String> _call(OcQueued q, OcWatch? watch) async {
     final api = locator<ApiService>().api;
     if (q.kind == OcOutboxKind.setting) {
       final b = {...q.body, 'opId': q.opId};
@@ -252,10 +285,11 @@ class SyncService {
     // end-to-end encrypted: a private chat whose other side has keys, an encrypted group (E2eeService)
     if (q.kind.isMessage) {
       final e2ee = locator<E2eeService>();
-      final sealed = await e2ee.sealQueued(q);
+      final sealed = await e2ee.sealQueued(q, watch: watch);
       // (a view-once photo never goes plain: the server would hold it)
       if (sealed == null && p['once'] == true) throw OcError(status: 422, message: locator<ConfigService>().t('once.err.sealed'));
       if (sealed != null) {
+        if (_dropped.contains(q.clientId)) throw const OcStopped();
         final id = (await api.send(ApiSendInput(
           text: '',
           room: pmTo == null ? room : null,
@@ -277,7 +311,7 @@ class SyncService {
     switch (q.kind) {
       case OcOutboxKind.photo:
         return (await api.image(
-          file: _upload(q),
+          file: _upload(q, watch),
           text: text.isEmpty ? null : text,
           room: room,
           pmTo: pmTo,
@@ -291,7 +325,7 @@ class SyncService {
             .id;
       case OcOutboxKind.voice:
         return (await api.voice(
-          file: _upload(q),
+          file: _upload(q, watch),
           duration: ((p['seconds'] as num?) ?? 0).toStringAsFixed(1),
           peaks: jsonEncode(p['peaks'] ?? const []),
           room: room,
@@ -306,7 +340,7 @@ class SyncService {
       case OcOutboxKind.video:
         final thumb = base64Decode((p['thumbB64'] as String?) ?? '');
         return (await api.video(
-          file: _upload(q),
+          file: _upload(q, watch),
           duration: ((p['seconds'] as num?) ?? 0).toStringAsFixed(1),
           width: '${p['w'] ?? 0}',
           height: '${p['h'] ?? 0}',
@@ -324,7 +358,7 @@ class SyncService {
             .id;
       case OcOutboxKind.doc:
         return (await api.doc(
-          file: _upload(q),
+          file: _upload(q, watch),
           name: p['name'] as String?,
           text: text.isEmpty ? null : text,
           room: room,
@@ -350,7 +384,7 @@ class SyncService {
         )))
             .id;
       case OcOutboxKind.react:
-        await api.react(ApiReactInput(id: p['id'] as String, key: ApiReactInputKey.fromJson(p['key'] as String), on: p['on'] as bool, opId: q.opId));
+        await api.react(ApiReactInput(id: p['id'] as String, key: p['key'] as String, on: p['on'] as bool, opId: q.opId));
         return p['id'] as String;
       case OcOutboxKind.edit:
         final cipher = await locator<E2eeService>().sealEdit(q);
@@ -384,10 +418,11 @@ class SyncService {
     }
   }
 
-  OcUpload _upload(OcQueued q) {
+  OcUpload _upload(OcQueued q, OcWatch? watch) {
     final f = q.file;
     if (f == null) throw StateError('no file kept for ${q.opId}');
-    return OcUpload(bytes: f, filename: q.payload['filename'] as String? ?? 'file', contentType: q.payload['contentType'] as String?);
+    final file = OcUpload(bytes: f, filename: q.payload['filename'] as String? ?? 'file', contentType: q.payload['contentType'] as String?);
+    return watch == null ? file : OcWatchedUpload(file, watch);
   }
 
   // ---- what changed on the server ----
@@ -468,6 +503,7 @@ class SyncService {
   /// signed out: forget it all
   Future<void> forget() async {
     stop();
+    locator<TransferService>().reset();
     await _db.wipe();
     await locator<ExpiryService>().forgetFiles();
   }

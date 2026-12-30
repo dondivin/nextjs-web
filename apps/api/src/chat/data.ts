@@ -192,19 +192,17 @@ export async function cached<T>(key: string, ms: number, fn: () => Promise<T>): 
   return v
 }
 
-export type ChatConfig = { slowMs: number; maxLength: number; banned: string[]; promoCodes: string[]; agentName: string; loungeTeamOnly: boolean; pmPictures: boolean; pmVoice: boolean; pmForward: boolean }
+export type ChatConfig = { slowMs: number; maxLength: number; banned: string[]; agentName: string; loungeTeamOnly: boolean; pmPictures: boolean; pmVoice: boolean; pmForward: boolean }
 export function chatConfig(payload: Payload): Promise<ChatConfig> {
   return cached('config', 30_000, async () => {
-    const [chat, site, partners] = await Promise.all([
+    const [chat, site] = await Promise.all([
       payload.findGlobal({ slug: 'chat-settings', depth: 0 }),
       payload.findGlobal({ slug: 'site-settings', depth: 0 }),
-      payload.find({ collection: 'partners', pagination: false, depth: 0, select: { promoCode: true } }),
     ])
     return {
       slowMs: Math.max(0, Number(chat.slowModeSeconds ?? 0)) * 1000,
       maxLength: Number(chat.maxLength ?? 400),
       banned: (chat.bannedWords || []).map((w) => w.word).filter(Boolean),
-      promoCodes: partners.docs.map((p) => p.promoCode).filter((c): c is string => !!c),
       agentName: site.agentName || '',
       loungeTeamOnly: chat.lounge?.postBy === 'team',
       // private chats between members (Chat settings → Private chats)

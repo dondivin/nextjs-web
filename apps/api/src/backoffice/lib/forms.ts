@@ -40,6 +40,9 @@ export const siteSchema = z.object({
   agentName: z.string().trim().max(40),
   helpline: localized,
   companyLine: localized,
+  legalName: z.string().trim().max(120),
+  legalAddress: z.string().trim().max(200),
+  privacyEmail: z.union([z.literal(''), z.email('Enter an e-mail address')]),
   seoDescription: localized,
 })
 export type SiteForm = z.infer<typeof siteSchema>

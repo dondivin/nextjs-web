@@ -49,6 +49,7 @@ class OcBubble extends StatelessWidget {
     this.flag,
     this.onLongPress,
     this.onDoubleTap,
+    this.wide = false,
     this.semanticsLabel,
     this.mentions = const [],
     this.highlight,
@@ -120,6 +121,8 @@ class OcBubble extends StatelessWidget {
 
   /// the team: "Reported by 3" (red, under the bubble)
   final String? flag;
+  /// [media] is a photo or a video: as wide as the bubble, whatever is written under it
+  final bool wide;
   final VoidCallback? onLongPress;
   final VoidCallback? onDoubleTap;
   final String? semanticsLabel;
@@ -127,7 +130,7 @@ class OcBubble extends StatelessWidget {
   static BorderSide _stripe(Color c) => BorderSide(color: c.withValues(alpha: .45), width: OcBubbleStyle.stripe);
 
   /// (with a [foot] the two are one card, as wide as the bubble)
-  Widget _above(Widget w) => foot == null ? w : _Fill(child: w);
+  Widget _above(Widget w) => foot == null && !wide ? w : _Fill(child: w);
 
   @override
   Widget build(BuildContext context) {
@@ -252,7 +255,8 @@ class OcBubble extends StatelessWidget {
                   child: OcOnWall.plate(context, Row(mainAxisSize: MainAxisSize.min, children: [
                     Icon(Icons.refresh_rounded, size: 15, color: p.bad),
                     const SizedBox(width: 4),
-                    Text(failed!, style: OcType.meta.copyWith(color: p.bad)),
+                    // (the server's reason can be long)
+                    Flexible(child: Text(failed!, style: OcType.meta.copyWith(color: p.bad))),
                   ])),
                 ),
               ),

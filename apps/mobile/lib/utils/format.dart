@@ -73,9 +73,6 @@ abstract final class OcFormat {
   /// the end of something coming: "08:00" within a day, else "21/12 14:00"
   static String until(DateTime t, DateTime now) => t.difference(now) < const Duration(hours: 24) ? time(t) : '${t.day}/${t.month} ${time(t)}';
 
-  /// a price: 1.85, 3.40
-  static String odd(num v) => v.toStringAsFixed(2);
-
   static String _two(int v) => v.toString().padLeft(2, '0');
   static String _trim(double v) {
     final s = v.toStringAsFixed(1);

@@ -17,6 +17,7 @@ import '../models/chat_room.dart';
 import '../models/oc_error.dart';
 import 'api/generated/api_client.g.dart';
 import 'api/generated/api_models.g.dart';
+import 'api/oc_watch.dart';
 import 'api_service.dart';
 import 'chat_service.dart';
 import 'config_service.dart';
@@ -27,8 +28,10 @@ import 'e2ee/oc_sealed.dart';
 import 'e2ee/oc_signal_store.dart';
 import 'live_service.dart';
 import 'logger_service.dart';
+import 'oc_pictures.dart';
 import 'story_service.dart';
 import 'sync_service.dart';
+import 'transfer_service.dart';
 
 /// What a queued message became once sealed (kept in its queue row: a retry sends the same bytes).
 class OcSealedSend {
@@ -687,17 +690,22 @@ class E2eeService {
     return true;
   }
 
+  /// the most a sealed message may be, in base64 (the server's CIPHER_MAX)
+  static const cipherMost = 96 * 1024;
+
   /// A message from the send queue, sealed (or the sealed form kept from an earlier try); null: it goes plain.
   /// Its attachment is encrypted and uploaded first (`file`).
-  Future<OcSealedSend?> sealQueued(OcQueued q) async {
+  Future<OcSealedSend?> sealQueued(OcQueued q, {OcWatch? watch}) async {
     final kept = q.payload['sealed'];
-    if (kept is Map) {
+    // (one too big for the server, sealed by a version that put the whole photo in as its preview, is sealed again)
+    final big = kept is Map && (((kept['cipher'] as Map?)?['b'] as String?)?.length ?? 0) > cipherMost;
+    if (kept is Map && !big) {
       final k = OcSealedSend.fromJson(kept.cast<String, Object?>());
       _mine[_digest(k.cipher.b)] = k.envelope;
       _sealedFor(q.opId, q.payload['pmTo'] as String?, k.cipher);
       return k;
     }
-    final pmTo = q.payload['pmTo'] as String?, room = q.payload['room'] as String?, again = q.payload['again'] as int?;
+    final pmTo = q.payload['pmTo'] as String?, room = q.payload['room'] as String?, again = big ? ((q.payload['again'] as int?) ?? 0) + 1 : q.payload['again'] as int?;
     if (!await _serial(() => _wantsSeal(pmTo: pmTo, room: room))) return null;
     final text = q.text ?? '';
     final fwd = q.payload['fwd'] == true, once = q.payload['once'] == true;
@@ -709,10 +717,11 @@ class E2eeService {
       case OcOutboxKind.photo || OcOutboxKind.voice || OcOutboxKind.video || OcOutboxKind.doc:
         final bytes = q.file;
         if (bytes == null) throw StateError('no file kept for ${q.opId}');
-        final enc = OcFileCrypto.encrypt(bytes);
+        final enc = await OcFileCrypto.encryptAway(bytes);   // (a big file takes a while: not on the screen's time)
+        final file = OcUpload(bytes: enc.data, filename: 'f.bin', contentType: 'application/octet-stream');
         final photo = q.kind == OcOutboxKind.photo, video = q.kind == OcOutboxKind.video, doc = q.kind == OcOutboxKind.doc;
         final up = await _api.file(
-          file: OcUpload(bytes: enc.data, filename: 'f.bin', contentType: 'application/octet-stream'),
+          file: watch == null ? file : OcWatchedUpload(file, watch),
           kind: photo ? 'image' : video ? 'video' : doc ? 'doc' : 'voice',
           sha256: enc.sha,
           pmTo: pmTo,
@@ -726,7 +735,7 @@ class E2eeService {
           url: up.url ?? '',
           key: enc.key,
           sha: enc.sha,
-          thumb: once ? null : photo ? local.image?.thumb : video ? local.video?.thumb : null,
+          thumb: once ? null : photo ? await OcPictures.preview(bytes) : video ? local.video?.thumb : null,
           w: photo ? local.image?.w : video ? local.video?.w : null,
           h: photo ? local.image?.h : video ? local.video?.h : null,
           dur: photo || doc ? null : ((q.payload['seconds'] as num?) ?? 0).toDouble(),
@@ -1164,14 +1173,15 @@ class E2eeService {
     if (env == null || f == null || f.key.isEmpty) throw OcError(status: 410, message: _t('once.err.opened'));
     var bytes = _onceBytes[m.id];
     if (bytes == null) {
+      final watch = locator<TransferService>().begin(m.id);
       try {
         final api = locator<ApiService>();
-        final data = await api.download(api.fileUrl(f.url));
-        if (OcFileCrypto.sha256Hex(data) != f.sha) throw const FormatException('checksum');
-        bytes = OcFileCrypto.decrypt(data, f.key);
+        bytes = await OcFileCrypto.openAway(await api.download(api.fileUrl(f.url), watch: watch), key: f.key, sha: f.sha);
       } catch (e) {
         _log.warn('e2ee: view-once photo not brought', e);
         throw OcError(status: 0, message: _t('once.err.load'));
+      } finally {
+        locator<TransferService>().end(m.id, watch);
       }
       _onceBytes[m.id] = bytes;
     }
@@ -1477,11 +1487,12 @@ class E2eeService {
 
   /// download, check and decrypt a sealed file that was left for now; the file's address once it is here (null: it
   /// failed)
-  Future<String?> openSealed(String sealedUrl) async {
+  Future<String?> openSealed(String sealedUrl, {OcWatch? watch}) async {
     final sha = sealedUrl.startsWith('sealed:') ? sealedUrl.substring(7) : null;
     final f = sha == null ? null : _unopened[sha];
     if (f == null) return null;
-    await _fetch(f);
+    await _fetch(f, watch);
+    if (watch?.isStopped ?? false) throw const OcStopped();
     final dir = _dir;
     final file = dir == null ? null : File('${dir.path}/${f.sha}');
     return file != null && file.existsSync() ? file.uri.toString() : null;
@@ -1494,13 +1505,13 @@ class E2eeService {
     if (_freed.remove(sha)) await _repo.remove('freed', sha);
   }
 
-  Future<void> _fetch(OcSealedFile f) async {
+  Future<void> _fetch(OcSealedFile f, [OcWatch? watch]) async {
     try {
       final api = locator<ApiService>();
-      final data = await api.download(api.fileUrl(f.url));
-      if (OcFileCrypto.sha256Hex(data) != f.sha) throw const FormatException('checksum');
-      await _keepFile(f.sha, OcFileCrypto.decrypt(data, f.key));
+      await _keepFile(f.sha, await OcFileCrypto.openAway(await api.download(api.fileUrl(f.url), watch: watch), key: f.key, sha: f.sha));
       _bump();
+    } on OcStopped {
+      // (I stopped it)
     } catch (e) {
       _log.warn('e2ee: attachment not opened', e);
     } finally {

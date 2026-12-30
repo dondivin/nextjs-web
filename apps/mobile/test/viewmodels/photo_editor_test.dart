@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:oddsclub/services/emoji_service.dart';
 import 'package:oddsclub/app/app.locator.dart';
 import 'package:oddsclub/app/app.router.dart';
 import 'package:oddsclub/constants/oc_storage_keys.dart';
@@ -157,6 +158,17 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
     await tester.pump();
     expect(find.byKey(const Key('sticker-tray')), findsOneWidget);
+    // an emoji out of all of them, on the photo
+    await tester.runAsync(() => locator<EmojiService>().load());
+    await tester.tap(find.byKey(const Key('sticker-emoji')));
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('emoji-sheet')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('emoji-😀')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('emoji-sheet')), findsNothing);
+    expect(find.descendant(of: find.byType(OcPhotoCanvas), matching: find.text('😀')), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(MaterialApp(theme: theme, home: PhotoCropView(image: image, crop: const OcCrop())));

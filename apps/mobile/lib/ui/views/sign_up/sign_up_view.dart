@@ -79,7 +79,10 @@ class SignUpView extends StackedView<SignUpViewModel> {
               onChanged: m.setAgreed,
               label: m.t('terms.agree'),
               error: m.errors['agree'],
-              trailing: OcTextLink(label: ConfigService.plain(m.raw('terms.title')), onTap: m.terms),
+              trailing: Wrap(spacing: OcSpace.l, children: [
+                OcTextLink(label: ConfigService.plain(m.raw('terms.title')), onTap: m.terms),
+                OcTextLink(label: m.t('app.privacyPolicy'), onTap: m.privacyPolicy),
+              ]),
             ))),
             OcArrive(index: 6, child: OcInset(OcButton(label: m.t('auth.submitSignUp'), busy: m.isBusy, onTap: m.create, expand: true))),
           ],

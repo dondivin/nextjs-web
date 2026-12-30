@@ -15,6 +15,7 @@ import 'package:oddsclub/services/config_service.dart';
 import 'package:oddsclub/services/db/oc_database.dart';
 import 'package:oddsclub/services/db/oc_repositories.dart';
 import 'package:oddsclub/services/session_service.dart';
+import 'package:oddsclub/services/storage_service.dart';
 import 'package:oddsclub/services/translate_service.dart';
 import 'package:oddsclub/ui/common/theme/oc_palettes.g.dart';
 import 'package:oddsclub/ui/common/theme/oc_style.dart';
@@ -293,6 +294,108 @@ void main() {
     expect(find.text(t('tr.show')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
+  });
+
+  test('a chat translated by itself: each message once, as it is read; nothing is said about one that can’t be', () async {
+    final phone = await start();
+    phone.translate = (a) async => switch (a['text']) {
+          'Already English' => throw PlatformException(code: 'same', details: 'English'),
+          'Hmm brr' => throw PlatformException(code: 'unknown'),
+          _ => {'text': 'EN ${a['text']}', 'from': 'fr', 'name': 'French'},
+        };
+    final m = ConversationViewModel(roomId: pm);
+    Future<void> read() async {
+      for (final x in locator<ChatService>().messages(pm)) {
+        m.autoTranslate(x);
+      }
+      await settled();
+      await settled();
+    }
+
+    await arrives('c1', 'On part à midi');
+    await read();
+    expect(phone.asked, isEmpty, reason: 'not asked for');
+    await service.setAuto(pm, true);
+    await arrives('c2', 'Already English');
+    await arrives('c3', 'Hmm brr');
+    await arrives('c4', 'Bonne nuit');
+    await read();
+    expect([for (final x in ['c1', 'c2', 'c3', 'c4']) m.shownText(held(x))], ['EN On part à midi', 'Already English', 'Hmm brr', 'EN Bonne nuit']);
+    expect([m.translation(held('c2')), m.translation(held('c3'))], [null, null]);
+    expect(m.translation(held('c4'))!.text, t('tr.phone', {'lang': 'French'}));
+    expect(askedServer(), isFalse, reason: 'a private chat stays on the phone');
+    // seen again, and one I want in the original: not asked again
+    m.translation(held('c4'))!.tap!();
+    await settled();
+    final asked = phone.asked.length;
+    await read();
+    expect((phone.asked.length, m.shownText(held('c4'))), (asked, 'Bonne nuit'));
+    // off: the next ones stay as they are
+    await service.setAuto(pm, false);
+    await arrives('c5', 'À demain');
+    await read();
+    expect(m.shownText(held('c5')), 'À demain');
+    // signed out: forgotten
+    await service.setAuto(pm, true);
+    service.reset();
+    expect(service.auto(pm), isFalse);
+    expect(locator<StorageService>().read(OcStorageKeys.translateChats), isNull);
+    m.dispose();
+  });
+
+  test('by itself in the lounge: a server that says "wait" is left alone for a while, without a word', () async {
+    final phone = await start()..langs = [];
+    service.reset();
+    server.fail('/chat-api/translate', 429, 'Too many');
+    await service.setAuto('lounge', true);
+    await arrives('d1', 'Ninde agiye?', room: 'lounge');
+    await arrives('d2', 'Ejo ni ryari?', room: 'lounge');
+    final m = ConversationViewModel(roomId: 'lounge');
+    service.phone = const [];
+    for (var i = 0; i < 5; i++) {
+      m.autoTranslate(held('d1', 'lounge'));
+      m.autoTranslate(held('d2', 'lounge'));
+      await settled();
+    }
+    expect(server.paths.where((p) => p == '/chat-api/translate'), hasLength(1));
+    expect(m.translation(held('d1', 'lounge')), isNull);
+    expect(phone.asked, isEmpty);
+    // the chat is opened again later: it goes
+    service.tidy();
+    server.on('/chat-api/translate', (_) => {'ok': true, 'text': 'Who is going?', 'from': 'rn', 'name': 'Kirundi'});
+    m.autoTranslate(held('d1', 'lounge'));
+    await settled();
+    await settled();
+    expect(m.shownText(held('d1', 'lounge')), 'Who is going?');
+    m.dispose();
+  });
+
+  testWidgets('switched on where the language is chosen; the chat then translates what is on the screen', (tester) async {
+    late Phone phone;
+    await tester.runAsync(() async {
+      phone = await start();
+      await arrives('e1', 'On part à midi');
+    });
+    Widget page(Widget w) => MaterialApp(key: ValueKey(w.runtimeType), theme: OcTheme.build(ocPalettes[ocDefaultPalette]!, OcStyle.values.first), home: w);
+    await tester.pumpWidget(page(const TranslateLangView(room: pm)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(service.auto(pm), isFalse);
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const Key('tr-auto')));
+      await settled();
+    });
+    expect(service.auto(pm), isTrue);
+    await tester.pumpWidget(page(const ConversationView(roomId: pm)));
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(settled);
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('We leave at noon'), findsWidgets);
+    expect(find.text('On part à midi'), findsNothing);
+    final texts = [for (final a in phone.asked) a['text']];
+    expect(texts.toSet().length, texts.length, reason: 'each one once');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
   });
 
   testWidgets('the language page says who translates this chat; the pick is kept', (tester) async {

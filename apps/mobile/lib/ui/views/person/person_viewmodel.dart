@@ -8,6 +8,7 @@ import '../../../app/app.router.dart';
 import '../../../constants/oc_features.dart';
 import '../../../models/chat_room.dart';
 import '../../../models/oc_error.dart';
+import '../../../services/translate_service.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/api_service.dart';
 import '../../../services/call_service.dart';
@@ -15,6 +16,8 @@ import '../../../services/chat_service.dart';
 import '../../../services/e2ee_service.dart';
 import '../../../services/toast_service.dart';
 import '../../../utils/format.dart';
+import '../../common/oc_gallery.dart';
+import '../../common/oc_media_spots.dart';
 import '../../common/oc_form_model.dart';
 import '../../widgets/common/oc_toast.dart';
 
@@ -26,10 +29,11 @@ class PersonViewModel extends ReactiveViewModel with OcTexts {
   final chat = locator<ChatService>();
   final _e2ee = locator<E2eeService>();
   final _nav = locator<NavigationService>();
+  final _translate = locator<TranslateService>()..ready().ignore();
   final _toast = locator<ToastService>();
 
   @override
-  List<ListenableServiceMixin> get listenableServices => [chat];
+  List<ListenableServiceMixin> get listenableServices => [chat, _translate];
 
   bool get showSecurityCode => relation == OcRelation.chatting && _e2ee.sealedChat(OcRoomIds.pm(uid));
   bool get verified => _e2ee.verified(uid);
@@ -39,6 +43,10 @@ class PersonViewModel extends ReactiveViewModel with OcTexts {
   }
 
   /// (the same chat as [openChat])
+  String get _trRoom => chat.canEdit ? OcRoomIds.sup(uid) : OcRoomIds.pm(uid);
+  bool get canTranslate => _translate.can(_trRoom);
+  String? get translated => _translate.auto(_trRoom) ? t('tr.autoOn') : null;
+  Future<void> openTranslate() async => _nav.navigateToTranslateLangView(room: _trRoom);
   Future<void> openWallpaper() async => _nav.navigateToWallpaperView(room: chat.canEdit ? OcRoomIds.sup(uid) : OcRoomIds.pm(uid));
 
   bool get showTimer => chat.hasTimer(OcRoomIds.pm(uid));
@@ -150,8 +158,9 @@ class PersonViewModel extends ReactiveViewModel with OcTexts {
   }
 
   /// the picture, full screen
+  final spots = OcMediaSpots();
   void openPhoto() {
-    if (photo != null) _nav.navigateToPictureViewerView(url: photo!, title: name);
+    if (photo != null) _nav.navigateToMediaViewerView(gallery: OcOnePhoto(url: photo!, title: name, closeLabel: t('md.close'), spots: spots), start: OcOnePhoto.id);
   }
 
   // ---- someone I chat with: the quick actions, our media, notifications (WhatsApp's contact page) ----

@@ -9,6 +9,7 @@ import '../../constants/oc_env.dart';
 import '../../models/oc_error.dart';
 import '../../models/oc_renew.dart';
 import 'generated/api_client.g.dart';
+import 'oc_watch.dart';
 
 /// The one way calls reach the API (the generated OcApi runs over it). It adds to every call:
 ///  - the base URL (OcEnv.apiBase),
@@ -56,17 +57,99 @@ class OcHttpTransport implements OcTransport {
   Future<Map<String, Object?>> get(String path, Map<String, String> query) => _send(path, () => _client.get(uri(path, query), headers: headers()));
 
   @override
-  Future<Map<String, Object?>> postForm(String path, Map<String, String> fields, Map<String, OcUpload> files) => _send(path, () async {
-        final req = http.MultipartRequest('POST', uri(path))
-          ..headers.addAll(headers())
-          ..fields.addAll(fields);
-        for (final e in files.entries) {
-          req.files.add(http.MultipartFile.fromBytes(e.key, e.value.bytes, filename: e.value.filename, contentType: e.value.contentType == null ? null : http.MediaType.parse(e.value.contentType!)));
-        }
-        return http.Response.fromStream(await _client.send(req));
-      }, timeout: timeoutFor([for (final f in files.values) f.bytes.length].fold(0, (a, b) => a + b)));
+  Future<Map<String, Object?>> postForm(String path, Map<String, String> fields, Map<String, OcUpload> files) => _send(path, () => _form(path, fields, files), timeout: null);
 
-  /// how long a call that carries [bytes] may take: the usual wait, and 1 s more per 25 KB (a slow mobile network)
+  /// How long a file may stand still before the call is given up. A slow network is no reason: as long as bytes move, it goes
+  /// on (a big file on a slow mobile network takes many minutes).
+  static Duration quiet = const Duration(seconds: 60);
+
+  /// a file goes in pieces this big, so that how far it is can be said
+  static const _piece = 32 * 1024;
+
+  /// The files (and fields) in pieces, as fast as the network takes them. An [OcWatchedUpload] is told how far it is, and stops
+  /// the call when it is stopped.
+  Future<http.Response> _form(String path, Map<String, String> fields, Map<String, OcUpload> files) async {
+    final form = http.MultipartRequest('POST', uri(path))
+      ..headers.addAll(headers())
+      ..fields.addAll(fields);
+    for (final e in files.entries) {
+      form.files.add(http.MultipartFile.fromBytes(e.key, e.value.bytes, filename: e.value.filename, contentType: e.value.contentType == null ? null : http.MediaType.parse(e.value.contentType!)));
+    }
+    final watch = files.values.whereType<OcWatchedUpload>().firstOrNull?.watch;
+    final body = form.finalize(), total = form.contentLength;
+    return _watched(watch, form.url, (giveUp, alive) async {
+      final req = http.AbortableStreamedRequest('POST', form.url, abortTrigger: giveUp)
+        ..headers.addAll(form.headers)
+        ..contentLength = total;
+      var done = 0;
+      Stream<List<int>> pieces() async* {
+        await for (final chunk in body) {
+          for (var i = 0; i < chunk.length; i += _piece) {
+            final end = i + _piece < chunk.length ? i + _piece : chunk.length;
+            yield chunk is Uint8List ? Uint8List.sublistView(chunk, i, end) : chunk.sublist(i, end);
+            // (here again only once the network took it)
+            done += end - i;
+            alive();
+            watch?.onBytes?.call(done, total);
+          }
+        }
+      }
+
+      final sending = _client.send(req);
+      unawaited(req.sink.addStream(pieces()).then((_) => req.sink.close()).catchError((Object _) {}));   // (what goes wrong, [sending] says)
+      return http.Response.fromStream(await sending);
+    });
+  }
+
+  /// [work] is given up when [watch] is stopped (then [OcStopped] is thrown) or when nothing moved for [quiet]: it calls `alive`
+  /// each time something does.
+  static Future<T> _watched<T>(OcWatch? watch, Uri url, Future<T> Function(Future<void> giveUp, void Function() alive) work) async {
+    if (watch?.isStopped ?? false) throw const OcStopped();
+    final giveUp = Completer<void>();
+    void end() {
+      if (!giveUp.isCompleted) giveUp.complete();
+    }
+
+    Timer? still;
+    void alive() {
+      still?.cancel();
+      still = Timer(quiet, end);
+    }
+
+    unawaited(watch?.stopped.then((_) => end()));
+    alive();
+    try {
+      // (also when the client doesn't know how to give up)
+      return await Future.any([work(giveUp.future, alive), giveUp.future.then((_) => throw http.RequestAbortedException(url))]);
+    } catch (_) {
+      if (watch?.isStopped ?? false) throw const OcStopped();
+      rethrow;
+    } finally {
+      still?.cancel();
+    }
+  }
+
+  /// The bytes at [url], followed by [watch]; [size]: how many there should be, when the server doesn't say.
+  static Future<Uint8List> download(String url, {OcWatch? watch, int size = 0, http.Client? client}) async {
+    final at = Uri.parse(url), c = client ?? http.Client();
+    try {
+      return await _watched(watch, at, (giveUp, alive) async {
+        final res = await c.send(http.AbortableRequest('GET', at, abortTrigger: giveUp));
+        if (res.statusCode != 200) throw http.ClientException('download failed (${res.statusCode})', at);
+        final out = BytesBuilder(copy: false), total = res.contentLength ?? size;
+        await for (final chunk in res.stream) {
+          out.add(chunk);
+          alive();
+          watch?.onBytes?.call(out.length, total);
+        }
+        return out.takeBytes();
+      });
+    } finally {
+      if (client == null) c.close();
+    }
+  }
+
+  /// how long an answer of [bytes] may take: the usual wait, and 1 s more per 25 KB (a slow mobile network)
   static Duration timeoutFor(int bytes) => OcEnv.callTimeout + Duration(seconds: bytes ~/ (25 * 1024));
 
   /// The bytes of a file only I may download (my encrypted backup): with my sign-in, and always from the API's own
@@ -86,11 +169,11 @@ class OcHttpTransport implements OcTransport {
   /// the call that asks for a new token: no token sent, and its 401 is its own answer (it never starts a renewal)
   static bool _isRenew(String path) => path.endsWith('/session-renew');
 
-  Future<Map<String, Object?>> _send(String path, Future<http.Response> Function() call, {bool again = false, Duration timeout = OcEnv.callTimeout}) async {
+  Future<Map<String, Object?>> _send(String path, Future<http.Response> Function() call, {bool again = false, Duration? timeout = OcEnv.callTimeout}) async {
     final hadToken = token() != null && !_isRenew(path);
     http.Response res;
     try {
-      res = await call().timeout(timeout);
+      res = timeout == null ? await call() : await call().timeout(timeout);
     } on TimeoutException {
       throw OcError(status: 0, path: path);
     } on SocketException {

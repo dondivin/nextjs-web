@@ -110,6 +110,7 @@ class AccountView extends StackedView<AccountViewModel> {
           row(Icons.data_usage_rounded, m.t('app.data.title'), m.dataScreen),
           row(Icons.dark_mode_outlined, m.t('app.takeBreak'), m.takeBreak, value: m.breakValue),
           row(Icons.gavel_rounded, m.termsTitle, m.terms),
+          row(Icons.privacy_tip_outlined, m.t('app.privacyPolicy'), m.privacyPolicy),
           row(Icons.help_outline_rounded, m.t('app.help'), m.help),
           if (m.devTools) row(Icons.palette_outlined, m.t('app.devGallery'), m.gallery),
         ]),

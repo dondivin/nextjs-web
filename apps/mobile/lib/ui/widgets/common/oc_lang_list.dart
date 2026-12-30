@@ -10,10 +10,13 @@ typedef OcLangRow = ({Key key, String name, String? detail, bool on, VoidCallbac
 
 /// A page to pick one language: what happens with the message in words ([about]), then the languages in a card.
 class OcLangPage extends StatelessWidget {
-  const OcLangPage({super.key, required this.title, required this.backLabel, required this.about, required this.rows});
+  const OcLangPage({super.key, required this.title, required this.backLabel, required this.about, required this.rows, this.top});
 
   final String title, backLabel, about;
   final List<OcLangRow> rows;
+
+  /// a setting over the languages
+  final Widget? top;
 
   @override
   Widget build(BuildContext context) {
@@ -24,6 +27,7 @@ class OcLangPage extends StatelessWidget {
       title: title,
       children: [
         OcInset(Text(about, style: OcType.body.copyWith(color: p.inkSoft))),
+        if (top != null) OcInset(OcSurface(kind: OcSurfaceKind.card, radius: 22, child: top!), margin: OcSpace.l),
         OcInset(OcSurface(
           kind: OcSurfaceKind.card,
           radius: 22,

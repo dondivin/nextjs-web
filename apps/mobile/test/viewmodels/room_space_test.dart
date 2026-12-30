@@ -148,7 +148,7 @@ void main() {
 
     // the chat: the photo waits for a tap, also after a restart, though photos load by themselves
     var asked = 0;
-    locator<ApiService>().download = (url) async {
+    locator<ApiService>().download = (url, {watch}) async {
       asked++;
       return onServer[url] ?? (throw const OcError(status: 404));
     };

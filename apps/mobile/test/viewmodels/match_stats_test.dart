@@ -112,26 +112,16 @@ void main() {
       expect(tl.last.goal, isTrue);
     });
 
-    test('odds: the outcome that came true; two-way prices; no draw when the match is not over', () async {
-      await serve(d: details);
-      final m = MatchStatsViewModel(matchId: id);
+    test('no odds, even when the match comes with prices: the app is for everyone', () async {
+      await serve(m: match(status: 'live', hs: 1, as: 1, on: 1), d: null);
+      final m = MatchStatsViewModel(matchId: id, fromRoom: true);
       await m.load();
-      expect(m.odds.map((o) => o.odd), ['1.85', '3.40', '4.20']);
-      expect(m.odds.map((o) => o.won), [true, false, false]);
-      expect(m.outcome, t('app.wonOdds', {'team': 'Harbour City', 'odd': '1.85'}));
-
-      await locator.reset();
-      await serve(m: match(status: 'live', hs: 1, as: 1, px: null, on: 1), d: null);
-      final l = MatchStatsViewModel(matchId: id, fromRoom: true);
-      await l.load();
-      expect(l.tabs, [MatchTab.odds]);
-      expect(l.odds.map((o) => o.label), [t('app.oddHome'), t('app.oddAway')]);
-      expect(l.winner, isNull);
-      expect(l.outcome, isNull);
-      expect(l.canOpenChat, isFalse);
+      expect(m.match!.p1, isNotNull);
+      expect(m.tabs, isEmpty);
+      expect(m.canOpenChat, isFalse);
     });
 
-    test('no details and no odds: nothing to show; an error can be retried', () async {
+    test('no details: nothing to show; an error can be retried', () async {
       final server = await serve(m: match(status: 'upcoming')..remove('p1')..remove('p2')..remove('px'), d: null);
       final m = MatchStatsViewModel(matchId: id);
       await m.load();
@@ -159,7 +149,7 @@ void main() {
     });
   });
 
-  testWidgets('every tab draws (stats, pitch, timeline, odds), in every style, light and night', (tester) async {
+  testWidgets('every tab draws (stats, pitch, timeline) and none has odds, in every style, light and night', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -193,16 +183,14 @@ void main() {
     expect(find.text("90+3'"), findsOneWidget);
     expect(find.text(t('match.halfTime')), findsOneWidget);
 
-    await tester.tap(find.text(t('app.odds')));
-    await tester.pump();
-    expect(find.text('1.85'), findsOneWidget);
-    expect(find.text(t('app.wonOdds', {'team': 'Harbour City', 'odd': '1.85'})), findsOneWidget);
+    expect(find.text('1.85'), findsNothing);
+    expect(find.text('Odds'), findsNothing);
     expect(tester.takeException(), isNull);
 
     for (final palette in [ocDefaultPalette, ocPalettes[ocDefaultPalette]!.nightId!]) {
       for (final style in OcStyle.values) {
         await show(palette, style);
-        for (final tab in [t('md.stats'), t('md.lineups'), t('md.timeline'), t('app.odds')]) {
+        for (final tab in [t('md.stats'), t('md.lineups'), t('md.timeline')]) {
           await tester.tap(find.text(tab));
           await tester.pump();
           expect(tester.takeException(), isNull, reason: '$tab $palette ${style.id}');

@@ -66,3 +66,5 @@ export 'oc_poll_card.dart';
 export 'oc_photo_canvas.dart';
 export 'oc_sticker.dart';
 export 'oc_gif.dart';
+export 'oc_moving.dart';
+export 'oc_quick_tap.dart';

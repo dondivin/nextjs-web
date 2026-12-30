@@ -4,6 +4,7 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:stacked/stacked.dart';
 
 import '../app/app.locator.dart';
+import '../constants/oc_env.dart';
 import '../constants/oc_storage_keys.dart';
 import 'api/generated/api_models.g.dart';
 import 'api_service.dart';
@@ -28,6 +29,12 @@ class ConfigService with ListenableServiceMixin {
 
   /// the language the server answers in (header x-oc-locale)
   String get locale => _locale.value;
+
+  /// The privacy policy on the website, in the app's language. Always there: both stores ask for a way to it in the app.
+  Uri get privacyUrl {
+    final site = config?.siteUrl;
+    return Uri.parse('${site == null || site.isEmpty ? OcEnv.productionSite : site}/$locale/privacy');
+  }
 
   /// the language picked in the app, else the phone's
   String get wantedLocale => _storage.read(OcStorageKeys.locale) ?? PlatformDispatcher.instance.locale.languageCode;

@@ -21,7 +21,9 @@ export type BioView = {
 
 /** The first partner's texts, written into the page before the script starts. */
 export type SiteInitial = { bookmaker: string; promo: string; bonus: string; payments: string; signupUrl: string; termsUrl: string }
-export type SiteExtras = { helpline: string; company: string; year: number }
+/** who runs TalkBie, for the privacy policy (Site settings; empty until the team fills it in) */
+export type SiteLegal = { name: string; address: string; email: string }
+export type SiteExtras = { helpline: string; company: string; year: number; legal?: SiteLegal }
 
 /** GET /site-api/site?locale=xx: everything one language's page needs. */
 export type SitePayload = {

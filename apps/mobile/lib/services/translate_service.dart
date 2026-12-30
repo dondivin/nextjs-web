@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -24,6 +25,7 @@ import 'storage_service.dart';
 ///  - open rooms (lounge, match rooms, channels, groups without encryption), which the server reads anyway: the server asks
 ///    Google, that also knows Kirundi and Kinyarwanda. When it can't, the phone tries.
 /// The translation is kept in the phone's encrypted database and goes with its message.
+/// A whole chat can be translated by itself ([auto]): by the same one, in the same way, as its messages are read.
 class TranslateService with ListenableServiceMixin {
   static const channel = MethodChannel('talkbie/translate');
 
@@ -111,6 +113,9 @@ class TranslateService with ListenableServiceMixin {
     return null;
   }
 
+  /// there is something to translate [room] with
+  bool can(String room) => langs(room).isNotEmpty;
+
   OcTrStatus? status(String id) => _states[id];
 
   Future<void> show(ApiMessage m, bool open) async {
@@ -123,50 +128,134 @@ class TranslateService with ListenableServiceMixin {
     if (_states.remove(id) != null) notifyListeners();
   }
 
-  /// a chat is left: why something wasn't translated isn't said again next time
-  void tidy() => _states.removeWhere((_, s) => !s.state.waits);
+  /// a chat is left: why something wasn't translated isn't said again next time, and nothing more of it is translated
+  void tidy() {
+    _states.removeWhere((_, s) => !s.state.waits);
+    _calm();
+  }
+
+  // ---- a whole chat, by itself ----
+  Set<String>? _auto;
+  Set<String> get _chats => _auto ??= {for (final x in jsonDecode(_storage.read(OcStorageKeys.translateChats) ?? '[]') as List) if (x is String) x};
+  bool auto(String room) => _chats.contains(room);
+
+  Future<void> setAuto(String room, bool on) async {
+    _auto = on ? {..._chats, room} : ({..._chats}..remove(room));
+    _passed.clear();
+    _calm();
+    notifyListeners();
+    await _storage.write(OcStorageKeys.translateChats, jsonEncode([..._auto!]));
+  }
+
+  /// looked at and left as it is until the app starts again (in my language already, a language nobody here knows): id → text
+  final _passed = <String, String>{};
+
+  /// on the screen, waiting to be translated, one after the other
+  final _line = <String, ({ApiMessage m, String room, Future<bool> Function(String lang, int mb) download})>{};
+  static const _most = 40, pause = Duration(seconds: 30), _tries = 4;
+  bool _going = false;
+  int _refused = 0;
+  Timer? _rest;
+
+  void _calm() {
+    _line.clear();
+    _rest?.cancel();
+    _rest = null;
+    _refused = 0;
+  }
+
+  /// [m] is on the screen of a chat translated by itself. Quiet: nothing is said about one that can't be. A server that says
+  /// "wait" (or no network) is asked again after a [pause], a few times, then not until the chat is opened again.
+  void wanted(ApiMessage m, String room, {required Future<bool> Function(String lang, int mb) download}) {
+    if (!auto(room) || _refused >= _tries || _line.containsKey(m.id) || _states.containsKey(m.id) || _passed[m.id] == m.text || of(m) != null) return;
+    _line[m.id] = (m: m, room: room, download: download);
+    if (_line.length > _most) _line.remove(_line.keys.first);   // (scrolled past)
+    if (!_going && _rest == null) scheduleMicrotask(_go);
+  }
+
+  Future<void> _go() async {
+    if (_going) return;
+    _going = true;
+    while (_line.isNotEmpty && _rest == null) {
+      final w = _line.remove(_line.keys.first)!, to = into(w.room);
+      if (!auto(w.room) || to == null || of(w.m) != null) continue;
+      final later = await _try(w.m, w.room, to, w.download, quiet: true);
+      if (of(w.m) != null) {
+        _refused = 0;
+      } else if (!later) {
+        _passed[w.m.id] = w.m.text;
+      } else if (++_refused >= _tries) {
+        _line.clear();
+      } else if (auto(w.room)) {
+        _line[w.m.id] = w;
+        _rest = Timer(pause, () {
+          _rest = null;
+          unawaited(_go());
+        });
+      }
+    }
+    _going = false;
+  }
 
   /// Translate [m] of [room] into [to]. What comes of it: [of], or [status]. [download]: asked before the phone downloads a
   /// language ([lang], about [mb] MB); no: nothing happens.
   Future<void> translate(ApiMessage m, String room, OcTrLang to, {required Future<bool> Function(String lang, int mb) download}) async {
+    if (_states[m.id]?.state.waits ?? false) return;
+    await _try(m, room, to, download);
+  }
+
+  /// [quiet]: nobody asked for this one, so nothing is said when it can't be. True: it may work a little later.
+  Future<bool> _try(ApiMessage m, String room, OcTrLang to, Future<bool> Function(String lang, int mb) download, {bool quiet = false}) async {
     final text = m.text;
-    if (text.trim().isEmpty || (_states[m.id]?.state.waits ?? false)) return;
-    _set(m.id, OcTrState.busy);
+    if (text.trim().isEmpty) return false;
+    void set(OcTrState s, {String? lang, String? message}) => quiet ? null : _set(m.id, s, lang: lang, message: message);
+    set(OcTrState.busy);
+    var later = false;
     String? said;
     try {
       if (isOpen(room) && _google.any((l) => l.code == to.code)) {
         try {
           final r = await locator<ApiService>().api.translate(ApiTranslateInput(id: m.id, to: to.code, locale: _config.locale));
-          if (r.from.isNotEmpty && _same(r.from, to.code)) return _set(m.id, OcTrState.same, lang: r.name.isEmpty ? to.name : r.name);
-          return await _keep(m, OcTranslation(source: text, text: r.text, to: to.code, from: r.name, google: true));
+          if (r.from.isNotEmpty && _same(r.from, to.code)) {
+            set(OcTrState.same, lang: r.name.isEmpty ? to.name : r.name);
+          } else {
+            await _keep(m, OcTranslation(source: text, text: r.text, to: to.code, from: r.name, google: true));
+          }
+          return false;
         } on OcError catch (e) {
           said = e.message;
-          if (!phone.any((l) => _same(l.code, to.code))) return _set(m.id, OcTrState.failed, message: said);
+          later = e.offline || e.status == 429 || e.status >= 500;
+          if (!phone.any((l) => _same(l.code, to.code))) {
+            set(OcTrState.failed, message: said);
+            return later;
+          }
           // (no more for this month, or no answer: the phone tries)
         }
       }
-      await _byPhone(m, text, to, download);
+      await _byPhone(m, text, to, download, set);
     } on PlatformException catch (e) {
       final lang = e.details is String && (e.details as String).isNotEmpty ? e.details as String : null;
       switch (e.code) {
         case 'cancelled':
           forget(m.id);
         case 'same':
-          _set(m.id, OcTrState.same, lang: lang ?? to.name);
+          later = false;
+          set(OcTrState.same, lang: lang ?? to.name);
         case 'cant' when lang != null:
-          _set(m.id, OcTrState.cant, lang: lang, message: said);
+          set(OcTrState.cant, lang: lang, message: said);
         case 'unknown' || 'cant':
-          _set(m.id, OcTrState.unknown, message: said);
+          set(OcTrState.unknown, message: said);
         default:
-          _set(m.id, OcTrState.failed, message: said);
+          set(OcTrState.failed, message: said);
       }
     } catch (e) {
       _log.warn('translate: not done', e.runtimeType);
-      _set(m.id, OcTrState.failed, message: said);
+      set(OcTrState.failed, message: said);
     }
+    return later;
   }
 
-  Future<void> _byPhone(ApiMessage m, String text, OcTrLang to, Future<bool> Function(String, int) download) async {
+  Future<void> _byPhone(ApiMessage m, String text, OcTrLang to, Future<bool> Function(String, int) download, void Function(OcTrState) set) async {
     final guess = OcLocalLang.of(text);
     if (guess != null) {
       if (_same(guess, to.code)) throw PlatformException(code: 'same', details: OcLocalLang.name(guess));
@@ -183,10 +272,10 @@ class TranslateService with ListenableServiceMixin {
       if (e.code != 'download') rethrow;
       final d = e.details as Map;
       if (!await download(d['name'] as String, (d['mb'] as num).toInt())) return forget(m.id);
-      _set(m.id, OcTrState.getting);
+      set(OcTrState.getting);
       await channel.invokeMethod<void>('download', {'from': d['from'], 'to': into});
       _phoneIn = null;   // (what is ready changed)
-      _set(m.id, OcTrState.busy);
+      set(OcTrState.busy);
       r = await channel.invokeMapMethod('translate', {...args, 'from': d['from']});
     }
     final said = (r?['text'] as String?)?.trim() ?? '';
@@ -218,6 +307,10 @@ class TranslateService with ListenableServiceMixin {
   void reset() {
     _done.clear();
     _states.clear();
+    _passed.clear();
+    _calm();
+    _auto = const {};
+    unawaited(_storage.write(OcStorageKeys.translateChats, null));
     _loaded = false;
     notifyListeners();
   }

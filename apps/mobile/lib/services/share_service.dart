@@ -9,6 +9,7 @@ import '../app/app.locator.dart';
 import '../app/app.router.dart';
 import '../models/oc_error.dart';
 import '../ui/widgets/common/oc_toast.dart';
+import 'api/oc_watch.dart';
 import 'api/generated/api_models.g.dart';
 import 'break_service.dart';
 import 'call_service.dart';
@@ -83,25 +84,32 @@ class ShareService with WidgetsBindingObserver {
 
   /// The shared files, brought to the phone and made ready: photos scaled down, videos squeezed, the server's limits
   /// checked. Those that can't be sent are left out, with the first reason.
-  Future<OcSharedFiles> read(OcShared s) async {
+  /// [onPart]: how far all of them are (0–1); [watch]: left before the end, the rest is not made ready.
+  Future<OcSharedFiles> read(OcShared s, {OcWatch? watch, void Function(double part)? onPart}) async {
     if (s.files == 0) return (items: const <OcSharedItem>[], problem: null);
     final t = locator<ConfigService>().t;
     final media = locator<MediaService>();
     final list = await tell('files', {'id': s.id});
     final items = <OcSharedItem>[];
     String? problem;
-    for (final x in list is List ? list : const <Object?>[]) {
+    final all = list is List ? list : const <Object?>[];
+    for (var i = 0; i < all.length; i++) {
+      if (watch?.isStopped ?? false) break;
+      onPart?.call(i / all.length);
+      final x = all[i];
       final f = x is Map ? x : const <Object?, Object?>{};
       final path = f['path'] as String?, name = f['name'] as String? ?? '';
       try {
         if (path == null) throw const OcMediaLimit('app.pickFailed');
         items.add(switch (f['kind']) {
           'photo' => OcSharedItem(photo: await media.photoFrom(path, name)),
-          'video' => OcSharedItem(video: await media.videoFrom(path)),
+          'video' => OcSharedItem(video: await media.videoFrom(path, watch: watch, onPart: (p) => onPart?.call((i + p) / all.length))),
           _ => OcSharedItem(doc: await media.docFrom(path, name)),
         });
       } on OcMediaLimit catch (e) {
         problem ??= t(e.key, e.args);
+      } on OcStopped {
+        break;
       } catch (e) {
         _log.warn('share: a file could not be read', e);
         problem ??= t('app.pickFailed');

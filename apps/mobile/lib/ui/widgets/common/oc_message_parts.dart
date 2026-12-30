@@ -5,7 +5,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../models/chat_room.dart';
-import '../../common/oc_media_source.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
@@ -13,6 +12,8 @@ import '../../common/theme/oc_type.dart';
 import 'oc_emoji.dart';
 import 'oc_pressable.dart';
 import 'oc_edit_motion.dart';
+import 'oc_moving.dart';
+import 'oc_quick_tap.dart';
 import 'oc_wallpaper.dart';
 
 /// The ticks of my message: ✓ sent, ✓✓ delivered, ✓✓ in the action colour read, a clock while sending.
@@ -377,13 +378,19 @@ class OcReaction {
 /// The reactions under a bubble. Tap one: the same reaction from me (or take mine back).
 /// A reaction that comes in while the message is on screen pops in; a count that changes gives its chip a bounce.
 class OcReactions extends StatefulWidget {
-  const OcReactions({super.key, required this.items, this.onTap, this.labelOf});
+  const OcReactions({super.key, required this.items, this.onTap, this.labelOf, this.othersLabel});
+
+  /// how many kinds are shown before "+5" (a tap shows them all)
+  static const most = 8;
 
   final List<OcReaction> items;
   final ValueChanged<String>? onTap;
 
   /// what a screen reader says for one ("3 fire reactions, including yours")
   final String Function(OcReaction)? labelOf;
+
+  /// "5 other reactions"
+  final String Function(int n)? othersLabel;
 
   @override
   State<OcReactions> createState() => _OcReactionsState();
@@ -394,6 +401,16 @@ class _OcReactionsState extends State<OcReactions> {
   late final Set<String> _seen = {for (final r in widget.items) r.key};
   // (each time a chip is new or changes, its emoji plays once)
   final _shots = <String, int>{};
+  bool _all = false;
+
+  /// the ones shown: in their order, those most used when there are many, and mine always
+  List<OcReaction> get _shown {
+    final all = widget.items;
+    if (_all || all.length <= OcReactions.most) return all;
+    int rank(OcReaction r) => r.mine ? 1 << 30 : r.count;
+    final best = ([...all]..sort((a, b) => rank(b).compareTo(rank(a)))).take(OcReactions.most - 1).toSet();
+    return [for (final r in all) if (best.contains(r)) r];
+  }
 
   @override
   void didUpdateWidget(OcReactions old) {
@@ -407,12 +424,12 @@ class _OcReactionsState extends State<OcReactions> {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.oc, still = context.reduceMotion;
+    final p = context.oc, still = context.reduceMotion, shown = _shown, rest = widget.items.length - shown.length;
     final out = Wrap(
       spacing: 4,
       runSpacing: 4,
       children: [
-        for (final r in widget.items)
+        for (final r in shown)
           _ReactionChip(
             key: ValueKey(r.key),
             r: r,
@@ -442,6 +459,18 @@ class _OcReactionsState extends State<OcReactions> {
                   ),
                 ),
               ),
+            ),
+          ),
+        if (rest > 0)
+          OcPressable(
+            key: const Key('reactions-more'),
+            onTap: () => setState(() => _all = true),
+            label: widget.othersLabel?.call(rest),
+            child: Container(
+              height: 28,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(color: p.card, borderRadius: OcShapes.r(14), border: Border.all(color: p.line)),
+              child: ExcludeSemantics(child: Row(mainAxisSize: MainAxisSize.min, children: [Text('+$rest', style: OcType.label.copyWith(color: p.ink))])),
             ),
           ),
       ],
@@ -567,38 +596,31 @@ class OcPhotoView extends StatelessWidget {
     super.key,
     required this.url,
     this.thumb,
+    this.sharp = false,
     required this.width,
     required this.height,
     this.onTap,
     this.label,
-    this.heroTag,
     this.tapToLoad,
-    this.loading = false,
+    this.moving,
   });
 
-  /// J11: not loaded yet: "↓ 1.2 MB" (or "Tap to load") over the blurred preview
+  /// J11: not loaded yet: "1.2 MB" (or "Tap to load") on the blurred preview, and an arrow
   final String? tapToLoad;
 
-  /// its download is on its way: a spinner in place of the arrow
-  final bool loading;
+  /// its file is on its way (mine going, or one coming)
+  final OcMoving? moving;
 
   final String url;
 
   /// `data:image/...;base64,…` (from the server)
   final String? thumb;
+
+  /// [thumb] is the photo itself (mine, as I sent it): nothing to wait for
+  final bool sharp;
   final int width, height;
   final VoidCallback? onTap;
   final String? label;
-  final Object? heroTag;
-
-  /// The picture while it flies between the bubble and the viewer: always "cover", so it starts as the bubble shows it
-  /// (cropped) and ends as the whole picture, instead of re-fitting (a jump) on the first frame.
-  static Widget flightOf(String url) {
-    final p = OcMediaSource.image(url);
-    return SizedBox.expand(
-      child: Image(image: p, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox.shrink()),
-    );
-  }
 
   /// the last pictures read from messages: the same one again is the same image, not decoded at each redraw
   static final _read = <String, MemoryImage>{};
@@ -618,84 +640,89 @@ class OcPhotoView extends StatelessWidget {
     }
   }
 
+  /// how big a photo or a video is in a bubble
+  static Size sizeOf(BuildContext context, int width, int height, {double unknown = 4 / 3}) {
+    final w = MediaQuery.sizeOf(context).width * .66, ratio = width > 0 && height > 0 ? width / height : unknown;
+    return Size(w, (w / ratio).clamp(120.0, 360.0));
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.oc;
-    final maxW = MediaQuery.sizeOf(context).width * .66;
-    final ratio = width > 0 && height > 0 ? width / height : 4 / 3;
-    final w = maxW, h = (w / ratio).clamp(120.0, 360.0);
+    final size = sizeOf(context, width, height);
     final blur = thumbImage(thumb);
     // (a photo still on its way has no address yet: its thumb is the phone's own copy, shown sharp)
     final isFile = url.startsWith('file:');
-    final sending = tapToLoad == null && (url.isEmpty || (!url.startsWith('http') && !isFile));
-    Widget img = tapToLoad != null
-        ? const SizedBox.shrink()
-        : sending
-        ? (blur != null ? Image(image: blur, width: w, height: h, fit: BoxFit.cover) : const SizedBox.shrink())
+    final here = tapToLoad == null && (isFile || url.startsWith('http'));
+    // it comes in softly over the preview; until then a ring says how much of it is there
+    Widget soft(BuildContext context, Widget child, int? frame, bool sync) => sync ? child : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: context.motion(OcMotion.swap), child: child);
+    Widget broken(BuildContext context, Object _, StackTrace? _) => blur != null ? const SizedBox.shrink() : Center(child: Icon(Icons.broken_image_outlined, color: p.inkSoft));
+    final Widget? img = !here
+        ? null
         : isFile
-        ? Image.file(
-            File.fromUri(Uri.parse(url)),
-            width: w,
-            height: h,
-            fit: BoxFit.cover,
-            frameBuilder: (context, child, frame, sync) => sync || frame != null ? child : const SizedBox.shrink(),
-            errorBuilder: (_, _, _) => Center(child: Icon(Icons.broken_image_outlined, color: p.inkSoft)),
-          )
+        ? Image.file(File.fromUri(Uri.parse(url)), fit: BoxFit.cover, gaplessPlayback: true, frameBuilder: soft, errorBuilder: broken)
         : Image.network(
             url,
-            width: w,
-            height: h,
             fit: BoxFit.cover,
-            // (while it comes: a spinner over the blurred preview)
-            frameBuilder: (context, child, frame, sync) => sync || frame != null ? child : const Center(child: SizedBox.square(dimension: 28, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))),
-            errorBuilder: (_, _, _) => Center(child: Icon(Icons.broken_image_outlined, color: p.inkSoft)),
+            gaplessPlayback: true,
+            frameBuilder: soft,
+            loadingBuilder: (context, child, now) => now == null || sharp
+                ? child
+                : Stack(fit: StackFit.expand, children: [child, Center(child: OcRing(part: now.expectedTotalBytes == null ? null : now.cumulativeBytesLoaded / now.expectedTotalBytes!))]),
+            errorBuilder: broken,
           );
-    if (heroTag != null && !sending) img = Hero(tag: heroTag!, flightShuttleBuilder: (_, _, _, _, _) => flightOf(url), child: img);
     return Semantics(
       image: true,
       button: onTap != null,
       label: label,
-      child: GestureDetector(
+      child: OcQuickTap(
         onTap: onTap,
         child: SizedBox(
-          width: w,
-          height: h,
+          width: size.width,
+          height: size.height,
           child: Stack(
             fit: StackFit.expand,
             children: [
               if (blur != null)
-                Image(
-                  image: blur,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => ColoredBox(color: p.soft),
-                )
+                Image(image: blur, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => ColoredBox(color: p.soft))
               else
                 ColoredBox(color: p.soft),
-              img,
-              if (tapToLoad != null)
-                Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    decoration: BoxDecoration(color: Colors.black54, borderRadius: OcShapes.r(18)),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (loading)
-                          const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        else
-                          const Icon(Icons.download_rounded, size: 18, color: Colors.white),
-                        const SizedBox(width: 6),
-                        Text(tapToLoad!, style: OcType.label.copyWith(color: Colors.white)),
-                      ],
-                    ),
-                  ),
-                ),
+              ?img,
+              Center(child: OcMovingMark(moving: moving, idle: tapToLoad == null ? null : const OcRing.still(child: Icon(Icons.arrow_downward_rounded, size: 26, color: Colors.white)))),
+              OcMediaPill(moving: moving, idle: tapToLoad),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+/// The words in the corner of a photo or a video: its length and size, or how far its file is. Nothing to say: nothing there.
+class OcMediaPill extends StatelessWidget {
+  const OcMediaPill({super.key, this.moving, this.idle});
+  final OcMoving? moving;
+  final String? idle;
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: AlignmentDirectional.bottomStart,
+        child: ValueListenableBuilder(
+          valueListenable: moving?.on ?? OcMoving.never,
+          builder: (context, now, _) => OcSwap.grow(
+            resize: false,
+            child: idle == null && now == null && !(moving?.waiting ?? false)
+                ? null
+                : Container(
+                    margin: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(color: Colors.black54, borderRadius: OcShapes.r(10)),
+                    // (always one line: a second one would lie over the ring of a low photo)
+                    child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: OcMovingText(moving: moving, idle: idle, style: OcType.label.copyWith(color: Colors.white))),
+                  ),
+          ),
+        ),
+      );
 }
 
 /// A voice message with what it says under it, once the phone wrote it down ([text]), or why it couldn't ([problem]). The
@@ -749,7 +776,11 @@ class OcVoiceView extends StatefulWidget {
     this.speed,
     this.speedLabel,
     this.onSpeed,
+    this.moving,
   });
+
+  /// its file is on its way: a ring in place of the play button
+  final OcMoving? moving;
 
   /// "1.5×": how fast it plays, a button to change it (only on the one in the player: null elsewhere)
   final String? speed;
@@ -832,14 +863,20 @@ class _OcVoiceViewState extends State<OcVoiceView> {
     );
     Widget body(double progress, String time) => Row(
       children: [
-        OcPressable(
-          onTap: widget.onPlay,
-          selected: widget.playing,
-          child: Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(color: widget.mine ? p.myText.withValues(alpha: .18) : p.action, shape: BoxShape.circle),
-            child: Icon(widget.playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: widget.mine ? fg : p.onAction),
+        OcMovingMark(
+          moving: widget.moving,
+          size: 38,
+          color: widget.mine ? fg : p.onAction,
+          back: widget.mine ? p.myText.withValues(alpha: .18) : p.action,
+          idle: OcPressable(
+            onTap: widget.onPlay,
+            selected: widget.playing,
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(color: widget.mine ? p.myText.withValues(alpha: .18) : p.action, shape: BoxShape.circle),
+              child: Icon(widget.playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: widget.mine ? fg : p.onAction),
+            ),
           ),
         ),
         const SizedBox(width: 10),
@@ -980,10 +1017,10 @@ class OcLinkCard extends StatelessWidget {
 
 /// A video in a bubble: its blurred first frame, a play button and the length. [onTap] null: opening isn't available.
 class OcVideoView extends StatelessWidget {
-  const OcVideoView({super.key, required this.thumb, required this.width, required this.height, required this.length, this.size, this.onTap, this.label, this.busy = false});
+  const OcVideoView({super.key, required this.thumb, required this.width, required this.height, required this.length, this.size, this.onTap, this.label, this.moving});
 
-  /// it is being brought to the phone: a spinner in place of the play button
-  final bool busy;
+  /// its file is on its way (mine going, or it is being brought to the phone)
+  final OcMoving? moving;
 
   /// `data:image/...;base64,…` (from the server)
   final String? thumb;
@@ -1000,41 +1037,22 @@ class OcVideoView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.oc;
-    final w = MediaQuery.sizeOf(context).width * .66;
-    final ratio = width > 0 && height > 0 ? width / height : 16 / 9;
-    final h = (w / ratio).clamp(120.0, 360.0);
+    final box = OcPhotoView.sizeOf(context, width, height, unknown: 16 / 9);
     final blur = OcPhotoView.thumbImage(thumb);
     return Semantics(
       button: onTap != null,
       label: label,
-      child: GestureDetector(
+      child: OcQuickTap(
         onTap: onTap,
         child: SizedBox(
-          width: w,
-          height: h,
+          width: box.width,
+          height: box.height,
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (blur != null) Image(image: blur, fit: BoxFit.cover, errorBuilder: (_, _, _) => ColoredBox(color: p.soft)) else ColoredBox(color: p.soft),
-              Center(
-                child: Container(
-                  width: 52,
-                  height: 52,
-                  decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
-                  child: busy
-                      ? const Padding(padding: EdgeInsets.all(14), child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                      : const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 32),
-                ),
-              ),
-              Positioned(
-                left: 8,
-                bottom: 8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(color: Colors.black54, borderRadius: OcShapes.r(10)),
-                  child: Text(size == null ? length : '$length · $size', style: OcType.label.copyWith(color: Colors.white, fontFeatures: const [FontFeature.tabularFigures()])),
-                ),
-              ),
+              if (blur != null) Image(image: blur, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => ColoredBox(color: p.soft)) else ColoredBox(color: p.soft),
+              Center(child: OcMovingMark(moving: moving, idle: const OcRing.still(child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: 32)))),
+              OcMediaPill(moving: moving, idle: size == null ? length : '$length · $size'),
             ],
           ),
         ),
@@ -1045,10 +1063,10 @@ class OcVideoView extends StatelessWidget {
 
 /// A document in a bubble: a file card with its type, name and size. [onTap] null: opening isn't available.
 class OcDocView extends StatelessWidget {
-  const OcDocView({super.key, required this.name, required this.detail, required this.mime, this.mine = false, this.onTap, this.label, this.busy = false});
+  const OcDocView({super.key, required this.name, required this.detail, required this.mime, this.mine = false, this.onTap, this.label, this.moving});
 
-  /// it is being brought to the phone: a spinner in place of its icon
-  final bool busy;
+  /// its file is on its way: a ring in place of its icon, and how far it is
+  final OcMoving? moving;
 
   final String name;
 
@@ -1071,20 +1089,17 @@ class OcDocView extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.oc;
     final fg = mine ? p.myText : p.ink;
-    return Semantics(
-      button: onTap != null,
-      label: label,
-      child: OcPressable(
-        onTap: onTap,
-        scale: .98,
-        child: Container(
+    final card = Container(
           width: 240,
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(color: fg.withValues(alpha: .08), borderRadius: OcShapes.r(14)),
           child: Row(
             children: [
-              busy ? SizedBox.square(dimension: 30, child: Padding(padding: const EdgeInsets.all(4), child: CircularProgressIndicator(strokeWidth: 2, color: mine ? fg : p.action))) : Icon(iconOf(mime), size: 30, color: mine ? fg : p.action),
-              const SizedBox(width: 12),
+              SizedBox.square(
+                dimension: 38,
+                child: OcMovingMark(moving: moving, size: 38, color: mine ? fg : p.action, back: fg.withValues(alpha: .08), idle: Center(child: Icon(iconOf(mime), size: 30, color: mine ? fg : p.action))),
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1092,14 +1107,18 @@ class OcDocView extends StatelessWidget {
                   children: [
                     Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: fg)),
                     const SizedBox(height: 2),
-                    Text(detail, style: OcType.meta.copyWith(color: fg.withValues(alpha: .7))),
+                    OcMovingText(moving: moving, idle: detail, style: OcType.meta.copyWith(color: fg.withValues(alpha: .7))),
                   ],
                 ),
               ),
             ],
           ),
-        ),
-      ),
+        );
+    return Semantics(
+      button: onTap != null,
+      label: label,
+      // (still going: it can't be opened yet, and that is no reason to look switched off)
+      child: onTap == null ? card : OcPressable(onTap: onTap, scale: .98, child: card),
     );
   }
 }
@@ -1159,8 +1178,10 @@ class OcCallLine extends StatelessWidget {
 /// A view-once photo in its bubble: never the picture, only what can be done with it ("View photo") or what became of
 /// it ("Opened"). [ready]: it can be opened, once; [done]: opened or too late.
 class OcOnceLine extends StatelessWidget {
-  const OcOnceLine({super.key, required this.text, this.ready = false, this.done = false, this.mine = false, this.onTap});
+  const OcOnceLine({super.key, required this.text, this.ready = false, this.done = false, this.mine = false, this.onTap, this.moving});
 
+  /// its file is on its way: a ring in place of the 1, and how far it is
+  final OcMoving? moving;
   final String text;
   final bool ready, done, mine;
   final VoidCallback? onTap;
@@ -1172,18 +1193,17 @@ class OcOnceLine extends StatelessWidget {
     return Semantics(
       button: onTap != null,
       label: text,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      excludeSemantics: moving == null,   // (its ring can be stopped)
+      child: OcQuickTap(
         onTap: onTap,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minWidth: 150, minHeight: 44),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(done ? Icons.radio_button_unchecked_rounded : Icons.looks_one_outlined, size: 26, color: ready ? p.action : soft),
+              OcMovingMark(moving: moving, size: 34, color: soft, back: fg.withValues(alpha: .08), idle: Icon(done ? Icons.radio_button_unchecked_rounded : Icons.looks_one_outlined, size: 26, color: ready ? p.action : soft)),
               const SizedBox(width: 10),
-              Flexible(child: Text(text, style: OcType.body.copyWith(fontWeight: ready ? FontWeight.w700 : FontWeight.w500, color: ready ? fg : soft))),
+              Flexible(child: OcMovingText(moving: moving, idle: text, style: OcType.body.copyWith(fontWeight: ready ? FontWeight.w700 : FontWeight.w500, color: ready ? fg : soft))),
             ]),
           ),
         ),

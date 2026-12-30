@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -6,6 +7,7 @@ import 'package:pointycastle/export.dart';
 
 import '../../models/gif.dart';
 import '../../models/place.dart';
+import 'oc_gcm.dart';
 
 /// What a sealed message says, once opened (the Signal plaintext, JSON). The server sees none of it: `text` is ""
 /// and the attachment is an opaque file whose key travels here.
@@ -184,20 +186,52 @@ class OcFileCrypto {
 
   /// the encrypted bytes with a [key] of my own (32 bytes); [decrypt] opens them
   static Uint8List seal(List<int> plain, Uint8List key) {
-    final nonce = randomBytes(12);
-    final gcm = GCMBlockCipher(AESEngine())..init(true, AEADParameters(KeyParameter(key), 128, nonce, Uint8List(0)));
-    final out = gcm.process(Uint8List.fromList(plain));
-    return Uint8List(12 + out.length)
-      ..setAll(0, nonce)
-      ..setAll(12, out);
+    final nonce = randomBytes(12), out = Uint8List(12 + plain.length + 16);
+    out.setAll(0, nonce);
+    out.setAll(12, plain);
+    final gcm = OcGcm(key, nonce);
+    gcm.count(out, 12, plain.length);
+    out.setAll(12 + plain.length, gcm.tag(out, 12, plain.length));
+    return out;
   }
 
   /// opens what [encrypt] made; throws when the key is wrong or the bytes were changed
   static Uint8List decrypt(List<int> data, String key) {
     if (data.length < 12 + 16) throw const FormatException('too short');
-    final bytes = Uint8List.fromList(data);
-    final gcm = GCMBlockCipher(AESEngine())..init(false, AEADParameters(KeyParameter(base64Decode(key)), 128, bytes.sublist(0, 12), Uint8List(0)));
-    return gcm.process(bytes.sublist(12));
+    final bytes = data is Uint8List ? data : Uint8List.fromList(data), n = bytes.length - 28;
+    final gcm = OcGcm(base64Decode(key), Uint8List.sublistView(bytes, 0, 12));
+    final tag = gcm.tag(bytes, 12, n);
+    var wrong = 0;
+    for (var i = 0; i < 16; i++) {
+      wrong |= tag[i] ^ bytes[12 + n + i];
+    }
+    if (wrong != 0) throw const FormatException('wrong key, or changed');   // (checked before a byte of it is given out)
+    final out = Uint8List.fromList(Uint8List.sublistView(bytes, 12, 12 + n));
+    gcm.count(out, 0, n);
+    return out;
+  }
+
+  // ---- away from the screen: a big file takes a while, and the app must go on moving ----
+  /// under this it is done at once (starting the other thread would take longer)
+  static const _small = 64 * 1024;
+
+  /// [encrypt], in the background
+  static Future<({Uint8List data, String key, String sha})> encryptAway(List<int> plain) async {
+    if (plain.length < _small) return encrypt(plain);
+    final p = plain is Uint8List ? plain : Uint8List.fromList(plain);
+    return Isolate.run(() => encrypt(p));
+  }
+
+  /// The file [data] as it was before [encrypt] (its [key]), or as it came (no [key]), in the background; throws when it isn't
+  /// the one with this [sha] (empty or null: not checked).
+  static Future<Uint8List> openAway(Uint8List data, {String? key, String? sha}) async {
+    if (data.length < _small) return _open(data, key, sha);
+    return Isolate.run(() => _open(data, key, sha));
+  }
+
+  static Uint8List _open(Uint8List data, String? key, String? sha) {
+    if (sha != null && sha.isNotEmpty && sha256Hex(data) != sha) throw const FormatException('checksum');
+    return key == null ? data : decrypt(data, key);
   }
 
   static String sha256Hex(List<int> data) {

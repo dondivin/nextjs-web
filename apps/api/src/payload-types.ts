@@ -3338,6 +3338,18 @@ export interface SiteSetting {
       }[]
     | null;
   /**
+   * The person or company that runs TalkBie, as on Google Play and the App Store. Shown in the privacy policy.
+   */
+  legalName?: string | null;
+  /**
+   * City and country, or a full address. Shown in the privacy policy.
+   */
+  legalAddress?: string | null;
+  /**
+   * Where people write about their data or to have their account deleted. Shown in the privacy policy and on the account deletion page.
+   */
+  privacyEmail?: string | null;
+  /**
    * Square logo (stored as 512×512 PNG). Used in the nav, chat, back office, browser tab, home-screen icon and search engines.
    */
   logo?: (string | null) | Media;
@@ -3821,6 +3833,9 @@ export interface SiteSettingsSelect<T extends boolean = true> {
         value?: T;
         id?: T;
       };
+  legalName?: T;
+  legalAddress?: T;
+  privacyEmail?: T;
   logo?: T;
   icon?: T;
   heroImage?: T;

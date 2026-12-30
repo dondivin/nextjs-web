@@ -2,8 +2,8 @@ import 'links.dart';
 
 /// The message rules, checked on the phone before sending (docs/CHAT-MOBILE-API.md §10; same order as `checkMessage`
 /// in the website's engine.ts). The server checks again. Each check returns the translation key of the problem (and
-/// its values), or null. The team skips every rule except the length. Promo codes are left to the server (the app
-/// doesn't know the partner's own code, which is allowed).
+/// its values), or null. The team skips every rule except the length. Promo codes are left to the server: only
+/// chats that aren't encrypted refuse them ("the door code: 1234" is fine between two people).
 abstract final class OcMessageRules {
   static final _email = RegExp(r'[^\s@]+@[^\s@]+\.[^\s@]+');
   static final _phone = RegExp(r'(\+?\d[\d\s().-]{7,}\d)');

@@ -8,6 +8,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:oddsclub/constants/oc_features.dart';
+import 'package:oddsclub/services/transfer_service.dart';
 import 'package:oddsclub/app/app.locator.dart';
 import 'package:oddsclub/models/gif.dart';
 import 'package:oddsclub/services/emoji_service.dart';
@@ -406,17 +408,25 @@ class FakeLive extends LiveService {
 Map<String, Object?> fixture(String name) => jsonDecode(File('test/fixtures/$name').readAsStringSync()) as Map<String, Object?>;
 
 /// Every service of the app, real except the server, navigation and stream. [secrets]: what the keychain holds.
-/// [db]: the phone's database to use (a restart keeps it); default a new one in memory.
-Future<({FakeServer server, FakeNavigation nav, FakeLive live})> setUpServices({Map<String, String> secrets = const {}, bool config = true, OcDatabase? db}) async {
+/// [server]: another one than the usual. [db]: the phone's database to use (a restart keeps it); default a new one in memory.
+Future<({FakeServer server, FakeNavigation nav, FakeLive live})> setUpServices({Map<String, String> secrets = const {}, bool config = true, OcDatabase? db, FakeServer? server}) async {
+  OcFeatures.matchRooms = true;   // (off in the app for now; their tests go on)
   TestWidgetsFlutterBinding.ensureInitialized();
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;   // (a new database in memory per test)
   DeepLinkService.source = () => const Stream<Uri>.empty();   // (tests open links with DeepLinkService.handle)
   DeviceService.platform = ApiDevicePlatform.android;
   DeviceService.tablet = () => false;
   StartService.appVersion = () async => '1.0.0';
-  final walls = Directory.systemTemp.createTempSync('oc-walls');
-  WallpaperService.folder = () async => walls;
-  E2eeService.mediaDir = () async => Directory.systemTemp.createTempSync('oc-e2ee');
+  // (made when something is kept in them, and gone with the test: they filled the disk once)
+  final made = <String, Directory>{};
+  Directory folder(String name) => made[name] ??= Directory.systemTemp.createTempSync(name);
+  addTearDown(() {
+    for (final d in made.values) {
+      if (d.existsSync()) d.deleteSync(recursive: true);
+    }
+  });
+  WallpaperService.folder = () async => folder('oc-walls');
+  E2eeService.mediaDir = () async => folder('oc-e2ee');
   await locator.reset();
   SharedPreferences.setMockInitialValues({});
   // a phone that is signed in has its key on the server already (a sign-in from before keys would send it at start: one
@@ -427,7 +437,8 @@ Future<({FakeServer server, FakeNavigation nav, FakeLive live})> setUpServices({
     if (keyed) OcStorageKeys.deviceKey: 'a' * 63 + '1',
     if (keyed) OcStorageKeys.deviceKeyOnServer: '1',
   });
-  final server = FakeServer(), nav = FakeNavigation();
+  server ??= FakeServer();
+  final nav = FakeNavigation();
   if (config) server.on('/chat-api/config', (_) => fixture('config_en.json'));
   // end-to-end encryption: by default nobody has keys (messages go plain, as to an older app); E2EE tests override
   server.on('/chat-api/keys-get', (b) => {'bundles': <Object?>[], 'missing': [?b['uid'], ...?(b['uids'] as List?)]});
@@ -446,6 +457,7 @@ Future<({FakeServer server, FakeNavigation nav, FakeLive live})> setUpServices({
     ..registerLazySingleton<DialogService>(() => FakeDialogs())
     ..registerSingleton<ApiService>(ApiService(transport: server))
     ..registerSingleton<OcDatabase>(db ?? OcDatabase(NativeDatabase.memory()))
+    ..registerLazySingleton<TransferService>(TransferService.new)
     ..registerLazySingleton(() => SyncService())
     ..registerLazySingleton(() => DeviceService())
     ..registerLazySingleton(() => DeviceKeyService())

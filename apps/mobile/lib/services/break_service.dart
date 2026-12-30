@@ -11,8 +11,8 @@ import 'storage_service.dart';
 enum OcBreakLength { hour, tonight, day, week, month }
 
 /// I7 Take a break, on this phone: while it lasts the live stream stays closed, so nobody sees me online and new
-/// messages wait on the server (unread counts come back with the next `hello`); chats show as paused and odds are
-/// hidden. It ends by itself at the chosen time, also across restarts.
+/// messages wait on the server (unread counts come back with the next `hello`); chats show as paused.
+/// It ends by itself at the chosen time, also across restarts.
 class BreakService with ListenableServiceMixin {
   BreakService() {
     listenToReactiveValues([_until]);

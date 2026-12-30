@@ -325,6 +325,7 @@ export default function Site({ cfg, initial, extras, languageSwitcher, logoUrl, 
           <div className="foot">
             <span>{p('footer.copyright', { year: extras.year, siteName: cfg.siteName })}</span>
             {extras.company ? <span>{extras.company}</span> : null}
+            <a className="foot-about" href={`/${cfg.locale}/privacy`}>{t('footer.privacy')}</a>
             {bio ? <a className="foot-about" href={`/${cfg.locale}/about`}>{t('nav.about')} · {bio.name || bio.fullName}</a> : null}
           </div>
         </div>

@@ -10,6 +10,9 @@ import '../../services/session_service.dart';
 import '../../services/logger_service.dart';
 import '../../services/config_service.dart';
 import '../../services/toast_service.dart';
+import '../../services/transfer_service.dart';
+import '../../utils/format.dart';
+import '../../utils/web.dart';
 import '../widgets/common/oc_toast.dart';
 
 /// Texts of the server for view models: `t('auth.email')` (docs/MOBILE-APP-DESIGN.md: every text comes from the server).
@@ -17,6 +20,18 @@ mixin OcTexts {
   ConfigService get _texts => locator<ConfigService>();
   String t(String key, [Map<String, Object> vars = const {}]) => _texts.t(key, vars);
   String raw(String key, [Map<String, Object> vars = const {}]) => _texts.raw(key, vars);
+
+  Future<void> privacyPolicy() async {
+    if (!await OcWeb.open(_texts.privacyUrl)) locator<ToastService>().show(t('app.linkFailed'), kind: OcToastKind.bad);
+  }
+
+  /// a file on its way: "Preparing 40%", "2.1 MB of 3.4 MB"; null: it waits its turn
+  String transferText(OcTransfer? now) => switch (now) {
+        null => t('up.waiting'),
+        OcTransfer(step: OcStep.preparing, :final part) => part == null ? t('up.preparing') : '${t('up.preparing')} ${(part * 100).round()}%',
+        OcTransfer(step: OcStep.moving, :final done, :final total) => total == 0 ? OcFormat.size(done) : t('up.of', {'a': OcFormat.size(done), 'b': OcFormat.size(total)}),
+        _ => t('up.finishing'),
+      };
 }
 
 /// The base of every form screen's view model (A4, A5, A6, A8…): text controllers, an error per field, one notice

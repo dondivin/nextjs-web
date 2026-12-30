@@ -35,6 +35,9 @@ class OcTheme extends ThemeExtension<OcTheme> {
   }
 
   /// The whole Flutter theme for one palette + style: Material widgets that slip through still use our colours.
+  /// the night colours of the theme here, for what lies over a dark picture (the editors, a story)
+  static ThemeData nightOf(BuildContext context) => build(context.oc.dark ? context.oc : ocPalettes[context.oc.nightId] ?? context.oc, context.ocStyle);
+
   static ThemeData build(OcPalette p, OcStyle style, {OcChatLook look = const OcChatLook()}) {
     final scheme = ColorScheme(
       brightness: p.dark ? Brightness.dark : Brightness.light,

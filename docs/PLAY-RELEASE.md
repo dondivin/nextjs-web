@@ -50,7 +50,8 @@ flutter build apk --release --split-per-abi
 ## 3. Before the first upload
 
 - Play Console: create the app (name TalkBie, default language, free), then the store listing, the privacy policy
-  address, the data safety form and the content rating.
+  address, the data safety form and the content rating. **Every answer is in `docs/STORE-FORMS.md`** (the App Store too),
+  with how reviewers sign in (§2).
 - A Play Console account created after November 2023 needs a **closed test with at least 12 testers opted in for 14
   days in a row** before it can ask for production access. Check Google's current rules before you start counting.
 - Read the pre-launch report (Play's automatic test on real devices) and fix crashes before production.

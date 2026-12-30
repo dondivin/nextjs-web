@@ -38,7 +38,7 @@ Future<({FakeServer server, FakeNavigation nav, FakeLive live})> signedIn() asyn
   for (final p in ['receipt', 'presence']) {
     s.server.on('/chat-api/$p', (_) => {'ok': true});
   }
-  (locator<MediaService>() as FakeMedia).nextPhoto = MediaService.photoOf(png, 1, 1);
+  (locator<MediaService>() as FakeMedia).nextPhoto = await MediaService.photoOf(png, 1, 1);
   return s;
 }
 
@@ -115,7 +115,7 @@ void main() {
 
   test('one of the team\'s: copied, with its darkness (the server says it in percent)', () async {
     await signedIn();
-    locator<ApiService>().download = (url) async => Uint8List.fromList(png);
+    locator<ApiService>().download = (url, {watch}) async => Uint8List.fromList(png);
     final w = await walls.take(const ApiWallpaper(id: 'w9', name: 'Stadium', url: '/x.webp', mode: ApiWallpaperMode.cover, dim: 20));
     await walls.set(w);
     expect([w.team, w.dim, w.tile, await files()], ['w9', .2, false, [w.file]]);
@@ -128,7 +128,7 @@ void main() {
     (locator<MediaService>() as FakeMedia).nextPhoto = null;
     await m.choosePhoto();
     expect([m.wall, m.busyWith], [pitch, null]);
-    locator<ApiService>().download = (url) async => throw const SocketException('offline');
+    locator<ApiService>().download = (url, {watch}) async => throw const SocketException('offline');
     await m.takeTeam(const ApiWallpaper(id: 'w9', name: 'Stadium', url: '/x.webp', mode: ApiWallpaperMode.cover, dim: 20));
     expect([m.wall, m.busyWith], [pitch, null]);
   });

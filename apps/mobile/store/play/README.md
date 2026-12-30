@@ -1,4 +1,22 @@
-# Google Play pictures
+# Google Play texts and pictures
+
+The answers to the store's forms are in `docs/STORE-FORMS.md`.
+
+## Texts (English and French, between `<en-US>` and `<fr-FR>`)
+
+| File | Limit | Play Console field |
+|---|---|---|
+| `short_description.txt` | 80 characters | Short description |
+| `full_description.txt` | 4,000 | Full description |
+| `whats_new.txt` | 500 | Release notes |
+
+`test/unit/store_texts_test.dart` checks the limits. The line about Google Translate needs `GOOGLE_TRANSLATE_KEY` on the
+server: take it out if there is no key. The App Store's texts are in `../apple/app_store.txt`.
+
+## Pictures
+
+**Make these again before sending them** (2026-12-30): they show matches, which are switched off, the old welcome text and an old
+"Partner" tag.
 
 | File | Size | Play Console field |
 |---|---|---|

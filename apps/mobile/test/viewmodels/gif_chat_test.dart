@@ -189,17 +189,17 @@ void main() {
       m.dispose();
     });
 
-    testWidgets('a GIF appears softly; a tap stops it; with less motion it waits for a tap', (tester) async {
+    testWidgets('a GIF plays by itself and a tap opens it; with less motion it stands still until then', (tester) async {
       await tester.runAsync(() => phone());
+      var opened = 0;
       Widget view(bool still) => MediaQuery(
             data: MediaQueryData(size: const Size(390, 844), disableAnimations: still),
-            child: MaterialApp(theme: _theme, home: Scaffold(body: Center(child: OcGifView(key: ValueKey(still), gif: goal, label: 'GIF', play: 'Play', pause: 'Pause')))),
+            child: MaterialApp(theme: _theme, home: Scaffold(body: Center(child: OcGifView(key: ValueKey(still), gif: goal, label: 'GIF', onTap: () => opened++)))),
           );
       await tester.pumpWidget(view(false));
       expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
       await tester.tap(find.byType(OcGifView));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+      expect(opened, 1);
       await tester.pumpWidget(view(true));
       expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
       await tester.pumpWidget(const SizedBox());

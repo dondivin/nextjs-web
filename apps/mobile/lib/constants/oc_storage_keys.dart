@@ -29,6 +29,7 @@ abstract final class OcStorageKeys {
   static const recentStickers = 'oc.chat.recentStickers';   // C8: the last 16 stickers I sent
   static const recentEmoji = 'oc.emoji.recent';   // the last 32 emoji I picked in the tray
   static const emojiTones = 'oc.emoji.tones';   // the skin tone I chose, per emoji (JSON)
+  static const translateChats = 'oc.translate.chats';   // the chats translated by themselves (JSON list of room ids)
   static const translateTo = 'oc.translate.to';   // J9: the language messages were last translated into
   static const voiceTextLang = 'oc.voiceText.lang';   // the language of the last voice message written down
   static const autoPhotos = 'oc.data.photos';   // J11: always / wifi / never   // I5: saved messages, on this phone only (texts are encrypted on the server)   // J2: when the app last went to the background (ISO)   // the end of a break (I7), ISO time

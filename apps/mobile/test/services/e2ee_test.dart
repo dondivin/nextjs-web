@@ -2,6 +2,9 @@
 // own database; the services are global (one locator), so a phone is used only until the next one starts — like an
 // app restart, the database (keys, sessions, opened messages) carries over. [FakeRelay] is the server for all of
 // them: it keeps uploaded keys, hands out bundles (one pre-key each), relays boxes, and records what was sent.
+import 'dart:ui' as ui;
+import 'dart:math';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -224,6 +227,24 @@ void main() {
 
     /// what the phone of [db] keeps of the sealed messages it opened, as text
     Future<String> keptOf(OcDatabase db) async => jsonEncode([for (final p in await E2eeRepository(db).plains()) p.json]);
+
+    test('a real photo goes through: only a small preview travels in the message, not the whole picture', () async {
+      final relay = FakeRelay();
+      final anaDb = OcDatabase(NativeDatabase.memory()), benDb = OcDatabase(NativeDatabase.memory());
+      await asUser(ana, relay: relay, db: anaDb);
+      await asUser(ben, relay: relay, db: benDb);
+      final anaPhone = await asUser(ana, relay: relay, db: anaDb);
+      final raw = await noisyPhoto(500, 400);
+      expect(raw.length, greaterThan(300 * 1024));
+      await anaPhone.chat.sendPhoto('pm:$ben', OcPickedPhoto(upload: OcUpload(bytes: raw, filename: 'p.png', contentType: 'image/png'), width: 500, height: 400));
+      await settled();
+      expect(relay.sent, hasLength(1), reason: 'the server took it');
+      final env = anaPhone.chat.messages('pm:$ben').last.image!;
+      expect((env.w, env.h), (500, 400));
+      expect(env.thumb, startsWith('data:image/'));
+      await anaDb.close();
+      await benDb.close();
+    });
 
     test('view once: opened one time; the picture, its key and caption are kept by neither phone', () async {
       final relay = FakeRelay();
@@ -1089,3 +1110,10 @@ void main() {
   });
 }
 
+/// a picture that doesn't pack small, as a camera's: PNG bytes
+Future<Uint8List> noisyPhoto(int w, int h) async {
+  final r = Random(3), px = Uint8List.fromList([for (var i = 0; i < w * h; i++) ...[r.nextInt(256), r.nextInt(256), r.nextInt(256), 255]]);
+  final done = Completer<ui.Image>();
+  ui.decodeImageFromPixels(px, w, h, ui.PixelFormat.rgba8888, done.complete);
+  return (await (await done.future).toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+}

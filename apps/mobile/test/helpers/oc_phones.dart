@@ -133,6 +133,11 @@ class FakeRelay {
     }
 
     server.on('/chat-api/send', (b) {
+      // (the server's limit, CIPHER_MAX in apps/api/src/chat/e2ee.ts: 96 KB for a sealed message)
+      final cipher = b['cipher'] as Map?;
+      for (final x in [cipher?['b'], for (final c in (cipher?['to'] as Map? ?? const {}).values) (c as Map)['b']]) {
+        if (x is String && x.length > 96 * 1024) throw const OcError(status: 400, message: 'This encrypted message is damaged. Try again.');
+      }
       final x = sealed(b, b['pmTo'] as String?), id = nextMsgId();
       sent.add({...x, 'id': id});
       return {'id': id};
@@ -202,7 +207,7 @@ Future<OcTestPhone> asUser(
   }
   final s = await setUpServices(secrets: {OcStorageKeys.token: 'tok-$me', OcStorageKeys.name: me}, db: db);
   relay.serve(s.server, me, n: n);
-  locator<ApiService>().download = (url) async => relay.files[url] ?? (throw OcError(status: 404, message: 'no file', path: url));
+  locator<ApiService>().download = (url, {watch}) async => relay.files[url] ?? (throw OcError(status: 404, message: 'no file', path: url));
   locator<ApiService>().downloadMine = (url, {size = 0}) async => relay.files[url] ?? (throw OcError(status: 404, message: 'no file', path: url));
   configure?.call(s.server);
   await locator<ConfigService>().load();

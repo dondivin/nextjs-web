@@ -239,7 +239,7 @@ type WireMsg = {
   ts: number                   // created time (ms)
   room: string                 // STORED id — convert with appRoom()
   reply: { id: string; by: string | null; text: string; kind?: 'photo' | 'voice'; thumb?: string; dur?: number } | null
-  reactions: Record<'goal' | 'fire' | 'laugh' | 'clap' | 'wow', Record<string /*uid*/, true>>
+  reactions: Record<string /*a name: love like laugh wow sad pray fire clap goal, or the emoji itself: '🎉'*/, Record<string /*uid*/, true>>
   image?: { url: string; w: number; h: number; thumb?: string /* data:image/webp;base64 ~1 KB */; size?: number }
   voice?: { url: string; dur: number /*s*/; peaks: number[] /*0–100, ≤64 bars*/; size?: number }
   expired?: 'photo' | 'voice'  // the file was removed by the media clean-up: show "Photo expired"
@@ -421,7 +421,7 @@ Accept: text/event-stream
 | `send` | `{ text, room? \| dmTo? \| pmTo?, reply?: { id }, clientId?, preview?: '<url>' }` | `{ id }` | Target per §4. `text` trimmed, ≤ settings max length. `clientId`: your optimistic id (≤ 40 chars), echoed in the `msg` event. The quote is always rebuilt from the stored message. |
 | `image` (multipart) | `file`, `text?`, `room`/`dmTo`/`pmTo`, `clientId?`, `reply?` (JSON string `{"id":"…"}`), `batch?` | `{ id }` | ≤ 10 MB → WebP ≤ 1600 px + ~1 KB blurred `thumb`. `batch` (4–40 chars `[\w-]`): photos picked together = one album: photos 2–10 within 3 min skip slow mode. |
 | `voice` (multipart) | `file`, `duration` (s), `peaks` (JSON array 0–100, ≤ 64), `room`/`dmTo`/`pmTo`, `clientId?`, `reply?` | `{ id }` | `audio/webm` · `ogg` · `mp4` · `x-m4a` · `aac` · `mpeg`; ≤ 4 MB; 0.5 s ≤ duration ≤ voice max (+3 s). iOS: record AAC in `.m4a` (`audio/mp4`). |
-| `react` | `{ id, key, on }` | `{}` | `key` ∈ `goal ⚽ · fire 🔥 · laugh 😂 · clap 👏 · wow 😮`. **One reaction per person per message**: a new one replaces the old. `on:false` removes. |
+| `react` | `{ id, key, on }` | `{}` | `key`: a name (`love ❤️ · like 👍 · laugh 😂 · wow 😮 · sad 😢 · pray 🙏 · fire 🔥 · clap 👏 · goal ⚽`) or any one emoji (`🎉`); an emoji that has a name is kept under its name; anything else is refused. **One reaction per person per message**: a new one replaces the old. `on:false` removes. |
 | `remove` | `{ id }` | `{}` | Own message (member) or any (staff). Soft delete → `msg` with `deleted: true` to everyone. |
 | `report` 🔒 | `{ id }` | `{}` | Members. Once per message (repeat = silent ok). Reason stored as "other". |
 | `pin-message` | `{ id, on }` | `{ pin: number \| null }` | Pins a message for everyone in the chat (`pin` = when). At most **3** per chat: a 4th takes the place of the oldest. Who: both people of an accepted private chat, a group's admins, me in my help chat, the team everywhere. Not for events or calls. Everyone gets the message again (`msg`) with `pin`; its date does not change. |
@@ -715,7 +715,7 @@ Photos ≤ 10 MB (re-encoded, metadata stripped), videos ≤ 50 MB (compressed b
 drawings, text and stickers put on it) come back on each item (`font`, `overlay`). The app paints what was put on a
 photo into the photo itself, and shows a video's `overlay` stretched over the video.
 `stories` → `{ feed: [{ uid, items, unseen, last }], profiles }` (mine first, then contacts with unseen ones);
-`stories-of { uid }` (from a profile: only what I may see); `story-view { id, reaction? }`; `story-viewers { id }`
+`stories-of { uid }` (from a profile: only what I may see); `story-view { id, reaction? }` (`reaction`: any one emoji); `story-viewers { id }`
 (author); `story-reply { id, text }` (a message in our private chat with `story` set); `story-delete { id }`.
 Events: `stories` (refresh), `storyView` (a reaction). Blocked people never see each other's stories. Ended stories,
 their files and views are removed.
@@ -854,9 +854,15 @@ phone's encrypted database, so a phone that lost its chats has no key and never 
 - **Encrypted chats:** the file is encrypted and uploaded with `file` (`kind: video` / `doc`); the sealed envelope has
   `video` / `doc` entries (`url`, `key`, `sha`, `thumb`, `w`, `h`, `dur`, `name`, `mime`, `size`).
 - **Opening:** the phone downloads the file (checking `sha256`), keeps a copy named after the document in the temporary
-  folder, then shows a video in `VideoPlayerView` (`video_player`) or hands a document to the phone's viewer
+  folder, then plays a video in `MediaViewerView` (`video_player`) or hands a document to the phone's viewer
   (`open_file`). In encrypted chats a big file is **not** downloaded when the message arrives: its address is
-  `sealed:<digest>` until the first tap (`E2eeService.openSealed`). While it comes, the bubble shows a spinner.
+  `sealed:<digest>` until the first tap (`E2eeService.openSealed`). While it comes, the bubble shows a ring that fills.
+- **Files on their way:** `TransferService` holds how far each one is (a message being sent under its `clientId`, one being
+  downloaded under its message's id, a story under `StoryService.postingKey`). `OcMoving` / `OcMovingMark` / `OcMovingText`
+  draw it: waiting, preparing 40 %, 2.1 MB of 3.4 MB, almost done; a cross stops it (`OcWatch`), a refusal shows the server's
+  reason and a tap tries again. An upload is given up only when nothing moved for 60 s, however long it takes in all.
+- **A video is in the chat as soon as it is picked** (`ChatService.sendVideoFrom`), and is made smaller there.
+- **The send queue has two lines:** files one after the other, and everything else. A text never waits behind a video.
 - **Camera, saving, forwarding:** *Record a video* (camera + microphone permission, at most 120 s) uses the same squeeze
   and checks. The video player has a Save to phone button (gallery; hidden where `nosave`). A video or document is
   **forwarded by the phone**, not by the server (`forward` copies only text, pictures and voice): it takes the file from
@@ -979,6 +985,8 @@ the way in and sent with every action. Someone who comes back has a new `sid`, w
 - **What Google gets**: the text and the language wanted. Not who wrote it, who asks, or where.
 - **Kept**: each answer 30 days, encrypted with the room's key, for everyone who asks the same; deleted with its message. An edited message is asked again.
 - **Limits**: 30 a minute per person; `TRANSLATE_MONTHLY_CHARS` characters a month for all (500,000, what Google gives free; 0 = no limit).
+- **A whole chat by itself**: a switch in the app, per chat, kept on the phone; the server has no part in it. The app asks for each message once, when it comes on
+  the screen; after a 429 or without network it waits 30 seconds, four times at most, then until the chat is opened again.
 - **The app must say it is Google Translate** (Google's rule): "Translated from Kirundi by Google Translate" under the text. The store description or the help
   must say so too, with a link to https://cloud.google.com/translate.
 
@@ -1015,7 +1023,7 @@ The server refuses (400) — the app should check first for instant feedback (sa
 | Muted | — | `rule.muted` |
 | Slow mode | shared rooms, members only | `rule.slow` (`{s}` seconds) |
 | Links | `http(s)://`, `www.`, `t.me/`, `wa.me/`, `name.com/.net/.org/.io/.bet/.xyz/.me/.co/.ly/.app/.link/.site/.online/.info/.biz/.tv/.gg` | `rule.links`. **Allowed in an accepted private chat** (since 2026-12-27): the links are taken out, then the rules below check the rest (`wa.me/<number>` still counts as a phone number). Sealed chats: only the phone can check. Same examples for both sides: `apps/mobile/test/fixtures/link_rules.json` |
-| Promo codes | "promo code", "bonus code", "ref link", "use my code", "code:"… unless it contains a partner's own promo code | `rule.codes` |
+| Promo codes | "promo code", "bonus code", "ref link", "use my code", "code:"… with no exception since 2026-12-30 | `rule.codes` |
 | Emails | `x@y.z` | `rule.emails` |
 | Phone numbers | ≥ 8 digits in a number-like run | `rule.phones` |
 | Scams | "fixed match", "sure odds/win/tips", "guaranteed win", "VIP tips", "send me money", "mobile money", "inbox me", "DM me", "WhatsApp me", "Telegram me" | `rule.scams` |
@@ -1072,7 +1080,7 @@ These live only in the browser (`engine.ts`), the server knows nothing about the
 | Chat list preview | last message (`You: …`, `Ana: …`), 📷/🎤, typing…, latest reaction ("Ana reacted ⚽ to …"), ticks on my last message, unread count, live score tag | — |
 | Search mode | Chats section (name match highlighted) + People section; Cancel/Escape/Back leaves; scrolling hides the keyboard | — |
 | Conversation | day separators, "new messages" divider, jump-to-bottom button, skeleton rows while loading, scroll up = `history` | — |
-| Message menu | long-press / right-click: message lifts, 5 reactions above, actions below: Reply · Copy · Save (media) · Forward · Report · Mute user (staff) · Delete | — |
+| Message menu | long-press / right-click: message lifts, 8 reactions and a + (any emoji) above, actions below: Reply · Copy · Save (media) · Forward · Report · Mute user (staff) · Delete | — |
 | Swipe to reply | swipe a bubble → reply bar with quoted text / thumbnail / voice length | — |
 | Photo picker & editor | several photos (album), crop (free / square / 4:3 / 16:9), rotate, flip, draw (6 colours, 2 sizes), stickers (team + personal, move/resize/delete, "+" makes a sticker from a picture), zoom, undo, reset, caption, remove a photo from the set | — |
 | Picture viewer | grows from the bubble's exact spot to full screen; tap / ✕ / Escape / drag down closes it back into the bubble; Save button (hidden and long-press blocked when `nosave`). No pinch-zoom on the website yet — add it in the app | — |
@@ -1152,7 +1160,7 @@ others newer than that, match events excluded. Send `receipt read` for one-to-on
 WhatsApp and Telegram are general. Our edge: **we are where the match is**. Every idea below is marked
 **[app]** = app only, **[server]** = needs backend work.
 
-### A. Things only a betting-community chat can do (our moat)
+### A. Things only a chat beside the match can do (our moat)
 
 1. **Live Activities / ongoing notification for a followed match** [app + server] — score and minute on the iPhone lock
    screen / Dynamic Island and an Android ongoing notification, updated from the `matches` stream; one tap opens the
@@ -1163,11 +1171,11 @@ WhatsApp and Telegram are general. Our edge: **we are where the match is**. Ever
    exploding" after a goal. Make the goal moment feel like a stadium: confetti / haptic burst when an `ev` goal arrives.
 4. **Prediction polls per match** [server] — "Who wins?" 1 / X / 2 with live percentages, closes at kick-off, result
    shown at full time, a streak counter on the profile. Fun and sticky, and safer than "tips".
-5. **Bet slip card** [server] — share a slip as a rich card (teams, market, odds from the board, partner logo +
+5. (dropped: no betting in the app) **Bet slip card** [server] — share a slip as a rich card (teams, market, odds from the board, partner logo +
    promo code button) instead of a screenshot. Fits the rules: the promo code is the partner's own.
-6. **One-tap partner promo card** [app] — the partner's code with copy button and sign-up link pinned in the help chat
+6. (dropped: no betting in the app) **One-tap partner promo card** [app] — the partner's code with copy button and sign-up link pinned in the help chat
    and match rooms (data already in `partners`).
-7. **Odds-move alerts in the match room** [server] — "Home odds 2.10 → 1.85" as a system row, like goal events.
+7. (dropped: no betting in the app) **Odds-move alerts in the match room** [server] — "Home odds 2.10 → 1.85" as a system row, like goal events.
 8. **Reputation & badges** [server] — badges for accurate predictions, helpful answers, years in the club; shown like
    role badges (`Profile.badge` already exists). Group question badges already work.
 9. **Watch-party voice rooms** [server] — audio-only room during a live match (WebRTC / LiveKit), "join the commentary".
@@ -1181,7 +1189,7 @@ WhatsApp and Telegram are general. Our edge: **we are where the match is**. Ever
 | Edit a sent message (with "edited") | ✗ | [server] `edit` action, `editedAt` field, 15-min window |
 | Delete for everyone vs for me | soft delete for everyone only | [app] local "delete for me" (done 2026-12-15: this phone only, at once; for everyone waits for the server) |
 | Pin messages in a group / help chat | ✗ (only room rules are pinned) | [server] `pinned` on room |
-| More reactions (any emoji) | 5 fixed | [server] widen `REACTIONS` set (or allow a curated 20) |
+| More reactions (any emoji) | done (2026-12-30) | `react` takes any one emoji |
 | Sticker messages (send a sticker alone) | stickers only inside the photo editor | [server] `sticker` message kind |
 | GIFs | ✗ | done, from KLIPY (§8.22) |
 | Mentions `@name` with notification | ✗ | [server] parse mentions in `send`, notify like a reply |
@@ -1198,7 +1206,7 @@ WhatsApp and Telegram are general. Our edge: **we are where the match is**. Ever
 | Video messages / files | ✗ | [server] new upload kinds |
 | Multi-device sessions list | ✗ | [server] |
 | Offline send queue | ✗ | [app] queue with `clientId`, retry on reconnect |
-| Translate a message | done, one at a time (§8.23) | a whole chat by itself: not built |
+| Translate a message | done, one at a time or a whole chat by itself (§8.23) | |
 
 ### C. App quality that makes it feel better than the rest
 

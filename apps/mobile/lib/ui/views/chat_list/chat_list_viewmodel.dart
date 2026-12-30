@@ -8,6 +8,7 @@ import '../../../app/app.locator.dart';
 import '../../../app/app.router.dart';
 import '../../../models/chat_room.dart';
 import '../../../models/oc_error.dart';
+import '../../../services/translate_service.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/break_service.dart';
 import '../../../services/call_service.dart';
@@ -36,6 +37,7 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
   final _session = locator<SessionService>();
   final _config = locator<ConfigService>();
   final _nav = locator<NavigationService>();
+  final _translate = locator<TranslateService>()..ready().ignore();
   final _menus = locator<MenuService>();
   final _dialogs = locator<DialogService>();
   final _toast = locator<ToastService>();
@@ -339,6 +341,7 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
             ? OcMenuAction(id: 'unarchive', label: t('app.unarchive'), icon: Icons.unarchive_outlined)
             : OcMenuAction(id: 'archive', label: t('app.archive'), icon: Icons.archive_outlined),
       OcMenuAction(id: 'wallpaper', label: t('app.themeWall'), icon: Icons.wallpaper_rounded),
+      if (_translate.can(r.id)) OcMenuAction(id: 'translate', label: t('tr.chat'), hint: _translate.auto(r.id) ? t('tr.autoOn') : null, icon: Icons.translate_rounded),
       if (chat.canFile(r)) OcMenuAction(id: 'folder', label: t('app.moveToFolder'), hint: chat.folderOf(r.id)?.name, icon: Icons.folder_outlined),
       if (!r.isMatch && chat.canClear(r.id)) OcMenuAction(id: 'clear', label: t('app.clearChat'), icon: Icons.cleaning_services_outlined, danger: true),
       if (g != null && g.status == ApiGroupStatus.member && !g.isOwner && !chat.canEdit) OcMenuAction(id: 'leave', label: t('groups.leave'), icon: Icons.logout_rounded, danger: true),
@@ -353,6 +356,8 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
         await moveToFolder(r);
       case 'wallpaper':
         await locator<NavigationService>().navigateToWallpaperView(room: r.id);
+      case 'translate':
+        await locator<NavigationService>().navigateToTranslateLangView(room: r.id);
       case 'archive':
         await _guard(() => chat.setArchive(r.id, true));   // (it leaves the list: no toast)
       case 'unarchive':

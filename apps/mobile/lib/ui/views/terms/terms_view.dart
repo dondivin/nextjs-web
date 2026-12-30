@@ -34,7 +34,7 @@ class TermsView extends StackedView<TermsViewModel> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        SizedBox(width: 22, child: ExcludeSemantics(child: Text('${i + 1}', style: OcType.score(28).copyWith(color: p.action, height: .9)))),
+                        SizedBox(width: 28, child: ExcludeSemantics(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.topLeft, child: Text('${i + 1}', style: OcType.score(28).copyWith(color: p.action, height: .9))))),
                         const SizedBox(width: 14),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -30,7 +30,12 @@ class ShareView extends StackedView<ShareViewModel> {
       gap: OcSpace.m,
       actions: [OcButton(key: const Key('share-send'), label: m.sendLabel, icon: Icons.send_rounded, expand: true, onTap: m.canSend ? m.send : null)],
       children: [
-        if (m.reading) OcInset(Text(m.t('share.reading'), style: quiet)),
+        if (m.reading)
+          OcInset(Row(children: [
+            OcRing(part: m.part > 0 ? m.part : null, size: 28, color: p.action, back: Colors.transparent),
+            const SizedBox(width: OcSpace.s),
+            Expanded(child: Text(m.t('share.reading'), style: quiet)),
+          ])),
         if (m.items case final items? when items.isNotEmpty)
           SizedBox(
             height: 84,

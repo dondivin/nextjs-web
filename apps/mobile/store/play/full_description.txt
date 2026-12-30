@@ -1,60 +1,78 @@
 <en-US>
-TalkBie is the chat app for your people. Talk one to one, in groups or in channels, keep up with live football scores, and feel at home in a fast, simple app.
+TalkBie is the chat app for your people. Talk one to one, in groups or in channels, call each other, and share your day in stories.
 
 CHAT YOUR WAY
 - Private chats with people you know: ask to chat, and they say yes.
 - Groups and channels for friends, family, clubs and communities.
-- Reply to a message, react with an emoji, edit it, forward it or save it for later.
-- Search your chats to find what you need.
+- Reply, react with any emoji, edit, forward, pin or save a message.
+- Polls, disappearing messages, and folders to keep your chats in order.
+- Chat themes, wallpapers, bubble shapes and fonts, for all chats or just one.
+
+CALL
+- Voice and video calls, one to one or in a group of up to 8.
+- Share your screen during a call.
 
 SHARE MORE THAN TEXT
-- Voice messages: hold the microphone to record, slide to cancel or lock, and listen before you send.
-- Photos, videos and documents, with previews right in the chat.
+- Photos, videos, voice messages and documents, and you see how far each one is.
+- Photos that can be opened only once in encrypted chats.
+- Your location or a contact, only when you choose to send it.
+- Stories that go away after 6 to 48 hours. You choose who sees them.
 
 PRIVATE AND SECURE
-- End-to-end encrypted chats, marked with a lock: only the people in the chat can read them.
+- Chats marked with a lock are end-to-end encrypted: only the people in the chat can read them.
 - No password to remember: sign in with a code sent to your email. Add a two-step password for extra protection.
-- You see which devices are signed in to your account.
+- Lock the app with your fingerprint, your face or your phone's code.
+- Encrypted backup of your chats, with a password only you know.
+- Delete your account at any time, in the app.
 
-LIVE FOOTBALL, BESIDE YOUR CHATS
-- Live scores, minutes and upcoming matches in one tab.
-- Join a match room to chat about the game with other fans while you watch.
-- TalkBie is not a betting service and does not take bets.
+IN YOUR LANGUAGE
+- Translate a message, or a whole chat as you read it. In private chats, your phone does it by itself.
+- In open rooms, translation is powered by Google Translate: https://cloud.google.com/translate
+- See voice messages as text, written by your phone (on phones that support it).
 
-BUILT TO FEEL FAST
-- Your chats are kept on your phone, so they open at once, even with a weak connection.
+FAST, EVEN ON A WEAK CONNECTION
+- Your chats are kept on your phone, so they open at once.
 - A message you write offline is sent as soon as you are back online.
-- Available in English and French.
+- The app is in English and French.
 
 Create your account in a minute and start talking. Questions or ideas? Write to the TalkBie team from inside the app.
 </en-US>
 <fr-FR>
-TalkBie est l'application de discussion pour vos proches. Discutez en tête-à-tête, en groupe ou dans des canaux, suivez les scores de football en direct et profitez d'une application rapide et simple.
+TalkBie est l'application de discussion pour vos proches. Discutez en tête-à-tête, en groupe ou dans des canaux, appelez-vous et partagez votre journée en stories.
 
 DISCUTEZ À VOTRE FAÇON
 - Discussions privées avec les personnes que vous connaissez : vous demandez à discuter, elles acceptent.
 - Groupes et canaux pour les amis, la famille, les clubs et les communautés.
-- Répondez à un message, réagissez avec un emoji, modifiez-le, transférez-le ou gardez-le pour plus tard.
-- Recherchez dans vos discussions pour retrouver ce dont vous avez besoin.
+- Répondez, réagissez avec n'importe quel emoji, modifiez, transférez, épinglez ou gardez un message.
+- Sondages, messages éphémères, et dossiers pour ranger vos discussions.
+- Thèmes, fonds d'écran, formes de bulles et polices, pour toutes les discussions ou une seule.
+
+APPELEZ
+- Appels vocaux et vidéo, à deux ou en groupe jusqu'à 8 personnes.
+- Partagez votre écran pendant un appel.
 
 PARTAGEZ PLUS QUE DU TEXTE
-- Messages vocaux : maintenez le micro pour enregistrer, glissez pour annuler ou verrouiller, et réécoutez avant d'envoyer.
-- Photos, vidéos et documents, avec aperçu directement dans la discussion.
+- Photos, vidéos, messages vocaux et documents, avec la progression de chaque envoi.
+- Photos à ouvrir une seule fois dans les discussions chiffrées.
+- Votre position ou un contact, seulement quand vous décidez de l'envoyer.
+- Des stories qui disparaissent après 6 à 48 heures. Vous choisissez qui les voit.
 
 PRIVÉ ET SÉCURISÉ
-- Discussions chiffrées de bout en bout, repérées par un cadenas : seules les personnes de la discussion peuvent les lire.
+- Les discussions marquées d'un cadenas sont chiffrées de bout en bout : seules les personnes de la discussion peuvent les lire.
 - Aucun mot de passe à retenir : connectez-vous avec un code envoyé par e-mail. Ajoutez un mot de passe en deux étapes pour plus de protection.
-- Vous voyez quels appareils sont connectés à votre compte.
+- Verrouillez l'application avec votre empreinte, votre visage ou le code du téléphone.
+- Sauvegarde chiffrée de vos discussions, avec un mot de passe que vous seul connaissez.
+- Supprimez votre compte à tout moment, dans l'application.
 
-LE FOOTBALL EN DIRECT, À CÔTÉ DE VOS DISCUSSIONS
-- Scores en direct, minutes et prochains matchs dans un seul onglet.
-- Rejoignez un salon de match pour parler du jeu avec d'autres fans pendant que vous regardez.
-- TalkBie n'est pas un service de paris et ne prend aucun pari.
+DANS VOTRE LANGUE
+- Traduisez un message, ou toute une discussion au fil de la lecture. Dans les discussions privées, votre téléphone le fait lui-même.
+- Dans les salons ouverts, la traduction est faite par Google Traduction : https://cloud.google.com/translate
+- Lisez les messages vocaux en texte, écrits par votre téléphone (sur les téléphones compatibles).
 
-CONÇU POUR ÊTRE RAPIDE
-- Vos discussions sont conservées sur votre téléphone : elles s'ouvrent aussitôt, même avec une connexion faible.
+RAPIDE, MÊME AVEC UNE CONNEXION FAIBLE
+- Vos discussions sont gardées sur votre téléphone : elles s'ouvrent aussitôt.
 - Un message écrit hors ligne part dès que vous êtes de nouveau connecté.
-- Disponible en français et en anglais.
+- L'application est en français et en anglais.
 
 Créez votre compte en une minute et commencez à discuter. Des questions ou des idées ? Écrivez à l'équipe TalkBie depuis l'application.
 </fr-FR>

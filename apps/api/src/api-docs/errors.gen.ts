@@ -74,7 +74,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.codes",
-      "text": "Only the official promo code can be shared here."
+      "text": "Promo codes and referral links can’t be shared here."
     },
     {
       "status": 400,
@@ -215,7 +215,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.codes",
-      "text": "Only the official promo code can be shared here."
+      "text": "Promo codes and referral links can’t be shared here."
     },
     {
       "status": 400,
@@ -334,7 +334,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.codes",
-      "text": "Only the official promo code can be shared here."
+      "text": "Promo codes and referral links can’t be shared here."
     },
     {
       "status": 400,
@@ -374,7 +374,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 403,
       "key": "chat.err.imagesDmOnly",
-      "text": "Pictures can only be sent in your chat with the partner team."
+      "text": "Pictures can only be sent in your chat with the TalkBie team."
     },
     {
       "status": 403,
@@ -650,7 +650,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.codes",
-      "text": "Only the official promo code can be shared here."
+      "text": "Promo codes and referral links can’t be shared here."
     },
     {
       "status": 400,
@@ -890,7 +890,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.codes",
-      "text": "Only the official promo code can be shared here."
+      "text": "Promo codes and referral links can’t be shared here."
     },
     {
       "status": 400,
@@ -1128,7 +1128,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.codes",
-      "text": "Only the official promo code can be shared here."
+      "text": "Promo codes and referral links can’t be shared here."
     },
     {
       "status": 400,
@@ -1327,7 +1327,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.codes",
-      "text": "Only the official promo code can be shared here."
+      "text": "Promo codes and referral links can’t be shared here."
     },
     {
       "status": 400,
@@ -1406,7 +1406,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.codes",
-      "text": "Only the official promo code can be shared here."
+      "text": "Promo codes and referral links can’t be shared here."
     },
     {
       "status": 400,
@@ -1614,7 +1614,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.codes",
-      "text": "Only the official promo code can be shared here."
+      "text": "Promo codes and referral links can’t be shared here."
     },
     {
       "status": 400,
@@ -1775,7 +1775,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.codes",
-      "text": "Only the official promo code can be shared here."
+      "text": "Promo codes and referral links can’t be shared here."
     },
     {
       "status": 400,

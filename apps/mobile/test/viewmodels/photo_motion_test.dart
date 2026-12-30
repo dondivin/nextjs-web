@@ -1,9 +1,14 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:oddsclub/services/toast_service.dart';
+import 'package:oddsclub/services/api/generated/api_models.g.dart';
+import 'package:oddsclub/services/api/generated/api_client.g.dart';
+import 'package:oddsclub/services/api/oc_watch.dart';
 import 'package:oddsclub/app/app.locator.dart';
 import 'package:oddsclub/models/photo_edit.dart';
 import 'package:oddsclub/services/config_service.dart';
@@ -20,6 +25,7 @@ import 'package:oddsclub/ui/widgets/common/widgets.dart';
 
 import 'package:stacked_services/stacked_services.dart';
 
+import '../helpers/straight_edges.dart';
 import '../helpers/oc_test_services.dart';
 import 'photo_editor_test.dart' show member, png;
 
@@ -37,6 +43,30 @@ Future<Uint8List> _bytes(WidgetTester t, Finder f) async {
   return out;
 }
 
+class _Videos extends FakeMedia {
+  _Videos(this.frame);
+  final Uint8List frame;
+  final look = Completer<void>(), done = Completer<OcPickedVideo>();
+  void Function(double)? part;
+  OcWatch? watch;
+
+  @override
+  Future<String?> pickVideoFile({bool camera = false}) async => '/x.mov';
+
+  @override
+  Future<OcVideoLook> lookOf(String path, {int most = 60, OcMediaLimit tooLong = const OcMediaLimit('x')}) async {
+    await look.future;
+    return OcVideoLook(thumb: frame, width: 90, height: 160, seconds: 9);
+  }
+
+  @override
+  Future<OcPickedVideo> videoFrom(String path, {OcWatch? watch, void Function(double part)? onPart}) {
+    part = onPart;
+    this.watch = watch;
+    return done.future;
+  }
+}
+
 void main() {
   void phone(WidgetTester t) {
     t.view.physicalSize = const Size(390, 844);
@@ -52,14 +82,19 @@ void main() {
       photo = await png();
     });
     await t.pumpWidget(_app(PhotoEditorView(photo: photo, canOnce: true), less: less));
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
-    await t.pump();
+    // (until the photo is read, however busy the computer)
+    for (var i = 0; i < 100; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await t.pump();
+      if (i > 0 && find.byType(OcPhotoCanvas).evaluate().isNotEmpty) break;
+    }
   }
 
   testWidgets('the colours slide in over several frames; with less motion they are there at once', (t) async {
     for (final less in [false, true]) {
       await open(t, less: less);
       await t.pumpAndSettle();
+      expectStraight(t, find.byType(OcPhotoCanvas));
       final photo = t.getCenter(find.byType(OcPhotoCanvas)).dy;
       await t.tap(find.byKey(const Key('editor-draw')));
       await t.pump();
@@ -209,6 +244,117 @@ void main() {
     expect(result!.turns, 1);
     expect(result!.rect.width / result!.rect.height, closeTo(2, .01), reason: 'a square, not somewhere on the way');
     image.dispose();
+  });
+
+  testWidgets('a video for a story: its picture and the tools are there at once, it is made smaller meanwhile; Share first: it says how far', (t) async {
+    phone(t);
+    late OcPickedPhoto photo;
+    late _Videos media;
+    late FakeServer server;
+    await t.runAsync(() async {
+      server = (await member()).server;
+      photo = await png();
+      locator.unregister<MediaService>();
+      locator.registerSingleton<MediaService>(media = _Videos(Uint8List.fromList(photo.upload.bytes)));
+      server.on('/chat-api/story-post', (_) => {'id': 'new1', 'expiresAt': 1});
+      server.on('/chat-api/stories', (_) => {'people': <Object?>[], 'mine': <Object?>[]});
+    });
+    await t.pumpWidget(_app(const StoryPostView(start: OcStoryStart.video)));
+    await t.pump();
+    // picked, its picture not read yet: a way out, not an empty black page
+    expect(find.byKey(const Key('story-stop')), findsOneWidget);
+    await t.runAsync(() async {
+      media.look.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    });
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expectStraight(t, find.byKey(const Key('story-frame')));
+    expect(find.byKey(const Key('story-draw')), findsOneWidget);
+    expect(find.byKey(const Key('story-going')), findsNothing);
+    media.part!(.4);
+    // a sticker on it, before the smaller video is there
+    await t.tap(find.byKey(const Key('story-stickers')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('emoji-😀')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('story-caption')), 'Kick-off');
+    await t.pump();
+    await t.tap(find.byKey(const Key('story-share')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('Preparing 40%'), findsOneWidget);
+    expect(find.byKey(const Key('story-draw')), findsNothing);
+    expect(server.uploads, isEmpty);
+    media.part!(.7);
+    await t.pump();
+    expect(find.text('Preparing 70%'), findsOneWidget);
+    await t.runAsync(() async {
+      media.done.complete(OcPickedVideo(upload: photo.upload, thumb: photo.upload, width: 90, height: 160, seconds: 9));
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    });
+    await t.pump();
+    expect(server.paths, contains('/chat-api/story-post'));
+    expect(server.uploads.last.$2.keys, containsAll(['file', 'overlay']), reason: 'the sticker goes with it');
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 8));
+  });
+
+  test('a video for a story: left after Share, it still goes; left before, it stops; one too big closes the editor', () async {
+    final s = await member();
+    s.server
+      ..on('/chat-api/story-post', (_) => {'id': 'new1', 'expiresAt': 1})
+      ..on('/chat-api/stories', (_) => {'people': <Object?>[], 'mine': <Object?>[]});
+    final nav = locator<NavigationService>() as FakeNavigation;
+    const file = OcUpload(bytes: [1, 2, 3], filename: 'v.mp4', contentType: 'video/mp4');
+    const ready = OcPickedVideo(upload: file, thumb: file, width: 90, height: 160, seconds: 9);
+    Future<(StoryPostViewModel, _Videos)> open({bool read = true}) async {
+      locator.unregister<MediaService>();
+      final media = _Videos(Uint8List(0));
+      locator.registerSingleton<MediaService>(media);
+      final m = StoryPostViewModel(OcStoryStart.video)..audience = ApiStoryItemAudience.everyone;
+      final picking = m.pick();
+      if (read) {
+        media.look.complete();
+        await picking;
+      }
+      return (m, media);
+    }
+
+    // shared, then left
+    final (m, media) = await open();
+    expect(m.canShare, isTrue);
+    final sharing = m.share();
+    m.dispose();
+    expect(media.watch!.isStopped, isFalse);
+    media.done.complete(ready);
+    await sharing;
+    expect(s.server.uploads.last.$2['file']!.filename, 'v.mp4');
+    expect(nav.log.where((l) => l.startsWith('back')), isEmpty, reason: 'the page it was on is gone: no other one closes');
+
+    // left without sharing
+    final (left, media2) = await open();
+    left.dispose();
+    expect(media2.watch!.isStopped, isTrue);
+
+    // left while its first picture is read: nothing starts
+    final (early, media3) = await open(read: false);
+    await Future<void>.delayed(Duration.zero);
+    early.dispose();
+    media3.look.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(media3.watch, isNull);
+
+    // it can't be sent
+    final before = s.server.uploads.length;
+    final (big, media4) = await open();
+    final trying = big.share();
+    media4.done.completeError(const OcMediaLimit('stories.err.videoBig'));
+    await trying;
+    expect(s.server.uploads.length, before);
+    expect(locator<ToastService>().last, locator<ConfigService>().t('stories.err.videoBig'));
+    expect(nav.log.last, startsWith('back'));
+    big.dispose();
   });
 
   testWidgets('the story editor: the bars slide away for the pen, and the caption is still there after', (t) async {

@@ -200,7 +200,7 @@ export function SiteSettingsView({
             <CardTitle>General</CardTitle>
             <CardDescription>The site name and what first-time visitors see.</CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2">
+          <CardContent className="grid items-start gap-4 sm:grid-cols-2">
             <div className="grid gap-2">
               <Label htmlFor="siteName">Site name</Label>
               <Input id="siteName" aria-invalid={!!e.siteName} {...register('siteName')} />
@@ -242,6 +242,37 @@ export function SiteSettingsView({
                 What members see as the name of their direct chat with your team (and as a reserved
                 name nobody can take).
               </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Who runs TalkBie</CardTitle>
+            <CardDescription>
+              Named in the privacy policy (
+              <a className="underline" href={brand.siteUrl + '/privacy'} target="_blank" rel="noopener">/privacy</a>) and on the
+              account deletion page (
+              <a className="underline" href={brand.siteUrl + '/delete-account'} target="_blank" rel="noopener">/delete-account</a>).
+              Google Play and the App Store refuse an app whose policy has no name and no contact.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid items-start gap-6 sm:grid-cols-2">
+            <div className="grid gap-2">
+              <Label htmlFor="legalName">Person or company</Label>
+              <Input id="legalName" placeholder="As on Google Play" aria-invalid={!!e.legalName} {...register('legalName')} />
+              {e.legalName && <p className="text-xs text-destructive">{e.legalName.message}</p>}
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="privacyEmail">E-mail for privacy questions</Label>
+              <Input id="privacyEmail" type="email" placeholder="privacy@example.com" aria-invalid={!!e.privacyEmail} {...register('privacyEmail')} />
+              {e.privacyEmail && <p className="text-xs text-destructive">{e.privacyEmail.message}</p>}
+              <p className="text-xs text-muted-foreground">Public. People also write here to have their account deleted: read it often.</p>
+            </div>
+            <div className="grid gap-2 sm:col-span-2">
+              <Label htmlFor="legalAddress">City and country, or address</Label>
+              <Input id="legalAddress" aria-invalid={!!e.legalAddress} {...register('legalAddress')} />
+              {e.legalAddress && <p className="text-xs text-destructive">{e.legalAddress.message}</p>}
             </div>
           </CardContent>
         </Card>

@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:stacked/stacked.dart';
 
 import '../../../utils/links.dart';
@@ -14,6 +17,8 @@ import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/chat_service.dart';
 import '../../../utils/format.dart';
 import '../../../services/toast_service.dart';
+import '../../common/oc_media_spots.dart';
+import '../../common/theme/oc_bubble_style.dart';
 import '../../common/theme/oc_chat_look.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
@@ -600,7 +605,7 @@ class _MessagesState extends State<_Messages> {
 
   /// the rows on screen, by message id (a quote tap scrolls to one)
   final _rows = <String, BuildContext>{};
-  int _jumps = 0;
+  int _jumps = 0, _follows = 0;
 
   /// on the way to a message far up: the list is not shown running past
   bool _seeking = false;
@@ -611,6 +616,40 @@ class _MessagesState extends State<_Messages> {
       await _seek(id);
     } finally {
       if (mounted && _seeking) setState(() => _seeking = false);
+    }
+  }
+
+  /// The viewer over this page is at the message [id]: the list goes there, up or down, without showing off (so that closing is
+  /// at that message). One already in full view stays where it is.
+  Future<void> _follow(String id) async {
+    final turn = _follows;
+    int? at(bool Function(ApiMessage m) test) {
+      final i = widget.items.indexWhere((x) => x is OcMessageItem && test(x.m));
+      return i < 0 ? null : i;
+    }
+
+    for (var step = 0; step < 200 && mounted && turn == _follows && _scroll.hasClients; step++) {
+      final p = _scroll.position, row = _rows[id];
+      if (row != null && row.mounted) {
+        final box = row.findRenderObject();
+        if (box == null || !box.attached) return;
+        final port = RenderAbstractViewport.of(box);
+        final start = port.getOffsetToReveal(box, 0).offset, end = port.getOffsetToReveal(box, 1).offset;
+        final low = math.min(start, end), high = math.max(start, end);
+        // (between the two, all of it is on screen; a taller one than the screen shows its middle)
+        if (box.paintBounds.height > p.viewportDimension || p.pixels < low || p.pixels > high) {
+          _scroll.jumpTo(port.getOffsetToReveal(box, .5).offset.clamp(p.minScrollExtent, p.maxScrollExtent));
+        }
+        return;
+      }
+      final to = at((m) => m.id == id), from = at((m) => _rows[m.id]?.mounted ?? false);
+      if (to == null || from == null) return;
+      // (further on in the list is further from its start; the list of a chat starts at the newest)
+      final up = (to > from) == widget.m.readingDown;
+      final next = (p.pixels + p.viewportDimension * (up ? .8 : -.8)).clamp(p.minScrollExtent, p.maxScrollExtent);
+      if (next == p.pixels) return;
+      _scroll.jumpTo(next);
+      await WidgetsBinding.instance.endOfFrame;
     }
   }
 
@@ -673,6 +712,11 @@ class _MessagesState extends State<_Messages> {
       _jumps = m.jumps;
       final id = m.flashId;
       if (id != null) WidgetsBinding.instance.addPostFrameCallback((_) => _jumpTo(id));
+    }
+    if (m.follows != _follows) {
+      _follows = m.follows;
+      final id = m.followId;
+      if (id != null) WidgetsBinding.instance.addPostFrameCallback((_) => _follow(id));
     }
     // I just sent something: show it, even if I had scrolled up
     if (m.sends != _sends) {
@@ -800,7 +844,7 @@ class _MessageRowState extends State<_MessageRow> {
     final m = widget.m, msg = widget.item.m;
     if (msg.reactions[key]?[m.chat.uid] != true) {
       setState(() {
-        _burst = ChatService.reactionEmoji[key];
+        _burst = ChatService.emojiOf(key);
         _burstKey = key;
         _shots++;
       });
@@ -809,6 +853,16 @@ class _MessageRowState extends State<_MessageRow> {
   }
 
   _MessagesState? _list;
+
+  @override
+  void didUpdateWidget(_MessageRow old) {
+    super.didUpdateWidget(old);
+    final before = old.item.m.id, now = widget.item.m.id;
+    if (before == now) return;
+    // (mine arrived: it has the server's id now)
+    if (_list?._rows[before] == context) _list?._rows.remove(before);
+    _list?._rows[now] = context;
+  }
 
   @override
   void didChangeDependencies() {
@@ -840,6 +894,15 @@ class _MessageRowState extends State<_MessageRow> {
     final m = widget.m, msg = widget.item.m, mine = m.mine(msg);
     final locked = m.lockedText(msg), poll = OcPoll.of(msg), place = OcPlace.of(msg), gif = OcGif.of(msg);
     Widget? media, foot;
+    final moving = inMenu || m.picking ? null : m.moving(msg);
+    final named = widget.item.first && (_lines(context) || m.showAuthor(msg));
+    // a photo or a video: the viewer grows out of it and comes back into it, cut like the bubble (at the top: the time is under it)
+    Widget spot(Widget child) {
+      final top = OcBubbleStyle(shape: context.ocLook.shape, mine: mine, first: widget.item.first, last: widget.item.last).corners;
+      final under = named || msg.fwd == true || msg.reply != null || msg.story != null;
+      return OcMediaSpot(spots: m.spots, id: ConversationViewModel.spotOf(msg), corners: under ? BorderRadius.zero : BorderRadius.only(topLeft: top.topLeft, topRight: top.topRight), child: child);
+    }
+
     if (locked != null) {
       media = Padding(
         padding: const EdgeInsets.all(6),
@@ -884,12 +947,12 @@ class _MessageRowState extends State<_MessageRow> {
         key: Key('gif-${msg.id}'),
         gif: gif,
         label: m.t('gif.label'),
-        play: m.t('gif.play'),
-        pause: m.t('gif.pause'),
+        openLabel: m.t('chat.viewImage'),
+        onTap: inMenu || m.picking ? null : () => m.openMedia(msg),
         load: m.gifLoads(msg) ? null : () => m.loadPhoto(msg),
         loadLabel: m.t('app.data.tapToLoad'),
-        still: inMenu || m.picking,
       );
+      if (!inMenu) media = spot(media);
     } else if (msg.contact != null) {
       final who = m.contactOf(msg), open = inMenu || m.picking ? null : () => m.openContact(msg);
       media = Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 0), child: OcContactCard(key: Key('contact-${msg.id}'), name: who.name, handle: who.handle, gradient: who.gradient, photo: who.photo, mine: mine, onTap: open));
@@ -897,21 +960,22 @@ class _MessageRowState extends State<_MessageRow> {
     } else if (msg.once != null) {
       media = Padding(
         padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
-        child: OcOnceLine(key: Key('once-${msg.id}'), text: m.onceText(msg), ready: m.onceReady(msg), done: m.onceDone(msg), mine: mine, onTap: inMenu || m.picking || !m.onceReady(msg) ? null : () => m.openOnce(msg)),
+        child: OcOnceLine(key: Key('once-${msg.id}'), text: m.onceText(msg), ready: m.onceReady(msg), done: m.onceDone(msg), mine: mine, moving: moving, onTap: inMenu || m.picking || !m.onceReady(msg) ? null : () => m.openOnce(msg)),
       );
     } else if (msg.image != null) {
       final url = m.photoUrl(msg), loads = m.photoReady(msg);
       media = OcPhotoView(
         url: loads ? url : '',
         tapToLoad: loads ? null : m.photoPill(msg),
-        loading: m.photoBusy(msg),
-        thumb: msg.image!.thumb,
+        moving: moving,
+        thumb: m.chat.ownPhoto(msg) ?? msg.image!.thumb,
+        sharp: url.isEmpty || m.chat.ownPhoto(msg) != null,
         width: msg.image!.w,
         height: msg.image!.h,
         label: m.t('chat.viewImage'),
-        heroTag: inMenu ? null : msg.id,
-        onTap: inMenu ? null : () => loads ? m.openPicture(msg) : m.loadPhoto(msg),
+        onTap: inMenu ? null : () => loads ? m.openMedia(msg) : m.loadPhoto(msg),
       );
+      if (!inMenu) media = spot(media);
     } else if (msg.video != null) {
       media = OcVideoView(
         thumb: msg.video!.thumb,
@@ -920,9 +984,10 @@ class _MessageRowState extends State<_MessageRow> {
         length: OcFormat.duration(msg.video!.dur),
         size: msg.video!.size == null ? null : OcFormat.size(msg.video!.size!),
         label: '${m.t('chat.video')} ${OcFormat.duration(msg.video!.dur)}',
-        busy: m.isOpening(msg),
-        onTap: inMenu || msg.video!.url.isEmpty ? null : () => m.openVideo(msg),
+        moving: moving,
+        onTap: inMenu || msg.video!.url.isEmpty ? null : () => m.openMedia(msg),
       );
+      if (!inMenu) media = spot(media);
     } else if (msg.doc != null) {
       final ext = msg.doc!.name.contains('.') ? msg.doc!.name.split('.').last.toUpperCase() : m.t('chat.document');
       media = Padding(
@@ -933,7 +998,7 @@ class _MessageRowState extends State<_MessageRow> {
           mime: msg.doc!.mime,
           mine: mine,
           label: '${m.t('chat.document')} ${msg.doc!.name}',
-          busy: m.isOpening(msg),
+          moving: moving,
           onTap: inMenu || msg.doc!.url.isEmpty ? null : () => m.openDocument(msg),
         ),
       );
@@ -956,6 +1021,7 @@ class _MessageRowState extends State<_MessageRow> {
           seconds: msg.voice!.dur,
           onSeek: inMenu ? null : (f) => m.seekVoice(msg, f),
           speed: inMenu ? null : m.voiceSpeed(msg),
+          moving: moving,
           speedLabel: m.t('app.voiceSpeed'),
           onSpeed: m.nextVoiceSpeed,
           label: '${m.t('chat.voice')} ${OcFormat.duration(msg.voice!.dur)}',
@@ -963,6 +1029,7 @@ class _MessageRowState extends State<_MessageRow> {
       );
       if (act != null) foot = OcBubbleAction(key: Key('voice-text-${msg.id}'), label: act.label, mine: mine, onTap: inMenu || m.picking ? null : act.tap);
     }
+    if (!inMenu) m.autoTranslate(msg);
     final reactions = m.reactions(msg), tr = m.translation(msg);
     final bubble = OcBubble(
       mine: mine,
@@ -972,7 +1039,7 @@ class _MessageRowState extends State<_MessageRow> {
       highlight: m.searching ? m.searchQuery : null,
       focused: !inMenu && m.searchHit?.id == msg.id,
       time: m.timeLabel(msg),
-      author: widget.item.first && (_lines(context) || m.showAuthor(msg)) ? (mine ? m.t('chat.you') : m.author(msg)) : null,
+      author: named ? (mine ? m.t('chat.you') : m.author(msg)) : null,
       authorColor: m.authorColor(msg),
       badge: m.staffBadge(msg) ? OcTag(m.t('chat.partnerTag')) : null,
       forwarded: msg.fwd == true ? m.t('fwd.label') : null,
@@ -992,6 +1059,7 @@ class _MessageRowState extends State<_MessageRow> {
                 ))
           : _quote(m, msg, mine, inMenu),
       media: media,
+      wide: msg.once == null && (msg.image != null || msg.video != null),
       foot: foot,
       // (only for a link that is in the text: a card can't pretend to be another page)
       link: msg.preview == null || locked != null || !OcLinks.holds(msg.text, msg.preview!.url)
@@ -1014,8 +1082,8 @@ class _MessageRowState extends State<_MessageRow> {
       tick: m.tick(msg),
       reactions: reactions.isEmpty || inMenu
           ? null
-          : OcReactions(items: reactions, onTap: m.canReact ? (k) => m.react(msg, k) : null, labelOf: m.reactionLabel),
-      failed: m.failed(msg) ? '${m.t('app.didntSend')} · ${m.t('app.tapRetry')}' : null,
+          : OcReactions(items: reactions, onTap: m.canReact ? (k) => m.react(msg, k) : null, labelOf: m.reactionLabel, othersLabel: m.otherReactions),
+      failed: m.failed(msg) ? m.failedText(msg) : null,
       flag: m.reportsOf(msg) > 0 && !inMenu ? m.t('app.reportedBy', {'n': m.reportsOf(msg)}) : null,
       onRetry: inMenu ? null : () => _failedMenu(context),
       onLongPress: inMenu ? null : () => _menu(context),
@@ -1055,23 +1123,26 @@ class _MessageRowState extends State<_MessageRow> {
     final box = _msgKey.currentContext?.findRenderObject();
     final from = box is RenderBox && box.hasSize && box.attached ? box.localToGlobal(Offset.zero) & box.size : null;
     if (from != null) setState(() => _lifted = true);
+    final choices = m.canReact && !msg.id.startsWith('local-') ? m.reactionChoices(msg) : const <({String key, String emoji, bool mine})>[];
     final picked = await showOcMessageMenu(
       context,
       from: from,
       message: _bubble(context, inMenu: true),
       mine: m.mine(msg) && !_lines(context),
-      reactions: m.canReact && !msg.id.startsWith('local-')
-          ? [
-              for (final r in m.reactionChoices(msg))
-                OcMenuReaction(id: r.key, emoji: r.emoji, selected: r.mine, label: m.t('chat.reactAria', {'name': m.t('react.${r.key}')})),
-            ]
-          : const [],
+      reactions: [for (final r in choices) OcMenuReaction(id: r.key, emoji: r.emoji, selected: r.mine, label: m.t('chat.reactAria', {'name': m.reactionName(r.key)}))],
+      moreLabel: choices.isEmpty ? null : m.t('react.more'),
       actions: actions,
       closeLabel: m.t('md.close'),
     );
     if (mounted && _lifted) setState(() => _lifted = false);
     if (picked == null) return;
-    if (ChatService.reactionEmoji.containsKey(picked)) return _reactWith(picked);
+    if (choices.any((r) => r.key == picked)) return _reactWith(picked);
+    if (picked == ocMoreReactions) {
+      if (!context.mounted) return;
+      final emoji = await showEmojiSheet(context, closeLabel: m.t('md.close'));
+      if (emoji != null && mounted) await _reactWith(ChatService.reactionKey(emoji));
+      return;
+    }
     await m.act(msg, picked);
   }
 
@@ -1121,7 +1192,7 @@ class _MessageRowState extends State<_MessageRow> {
                       meta: m.tick(msg) == null ? null : OcTickIcon(m.tick(msg)!),
                       reactions: m.reactions(msg).isEmpty
                           ? null
-                          : OcReactions(items: m.reactions(msg), onTap: m.canReact ? (k) => m.react(msg, k) : null, labelOf: m.reactionLabel),
+                          : OcReactions(items: m.reactions(msg), onTap: m.canReact ? (k) => m.react(msg, k) : null, labelOf: m.reactionLabel, othersLabel: m.otherReactions),
                       onLongPress: () => _menu(context),
                       semanticsLabel: '${mine ? m.t('chat.you') : m.author(msg)}, ${m.t('chat.sticker')}, ${m.time(msg)}',
                     )

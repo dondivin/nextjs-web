@@ -7,11 +7,11 @@ import 'package:flutter/services.dart';
 import 'package:stacked/stacked.dart';
 import 'package:video_player/video_player.dart';
 
-import '../../common/theme/oc_palettes.g.dart';
 import '../emoji_tray/emoji_tray.dart';
 import '../../../services/api/generated/api_client.g.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../models/photo_edit.dart' show OcCrop;
+import '../../../services/transfer_service.dart';
 import '../../../utils/gradient.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
@@ -65,6 +65,7 @@ class _EditorState extends State<_Editor> {
   final _undone = <OcStroke>[];   // lines fading away
   int _drawn = 0;   // (repaints the lines while drawing)
   VideoPlayerController? _video;
+  bool _rolls = false;
 
   StoryPostViewModel get m => widget.m;
 
@@ -85,6 +86,10 @@ class _EditorState extends State<_Editor> {
           ..play();
         setState(() {});
       }).ignore();
+      // (its first picture stays until the video really moves: no black in between)
+      v.addListener(() {
+        if (mounted && !_rolls && v.value.position > Duration.zero) setState(() => _rolls = true);
+      });
     }
   }
 
@@ -99,13 +104,13 @@ class _EditorState extends State<_Editor> {
   // ---- painting what goes out --------------------------------------------------------------------------------
 
   Future<OcUpload?> _paint() async {
-    final video = m.video != null;
+    final video = m.look != null;
     final box = (video ? _onTop : _whole).currentContext?.findRenderObject();
     if (box is! RenderRepaintBoundary) return null;
     await WidgetsBinding.instance.endOfFrame;   // (sending: everything on it stands in its last place now)
     // as wide as the picture (at most 1080), so nothing gets blurry or too heavy
     final img = m.image;
-    final wanted = video ? m.video!.width : (img != null ? OcPhotoCanvas.pixelsOf(img, m.crop).width.round() : m.photo!.width);
+    final wanted = video ? m.look!.width : (img != null ? OcPhotoCanvas.pixelsOf(img, m.crop).width.round() : m.photo!.width);
     final ratio = (wanted.clamp(480, 1080) / box.size.width).clamp(1.0, 6.0);
     final image = await box.toImage(pixelRatio: ratio);
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
@@ -182,7 +187,7 @@ class _EditorState extends State<_Editor> {
 
   @override
   Widget build(BuildContext context) {
-    final busy = m.photo == null && m.video == null && !m.isText;   // (the picker is open)
+    final busy = m.photo == null && m.look == null && !m.isText;   // (the picker is open)
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: PopScope(
@@ -194,9 +199,9 @@ class _EditorState extends State<_Editor> {
           backgroundColor: Colors.black,
           resizeToAvoidBottomInset: m.isText,
           body: busy
-              ? const SizedBox.expand()
+              ? SizedBox.expand(child: OcSwap(resize: false, expand: true, from: Offset.zero, child: m.opening ? _opening() : null))
               : Stack(children: [
-                  Positioned.fill(child: m.isText ? _textStory() : _picture()),
+                  Positioned.fill(child: IgnorePointer(ignoring: m.sending, child: m.isText ? _textStory() : _picture())),
                   // each comes and goes from its own side
                   _layer(top: true, key: 'top', _tool == _Tool.none && !_moving ? _topBar() : _tool == _Tool.draw ? _drawBar() : null),
                   _layer(bottom: true, key: 'bottom', _tool == _Tool.none && !_moving ? _bottomBar() : null),
@@ -227,6 +232,20 @@ class _EditorState extends State<_Editor> {
       ),
     );
   }
+
+  /// a video was picked: its first picture comes in a moment
+  Widget _opening() => Center(
+        key: const ValueKey('opening'),
+        child: Semantics(
+          button: true,
+          label: m.t('up.stop'),
+          child: GestureDetector(
+            key: const Key('story-stop'),
+            onTap: m.leave,
+            child: const OcRing(part: null, size: 72, back: Colors.white12, child: Icon(Icons.close_rounded, color: Colors.white, size: 30)),
+          ),
+        ),
+      );
 
   /// a text story: the colour, the text typed in the middle in its font
   Widget _textStory() {
@@ -265,7 +284,7 @@ class _EditorState extends State<_Editor> {
 
   Widget _pictureOf(OcCrop crop) {
     final photo = m.photo;
-    final video = m.video;
+    final video = m.look;
     final v = _video;
     final double aspect;
     if (video != null) {
@@ -276,7 +295,10 @@ class _EditorState extends State<_Editor> {
       aspect = img != null ? OcPhotoCanvas.aspectOf(img, crop) : w / h;
     }
     final Widget base = video != null
-        ? (v != null && v.value.isInitialized ? VideoPlayer(v) : (video.thumb.bytes.isEmpty ? const SizedBox.shrink() : Image.memory(Uint8List.fromList(video.thumb.bytes), fit: BoxFit.cover)))
+        ? Stack(fit: StackFit.expand, children: [
+            if (video.thumb.isNotEmpty) Image.memory(video.thumb, key: const Key('story-frame'), fit: BoxFit.cover, gaplessPlayback: true),
+            if (v != null && v.value.isInitialized) AnimatedOpacity(opacity: _rolls ? 1 : 0, duration: context.motion(OcMotion.swap), child: VideoPlayer(v)),
+          ])
         : m.image != null
             // cropped and turned (the crop screen)
             ? OcCroppedPhoto(image: m.image!, crop: crop)
@@ -287,8 +309,8 @@ class _EditorState extends State<_Editor> {
         child: Center(
           child: AspectRatio(
             aspectRatio: aspect,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(16),
+            // (straight edges, side to side: a photo is never shown with corners cut when it has the screen)
+            child: ClipRect(
               child: RepaintBoundary(
                 key: _whole,
                 child: LayoutBuilder(builder: (_, c) {
@@ -389,7 +411,8 @@ class _EditorState extends State<_Editor> {
             child: Row(children: [
               _round(m.t('stories.close'), Icons.close_rounded, () => Navigator.of(context).maybePop()),
               const Spacer(),
-              if (m.isText) ...[
+              // (on its way: nothing more is put on it)
+              if (m.sending) const SizedBox(height: 44) else if (m.isText) ...[
                 _round(m.t('stories.font'), Icons.text_fields_rounded, m.nextFont,
                     key: const Key('story-font'), child: Text('Aa', style: OcType.story(m.font, 17).copyWith(color: Colors.white))),
                 const SizedBox(width: OcSpace.s),
@@ -427,6 +450,7 @@ class _EditorState extends State<_Editor> {
                   child: TextField(
                     key: const Key('story-caption'),
                     controller: _caption,
+                    readOnly: m.sending,
                     onChanged: m.typed,
                     maxLength: StoryPostViewModel.maxText,
                     minLines: 1,
@@ -444,13 +468,31 @@ class _EditorState extends State<_Editor> {
                     ),
                   ),
                 ),
+              // after Share: how far it is, in words too
+              OcSwap(
+                child: !m.sending
+                    ? null
+                    : Padding(
+                        key: const ValueKey('going'),
+                        padding: const EdgeInsets.only(bottom: OcSpace.s),
+                        child: ListenableBuilder(
+                          listenable: m.moves,
+                          builder: (_, _) => Text(
+                            m.transferText(m.going ?? const OcTransfer(OcStep.preparing)),
+                            key: const Key('story-going'),
+                            textAlign: TextAlign.end,
+                            style: OcType.meta.copyWith(color: Colors.white, fontFeatures: const [FontFeature.tabularFigures()]),
+                          ),
+                        ),
+                      ),
+              ),
               Row(children: [
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: OcPressable(
                       key: const Key('story-audience'),
-                      onTap: _settings,
+                      onTap: m.sending ? null : _settings,
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: OcSpace.m, vertical: 10),
                         decoration: BoxDecoration(color: Colors.black.withValues(alpha: .4), borderRadius: BorderRadius.circular(22)),
@@ -478,16 +520,23 @@ class _EditorState extends State<_Editor> {
                   label: m.t('stories.share'),
                   child: OcPressable(
                     key: const Key('story-share'),
-                    onTap: m.canShare ? () => m.share(paint: _paint) : null,
+                    onTap: m.canShare
+                        ? () {
+                            FocusManager.instance.primaryFocus?.unfocus();
+                            m.share(paint: _paint);
+                          }
+                        : m.sending
+                            ? () {}   // (in full colour: it says how far the story is)
+                            : null,
                     child: Container(
                       width: 56,
                       height: 56,
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(color: m.canShare ? p.action : p.action.withValues(alpha: .45), shape: BoxShape.circle),
+                      decoration: BoxDecoration(color: m.canShare || m.sending ? p.action : p.action.withValues(alpha: .45), shape: BoxShape.circle),
                       child: OcSwap.grow(
                         resize: false,
                         child: m.sending
-                            ? SizedBox.square(key: const ValueKey('busy'), dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: p.onAction))
+                            ? ListenableBuilder(key: const ValueKey('busy'), listenable: m.moves, builder: (_, _) => OcRing(part: m.going?.part, size: 44, color: p.onAction, back: Colors.transparent))
                             : Icon(Icons.send_rounded, key: const ValueKey('send'), color: p.onAction),
                       ),
                     ),
@@ -705,7 +754,7 @@ class _EmojiPicker extends StatelessWidget {
             // (the same tray as in the chat, in its night colours over the dark picture)
             Expanded(
               child: Theme(
-                data: OcTheme.build(context.oc.dark ? context.oc : ocPalettes[context.oc.nightId] ?? context.oc, context.ocStyle),
+                data: OcTheme.nightOf(context),
                 child: Material(type: MaterialType.transparency, child: EmojiTray(onPick: onPick)),
               ),
             ),

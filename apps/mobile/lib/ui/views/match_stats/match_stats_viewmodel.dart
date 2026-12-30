@@ -5,20 +5,18 @@ import '../../../app/app.locator.dart';
 import '../../../app/app.router.dart';
 import '../../../models/match_details.dart';
 import '../../../services/api/generated/api_models.g.dart';
-import '../../../services/break_service.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/match_service.dart';
-import '../../../utils/format.dart';
 import '../../common/oc_form_model.dart';
 import '../../widgets/common/oc_match_stats.dart';
 
-enum MatchTab { stats, lineups, timeline, odds }
+enum MatchTab { stats, lineups, timeline }
 
 /// One moment of the timeline as shown (newest first).
 typedef OcMoment = ({String clock, String title, String? text, bool right, bool goal, bool centre, bool card});
 
-/// C12 Match stats: the score, then one tab each for the statistics, the line-ups, the timeline and the odds
-/// (only the tabs with something to show, as on the website).
+/// C12 Match stats: the score, then one tab each for the statistics, the line-ups and the timeline (only the tabs with
+/// something to show). No odds, unlike the website: the app is for everyone (owner, 2026-12-30).
 class MatchStatsViewModel extends BaseViewModel with OcTexts {
   MatchStatsViewModel({required this.matchId, this.initial, this.fromRoom = false});
 
@@ -81,14 +79,10 @@ class MatchStatsViewModel extends BaseViewModel with OcTexts {
   }
 
   // ---- the tabs ----
-  /// (hidden during a break, I7)
-  bool get hasOdds => !locator<BreakService>().on && ((match?.p1 ?? 0) > 0 || (match?.p2 ?? 0) > 0);
-
   List<MatchTab> get tabs => [
         if (details?.stats.isNotEmpty ?? false) MatchTab.stats,
         if (details?.lineups.isNotEmpty ?? false) MatchTab.lineups,
         if (details?.events.isNotEmpty ?? false) MatchTab.timeline,
-        if (hasOdds) MatchTab.odds,
       ];
 
   MatchTab? get tab => tabs.contains(_tab) ? _tab : tabs.firstOrNull;
@@ -102,7 +96,6 @@ class MatchStatsViewModel extends BaseViewModel with OcTexts {
         MatchTab.stats => t('md.stats'),
         MatchTab.lineups => t('md.lineups'),
         MatchTab.timeline => t('md.timeline'),
-        MatchTab.odds => t('app.odds'),
       };
 
   // ---- statistics ----
@@ -170,39 +163,6 @@ class MatchStatsViewModel extends BaseViewModel with OcTexts {
     };
     final card = e.kind == OcEventKind.yellow || e.kind == OcEventKind.red || e.kind == OcEventKind.red2;
     return (clock: e.clock, title: title, text: text, right: e.side == OcSide.away, goal: e.isGoal, centre: false, card: card);
-  }
-
-  // ---- odds ----
-  bool get twoWay => !((match?.px ?? 0) > 0);
-
-  /// (label, price, came true)
-  List<({String label, String odd, bool won})> get odds {
-    final m = match;
-    if (m == null) return const [];
-    final w = winner;
-    String o(double? v) => v == null || v <= 0 ? '–' : OcFormat.odd(v);
-    return [
-      (label: t('app.oddHome'), odd: o(m.p1), won: w == 'p1'),
-      if (!twoWay) (label: t('app.oddDraw'), odd: o(m.px), won: w == 'px'),
-      (label: t('app.oddAway'), odd: o(m.p2), won: w == 'p2'),
-    ];
-  }
-
-  /// the outcome that came true once the match is over: p1, px or p2
-  String? get winner {
-    final m = match;
-    if (m == null || m.status != ApiMatchStatus.ft) return null;
-    final h = m.hs ?? 0, a = m.asValue ?? 0;
-    return h > a ? 'p1' : (h < a ? 'p2' : (twoWay ? null : 'px'));
-  }
-
-  /// "Harbour City won. Odds were 1.85"
-  String? get outcome {
-    final m = match, w = winner;
-    if (m == null || w == null) return null;
-    final price = switch (w) { 'p1' => m.p1, 'p2' => m.p2, _ => m.px };
-    if (price == null || price <= 0) return null;
-    return w == 'px' ? t('app.drawOdds', {'odd': OcFormat.odd(price)}) : t('app.wonOdds', {'team': w == 'p1' ? m.home : m.away, 'odd': OcFormat.odd(price)});
   }
 
   // ---- the match chat ----

@@ -32,6 +32,9 @@ class OcMenuAction {
 /// Where the menu sits: under my message (end), under theirs (start), or in the middle.
 enum OcMenuAlign { start, center, end }
 
+/// the answer of the menu when its + was tapped
+const ocMoreReactions = 'react-more';
+
 /// One reaction to choose in the message menu.
 class OcMenuReaction {
   const OcMenuReaction({required this.id, required this.emoji, this.selected = false, required this.label});
@@ -55,6 +58,9 @@ Future<String?> showOcMenu(
   String? description,
   OcMenuAlign align = OcMenuAlign.center,
   List<OcMenuReaction> reactions = const [],
+
+  /// a + after the [reactions] ("More emoji"); it answers [ocMoreReactions]
+  String? moreLabel,
   required List<OcMenuAction> actions,
   String closeLabel = 'Close',
 
@@ -102,6 +108,7 @@ Future<String?> showOcMenu(
           description: description,
           align: align,
           reactions: reactions,
+          moreLabel: moreLabel,
           actions: actions,
           closeLabel: closeLabel,
         ),
@@ -126,6 +133,7 @@ Future<String?> showOcMessageMenu(
   required Widget message,
   required bool mine,
   List<OcMenuReaction> reactions = const [],
+  String? moreLabel,
   required List<OcMenuAction> actions,
   String closeLabel = 'Close',
   Rect? from,
@@ -134,6 +142,7 @@ Future<String?> showOcMessageMenu(
   preview: message,
   align: mine ? OcMenuAlign.end : OcMenuAlign.start,
   reactions: reactions,
+  moreLabel: moreLabel,
   actions: actions,
   closeLabel: closeLabel,
   from: from,
@@ -178,6 +187,22 @@ class _Tile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The grab handle at the top of a bottom sheet.
+class OcSheetHandle extends StatelessWidget {
+  const OcSheetHandle({super.key});
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Container(
+          key: const Key('oc-sheet-handle'),
+          margin: const EdgeInsets.only(top: 10, bottom: 6),
+          width: 38,
+          height: 5,
+          decoration: BoxDecoration(color: context.oc.line, borderRadius: BorderRadius.circular(3)),
+        ),
+      );
 }
 
 /// The sheet form of the menu: rounded top, a grab handle, the title and the actions, above the home bar.
@@ -260,15 +285,7 @@ class _Sheet extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: Container(
-                  key: const Key('oc-sheet-handle'),
-                  margin: const EdgeInsets.only(top: 10, bottom: 6),
-                  width: 38,
-                  height: 5,
-                  decoration: BoxDecoration(color: p.line, borderRadius: BorderRadius.circular(3)),
-                ),
-              ),
+              const OcSheetHandle(),
               if (title != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(22, 8, 22, 6),
@@ -316,6 +333,7 @@ class _Menu extends StatelessWidget {
     required this.description,
     required this.align,
     required this.reactions,
+    required this.moreLabel,
     required this.actions,
     required this.closeLabel,
   });
@@ -326,6 +344,7 @@ class _Menu extends StatelessWidget {
   final String? title, description;
   final OcMenuAlign align;
   final List<OcMenuReaction> reactions;
+  final String? moreLabel;
   final List<OcMenuAction> actions;
   final String closeLabel;
 
@@ -344,6 +363,12 @@ class _Menu extends StatelessWidget {
       parent: animation,
       curve: const Interval(.35, 1, curve: Curves.easeOut),
     );
+    // (one after another, left to right, once the row is in)
+    Animation<double> popAt(int i) => CurvedAnimation(
+          parent: animation,
+          curve: Interval(math.min(.2 + i * .05, .55), math.min(.65 + i * .05, 1), curve: OcMotion.springy),
+          reverseCurve: Curves.easeIn,
+        );
     Widget around(Widget w, Animation<double> a) => lifts
         ? FadeTransition(
             opacity: a,
@@ -354,6 +379,17 @@ class _Menu extends StatelessWidget {
     // (a tap on a card's own padding or title does nothing; anywhere else, the message included, closes)
     Widget keep(Widget w) => GestureDetector(onTap: () {}, child: w);
     void close() => Navigator.of(context).pop();
+    // (a little closer together when that makes them all fit beside the +; if not, they slide and fade out at the end)
+    final room = MediaQuery.sizeOf(context).width - OcSpace.l * 2 - 16 - 1 - (moreLabel == null ? 0 : 44);
+    final fits = reactions.length <= 6 ? 46.0 : 40.0, each = room / math.max(1, reactions.length);
+    final face = each >= fits ? fits : each >= 36 ? each : 40.0, slides = face * reactions.length > room + .01;
+    Widget fade(Widget w) => slides
+        ? ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (r) => const LinearGradient(colors: [Colors.black, Colors.black, Colors.transparent], stops: [0, .88, 1]).createShader(r),
+            child: w,
+          )
+        : w;
     return Stack(
       children: [
         Positioned.fill(
@@ -389,26 +425,41 @@ class _Menu extends StatelessWidget {
                         kind: OcSurfaceKind.card,
                         radius: 28,
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                        // (eight don't fit the smallest phones: they get smaller together)
-                        child: FittedBox(fit: BoxFit.scaleDown, child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (var i = 0; i < reactions.length; i++)
-                              _PickEmoji(
-                                key: Key('react-${reactions[i].id}'),
-                                r: reactions[i],
-                                // (one after another, left to right, once the row is in)
-                                pop: CurvedAnimation(
-                                  parent: animation,
-                                  curve: Interval(math.min(.2 + i * .05, .55), math.min(.65 + i * .05, 1), curve: OcMotion.springy),
-                                  reverseCurve: Curves.easeIn,
-                                ),
-                                still: context.reduceMotion,
-                                size: reactions.length > 6 ? 40 : 46,
-                                onTap: () => Navigator.of(context).pop(reactions[i].id),
+                        // (more than fit: they slide sideways under the finger, the + always in sight)
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Flexible(
+                            child: fade(SingleChildScrollView(
+                              key: const Key('react-row'),
+                              scrollDirection: Axis.horizontal,
+                              padding: EdgeInsetsDirectional.only(end: slides ? 28 : 0),   // (the last one can slide out of the fade)
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [for (var i = 0; i < reactions.length; i++) _PickEmoji(
+                                  key: Key('react-${reactions[i].id}'),
+                                  r: reactions[i],
+                                  pop: popAt(i),
+                                  still: context.reduceMotion,
+                                  size: face,
+                                  onTap: () => Navigator.of(context).pop(reactions[i].id),
+                                )],
                               ),
-                          ],
-                        )),
+                            )),
+                          ),
+                          if (moreLabel != null)
+                            ScaleTransition(
+                              scale: context.reduceMotion ? kAlwaysCompleteAnimation : popAt(reactions.length),
+                              child: OcPressable(
+                                key: const Key(ocMoreReactions),
+                                onTap: () => Navigator.of(context).pop(ocMoreReactions),
+                                label: moreLabel,
+                                child: SizedBox(
+                                  width: 44,
+                                  height: 44,
+                                  child: Center(child: Container(width: 34, height: 34, decoration: BoxDecoration(shape: BoxShape.circle, color: context.oc.soft), child: Icon(Icons.add_rounded, size: 22, color: context.oc.inkSoft))),
+                                ),
+                              ),
+                            ),
+                        ]),
                       )),
                       late,
                     ),

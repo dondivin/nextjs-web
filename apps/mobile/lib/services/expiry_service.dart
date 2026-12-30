@@ -23,6 +23,15 @@ class ExpiryService with WidgetsBindingObserver {
   /// copies of files opened in another app: `<message id>-<name>` (tests: a temporary folder)
   static Future<Directory> Function() openDir = () async => Directory('${(await getTemporaryDirectory()).path}/oc-open');
 
+  /// where the file [name] of message [id] is copied to
+  static Future<File> copyOf(String id, String name) async => File('${(await openDir()).path}/${'$id-$name'.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_')}');
+
+  static Future<File> keepCopy(String id, String name, List<int> bytes) async {
+    final f = await copyOf(id, name);
+    await f.parent.create(recursive: true);
+    return f.writeAsBytes(bytes, flush: true);
+  }
+
   /// a phone may sleep through a long timer: looked at again at least this often
   static const longest = Duration(hours: 1);
 

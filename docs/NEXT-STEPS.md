@@ -8,6 +8,9 @@ When a task is done, tick it here, write a session entry in `docs/PROGRESS.md`, 
 
 ---
 
+**Store release (2026-12-30):** the texts and the answers to the stores' forms are in `docs/STORE-FORMS.md`. Reviewers sign in with a
+fixed code set in the server's `.env` (`REVIEW_EMAILS`, `REVIEW_CODE`; §2 there). **The app is for everyone, like WhatsApp: no odds, bookmakers, promo codes or 18+ in it; those stay on the website.**
+
 ## 1. The goal
 
 OddsClub is a sports-betting community: a website (`apps/web`, Next.js), an API with a back office (`apps/api`,
@@ -256,7 +259,8 @@ See `docs/PROGRESS.md` (2026-12-15 entries) for detail.
   on an old app version. **Deploy the server before the new app.** Not part of it: TalkBie on a computer.
 - [x] **C4n. GIFs** (2026-12-29, API §8.22): server `src/chat/gifs.ts`; app `OcGif`, `GifService`, `OcGifView`, `GifTray`. Off until the server has a
   `KLIPY_KEY`. Left (owner): the key and its Production access, KLIPY in the privacy policy; then try it against the real KLIPY.
-- [x] **C4o. Emoji** (2026-12-29): `EmojiService`, `EmojiTray` (chat and stories). Possible later: any emoji as a reaction, emoji in the photo editor.
+- [x] **C4o. Emoji** (2026-12-29): `EmojiService`, `EmojiTray` (chat and stories). Since 2026-12-30 also any emoji as a reaction (the + in the menu of a
+  message and under a story, server `src/chat/emoji.ts`) and on a photo; one picker for all, `showEmojiSheet`. **Deploy the server before the app**: an old server refuses new reactions.
 - [x] **C4p. Motion on every page** (2026-12-29): `OcSections` in `OcPage` and the pieces in MOBILE-APP-DESIGN §4.6; a guard test for new pages.
 - [x] **C4q. Voice messages as text** (2026-12-29, ENCRYPTION §9e): `VoiceTextService`, `VoiceText.swift`, `VoiceText.kt`, `VoiceLangView`. On the phone only. To try on real phones.
 - [x] **C4r. The website's bubble shapes** (2026-12-29): `oc_bubble_style.dart` (10 shapes).
@@ -266,10 +270,11 @@ See `docs/PROGRESS.md` (2026-12-15 entries) for detail.
 - [x] **C4v. The website's 8 chat themes and its fonts** (2026-12-30, CHAT-MOBILE-SCREENS F5–F8): for all chats or one; 13 fonts, all in the app. The back office's "Chat theme" page sets the
       Navy theme's colours, pattern and bubbles (`navyTheme()` → `config.theme` → `OcChatTheme.team`).
 - [x] **C4w. Translated messages, J9** (2026-12-30, API §8.23, ENCRYPTION §9f): server `src/chat/translate.ts`; app `TranslateService`, `OcLocalLang`, `TranslateLangView`,
-  `Translate.swift`, `Translate.kt`. Google is off until the server has a `GOOGLE_TRANSLATE_KEY`. Left: try on real phones and against the real Google; not built: a whole
-  chat by itself, voice messages' words, polls.
-- [ ] **C5. Videos and documents** (§8.17): the app doesn't send or show them yet (server ready); E2EE versions
-      use the same `file` + envelope (`OcEnvelope` needs `video` / `doc`).
+  `Translate.swift`, `Translate.kt`. Google is off until the server has a `GOOGLE_TRANSLATE_KEY`. Left: try on real phones and against the real Google. A whole chat by itself: built
+  (2026-12-30, a switch per chat). Not built: voice messages' words, polls.
+- [x] **C5. Videos and documents, progress, viewer** (2026-12-30, §8.17, screens C9): sent, shown and opened, also encrypted; every file says
+      how far it is; one viewer slides through the chat's photos and videos. GIFs too, and each of several photos says which it is ("2 of 4").
+      Left: try on real phones.
 - [ ] **C6. Later, planned on its own:** move to `sqlite3` 3.x (needs `stacked_generator` 2.x, pre-release; both
       `*_flutter_libs` packages are end-of-life).
 

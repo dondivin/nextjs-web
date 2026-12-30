@@ -322,6 +322,46 @@ class EmojiTray extends StackedView<EmojiTrayModel> {
   void onViewModelReady(EmojiTrayModel viewModel) => unawaited(viewModel.ready());
 }
 
+/// One emoji to choose, in a sheet with all of them: a reaction, something to stick on a photo. Null: closed without one.
+/// [night]: over a dark picture.
+Future<String?> showEmojiSheet(BuildContext context, {required String closeLabel, bool night = false}) => showModalBottomSheet<String>(
+      context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: .38),
+      barrierLabel: closeLabel,
+      sheetAnimationStyle: context.reduceMotion ? AnimationStyle.noAnimation : null,
+      builder: (context) => night ? Theme(data: OcTheme.nightOf(context), child: const _EmojiSheet()) : const _EmojiSheet(),
+    );
+
+class _EmojiSheet extends StatelessWidget {
+  const _EmojiSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context).height, keys = MediaQuery.viewInsetsOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: keys),   // (searching: over the keyboard)
+      child: Material(
+        key: const Key('emoji-sheet'),
+        color: context.oc.card,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: keys > 0 ? screen * .4 : screen * .55),
+          child: Column(children: [
+            const OcSheetHandle(),
+            Expanded(child: EmojiTray(onPick: (e) => Navigator.of(context).pop(e))),
+            SizedBox(height: keys > 0 ? 0 : MediaQuery.paddingOf(context).bottom),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 /// Search, the sections (the one being looked at in the action colour, always in sight), delete.
 class _Sections extends StatefulWidget {
   const _Sections(this.m, {required this.at, required this.onGo, this.onDelete}) : super(key: const ValueKey('sections'));

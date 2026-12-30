@@ -15,4 +15,7 @@ Widget ocSlideUp(BuildContext context, Animation<double> animation, Animation<do
 Widget ocFade(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) =>
     FadeTransition(opacity: _eased(animation), child: child);
 
+/// a page that moves by itself with its route (the viewer: the picture flies out of its place, and back)
+Widget ocOwnMotion(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) => child;
+
 Animation<double> _eased(Animation<double> a) => CurvedAnimation(parent: a, curve: OcMotion.curve, reverseCurve: OcMotion.curve.flipped);

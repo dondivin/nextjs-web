@@ -11,6 +11,7 @@ import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
 import '../../widgets/common/widgets.dart';
 import 'photo_editor_viewmodel.dart';
+import '../emoji_tray/emoji_tray.dart';
 
 /// C7 Photo editor: ✕ · crop · text · stickers · draw over the photo; colours (draw, text) or the sticker tray under
 /// it; then the caption and Send. Gives back the edited photo and caption (Navigator result).
@@ -191,40 +192,37 @@ class PhotoEditorView extends StackedView<PhotoEditorViewModel> {
   /// the photo with what is on it: this is what gets saved. One tree for every tool, so nothing on it starts over.
   Widget _photo(PhotoEditorViewModel m, ui.Image img) {
     final drawing = m.tool == EditTool.draw;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: OcSpace.s),
-      child: ClipRRect(
-        borderRadius: OcShapes.r(OcShapes.cardRadius),
-        child: RepaintBoundary(
-          key: _canvas,
-          child: LayoutBuilder(builder: (context, _) {
-            Offset at(Offset o) {
-              final s = (context.findRenderObject() as RenderBox).size;
-              return Offset((o.dx / s.width).clamp(0, 1), (o.dy / s.height).clamp(0, 1));
-            }
+    // (straight edges, side to side, as it will be seen)
+    return ClipRect(
+      child: RepaintBoundary(
+        key: _canvas,
+        child: LayoutBuilder(builder: (context, _) {
+          Offset at(Offset o) {
+            final s = (context.findRenderObject() as RenderBox).size;
+            return Offset((o.dx / s.width).clamp(0, 1), (o.dy / s.height).clamp(0, 1));
+          }
 
-            return GestureDetector(
-              key: const Key('editor-pad'),
-              onTap: drawing ? null : () => m.select(null),
-              onPanStart: drawing ? (d) => m.strokeStart(at(d.localPosition)) : null,
-              onPanUpdate: drawing ? (d) => m.strokeTo(at(d.localPosition)) : null,
-              onPanEnd: drawing ? (_) => m.strokeEnd() : null,
-              onPanCancel: drawing ? m.strokeEnd : null,
-              child: OcPhotoCanvas(
-                image: img,
-                crop: m.crop,
-                layers: m.layers,
-                selected: m.selected,
-                still: m.still,
-                onSelect: m.select,
-                onMove: drawing ? null : m.moved,
-                onMoveEnd: m.moveEnd,
-                onRemove: m.remove,
-                removeLabel: m.t('app.edit.remove'),
-              ),
-            );
-          }),
-        ),
+          return GestureDetector(
+            key: const Key('editor-pad'),
+            onTap: drawing ? null : () => m.select(null),
+            onPanStart: drawing ? (d) => m.strokeStart(at(d.localPosition)) : null,
+            onPanUpdate: drawing ? (d) => m.strokeTo(at(d.localPosition)) : null,
+            onPanEnd: drawing ? (_) => m.strokeEnd() : null,
+            onPanCancel: drawing ? m.strokeEnd : null,
+            child: OcPhotoCanvas(
+              image: img,
+              crop: m.crop,
+              layers: m.layers,
+              selected: m.selected,
+              still: m.still,
+              onSelect: m.select,
+              onMove: drawing ? null : m.moved,
+              onMoveEnd: m.moveEnd,
+              onRemove: m.remove,
+              removeLabel: m.t('app.edit.remove'),
+            ),
+          );
+        }),
       ),
     );
   }
@@ -254,6 +252,21 @@ class _StickerTray extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: OcSpace.l, vertical: OcSpace.s),
         children: [
+          OcPressable(
+            key: const Key('sticker-emoji'),
+            onTap: () async {
+              final e = await showEmojiSheet(context, closeLabel: m.t('md.close'), night: true);
+              if (e != null) m.addEmoji(e);
+            },
+            label: m.t('emoji.label'),
+            child: Container(
+              width: 72,
+              height: 72,
+              margin: const EdgeInsets.only(right: OcSpace.s),
+              decoration: BoxDecoration(color: Colors.white12, borderRadius: OcShapes.r(16)),
+              child: const Icon(Icons.emoji_emotions_outlined, color: Colors.white, size: 30),
+            ),
+          ),
           OcPressable(
             key: const Key('sticker-make'),
             onTap: m.isBusy ? null : m.makeSticker,

@@ -6,6 +6,10 @@ class OcFeatures {
   /// Football: the match tabs and cards in the chat list, the match rooms and the "catch up" card.
   static const matches = false;
 
+  /// The match rooms themselves, in every list (chats, unread, search, forward, share). It follows [matches]; only the
+  /// tests of the match rooms turn it on.
+  static bool matchRooms = matches;
+
   /// The Watch and Radio tabs of the bottom menu.
   static const streaming = false;
 

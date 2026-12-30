@@ -79,4 +79,23 @@ void main() {
     expect(find.textContaining('Pixel 8'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('sign-up on a small phone with big text: the terms and the privacy policy both fit', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MediaQuery(
+      data: MediaQueryData(size: Size(320, 640), textScaler: TextScaler.linear(1.6), disableAnimations: true),
+      child: MaterialApp(home: SignUpView()),
+    ));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    final link = find.text(locator<ConfigService>().t('app.privacyPolicy'));
+    await tester.ensureVisible(link);
+    await tester.pump();
+    final box = tester.getRect(link);
+    expect(box.left >= 0 && box.right <= 320, isTrue, reason: '$box');
+    expect(link.hitTestable(), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

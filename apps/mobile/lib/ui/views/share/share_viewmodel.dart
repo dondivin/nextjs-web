@@ -7,6 +7,7 @@ import 'package:stacked_services/stacked_services.dart';
 import '../../../app/app.locator.dart';
 import '../../../app/app.router.dart';
 import '../../../models/oc_error.dart';
+import '../../../services/api/oc_watch.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/share_service.dart';
 import '../../../services/toast_service.dart';
@@ -36,6 +37,10 @@ class ShareViewModel extends ReactiveViewModel with OcTexts, OcChatPicks {
 
   bool _sent = false, _gone = false;
   bool get reading => items == null;
+
+  /// how far the files are with being made ready (0–1)
+  double part = 0;
+  final _watch = OcWatch();
   bool get hasFiles => shared.files > 0;
 
   /// nothing left to send: every file was refused
@@ -43,7 +48,11 @@ class ShareViewModel extends ReactiveViewModel with OcTexts, OcChatPicks {
 
   Future<void> start() async {
     unawaited(_loadLink());
-    final r = await _share.read(shared);
+    final r = await _share.read(shared, watch: _watch, onPart: (p) {
+      if (_gone) return;
+      part = p;
+      rebuildUi();
+    });
     if (_gone) return;
     items = r.items;
     problem = r.problem;
@@ -100,6 +109,7 @@ class ShareViewModel extends ReactiveViewModel with OcTexts, OcChatPicks {
   @override
   void dispose() {
     _gone = true;
+    _watch.stop();
     if (!_sent) unawaited(_share.done(shared));   // (left without sending: the phone's copies go)
     text.dispose();
     super.dispose();

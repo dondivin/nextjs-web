@@ -5,7 +5,12 @@ import 'package:oddsclub/ui/common/theme/oc_style.dart';
 import 'package:oddsclub/ui/common/theme/oc_theme.dart';
 import 'package:oddsclub/ui/views/conversation/conversation_view.dart';
 import 'package:oddsclub/app/app.locator.dart';
+import 'package:oddsclub/constants/oc_features.dart';
 import 'package:oddsclub/constants/oc_storage_keys.dart';
+import 'package:oddsclub/services/api/generated/api_models.g.dart';
+import 'package:oddsclub/models/chat_room.dart';
+import 'package:oddsclub/ui/bottom_sheets/forward/forward_sheet_model.dart';
+import 'package:oddsclub/ui/views/search/search_viewmodel.dart';
 import 'package:oddsclub/services/chat_service.dart';
 import 'package:oddsclub/services/config_service.dart';
 import 'package:oddsclub/services/session_service.dart';
@@ -53,6 +58,25 @@ Future<FakeLive> live() async {
 }
 
 void main() {
+  test('football switched off (as in the app today): a match is in no list, search, forward or unread, and does not open', () async {
+    expect(OcFeatures.matches, isFalse, reason: 'switched on again? then the store texts and the policy must speak of football (docs/STORE-FORMS.md §6)');
+    await live();
+    final chat = locator<ChatService>();
+    List<bool> found() {
+      final search = SearchViewModel(text: 'Harbour');
+      final forward = ForwardSheetModel(message: ApiMessage.fromJson(msg('f', at(1), text: 'x')), done: () {});
+      return [
+        search.chats.any((r) => r.isMatch),
+        forward.rooms.any((r) => r.isMatch),
+        for (final f in OcRoomFilter.values) chat.rows(f).any((r) => r.room.isMatch),
+        ConversationViewModel(roomId: room).room != null,
+      ];
+    }
+    expect(found().where((x) => x).length, greaterThan(4), reason: 'with the rooms on, this test does see them');
+    OcFeatures.matchRooms = false;
+    expect(found(), everyElement(isFalse));
+  });
+
   test('the clock: kick-off and the goal rows tie times to minutes', () async {
     await live();
     final clock = OcMatchClock.of(locator<ChatService>().rooms.firstWhere((r) => r.id == room).match, locator<ChatService>().messages(room))!;

@@ -5,6 +5,7 @@ import { actionUser, payloadClient, run } from '@/backoffice/lib/server'
 import { dropMedia } from '@/chat/avatar'
 import { chatConfig } from '@/chat/data'
 import { shredRoom } from '@/chat/crypto'
+import { dropFiles } from '@/chat/timers'
 
 /* Member accounts (people who signed up in the site chat), managed from Members → a member. Moderators and owners. */
 
@@ -51,7 +52,7 @@ export async function setTemporaryPassword(id: string) {
 
 /**
  * Delete an account. Their memberships, chat requests, read receipts and reset requests go; rooms they owned become team rooms.
- * Messages are kept (shown as "Deleted account") unless `deleteMessages`.
+ * Messages are kept (shown as "Deleted account") unless `deleteMessages`: then they and their files go.
  */
 export async function deleteMemberAccount(id: string, deleteMessages: boolean) {
   return run(async () => {
@@ -59,6 +60,14 @@ export async function deleteMemberAccount(id: string, deleteMessages: boolean) {
     const payload = await payloadClient()
     const m = await payload.findByID({ collection: 'members', id, depth: 0, overrideAccess: true })
     if (deleteMessages) {
+      // their photos, voice messages, videos and documents first: with the messages gone nothing would name the files any more
+      const withFiles = await payload.find({
+        collection: 'chat-messages', pagination: false, depth: 0, overrideAccess: true,
+        where: { and: [{ or: [{ author: { equals: id } }, { room: { equals: 'dm:' + id } }] }, { or: [{ image: { exists: true } }, { voice: { exists: true } }, { attachment: { exists: true } }, { file: { exists: true } }] }] },
+      })
+      let left = 0
+      for (const doc of withFiles.docs) if (!(await dropFiles(payload, doc)).ok) left++
+      if (left) throw new Error(`${left} file${left === 1 ? '' : 's'} could not be deleted from the storage. Nothing else was deleted: try again.`)
       await payload.delete({ collection: 'chat-messages', where: { author: { equals: id } }, overrideAccess: true })
       await payload.delete({ collection: 'chat-messages', where: { room: { equals: 'dm:' + id } }, overrideAccess: true })   // their help chat with the team
       await shredRoom(payload, 'dm:' + id)   // and its conversation key

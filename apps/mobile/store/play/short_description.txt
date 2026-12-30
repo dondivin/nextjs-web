@@ -1,0 +1,6 @@
+<en-US>
+Chat, call and share with your people. Private chats are end-to-end encrypted.
+</en-US>
+<fr-FR>
+Discutez, appelez, partagez. Vos discussions privées sont chiffrées.
+</fr-FR>

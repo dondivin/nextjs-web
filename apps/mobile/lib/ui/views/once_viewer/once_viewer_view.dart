@@ -10,9 +10,11 @@ import '../../../services/chat_service.dart';
 import '../../../services/config_service.dart';
 import '../../../services/e2ee_service.dart' show OcOncePhoto;
 import '../../../services/phone_lock.dart';
+import '../../../services/transfer_service.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
 import '../../widgets/common/oc_change.dart';
+import '../../widgets/common/oc_moving.dart';
 
 /// A view-once photo, the only time it is seen. It stays in memory and is gone with this page: on Back, or when the
 /// app is left. Android forbids screenshots and recordings meanwhile; an iPhone can't.
@@ -115,6 +117,10 @@ class _OnceViewerViewState extends State<OnceViewerView> with WidgetsBindingObse
                           child: Padding(
                             padding: const EdgeInsets.all(OcSpace.xl),
                             child: Column(mainAxisSize: MainAxisSize.min, children: [
+                              if (e == null) ...[
+                                ValueListenableBuilder(valueListenable: locator<TransferService>().of(widget.message.id), builder: (_, now, _) => OcRing(part: now?.part, back: Colors.white12)),
+                                const SizedBox(height: OcSpace.m),
+                              ],
                               Text(e == null ? _t('e2ee.opening') : e.message ?? _t('once.err.load'), key: const Key('once-text'), textAlign: TextAlign.center, style: white),
                               // (gone for good: nothing to try again)
                               if (e != null && e.status != 410)

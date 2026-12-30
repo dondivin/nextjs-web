@@ -536,24 +536,6 @@ enum ApiResetStatusResultStatus {
   static ApiResetStatusResultStatus fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
 }
 
-enum ApiReactInputKey {
-  love('love'),
-  like('like'),
-  laugh('laugh'),
-  wow('wow'),
-  sad('sad'),
-  pray('pray'),
-  fire('fire'),
-  clap('clap'),
-  goal('goal'),
-  /// A value this app doesn't know yet (sent by a newer server).
-  unknown('');
-
-  const ApiReactInputKey(this.wire);
-  final String wire;
-  static ApiReactInputKey fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
-}
-
 /// default other
 enum ApiReportInputReason {
   selling('selling'),
@@ -1397,7 +1379,7 @@ class ApiMessage {
   /// STORED conversation id (lounge, a match id, g:<id>, pm:<a>:<b>, dm:<memberId>): convert to the app id, API §4
   final String room;
   final ApiReplyRef? reply;
-  /// reaction key (love · like · laugh · wow · sad · pray · fire · clap; goal on old messages) → { memberId: true }
+  /// reaction (love · like · laugh · wow · sad · pray · fire · clap · goal, or the emoji itself for any other) → { memberId: true }
   final Map<String, Map<String, bool>> reactions;
   final ApiChatImage? image;
   final ApiVoiceInfo? voice;
@@ -5225,20 +5207,21 @@ class ApiReactInput {
 
   factory ApiReactInput.fromJson(Map<String, Object?> json) => ApiReactInput(
       id: _req(json, 'id', 'ApiReactInput') as String,
-      key: ApiReactInputKey.fromJson(_req(json, 'key', 'ApiReactInput') as String),
+      key: _req(json, 'key', 'ApiReactInput') as String,
       on: _req(json, 'on', 'ApiReactInput') as bool,
       opId: json['opId'] == null ? null : json['opId'] as String,
       );
 
   final String id;
-  final ApiReactInputKey key;
+  /// love · like · laugh · wow · sad · pray · fire · clap · goal, or any one emoji (❤️ and the others of these are kept under their name)
+  final String key;
   final bool on;
   /// run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running
   final String? opId;
 
   Map<String, Object?> toJson() => {
         'id': id,
-        'key': key.wire,
+        'key': key,
         'on': on,
         if (opId != null) 'opId': opId,
       };

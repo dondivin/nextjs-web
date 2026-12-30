@@ -30,6 +30,9 @@ export default async function SiteSettingsPage() {
         agentName: site.agentName || '',
         helpline: fillLanguages(site.helpline, languages),
         companyLine: fillLanguages(site.companyLine, languages),
+        legalName: site.legalName || '',
+        legalAddress: site.legalAddress || '',
+        privacyEmail: site.privacyEmail || '',
         seoDescription: fillLanguages(site.seoDescription, languages),
       }}
     />

@@ -15,6 +15,10 @@ export const SiteSettings: GlobalConfig = {
     { name: 'agentName', type: 'text', admin: { description: 'Name visitors see in the direct chat with your team' } },
     localizedText('helpline', 'Gambling helpline', { description: 'Shown in the footer’s responsible-gambling note, per language.' }),
     localizedText('companyLine', 'Company / licence line', { description: 'Footer line with company and licence details, per language.' }),
+    // who runs TalkBie: named in the privacy policy and on the "delete your account" page (both stores ask for it)
+    { name: 'legalName', type: 'text', maxLength: 120, admin: { description: 'The person or company that runs TalkBie, as on Google Play and the App Store. Shown in the privacy policy.' } },
+    { name: 'legalAddress', type: 'text', maxLength: 200, admin: { description: 'City and country, or a full address. Shown in the privacy policy.' } },
+    { name: 'privacyEmail', type: 'email', admin: { description: 'Where people write about their data or to have their account deleted. Shown in the privacy policy and on the account deletion page.' } },
     // brand + search (managed in the back office: Site settings → Brand & search)
     { name: 'logo', type: 'upload', relationTo: 'media', admin: { description: 'Square logo (stored as 512×512 PNG). Used in the nav, chat, back office, browser tab, home-screen icon and search engines.' } },
     // a wordmark rarely reads at 16 px: an optional small square mark for the browser tab / home screen / search results

@@ -9,6 +9,7 @@ import '../../common/theme/oc_type.dart';
 import 'oc_change.dart';
 import 'oc_message_parts.dart' show OcPhotoView;
 import 'oc_pressable.dart';
+import 'oc_quick_tap.dart';
 import 'oc_skeleton.dart';
 
 /// An animated picture that can stand still: it plays while [playing], else it stays on the frame it is at (the first
@@ -51,35 +52,33 @@ class _MovingState extends State<_Moving> {
       );
 }
 
-/// A GIF in a bubble. It plays by itself; a tap stops it and starts it again. Still until it is tapped when the phone asks for
-/// less motion. [load] given: it waits for a tap to be loaded (the data settings), nothing was asked yet.
+/// A GIF in a bubble. It plays by itself, and a tap opens it like a photo ([onTap]); when the phone asks for less motion it stands
+/// still here (it plays once opened). [load] given: it waits for a tap to be loaded (the data settings), nothing was asked yet.
 class OcGifView extends StatefulWidget {
-  const OcGifView({super.key, required this.gif, required this.label, required this.play, required this.pause, this.load, this.loadLabel = '', this.still = false});
+  const OcGifView({super.key, required this.gif, required this.label, this.onTap, this.openLabel = '', this.load, this.loadLabel = ''});
 
   final OcGif gif;
 
-  /// "GIF"; [play] and [pause]: what a tap does, for screen readers
-  final String label, play, pause;
+  /// "GIF"; [openLabel]: what a tap does, for screen readers
+  final String label, openLabel;
+
+  /// null: no taps here (the picture in the message's menu)
+  final VoidCallback? onTap;
   final VoidCallback? load;
   final String loadLabel;
-
-  /// no taps here (the picture in the message's menu)
-  final bool still;
 
   @override
   State<OcGifView> createState() => _OcGifViewState();
 }
 
 class _OcGifViewState extends State<OcGifView> {
-  /// what the person chose; null: nothing yet
-  bool? _play;
   int _try = 0;
 
   @override
   Widget build(BuildContext context) {
-    final p = context.oc, gif = widget.gif, waits = widget.load != null, plays = _play ?? !context.reduceMotion;
+    final p = context.oc, gif = widget.gif, waits = widget.load != null, plays = !context.reduceMotion;
     final w = min(MediaQuery.sizeOf(context).width * .62, 280.0), h = (w / gif.ratio).clamp(110.0, 340.0);
-    void tap() => waits ? widget.load!() : setState(() => _play = !plays);
+    final tap = widget.onTap == null ? null : widget.load ?? widget.onTap;
     Widget pill(IconData icon, String text) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(color: Colors.black54, borderRadius: OcShapes.r(18)),
@@ -91,13 +90,13 @@ class _OcGifViewState extends State<OcGifView> {
         );
     return Semantics(
       image: true,
-      button: !widget.still,
+      button: tap != null,
       label: [widget.label, if (gif.title.isNotEmpty) gif.title].join(', '),
-      hint: widget.still ? null : waits ? widget.loadLabel : plays ? widget.pause : widget.play,
+      hint: tap == null ? null : waits ? widget.loadLabel : widget.openLabel,
       excludeSemantics: true,
-      onTap: widget.still ? null : tap,
-      child: GestureDetector(
-        onTap: widget.still ? null : tap,
+      onTap: tap,
+      child: OcQuickTap(
+        onTap: tap,
         child: SizedBox(
           width: w,
           height: h,
@@ -108,9 +107,9 @@ class _OcGifViewState extends State<OcGifView> {
                 key: ValueKey(_try),
                 url: gif.url,
                 playing: plays,
-                failed: GestureDetector(
+                failed: OcQuickTap(
                   key: const Key('gif-again'),
-                  onTap: widget.still ? null : () => setState(() => _try++),
+                  onTap: tap == null ? null : () => setState(() => _try++),
                   child: ColoredBox(color: p.soft, child: Center(child: Icon(Icons.refresh_rounded, size: 30, color: p.inkSoft))),
                 ),
               ),

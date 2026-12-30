@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:oddsclub/services/api/oc_watch.dart';
 import 'package:oddsclub/app/app.locator.dart';
 import 'package:oddsclub/app/app.router.dart';
 import 'package:oddsclub/constants/oc_storage_keys.dart';
@@ -54,7 +55,7 @@ class _Media extends FakeMedia {
       OcPickedPhoto(upload: OcUpload(bytes: const [1, 2, 3], filename: name, contentType: 'image/jpeg'), width: 40, height: 30);
 
   @override
-  Future<OcPickedVideo> videoFrom(String path) async => throw const OcMediaLimit('app.videoTooLong', {'n': 60});
+  Future<OcPickedVideo> videoFrom(String path, {OcWatch? watch, void Function(double part)? onPart}) async => throw const OcMediaLimit('app.videoTooLong', {'n': 60});
 }
 
 typedef Phone = ({ChatService chat, FakeServer server, FakeNavigation nav, PhoneShare share, String Function(String, [Map<String, Object>]) t});

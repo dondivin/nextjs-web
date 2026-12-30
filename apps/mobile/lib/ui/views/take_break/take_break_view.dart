@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stacked/stacked.dart';
 
-import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
@@ -41,12 +40,6 @@ class TakeBreakView extends StackedView<TakeBreakViewModel> {
             ]),
           ),
         ]),
-        OcInset(OcSurface(
-          kind: OcSurfaceKind.card,
-          radius: OcShapes.cardRadius,
-          padding: const EdgeInsets.symmetric(horizontal: OcSpace.l, vertical: OcSpace.xs),
-          child: OcSwitchRow(title: m.t('app.breakHideOdds'), hint: m.t('app.breakHideOddsHint'), value: true, onChanged: null),
-        )),
       ],
     );
   }

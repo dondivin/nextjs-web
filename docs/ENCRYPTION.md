@@ -229,6 +229,11 @@ public). There the phones encrypt with the Signal protocol before anything is se
 On the phone, the chat database is itself encrypted (SQLCipher, a random key kept in the keychain). Details for
 developers: `docs/CHAT-MOBILE-API.md` §8.12.
 
+**Photos and files** (2026-12-30): the file is encrypted in the background (`OcGcm`, about 20 times faster than before) and uploaded
+with `file`. The message carries only its key and a tiny preview (`OcPictures.preview`, at most 8,000 letters): the server refuses
+a sealed message over 96 KB, and the app used to put the whole photo in it. A message kept in the queue in that form is sealed
+again before it goes.
+
 ## 9c. Linked devices (a second phone or a tablet)
 
 - Every device has **its own keys**; no private key ever leaves a device. A message is sealed once for each device.
@@ -258,7 +263,9 @@ Private chats, the help chat and encrypted groups are translated **on the phone 
 Without a translator for the language (Kirundi and Kinyarwanda on both, Swahili on iPhone) the app says so; it never asks a server instead. The server refuses
 such a message even when asked (`apps/api/src/chat/translate.ts`). Open rooms, which our server can read anyway, are translated by Google, which gets the text and
 no name. Translations are kept in the phone's encrypted database (`message_translations`) and, for open rooms, on the server for 30 days encrypted with the
-room's key; both are deleted with the message. ML Kit sends Google usage data about itself (not the text): say it in Play's data safety form.
+room's key; both are deleted with the message.
+A chat set to translate by itself follows the same rules, for each message that comes on the screen: a private one never leaves the phone; in an open room Google gets
+each of them. The list of such chats is on the phone only and is forgotten on sign-out. ML Kit sends Google usage data about itself (not the text): say it in Play's data safety form.
 
 ## 10. Troubleshooting
 

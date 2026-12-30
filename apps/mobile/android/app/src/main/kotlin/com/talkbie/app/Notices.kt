@@ -44,6 +44,7 @@ object AppEngine {
         Places.listen(context, e)
         VoiceText.listen(context, e)
         Translate.listen(context, e)
+        Pictures.listen(context, e)
     }
 
     /// The screen is gone for good, and Flutter destroys the copy it showed (also one that was started here). [keep]: not

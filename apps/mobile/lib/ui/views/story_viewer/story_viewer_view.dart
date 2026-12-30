@@ -15,6 +15,8 @@ import '../../common/theme/oc_type.dart';
 import '../../widgets/common/oc_avatar.dart';
 import '../../widgets/common/oc_message_menu.dart';
 import 'story_viewer_viewmodel.dart';
+import '../../widgets/common/oc_pressable.dart';
+import '../emoji_tray/emoji_tray.dart';
 
 /// The story viewer (V2 Gestures and Motion guide): a sheet that covers the whole screen (it slides up, the status bar
 /// hides, swipe it down to close). Bars on top, one per story; tap the right side for the next one and the left side to
@@ -42,17 +44,41 @@ class _Viewer extends StatefulWidget {
   State<_Viewer> createState() => _ViewerState();
 }
 
-class _ViewerState extends State<_Viewer> {
+class _ViewerState extends State<_Viewer> with SingleTickerProviderStateMixin {
   late final _pages = PageController(initialPage: widget.m.page);
-  double _drag = 0;
+  double _drag = 0, _dragFrom = 0;
+  bool _down = false, _typing = false;   // (a finger moves it; the keyboard was open)
+  late final AnimationController _snap;   // (let go early: back to its place)
+  final _up = ValueNotifier(0);   // (swiped up: answer)
 
   StoryViewerViewModel get m => widget.m;
 
   @override
   void initState() {
     super.initState();
+    _snap = AnimationController(vsync: this, duration: OcMotion.pop)..addListener(() => setState(() => _drag = _dragFrom * (1 - OcMotion.curve.transform(_snap.value))));
     // the whole screen: no status bar while stories play
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  }
+
+  /// Up and down are one gesture, here only: up answers, down follows the finger and closes past 120 px. With the keyboard
+  /// open, down closes the keyboard and nothing else.
+  void _letGo(double speed) {
+    if (_typing) {
+      if (speed >= 0) FocusManager.instance.primaryFocus?.unfocus();
+    } else if (_drag > 120 || speed > 900) {
+      return m.close();
+    } else if (_drag == 0 && speed < -500) {
+      _up.value++;
+    }
+    _dragFrom = _drag;
+    setState(() => _down = false);
+    if (_drag == 0) return;
+    if (context.reduceMotion) {
+      setState(() => _drag = 0);
+    } else {
+      _snap.forward(from: 0);
+    }
   }
 
   void _go(int to) {
@@ -69,6 +95,8 @@ class _ViewerState extends State<_Viewer> {
   void dispose() {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _pages.dispose();
+    _snap.dispose();
+    _up.dispose();
     super.dispose();
   }
 
@@ -83,21 +111,21 @@ class _ViewerState extends State<_Viewer> {
         backgroundColor: Colors.black.withValues(alpha: (1 - _drag / 500).clamp(0, 1)),
         resizeToAvoidBottomInset: true,
         body: GestureDetector(
-          // swipe down: follows the finger, smaller, and closes past 120 px
-          onVerticalDragUpdate: (d) => setState(() => _drag = math.max(0, _drag + d.delta.dy)),
-          onVerticalDragEnd: (d) {
-            if (_drag > 120 || (d.primaryVelocity ?? 0) > 900) {
-              m.close();
-            } else {
-              setState(() => _drag = 0);
-            }
+          onVerticalDragStart: (_) => setState(() {
+            _snap.stop();
+            _down = true;
+            _typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+          }),
+          onVerticalDragUpdate: (d) => _typing ? null : setState(() => _drag = math.max(0, _drag + d.delta.dy)),
+          onVerticalDragEnd: (d) => _letGo(d.primaryVelocity ?? 0),
+          onVerticalDragCancel: () {
+            if (_down) _letGo(0);
           },
           child: Transform.translate(
             offset: Offset(0, _drag),
             child: Transform.scale(
               scale: shrink,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(_drag > 0 ? 24 : 0),
+              child: ClipRect(
                 child: PageView.builder(
                   controller: _pages,
                   itemCount: m.people.length,
@@ -107,7 +135,9 @@ class _ViewerState extends State<_Viewer> {
                       key: ValueKey(m.people[i]),
                       m: m,
                       uid: m.people[i],
-                      active: i == m.page && _drag == 0,
+                      active: i == m.page,
+                      held: _down || _drag > 0,
+                      up: _up,
                       onDone: () => _go(i + 1),
                       onBeforeFirst: () => _go(i - 1),
                     );
@@ -146,11 +176,16 @@ class _ViewerState extends State<_Viewer> {
 
 /// One person's stories, one after the other, with their timer.
 class _PersonStories extends StatefulWidget {
-  const _PersonStories({super.key, required this.m, required this.uid, required this.active, required this.onDone, required this.onBeforeFirst});
+  const _PersonStories({super.key, required this.m, required this.uid, required this.active, required this.held, required this.up, required this.onDone, required this.onBeforeFirst});
 
   final StoryViewerViewModel m;
   final String uid;
-  final bool active;
+
+  /// [held]: under the finger, it waits
+  final bool active, held;
+
+  /// told when the page is swiped up
+  final Listenable up;
   final VoidCallback onDone, onBeforeFirst;
 
   @override
@@ -164,6 +199,7 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
   late int _index = widget.m.startOf(widget.uid);
   VideoPlayerController? _video;
   bool _held = false;
+  bool get _waits => _held || widget.held || _replyFocus.hasFocus;
   int _run = 0;   // (an old load finishing late is ignored)
 
   StoryViewerViewModel get m => widget.m;
@@ -175,7 +211,23 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
   void initState() {
     super.initState();
     _replyFocus.addListener(() => _replyFocus.hasFocus ? _pause() : _resume());
+    widget.up.addListener(_swipedUp);
     if (widget.active) WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+  }
+
+  /// any emoji as the reaction (the story waits behind the sheet)
+  Future<void> _more(ApiStoryItem item) async {
+    _held = true;
+    _pause();
+    final e = await showEmojiSheet(context, closeLabel: m.t('stories.close'), night: true);
+    if (!mounted) return;
+    _held = false;
+    if (e != null) m.react(item, e);
+    _resume();
+  }
+
+  void _swipedUp() {
+    if (widget.active && !_mine && (_item?.replies ?? false)) _replyFocus.requestFocus();
   }
 
   @override
@@ -183,6 +235,7 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
     super.didUpdateWidget(old);
     if (widget.active && !old.active) _start();
     if (!widget.active && old.active) _stop();
+    if (widget.active && old.active && widget.held != old.held) widget.held ? _pause() : _resume();
   }
 
   void _ended(AnimationStatus s) {
@@ -210,7 +263,7 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
         await v.initialize();
         if (v.value.duration > Duration.zero) _timer.duration = v.value.duration;
         if (!mounted || run != _run) return;
-        unawaited(v.play());
+        if (!_waits) unawaited(v.play());
       }
     } catch (_) {
       // can't load: shown as it is (a broken picture), the timer still runs
@@ -218,7 +271,7 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
     if (!mounted || run != _run || !widget.active) return;
     setState(() {});
     m.watched(item);
-    if (!_held && !_replyFocus.hasFocus) unawaited(_timer.forward());
+    if (!_waits) unawaited(_timer.forward());
     _preloadNext();
   }
 
@@ -248,7 +301,7 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
   }
 
   void _resume() {
-    if (!widget.active || _held || _replyFocus.hasFocus || _timer.isCompleted) return;
+    if (!widget.active || _waits || _timer.isCompleted) return;
     unawaited(_timer.forward());
     unawaited(_video?.play());
   }
@@ -313,6 +366,7 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
 
   @override
   void dispose() {
+    widget.up.removeListener(_swipedUp);
     _run++;
     _timer.dispose();
     _video?.dispose();
@@ -343,8 +397,6 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
             _held = false;
             _resume();
           },
-          // swipe up: answer
-          onVerticalDragEnd: canReply ? (d) => (d.primaryVelocity ?? 0) < -500 ? _replyFocus.requestFocus() : null : null,
           child: Semantics(
             label: item.kind == ApiMessageStoryKind.text ? item.text : caption,
             image: item.kind != ApiMessageStoryKind.text,
@@ -408,9 +460,10 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
                       label: Text(m.t('stories.views', {'n': item.views ?? 0}), style: OcType.body.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
                     )
                   else if (canReply) ...[
-                    Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                      for (final e in StoryViewerViewModel.reactions)
-                        Semantics(
+                    Row(children: [
+                      // (my own, when it is another one, before the +)
+                      for (final e in [...StoryViewerViewModel.reactions, if ((item.reaction ?? '').isNotEmpty && !StoryViewerViewModel.reactions.contains(item.reaction)) item.reaction!])
+                        Expanded(child: Semantics(
                           button: true,
                           selected: item.reaction == e,
                           child: InkResponse(
@@ -421,7 +474,18 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
                               child: Center(child: Text(e, style: TextStyle(fontSize: item.reaction == e ? 30 : 26))),
                             ),
                           ),
+                        )),
+                      Expanded(
+                        child: OcPressable(
+                          key: const Key('story-react-more'),
+                          onTap: () => _more(item),
+                          label: m.t('react.more'),
+                          child: SizedBox(
+                            height: 44,
+                            child: Center(child: Container(width: 34, height: 34, decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white24), child: const Icon(Icons.add_rounded, size: 22, color: Colors.white))),
+                          ),
                         ),
+                      ),
                     ]),
                     const SizedBox(height: OcSpace.s),
                     Row(children: [

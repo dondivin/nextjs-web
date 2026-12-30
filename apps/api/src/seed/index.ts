@@ -1,4 +1,4 @@
-/* CLI: pnpm seed [--force-strings] · pnpm seed --restore --yes (replace the data with seed-data/snapshot) */
+/* CLI: pnpm seed [--force-strings] [--force-terms] · pnpm seed --restore --yes (replace the data with seed-data/snapshot) */
 import { getPayload } from 'payload'
 import config from '@payload-config'
 import { seed } from './seed'
@@ -14,7 +14,7 @@ async function main() {
     if (!has('--yes')) throw new Error('This REPLACES the data of this database with seed-data/snapshot. Run again with: pnpm seed --restore --yes')
     await restoreSnapshot(payload, { replace: true, log: (m) => console.log(m) })
   }
-  await seed(payload, { forceStrings: has('--force-strings') })
+  await seed(payload, { forceStrings: has('--force-strings'), forceTerms: has('--force-terms') })
 }
 main()
   .then(() => process.exit(0))

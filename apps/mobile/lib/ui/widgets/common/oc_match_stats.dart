@@ -6,7 +6,7 @@ import '../../common/theme/oc_type.dart';
 import 'oc_pressable.dart';
 
 /// The pieces of C12 Match stats: tabs with an underline, a statistic with its two bars, the pitch with both
-/// line-ups, a moment of the timeline, and an odds cell.
+/// line-ups, and a moment of the timeline.
 
 /// Tabs sharing the width (a long word shrinks rather than hiding the last tab), the picked one underlined in the action colour, a hairline under all of them (C12 "Stats · Line-ups").
 class OcTabBar extends StatelessWidget {
@@ -249,36 +249,6 @@ class OcTimelineRow extends StatelessWidget {
           ),
           Expanded(child: Align(alignment: Alignment.centerLeft, child: right ? words : null)),
         ]),
-      ),
-    );
-  }
-}
-
-/// One price (C12o): what it is for ("Home", "Draw") over the price; the outcome that came true is filled.
-class OcOddCell extends StatelessWidget {
-  const OcOddCell({super.key, required this.label, required this.odd, this.won = false});
-
-  final String label, odd;
-  final bool won;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.oc;
-    final ink = won ? p.onAction : p.ink;
-    return Semantics(
-      label: '$label $odd',
-      selected: won,
-      excludeSemantics: true,
-      child: Container(
-        height: 64,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(color: won ? p.action : p.soft, borderRadius: OcShapes.r(OcShapes.softRadius)),
-        padding: const EdgeInsets.all(4),
-        child: FittedBox(fit: BoxFit.scaleDown, child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(label, style: OcType.tiny.copyWith(color: ink)),
-          const SizedBox(height: 2),
-          Text(odd, style: OcType.score(20).copyWith(color: ink)),
-        ])),
       ),
     );
   }

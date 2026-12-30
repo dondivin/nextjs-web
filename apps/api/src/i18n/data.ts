@@ -135,6 +135,7 @@ export async function loadSite(locale: string) {
     helpline: pickLocalized(site.helpline, locale, def) || '',
     company: pickLocalized(site.companyLine, locale, def) || '',
     year: new Date().getFullYear(),
+    legal: { name: (site.legalName || '').trim(), address: (site.legalAddress || '').trim(), email: (site.privacyEmail || '').trim() },
   }
 
   // the Navy chat theme of the mobile app, in the colours of the back office's Chat theme page

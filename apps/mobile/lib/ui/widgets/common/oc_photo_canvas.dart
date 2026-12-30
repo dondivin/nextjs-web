@@ -137,6 +137,7 @@ class _OcPhotoCanvasState extends State<OcPhotoCanvas> {
     final Widget body = switch (l) {
       OcTextLayer t => _pill(t, size),
       OcStickerLayer s => Image.network(s.url, width: size.width * .28, height: size.width * .28, fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox.square(dimension: 40)),
+      OcEmojiLayer e => Text(e.emoji, textScaler: TextScaler.noScaling, style: TextStyle(fontSize: size.width * .2, height: 1.15)),
       _ => const SizedBox.shrink(),
     };
     var start = (scale: l.scale, rotation: l.rotation);

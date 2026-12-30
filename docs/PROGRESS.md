@@ -3614,3 +3614,86 @@ Copied from the way the sister project does it (`bazame-mobile/tool`), adapted t
   the language page said "Google" in open rooms even without a key.
 - **Checked**: all app tests, analyzer, `tsc`, server tests on a temporary database; Swift type-checked and linked, Kotlin compiled against ML Kit; screens drawn in light, and in
   French at night 320 wide with big text. **Not tried**: the real Google (no key), a real phone, a full build.
+
+### 2026-12-30 (night): files say how far they are, and one viewer for the chat's photos and videos
+- Owner: no progress was shown, a file "just pops up as failed or success out of nowhere"; the viewer must go back smoothly to where the picture was, slide
+  through all media of the conversation, and close on the one on screen.
+- **Why photos failed**: in encrypted chats the whole photo travelled in the message as its preview, over the server's 96 KB, so it was refused after a full
+  upload. Now a tiny preview; those already refused go through with Retry. Encrypting 4 MB also froze the screen for 2.3 s: now 0.15 s, in the background.
+- Edited photos went as PNG: now JPEG, made by the phone (`Pictures.swift`, `Pictures.kt`).
+- **Progress** (`TransferService`, `OcWatch`, `OcRing`): photo, video, document, voice message, view-once, story, sharing from another app; both ways; stop;
+  the server's reason when refused. Uploads end only after 60 s of stillness.
+- **Viewer** (`MediaViewerView`, `OcGallery`, `ConversationGallery`): replaces `PictureViewerView` and `VideoPlayerView`; also for people's and groups' photos.
+- **Also found and fixed**: every tap on a photo waited 0.3 s for a double tap; a text waited behind a video being uploaded; a captioned photo was narrower than
+  its bubble; the tests left about 31,000 temporary folders.
+- **Checked**: all app tests, analyzer, `tsc`, API check; uploads over a real local connection; Swift type-checked, Kotlin compiled; screens drawn in light, and
+  at night 320 wide with big text; memory while the viewer is open (under 300 MB, steady). **Not tried**: a real phone, a full build, playing a video.
+
+### 2026-12-30 (late night): a video for a story is on the screen at once
+- Owner: "Preparing 40%" stood on an all-black page. Now the editor opens with the video's first picture, then plays the original; stickers, text, drawing, caption
+  and audience can be set while it is made smaller in the background.
+- Share before it is ready: the button's ring and a line say how far it is ("Preparing 40%", then "2.1 MB of 3.4 MB"), and it goes by itself. Left after Share, the story
+  still goes; left before, the work stops. Too long is said straight away, too big when it is ready; the editor closes with any sheet over it.
+- The viewer of the chat's videos: the picture also stays until the video really moves (no black flash).
+- `OcTexts.transferText` holds the words for a file on its way (chat and stories). The person's own video file is played, never deleted.
+- **Checked**: all app tests, analyzer, screens drawn at 368 and at 320 wide with big text. **Not tried**: a real video on a phone.
+- Owner: photos had round corners in the editor and the preview. Straight edges now, side to side, in the photo editor and the story editor; the story viewer no longer gets
+  round corners while it is dragged down. The chat's viewer was already straight: it takes its bubble's corners only as it lands in it. Small pictures (bubbles, tiles) stay
+  round. `test/helpers/straight_edges.dart` guards the four pages.
+- **Found while checking**: on other people's stories, swiping down did nothing ("swipe up to answer" took the gesture), and a drag restarted the story. One gesture now: up
+  answers, down follows the finger and closes; the story waits meanwhile and goes on from where it was; with the keyboard open, down only closes the keyboard.
+
+### 2026-12-30 (night, last): the five small things that were left
+- **Any emoji as a reaction**: a + after the eight, in the menu of a message and under a story. The server keeps a name for the known ones and the emoji itself for the
+  others (`apps/api/src/chat/emoji.ts`), one per person as before. Under a bubble: up to 8, then "+3". **Server first, then the app**: an old server refuses the new ones.
+- **Emoji on a photo**: the first tile among the stickers; moved, sized and removed like a sticker. One picker for all of it, `showEmojiSheet`.
+- **GIFs in the viewer**: a tap opens it, and it is among the chat's photos and videos when sliding. The tap no longer stops it.
+- **Several photos**: each says which it is, "2 of 4 · 1.2 MB of 3.4 MB".
+- **A whole chat translated by itself**: a switch where the language is chosen; reached from the person's page, the group's page and the chat's menu in the list. Same
+  rules as one message: private chats on the phone only, open rooms by Google. Only what comes on the screen, each message once, nothing said about one that can't be.
+- **Found by looking at the screens**: with large text the words on a low photo covered the stop ring (one line now); the last reaction was cut by the + (closer together
+  when that makes them fit, else they fade out at the edge).
+- **Checked**: all app tests, analyzer, `tsc`, API check, the emoji test on the server; screens drawn at 402, 360, and in French at night 320 wide with big text (emoji
+  show as boxes in those drawings). **Not tried**: a real phone, the real Google and KLIPY (no keys), a full build.
+
+### 2026-12-30 (later): privacy policy, account deletion page and store texts
+- **Website**: `/privacy` and `/delete-account`, English and French, written from what the code does (`apps/web/src/legal/`). Linked from the footer, from the app's Settings
+  and from sign-up. The operator's name, place and email come from the back office: Site settings → **Who runs TalkBie** (empty today).
+- **Stores**: texts for Google Play and the App Store (`apps/mobile/store/`), the answers to their forms in **`docs/STORE-FORMS.md`**, and Apple's privacy file in the app and
+  in the Share extension (it was missing).
+- **Fixed on the way**: deleting a member "with their messages" in the back office left their photos and files in the storage. They go too now.
+- **Asked the owner**, both decided below: the odds in the app, and how store reviewers sign in.
+- **Known, written in the policy, not changed**: a message deleted for everyone stays on the server; so does the help chat of a person who deletes their own account;
+  Android's phone backup may take the encrypted database.
+- **Checked**: the pages in a browser (1200, 1000 and 360 wide, day and night, with and without the operator's details); the back-office form; a member deleted with two messages
+  and a photo on an empty temporary database; all app tests, analyzer, `tsc`. **Not tried**: a build in Xcode with the new files, a real phone, the store consoles.
+
+### 2026-12-30 (later): no betting in the app
+- Owner: TalkBie is for everyone, like WhatsApp; it is not the website.
+- **Football was hidden, not closed**: with `OcFeatures.matches` off, a search for a team's name still found its match room (and its page with the odds); match rooms were also
+  in Forward, in Share and under Unread. Now they are in no list (`OcFeatures.matchRooms`, in `ChatService.rooms`). The store texts, the policy and the welcome page no longer
+  promise football either.
+- **Out of the app**: the Odds tab of a match with its "18+ only" note, and "Hide odds" in Take a break.
+- **Rewritten, English and French**: the help chat's hint ("Ask about the bonus, codes or deposits"), "Partner team" (now "TalkBie team"), the example name of a new group
+  ("Bonus codes"), the promo code rule, the text of Take a break. The published version gets them too once the server's texts are seeded again.
+- **Server**: members can no longer post the bookmakers' own promo codes in the chat (they were the one exception). The team still can post anything.
+- The store texts no longer mention betting at all. The website is unchanged.
+- **Guard**: `test/unit/for_everyone_test.dart` reads every text the app or the chat server uses, in both languages.
+- **Not done**: the four store pictures have to be made again (needs Pillow): one shows matches, one the old welcome text, one a small "Partner" tag. (The Terms and agreements: rewritten, see below.)
+
+### 2026-12-30 (evening): the stores' reviewers can sign in
+- Owner's yes. `REVIEW_EMAILS` and `REVIEW_CODE` in the server's `.env` (`src/chat/review.ts`): these addresses sign in with a code that never changes, nothing is emailed to them.
+  Off when empty, too easy or badly written (the log says why, never the code). How to use it: `docs/STORE-FORMS.md` §2.
+- For ordinary members only: an account with a role gets its code by email as before. Not in the back office, so that nobody there can point it at a member's address.
+- Several reviewers on one address: the code never goes to the phone of the one before, good sign-ins don't count towards the hourly limit, and a two-step password left by one
+  is removed at the next sign-in.
+- **Checked**: `tests/int/review.int.spec.ts` (6 tests, on a database of its own) and the same through a running server with email switched off. **Not tried**: from the app on a phone.
+
+### 2026-12-30 (evening, later): Terms and agreements of a chat app
+- Owner: no football or betting in them. Now 16 points, English and French (`apps/api/src/seed/terms.ts`): who can use it (13 and over), the account, whose the content is, what is not
+  allowed, reporting, what the team can do, encryption, groups, calls (no emergency calls), other services, cost, responsibility, the name, leaving, changes and law.
+- **The seed**: databases that still hold an earlier set untouched (`terms-old.ts`) follow by themselves when the API starts; terms the team changed are left alone.
+  `pnpm seed --force-terms` replaces them in any case and prints the ones it replaces.
+- The app's Terms page has room for two-figure numbers. The guard against betting texts reads the terms too.
+- **Checked**: `tests/int/terms.int.spec.ts` on a database of its own (new, old, changed, forced), the real command on another, the page drawn at 402 and at 320 wide with big text,
+  all app tests. **Not checked**: by a lawyer; on the live server.

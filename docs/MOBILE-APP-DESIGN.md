@@ -228,6 +228,8 @@ loops only for what is live. **Reduce motion turns everything off** (`MediaQuery
 | Score / poll sticker | 700 ms, lands at −3° |
 | Reaction burst (fire to a room) | 1600 ms, drift ±50 px |
 | Sheet (menus, pickers from below) | 450 ms, slide from 100 % |
+| Photo or video to full screen, and back | 340 ms out of its bubble, 300 ms into the bubble of the one on screen |
+| Ring of a file on its way | glides 300 ms between two amounts; amount not known: once round in 1100 ms |
 
 **What makes motion feel wrong** (owner, 2026-12-30; `test/widgets/motion_feel_test.dart` measures it frame by frame):
 
@@ -246,6 +248,9 @@ Shared pieces, so no screen builds its own (`widgets/common/`):
 | `OcArrive`, `OcPop`, `OcSwap`, `OcPlop` | one thing arriving; a new message; a bar coming and going; something landing |
 | `OcChange`, `OcMark` | one word, number or icon turning into another; a ring turning into its tick |
 | `OcPulse` | rings, only while something is really going on |
+| `OcRing`, `OcMovingMark`, `OcMovingText` | a file going or coming: how far, stop, try again. No spinner on a file |
+| `OcMediaSpot` + `MediaViewerView` | a picture that opens full screen and flies back to its place |
+| `OcQuickTap` | a tap inside something with a double tap answers at once |
 
 `test/widgets/motion_test.dart` fails when a new page has no motion. The lock page and the view-once photo **cover at once**; only leaving them is soft.
 
@@ -540,7 +545,7 @@ if it ever must react to a specific error, add an `code` field on the server fir
    questions were done later, see step 4.)
 4. Match data in rooms (C11–C12) — **C12 done 2026-12-14**: Match stats opened by tapping the match room's
    header; score, HT / ET / pens, stadium and referee; tabs only for what the match has: Statistics (bars), Line-ups
-   (pitch from the formation, coach, substitutes), Timeline (newest first, half-time marker), Odds before kick-off
+   (pitch from the formation, coach, substitutes), Timeline (newest first, half-time marker), ~~Odds before kick-off~~ (taken out 2026-12-30: the app is for everyone)
    (the outcome that came true marked); "Open the match chat" when opened from elsewhere. Not done: "Both teams to
    score" (no such data) and the live "Now" row of the design —, people (D) — **D done 2026-12-14**: D1 person card in every relation (team,
    chatting, ask first, anyone, closed, request sent, wants to chat, blocked, me, signed out, role without private
@@ -566,7 +571,7 @@ if it ever must react to a specific error, add an `code` field on the server fir
    account).
    **I7 and J3 done 2026-12-14** (V2 designs). I7 Take a break, from Account: 1 hour / Tonight (until 08:00) / 24 h /
    7 / 30 days; while it lasts the live stream stays closed (nobody sees me online, messages wait on the server), the
-   chat list shows the break card with "End break now", chats are "Paused" and don't open, odds are hidden; it ends by
+   chat list shows the break card with "End break now", chats are "Paused" and don't open,  it ends by
    itself (also after a restart) and on sign-out. J3 Spoiler shield, per room (lounge, matches, groups; kept on the
    phone): goal / card rows and others' messages with a score ("2-1", "3:0", not "20:30") or a goal word
    (`app.spoilerWords`) become "Tap to see score", the match header hides the score, the list preview says it is hidden.

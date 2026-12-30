@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:oddsclub/services/emoji_service.dart';
 import 'package:oddsclub/services/api/generated/api_models.g.dart';
 import 'package:oddsclub/services/e2ee/oc_sealed.dart';
 import 'package:oddsclub/services/db/oc_repositories.dart';
@@ -27,6 +28,7 @@ import 'package:oddsclub/ui/views/story_post/story_post_viewmodel.dart';
 import 'package:oddsclub/ui/views/story_viewer/story_viewer_view.dart';
 
 import '../helpers/oc_test_services.dart';
+import '../helpers/straight_edges.dart';
 
 const ana = '6b1e9be452f3730f6bbe9be4', ben = '6b1e9be452f3730f6bbe9bf2', cleo = '6b1e9be452f3730f6bbe9c00';
 
@@ -327,6 +329,46 @@ void main() {
     await tester.pump();
     expect(find.text('First'), findsOneWidget);
     expect(find.byKey(const Key('story-reply')), findsOneWidget);
+    // held on its way down: smaller, its edges still straight
+    final g = await tester.startGesture(const Offset(200, 300));
+    await g.moveBy(const Offset(0, 30));
+    await g.moveBy(const Offset(0, 50));
+    await tester.pump();
+    expect(tester.getTopLeft(find.byType(PageView)).dy, greaterThan(40));
+    expectStraight(tester, find.byType(PageView));
+    await tester.pump(const Duration(seconds: 20));
+    expect(find.text('First'), findsOneWidget, reason: 'it waits under the finger');
+    await g.up();
+    await tester.pump();
+    expect(tester.getTopLeft(find.byType(PageView)).dy, 0, reason: 'let go too early: back in its place');
+    // up: answer
+    await tester.fling(find.byType(PageView), const Offset(0, -200), 1500);
+    await tester.pump();
+    expect(tester.widget<TextField>(find.byKey(const Key('story-reply'))).focusNode!.hasFocus, isTrue);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    // any emoji as the reaction; the story waits behind the sheet
+    await tester.runAsync(() => locator<EmojiService>().load());
+    await tester.tap(find.byKey(const Key('story-react-more')));
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+    await tester.pump(const Duration(seconds: 20));
+    expect(find.text('First'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('emoji-😀')));
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(locator<StoryService>().of(ben).first.reaction, '😀');
+    expect(find.text('😀'), findsOneWidget);
+    // down: closed
+    final nav = locator<NavigationService>() as FakeNavigation;
+    final closed = nav.log.length;
+    await tester.fling(find.byType(PageView), const Offset(0, 200), 1500);
+    await tester.pump();
+    expect(nav.log.skip(closed), [startsWith('back')]);
+    await tester.pumpWidget(app(const StoryViewerView(key: Key('again'), people: [ben])));
+    await tester.pump();
+    await tester.pump();
     await tester.tapAt(const Offset(350, 420));
     await tester.pump();
     await tester.pump();

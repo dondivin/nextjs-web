@@ -24,6 +24,14 @@ abstract final class OcMotion {
   static const pop = Duration(milliseconds: 240);
   static const popFrom = .94;
 
+  /// the ring of a file on its way: from one amount to the next; once round when the amount isn't known
+  static const ring = Duration(milliseconds: 300);
+  static const ringTurn = Duration(milliseconds: 1100);
+
+  /// a photo growing out of the chat to the whole screen, and going back to its place
+  static const flyOut = Duration(milliseconds: 340);
+  static const flyBack = Duration(milliseconds: 300);
+
   /// a button turning into another (the microphone and Send)
   static const swap = Duration(milliseconds: 180);
 

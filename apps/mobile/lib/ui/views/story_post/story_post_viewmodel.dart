@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:path_provider/path_provider.dart';
+import 'package:flutter/foundation.dart' show Listenable, ValueNotifier;
 import 'package:stacked/stacked.dart';
 import 'package:stacked_services/stacked_services.dart';
 
@@ -12,10 +12,12 @@ import '../../../models/oc_error.dart';
 import '../../../models/photo_edit.dart' show OcCrop;
 import '../../../services/api/generated/api_client.g.dart';
 import '../../../services/api/generated/api_models.g.dart';
+import '../../../services/api/oc_watch.dart';
 import '../../../services/media_service.dart';
 import '../../../services/permission_service.dart';
 import '../../../services/story_service.dart';
 import '../../../services/toast_service.dart';
+import '../../../services/transfer_service.dart';
 import '../../../utils/gradient.dart';
 import '../../common/oc_form_model.dart';
 import '../../common/theme/oc_type.dart';
@@ -45,6 +47,12 @@ class StoryPostViewModel extends BaseViewModel with OcTexts {
 
   OcPickedPhoto? photo;
   OcPickedVideo? video;
+
+  /// a picked video before it is made smaller: its first picture and its shape
+  OcVideoLook? look;
+
+  /// it is picked, and its first picture is on its way
+  bool opening = false;
   String text = '';
   int colour = 0;
 
@@ -59,7 +67,7 @@ class StoryPostViewModel extends BaseViewModel with OcTexts {
   /// the photo decoded (to draw it cropped, and for the crop screen)
   ui.Image? image;
 
-  /// the picked video written to a file, to play it in the editor
+  /// the picked video, played in the editor
   File? videoFile;
 
   /// a photo or video with something put on it (or cropped / turned): it needs painting before it goes
@@ -87,27 +95,81 @@ class StoryPostViewModel extends BaseViewModel with OcTexts {
       } else if (start == OcStoryStart.photo) {
         photo = await _media.pickPhoto(camera: false);
       } else {
-        final v = await _media.pickVideo();
-        if (v != null && v.seconds > maxVideoSeconds + .5) throw const OcMediaLimit('stories.err.videoLong', {'s': maxVideoSeconds});
-        if (v != null && v.upload.bytes.length > maxVideoMb * 1024 * 1024) throw const OcMediaLimit('stories.err.videoBig');
-        video = v;
-        if (v != null) {
-          final f = File('${(await getTemporaryDirectory()).path}/story-edit-${DateTime.now().microsecondsSinceEpoch}.mp4');
-          await f.writeAsBytes(v.upload.bytes, flush: true);
-          videoFile = f;
+        final path = await _media.pickVideoFile();
+        if (path != null) {
+          opening = true;
+          rebuildUi();
+          // (too long for a story is said now, not after the wait)
+          look = await _media.lookOf(path, most: maxVideoSeconds, tooLong: const OcMediaLimit('stories.err.videoLong', {'s': maxVideoSeconds}));
+          if (_gone) return;
+          videoFile = File(path);
+          _ready = _prepare(path);
         }
       }
+    } on OcStopped {
+      return;   // (left while the video was made smaller)
     } on OcMediaLimit catch (e) {
       _toast.show(t(e.key, e.args), kind: OcToastKind.bad);
     } catch (_) {
       _toast.show(t('app.photoFailed'), kind: OcToastKind.bad);
     }
-    if (photo == null && video == null) {
+    if (_gone) return;
+    if (photo == null && look == null) {
       _nav.back();
       return;
     }
     rebuildUi();
     if (photo != null) await _decode();
+  }
+
+  /// The video is made smaller while things are put on it: nobody waits for that, unless Share comes first. How far it is
+  /// (0–1); null once it is done.
+  final preparing = ValueNotifier<double?>(null);
+
+  /// it is there, or it can't be sent (null, and this page is left)
+  Future<OcPickedVideo?>? _ready;
+
+  /// (left meanwhile: it stops)
+  final _squeeze = OcWatch();
+  bool _gone = false;
+  void leave() {
+    _squeeze.stop();
+    _nav.back();
+  }
+
+  /// the story after Share: the video made smaller, then on its way to the server
+  late final Listenable moves = Listenable.merge([preparing, _posting]);
+  final _posting = locator<TransferService>().of(StoryService.postingKey);
+  OcTransfer? get going => preparing.value == null ? _posting.value : OcTransfer(OcStep.preparing, done: (preparing.value! * 100).round(), total: 100);
+
+  Future<OcPickedVideo?> _prepare(String path) async {
+    preparing.value = 0;
+    try {
+      final v = await _media.videoFrom(path, watch: _squeeze, onPart: (p) {
+        if (!_gone) preparing.value = p;
+      });
+      if (v.seconds > maxVideoSeconds + .5) throw const OcMediaLimit('stories.err.videoLong', {'s': maxVideoSeconds});
+      if (v.upload.bytes.length > maxVideoMb * 1024 * 1024) throw const OcMediaLimit('stories.err.videoBig');
+      return video = v;
+    } on OcStopped {
+      return null;
+    } on OcMediaLimit catch (e) {
+      _refuse(t(e.key, e.args));
+    } catch (_) {
+      _refuse(t('app.photoFailed'));
+    } finally {
+      if (!_gone) preparing.value = null;
+    }
+    return null;
+  }
+
+  void _refuse(String why) {
+    if (_gone && !sending) return;   // (left without sharing: nothing to say)
+    _toast.show(why, kind: OcToastKind.bad);
+    if (_gone) return;
+    // (a sheet may be open over the editor: it goes too)
+    _nav.popUntil((r) => r.settings.name == Routes.storyPostView || r.isFirst);
+    _nav.back();
   }
 
   void typed(String v) {
@@ -208,7 +270,7 @@ class StoryPostViewModel extends BaseViewModel with OcTexts {
     rebuildUi();
   }
 
-  bool get canShare => !sending && (isText ? text.trim().isNotEmpty && text.length <= maxText : (photo != null || video != null));
+  bool get canShare => !sending && (isText ? text.trim().isNotEmpty && text.length <= maxText : (photo != null || look != null || video != null));
 
   /// [paint]: the editor paints what was put on it (photo: all of it; video: only what is on it, see-through); it is
   /// asked only when something was put on it
@@ -217,28 +279,32 @@ class StoryPostViewModel extends BaseViewModel with OcTexts {
     sending = true;
     rebuildUi();
     try {
+      // (what is on it first: then the page may be left, and the story still goes)
       final painted = !isText && edited && paint != null ? await paint() : null;
+      final v = video ?? await _ready;
+      if (look != null && v == null) return;   // (it can't be sent: said already)
       final draft = isText
           ? OcStoryDraft.text(text: text.trim(), gradient: gradient, font: font)
-          : video != null
-              ? OcStoryDraft.video(file: video!.upload, thumb: video!.thumb, seconds: video!.seconds, text: text.trim(), overlay: painted)
+          : v != null
+              ? OcStoryDraft.video(file: v.upload, thumb: v.thumb, seconds: v.seconds, text: text.trim(), overlay: painted)
               : OcStoryDraft.photo(file: painted ?? photo!.upload, text: text.trim());
       await _stories.post(draft, OcStoryOptions(audience: audience, people: people, hours: hours, replies: replies));
       _toast.show(t('stories.posted'), kind: OcToastKind.ok);
-      _nav.back();
+      if (!_gone) _nav.back();
     } on OcError catch (e) {
       _toast.show(e.message ?? t('auth.err.generic'), kind: OcToastKind.bad);
     } finally {
       sending = false;
-      rebuildUi();
+      if (!_gone) rebuildUi();
     }
   }
 
   @override
   void dispose() {
+    _gone = true;
+    if (!sending) _squeeze.stop();   // (shared: it goes on)
+    preparing.dispose();
     image?.dispose();
-    final f = videoFile;
-    if (f != null) f.delete().ignore();
     super.dispose();
   }
 }
