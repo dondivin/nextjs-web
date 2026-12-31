@@ -18,6 +18,7 @@ import 'package:talkbie/ui/common/theme/oc_theme.dart';
 import 'package:talkbie/ui/views/contact_pick/contact_pick_view.dart';
 import 'package:talkbie/ui/views/conversation/conversation_viewmodel.dart';
 import 'package:talkbie/ui/views/place_send/place_send_view.dart';
+import 'package:talkbie/ui/views/place_view/place_view_view.dart';
 import 'package:talkbie/ui/widgets/common/widgets.dart';
 
 import '../helpers/oc_test_services.dart';
@@ -65,7 +66,7 @@ void main() {
       const p = OcPlace(lat: -1.95012, lng: 30, name: 'Kimironko');
       expect([p.coordinates, p.text], ['-1.95012, 30', 'Kimironko\nhttps://maps.google.com/?q=-1.95012,30']);
       expect(const OcPlace(lat: 0, lng: 100).coordinates, '0, 100');
-      expect([OcPlace.metres(12), OcPlace.metres(1200), OcPlace.metres(2000), OcPlace.metres(25400)], ['12 m', '1.2 km', '2 km', '25 km']);
+      expect([OcPlace.metres(12), OcPlace.metres(1200), OcPlace.metres(2000), OcPlace.metres(25400)], ['12\u00a0m', '1.2\u00a0km', '2\u00a0km', '25\u00a0km']);
     });
 
     test('a quote says its name, not the link; other texts stay', () {
@@ -81,21 +82,75 @@ void main() {
   });
 
   group('sending where I am', () {
-    test('the page: found, the street as its name; what I type stays; the chat rules hold', () async {
+    test('the page: where I am, the street as its name; what I type stays; the chat rules hold', () async {
       final x = await phone();
       final m = PlaceSendViewModel(room: pm);
-      await m.find();
-      expect([m.place!.coordinates, m.name.text, m.inGroup], ['-1.95012, 30.06124', 'KG 11 Ave, Kigali', false]);
+      await m.init();
+      await settled();
+      expect([m.place!.coordinates, m.place!.acc, m.atMe, m.name.text, m.inGroup], ['-1.95012, 30.06124', 12, true, 'KG 11 Ave, Kigali', false]);
       m.name.text = 'Call +250 788 123 456';
-      m.typed('');
+      m.typed(m.name.text);
       m.send();
       expect(m.refusal, x.t('rule.phones'));
       m.name.text = 'My place';
-      m.typed('');
-      await m.find();
+      m.typed(m.name.text);
+      await m.mine();
+      await settled();
       expect(m.name.text, 'My place', reason: 'looking again does not write over it');
       m.send();
       expect(x.nav.log.last, startsWith('back'));
+      m.dispose();
+    });
+
+    test('another place: the map moves under the pin, which gets the name of the street there', () async {
+      await phone();
+      final m = PlaceSendViewModel(room: pm);
+      await m.init();
+      await settled();
+      m.moving();
+      expect([m.atMe, m.name.text], [false, ''], reason: 'the old name is not the name of the new place');
+      places().name = 'KN 3 Rd, Kigali';
+      m.moved();
+      expect([m.place!.acc, m.atMe], [null, false]);
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      expect(m.name.text, 'KN 3 Rd, Kigali');
+      await m.mine();
+      expect([m.atMe, m.place!.coordinates], [true, '-1.95012, 30.06124']);
+      m.dispose();
+    });
+
+    test('a search: the place found, with its address; nothing found is said', () async {
+      await phone();
+      final m = PlaceSendViewModel(room: pm);
+      await m.init();
+      places().found = [(place: const OcPlace(lat: -1.9, lng: 30.1, name: 'Kimironko Market'), address: 'Kigali')];
+      m.search('k');
+      expect([m.searching, m.found], [false, null]);
+      m.search('kimi');
+      m.search('kimironko');
+      expect(m.searching, true);
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      expect([places().searched, m.found!.length], [['kimironko'], 1]);
+      m.choose(m.found!.single);
+      expect([m.found, m.place!.coordinates, m.atMe, m.name.text], [null, '-1.9, 30.1', false, 'Kimironko Market, Kigali']);
+      places().found = const [];
+      m.search('nowhere');
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      expect(m.found, isEmpty);
+      m.dispose();
+    });
+
+    test('Send while the map still moves: what is under the pin now, not the place before', () async {
+      final x = await phone();
+      final m = PlaceSendViewModel(room: pm);
+      await m.init();
+      await settled();
+      m.moving();
+      final before = m.place!.coordinates, now = m.eye.place.coordinates;
+      expect(now, isNot(before));
+      m.send();
+      final sent = x.nav.args.last as OcPlace;
+      expect([sent.coordinates, sent.acc], [now, null]);
       m.dispose();
     });
 
@@ -105,13 +160,14 @@ void main() {
       places()
         ..next = null
         ..problem = OcPlaceProblem.off;
-      await m.find();
+      await m.init();
       expect([m.place, m.problem], [null, OcPlaceProblem.off]);
       m.send();
       places()
         ..next = const OcPlace(lat: 1, lng: 2)
         ..name = null;
-      await m.find();
+      await m.mine();
+      await settled();
       expect([m.problem, m.place!.coordinates, m.name.text], [null, '1, 2', '']);
       m.dispose();
     });
@@ -125,19 +181,25 @@ void main() {
       final sent = x.chat.messages(pm).last, body = sends(x).single;
       expect([body['loc'], body['text']], [{'lat': -1.95012, 'lng': 30.06124, 'acc': 12, 'name': 'Kimironko'}, 'Kimironko\n$link']);
       expect([OcPlace.of(sent)!.name, x.chat.messagePreview(sent)], ['Kimironko', 'Location: Kimironko']);
-      await m.openPlace(OcPlace.of(sent)!);
-      expect(places().opened.single.coordinates, '-1.95012, 30.06124');
+      await m.openPlace(sent, OcPlace.of(sent)!);
+      expect(x.nav.log.last, contains(Routes.placeViewView));
+      final v = PlaceViewViewModel(place: OcPlace.of(sent)!);
+      await v.open();
+      expect([v.title, places().opened.single.coordinates], ['Kimironko', '-1.95012, 30.06124']);
+      v.dispose();
       m.dispose();
     });
 
-    test('without the permission nothing is looked up or sent', () async {
-      final x = await phone();
+    test('without the permission: not where I am, but any other place can be sent', () async {
+      await phone();
+      places().may = false;
       (locator<PermissionService>() as FakePermissions).states[OcPermission.location] = OcPermissionState.blocked;
-      (locator<MenuService>() as FakeMenus).next = 'place';
-      final m = ConversationViewModel(roomId: pm);
-      await m.attach();
-      expect(sends(x), isEmpty);
-      expect(x.nav.log.where((l) => l.contains(Routes.placeSendView)), isEmpty);
+      final m = PlaceSendViewModel(room: pm);
+      await m.init();
+      expect([m.place, m.me, m.problem], [null, null, null]);
+      m.moving();
+      m.moved();
+      expect([m.place != null, m.atMe], [true, false]);
       m.dispose();
     });
 
@@ -202,7 +264,7 @@ void main() {
         body: Column(children: [
           OcBubble(
             mine: false, time: '20:14',
-            media: OcPlaceCard(title: 'Kimironko', lines: const ['1, 2'], onTap: () => taps++),
+            media: OcPlaceCard(place: const OcPlace(lat: 1, lng: 2, name: 'Kimironko'), source: null, label: 'Location', onTap: () => taps++),
             foot: OcBubbleAction(label: 'Open in Maps', onTap: () => taps++),
           ),
           OcBubble(mine: true, time: '20:15', media: OcContactCard(name: 'Cleo Test', handle: '@cleo_t', onTap: () => taps++)),

@@ -8,6 +8,7 @@ import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
 import 'oc_button.dart';
 import 'oc_message_parts.dart';
+import 'oc_coming.dart';
 import 'oc_pressable.dart';
 
 /// How a press on the microphone ended: let go (send), slid left (throw away), slid up (keep recording, hands free).
@@ -27,7 +28,7 @@ class OcComposer extends StatelessWidget {
     this.maxLength = 400,
     this.slowLeft = 0,
     this.focusNode,
-    this.top,
+    this.above = const [],
     this.onMic,
     this.micLabel = 'Record a voice message',
     this.recording,
@@ -77,14 +78,15 @@ class OcComposer extends StatelessWidget {
   final int slowLeft;
   final FocusNode? focusNode;
 
-  /// above the bar: the reply bar (C3)
-  final Widget? top;
+  /// above the bar: the reply bar (C3), the preview of a link; each opens and closes softly (null: not there)
+  final List<Widget?> above;
 
   @override
   Widget build(BuildContext context) {
     final p = context.oc;
     return OcSurface(
       kind: OcSurfaceKind.dock,
+      bar: true,
       radius: 0,
       child: SafeArea(
         top: false,
@@ -94,11 +96,11 @@ class OcComposer extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (top != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: top!),
+              for (final (i, x) in above.indexed) OcComing(key: ValueKey('above-$i'), quick: true, child: x == null ? null : Padding(padding: const EdgeInsets.only(bottom: 8), child: x)),
               AnimatedSwitcher(
-                duration: context.reduceMotion ? Duration.zero : OcMotion.swap,
-                switchInCurve: OcMotion.curve,
-                switchOutCurve: OcMotion.curve,
+                duration: context.motion(OcMotion.pop),
+                switchInCurve: Curves.easeInOut,
+                switchOutCurve: Curves.easeInOut,
                 // (the recording bar slides up into the bar's place, the bar fades away)
                 transitionBuilder: (child, a) => FadeTransition(
                   opacity: a,
@@ -132,9 +134,7 @@ class OcComposer extends StatelessWidget {
                               Expanded(
                                 child: holdBar ?? Container(
                                   constraints: const BoxConstraints(minHeight: 46),
-                                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                                  decoration: BoxDecoration(color: p.soft, borderRadius: OcShapes.r(23)),
-                                  child: Row(
+                                  child: OcSurface(kind: OcSurfaceKind.soft, radius: 23, padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(
                                     crossAxisAlignment: CrossAxisAlignment.end,
                                     children: [
                                       Expanded(
@@ -151,7 +151,7 @@ class OcComposer extends StatelessWidget {
                                             border: InputBorder.none,
                                             hintText: hint,
                                             hintStyle: OcType.message.copyWith(color: p.inkSoft),
-                                            contentPadding: const EdgeInsets.symmetric(vertical: 13),
+                                            contentPadding: const EdgeInsets.symmetric(vertical: 10.8),   // (46 with one line: as high as the bar of a recording)
                                           ),
                                         ),
                                       ),
@@ -172,7 +172,7 @@ class OcComposer extends StatelessWidget {
                                           child: Text('$left', style: OcType.label.copyWith(color: left < 0 ? p.bad : p.inkSoft)),
                                         ),
                                     ],
-                                  ),
+                                  )),
                                 ),
                               ),
                               const SizedBox(width: 6),
@@ -262,11 +262,9 @@ class OcRecordingBar extends StatelessWidget {
           child: SizedBox.square(dimension: 46, child: Icon(Icons.delete_outline_rounded, color: p.bad)),
         ),
         Expanded(
-          child: Container(
+          child: SizedBox(
             height: 46,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(color: p.soft, borderRadius: OcShapes.r(23)),
-            child: Row(
+            child: OcSurface(kind: OcSurfaceKind.soft, radius: 23, padding: const EdgeInsets.symmetric(horizontal: 14), child: Row(
               children: [
                 const _RecDot(),
                 const SizedBox(width: 8),
@@ -280,22 +278,26 @@ class OcRecordingBar extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: ExcludeSemantics(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        for (final l in levels)
-                          Container(
-                            width: 3,
-                            height: 4 + 22 * l,
-                            margin: const EdgeInsets.symmetric(horizontal: 1),
-                            decoration: BoxDecoration(color: p.action, borderRadius: OcShapes.r(2)),
-                          ),
-                      ],
-                    ),
+                    // (as many as there is room for: the newest)
+                    child: LayoutBuilder(builder: (context, box) {
+                      final n = (box.maxWidth / 5).floor();
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          for (final l in levels.skip(levels.length > n ? levels.length - n : 0))
+                            Container(
+                              width: 3,
+                              height: 4 + 22 * l,
+                              margin: const EdgeInsets.symmetric(horizontal: 1),
+                              decoration: BoxDecoration(color: p.action, borderRadius: OcShapes.r(2)),
+                            ),
+                        ],
+                      );
+                    }),
                   ),
                 ),
               ],
-            ),
+            )),
           ),
         ),
         if (onReview != null)
@@ -365,6 +367,7 @@ class OcGateCard extends StatelessWidget {
     final p = context.oc;
     return OcSurface(
       kind: OcSurfaceKind.dock,
+      bar: true,
       radius: 0,
       child: SafeArea(
         top: false,
@@ -545,12 +548,10 @@ class OcHoldBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.oc;
-    return Container(
+    return SizedBox(
       key: const Key('hold-bar'),
       height: 46,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(color: p.soft, borderRadius: OcShapes.r(23)),
-      child: Row(
+      child: OcSurface(kind: OcSurfaceKind.soft, radius: 23, padding: const EdgeInsets.symmetric(horizontal: 14), child: Row(
         children: [
           const _RecDot(),
           const SizedBox(width: 8),
@@ -579,7 +580,7 @@ class OcHoldBar extends StatelessWidget {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 }
@@ -599,6 +600,8 @@ class OcDraftBar extends StatelessWidget {
     required this.onSend,
     this.deleteLabel = 'Delete',
     this.sendLabel = 'Send',
+    this.playLabel,
+    this.pauseLabel,
   });
 
   final List<int> peaks;
@@ -609,6 +612,7 @@ class OcDraftBar extends StatelessWidget {
   final VoidCallback onPlay, onDelete, onSend;
   final ValueChanged<double> onSeek;
   final String deleteLabel, sendLabel;
+  final String? playLabel, pauseLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -624,9 +628,7 @@ class OcDraftBar extends StatelessWidget {
         Expanded(
           child: Container(
             constraints: const BoxConstraints(minHeight: 46),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(color: p.soft, borderRadius: OcShapes.r(23)),
-            child: OcVoiceView(peaks: peaks, length: length, seconds: seconds, playing: playing, position: position, onPlay: onPlay, onSeek: onSeek, width: double.infinity),
+            child: OcSurface(kind: OcSurfaceKind.soft, radius: 23, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), child: OcVoiceView(peaks: peaks, length: length, seconds: seconds, playing: playing, position: position, onPlay: onPlay, onSeek: onSeek, width: double.infinity, playLabel: playLabel, pauseLabel: pauseLabel)),
           ),
         ),
         const SizedBox(width: 6),

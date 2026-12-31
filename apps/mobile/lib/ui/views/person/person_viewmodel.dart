@@ -7,6 +7,7 @@ import '../../../app/app.locator.dart';
 import '../../../app/app.router.dart';
 import '../../../constants/oc_features.dart';
 import '../../../models/chat_room.dart';
+import '../../../models/gif.dart';
 import '../../../models/oc_error.dart';
 import '../../../services/translate_service.dart';
 import '../../../services/api/generated/api_models.g.dart';
@@ -17,14 +18,16 @@ import '../../../services/e2ee_service.dart';
 import '../../../services/page_note_service.dart';
 import '../../../utils/format.dart';
 import '../../common/oc_gallery.dart';
-import '../../common/oc_media_spots.dart';
+import '../../common/oc_open_chat.dart';
+import '../../common/oc_room_media.dart';
 import '../../common/oc_form_model.dart';
 
 /// D1 Person card: someone's name, picture and presence, and what I can do with them (by relation).
-class PersonViewModel extends ReactiveViewModel with OcTexts {
+class PersonViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia {
   PersonViewModel({required this.uid});
 
   final String uid;
+  @override
   final chat = locator<ChatService>();
   final _e2ee = locator<E2eeService>();
   final _nav = locator<NavigationService>();
@@ -121,8 +124,8 @@ class PersonViewModel extends ReactiveViewModel with OcTexts {
   void signIn() => _nav.navigateToSignInView();
   void close() => _nav.back();
 
-  Future<void> openChat() => _nav.replaceWithConversationView(roomId: chat.canEdit ? OcRoomIds.sup(uid) : OcRoomIds.pm(uid));
-  Future<void> messageTeam() => _nav.replaceWithConversationView(roomId: OcRoomIds.support);
+  Future<void> openChat() => OcOpenChat.go(chat.canEdit ? OcRoomIds.sup(uid) : OcRoomIds.pm(uid));
+  Future<void> messageTeam() => OcOpenChat.go(OcRoomIds.support);
 
   /// anyone can message them: the chat opens at once
   Future<void> message() async {
@@ -157,7 +160,6 @@ class PersonViewModel extends ReactiveViewModel with OcTexts {
   }
 
   /// the picture, full screen
-  final spots = OcMediaSpots();
   void openPhoto() {
     if (photo != null) _nav.navigateToMediaViewerView(gallery: OcOnePhoto(url: photo!, title: name, closeLabel: t('md.close'), spots: spots), start: OcOnePhoto.id);
   }
@@ -165,21 +167,43 @@ class PersonViewModel extends ReactiveViewModel with OcTexts {
   // ---- someone I chat with: the quick actions, our media, notifications (WhatsApp's contact page) ----
   bool get chatting => relation == OcRelation.chatting;
   String get _room => OcRoomIds.pm(uid);
+  @override
+  String get roomId => _room;
   bool get canCall => OcFeatures.calls && chatting;
   void voiceCall() => locator<CallService>().start(uid);
   void videoCall() => locator<CallService>().start(uid, video: true);
 
   /// the chat, with its search bar open
-  Future<void> searchChat() => _nav.navigateToConversationView(roomId: _room, searchFor: '');
+  Future<void> searchChat() => OcOpenChat.go(_room, searching: true);
 
   /// the photos and videos of our chat, newest first (what this phone holds)
-  List<ApiMessage> get media => [
-        for (final m in chat.messages(_room).reversed)
-          if ((m.image != null || m.video != null) && m.locked == null && m.expired == null && !m.id.startsWith('local-')) m,
-      ];
+  List<ApiMessage> get media => [for (final m in chat.messages(_room).reversed) if (canView(m) && !m.id.startsWith('local-')) m];
 
-  /// a picture of our chat: the chat, at that message
-  Future<void> openMedia(ApiMessage m) => _nav.navigateToConversationView(roomId: _room, atMessage: m.id);
+  @override
+  void say(String text) => _notes.say(text);
+
+  /// Its preview: the photo itself once it is here (an encrypted one comes by itself, when photos may), a video's or a waiting
+  /// one's small copy until then.
+  String? previewOf(ApiMessage m) => m.image != null && m.image!.url.isNotEmpty && photoLoads(m) ? photoUrl(m) : m.video != null ? videoFrame(m) : OcGif.of(m)?.url;
+
+  /// the viewer is at this one: the strip goes there behind it
+  final strip = ScrollController();
+  static const thumb = 84.0, thumbGap = 6.0;
+  @override
+  void follow(String id) {
+    final i = media.indexWhere((m) => OcRoomMedia.spotOf(m) == id);
+    if (i >= 0 && strip.hasClients) {
+      final at = strip.position, x = i * (thumb + thumbGap);
+      if (x < at.pixels || x + thumb > at.pixels + at.viewportDimension) at.jumpTo((x - (at.viewportDimension - thumb) / 2).clamp(at.minScrollExtent, at.maxScrollExtent));
+    }
+    super.follow(id);
+  }
+
+  @override
+  void dispose() {
+    strip.dispose();
+    super.dispose();
+  }
 
   bool get muted => chat.mutedRooms.contains(_room);
   Future<void> setMuted(bool on) => _guard(() => chat.setMuted(_room, on));

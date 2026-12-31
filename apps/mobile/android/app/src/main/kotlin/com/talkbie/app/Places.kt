@@ -36,6 +36,16 @@ object Places {
                         main.post { result.success(name) }
                     }
                 }
+                "find" -> {
+                    val words = call.argument<String>("words") ?: ""
+                    val lat = call.argument<Double>("lat")
+                    val lng = call.argument<Double>("lng")
+                    val locale = Locale.forLanguageTag(call.argument<String>("locale") ?: "en")
+                    work.execute {
+                        val found = find(app, words, lat, lng, locale)
+                        main.post { result.success(found) }
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
@@ -56,6 +66,33 @@ object Places {
         }
     } catch (e: Exception) {
         null
+    }
+
+    /// Places called [words]: the ones within some 50 km first, then anywhere.
+    @Suppress("DEPRECATION")
+    private fun find(app: Context, words: String, lat: Double?, lng: Double?, locale: Locale): List<Map<String, Any?>> = try {
+        if (words.isBlank() || !Geocoder.isPresent()) emptyList()
+        else {
+            val g = Geocoder(app, locale)
+            val near = if (lat == null || lng == null) emptyList() else try {
+                g.getFromLocationName(words, 5, (lat - .5).coerceAtLeast(-90.0), (lng - .5).coerceAtLeast(-180.0), (lat + .5).coerceAtMost(90.0), (lng + .5).coerceAtMost(180.0)) ?: emptyList()
+            } catch (e: Exception) {
+                emptyList()
+            }
+            (near + (g.getFromLocationName(words, 8) ?: emptyList()))
+                .filter { it.hasLatitude() && it.hasLongitude() }
+                .distinctBy { "%.4f %.4f".format(Locale.ROOT, it.latitude, it.longitude) }
+                .take(8)
+                .map {
+                    val road = listOfNotNull(it.thoroughfare, it.subThoroughfare.takeIf { _ -> it.thoroughfare != null }).joinToString(" ").ifEmpty { null }
+                    // (its own name, not the number of a house)
+                    val name = it.featureName?.takeIf { s -> s.any(Char::isLetter) && !s.contains('+') } ?: road ?: it.locality ?: it.countryName
+                    val address = listOfNotNull(road, it.subLocality, it.locality ?: it.subAdminArea, it.countryName).filter { s -> s.isNotBlank() && s != name }.distinct().joinToString(", ")
+                    mapOf("lat" to it.latitude, "lng" to it.longitude, "name" to name, "address" to address)
+                }
+        }
+    } catch (e: Exception) {
+        emptyList()
     }
 
     /// One look: every source of the phone at once, the best answer wins.

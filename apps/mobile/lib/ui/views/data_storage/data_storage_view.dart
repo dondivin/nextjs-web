@@ -60,15 +60,10 @@ class DataStorageView extends StackedView<DataStorageViewModel> {
           OcSectionTitle(m.t('app.data.auto')),
           card(OcListRow(
             key: const Key('data-photos'),
-            leading: Icon(Icons.photo_outlined, color: p.ink),
+            leading: Icon(Icons.photo_outlined, color: p.action),
             title: m.t('app.data.photos'),
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 130),
-                child: Text(m.label(m.data.photos), maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(color: p.inkSoft)),
-              ),
-              Icon(Icons.chevron_right_rounded, color: p.inkSoft),
-            ]),
+            value: m.label(m.data.photos),
+            trailing: Icon(Icons.chevron_right_rounded, color: p.inkSoft),
             onTap: m.pickPhotos,
           )),
         ]),

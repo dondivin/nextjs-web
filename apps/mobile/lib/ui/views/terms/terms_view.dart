@@ -3,7 +3,6 @@ import 'package:stacked/stacked.dart';
 
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
-import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
 import '../../widgets/common/widgets.dart';
 import 'terms_viewmodel.dart';
@@ -50,7 +49,6 @@ class TermsView extends StackedView<TermsViewModel> {
                   ),
               ]),
             ),
-            margin: OcSpace.l,
           ),
       ],
     );

@@ -1,30 +1,55 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
+import '../../../models/place.dart';
+import '../../../services/api/generated/api_models.g.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
 import 'widgets.dart';
 
-/// A place in a bubble: a pin, its name, and where exactly. What a tap does is under it ([OcBubble.foot]).
+/// A place in a bubble: the map around it with a pin, as wide as a picture, and its name under it (else "Location": the time is never on the map's credit). Where the server has no maps
+/// ([source] is null): the pin and the name. A tap opens it.
 class OcPlaceCard extends StatelessWidget {
-  const OcPlaceCard({super.key, required this.title, required this.lines, this.mine = false, this.onTap});
+  const OcPlaceCard({super.key, required this.place, required this.source, required this.label, this.mine = false, this.onTap});
 
-  final String title;
+  final OcPlace place;
+  final ApiConfigMaps? source;
 
-  /// "-1.95012, 30.06124", "Accurate to about 12 m"
-  final List<String> lines;
+  /// "Location": said of a place without a name
+  final String label;
   final bool mine;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final p = context.oc;
-    return _Card(
+    final p = context.oc, maps = source, named = place.name.isNotEmpty;
+    if (maps == null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+        child: _Card(onTap: onTap, leading: Icon(Icons.location_on_outlined, size: 28, color: mine ? p.myText : p.action), title: named ? place.name : label, lines: const [], mine: mine),
+      );
+    }
+    final w = min(MediaQuery.sizeOf(context).width * .66, 280.0);
+    return Semantics(
+      button: onTap != null,
+      label: named ? '$label, ${place.name}' : label,
+      excludeSemantics: true,
       onTap: onTap,
-      leading: Icon(Icons.location_on_outlined, size: 28, color: mine ? p.myText : p.action),
-      title: title,
-      lines: lines,
-      mine: mine,
+      child: OcQuickTap(
+        onTap: onTap,
+        child: SizedBox(
+          width: w,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            OcMap.still(source: maps, label: label, pin: place, size: Size(w, 150)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Text(named ? place.name : label, maxLines: 2, overflow: TextOverflow.ellipsis, style: OcType.row.copyWith(color: mine ? p.myText : p.ink)),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }

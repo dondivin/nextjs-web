@@ -164,6 +164,7 @@ export const ACTIONS: Action[] = [
   { name: 'group-leave', tag: T.groups, who: 'member', summary: 'Leave · cancel my request · decline an invite', in: { id: str() } },
   { name: 'room-info', tag: T.groups, who: 'anyone', summary: 'About a group: description, rules, members', in: { id: str() }, out: { id: str(), name: str(), description: str(), rules: str(), kind: oneOfStr(['group', 'channel']), join: oneOfStr(['open', 'request', 'invite']), createdAt: str('ISO date'), 'count?': int('how many members (a member of a closed group sees only the admins in members)'), 'contact?': bool('members can reach each other'), members: arr(obj({ uid: str(), role: oneOfStr(['owner', 'admin', 'member']), 'team?': bool() })), profiles: ref('Profiles') } },
   { name: 'join-link', tag: T.groups, who: 'member', summary: 'Join with an invite link\'s token', in: { token: str() }, out: { id: str(), name: str() } },
+  { name: 'join-look', tag: T.groups, who: 'anyone', summary: 'What an invite link leads to, before joining', in: { token: str() }, out: { room: nul(obj({ id: str(), name: str(), description: str(), rules: str(), kind: oneOfStr(['group', 'channel']), photo: nul(str()), gradient: nul(str()), members: int('how many people, never who'), e2ee: bool(), joined: bool('I am in it already') })) }, notes: '`room: null`: the link doesn\'t work (reset, turned off, or the group is gone). Nothing is joined.' },
   // ---- groups, admins (§8.6)
   { name: 'room-create', tag: T.admin, who: 'member', summary: 'Create a group or channel', in: { ...roomFields, 'e2ee?': bool('end-to-end encrypted: only a private group (join request / invite, not public; no preview), ≤ 200 members, sealed messages only; chosen once') }, out: { id: str() }, example: { name: 'Gunners', description: 'Arsenal fans', rules: 'Be nice', kind: 'group', join: 'open', visibility: 'public', preview: true, forward: true } },
   { name: 'room-update', tag: T.admin, who: 'member', summary: 'Edit a room (send every field)', in: { id: str(), ...roomFields }, example: { id: '<roomId>', name: 'Gunners', description: 'Arsenal fans', rules: 'Be nice', kind: 'group', join: 'request', visibility: 'public', preview: true, forward: true } },
@@ -250,7 +251,7 @@ export function openapi(serverUrl: string, actionErrors: Record<string, DocError
     languages: arr(ref('Language')), siteName: str(), agentName: nul(str('name shown for the team in help chats')),
     'siteUrl?': nul(str('the public website (invite links: <siteUrl>/<lang>/chat/join-<token>); null when not set')),
     chat: ref('ChatSettings'), strings: map(str(), 'every UI text in this language (≈ 850 keys)'),
-    stickers: arr(ref('TeamSticker')), wallpapers: arr(ref('Wallpaper')), 'gifs?': nul(obj({ key: str('for api.klipy.com, asked by the app itself (API §8.22)') }, 'null: no GIFs')), 'translate?': nul(obj({ langs: arr(obj({ code: str(), name: str('in this language') }), 'what `translate` can translate into') }, 'null: this server translates nothing (API §8.23)')), matches: arr(ref('Match')),
+    stickers: arr(ref('TeamSticker')), wallpapers: arr(ref('Wallpaper')), 'gifs?': nul(obj({ key: str('for api.klipy.com, asked by the app itself (API §8.22)') }, 'null: no GIFs')), 'maps?': nul(obj({ url: str('a map picture: {z} zoom, {x}, {y} (and {r}: "@2x" on a sharp screen, else empty); loaded by the app itself (API §8.20)'), credit: str('always shown on the map'), zoom: int('the closest zoom there is') }, 'null: no maps')), 'translate?': nul(obj({ langs: arr(obj({ code: str(), name: str('in this language') }), 'what `translate` can translate into') }, 'null: this server translates nothing (API §8.23)')), matches: arr(ref('Match')),
     theme: map({ type: ['string', 'boolean'] }, 'the Navy chat theme in the colours of the back office: colour tokens (--g, --i, --mb… as #RRGGBB or #RRGGBBAA), dark, bubble, wallpaper'),
     push: ref('PushInfo'),
     'app?': obj({ minVersion: nul(str('e.g. 1.2.0: older apps must update first')), ios: nul(str('App Store page')), android: nul(str('Google Play page')) }, 'J12 update required'),
@@ -284,7 +285,7 @@ export function openapi(serverUrl: string, actionErrors: Record<string, DocError
       responses: { 200: { description: 'The match', content: json(ref('MatchDetail')) }, 404: { description: 'Not found', content: json(ref('Error')) }, 503: { description: 'Match data unavailable', content: json(ref('Error')) } },
     },
   }
-  for (const [p, summary] of [['site', 'One language\'s whole page (website)'], ['languages', 'Enabled languages'], ['brand', 'Site name, logo, colours'], ['room-card', 'Link-preview card of a public group / invite link']] as const) {
+  for (const [p, summary] of [['site', 'One language\'s whole page (website)'], ['languages', 'Enabled languages'], ['brand', 'Site name, logo, colours'], ['room-card', 'What a public group / an invite link is: name, picture, words, size (invite page, link previews)']] as const) {
     paths['/site-api/' + p] = {
       get: {
         tags: ['Website data'], summary, operationId: 'site' + pascal(p), security: [{}],

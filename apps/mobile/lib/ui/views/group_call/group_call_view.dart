@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:stacked/stacked.dart';
 
 import '../../../services/call_service.dart';
@@ -19,7 +20,7 @@ class GroupCallView extends StackedView<GroupCallViewModel> {
   @override
   Widget builder(BuildContext context, GroupCallViewModel m, Widget? child) {
     final group = m.group;
-    return OcPageNotes(id: CallService.page, child: PopScope(
+    return OcPageNotes(id: CallService.page, child: AnnotatedRegion<SystemUiOverlayStyle>(value: ocBars(dark: true), child: PopScope(
       canPop: m.over,
       child: Scaffold(
         backgroundColor: ocCallGround,
@@ -32,7 +33,7 @@ class GroupCallView extends StackedView<GroupCallViewModel> {
           ),
         ),
       ),
-    ));
+    )));
   }
 
   @override
@@ -63,7 +64,7 @@ class _Ringing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.oc, g = m.group;
+    final g = m.group;
     return Column(
       children: [
         const SizedBox(height: OcSpace.l),
@@ -89,7 +90,7 @@ class _Ringing extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              OcCallButton(key: const Key('gcall-decline'), icon: Icons.call_end_rounded, label: m.t('calls.decline'), color: p.bad, onTap: m.decline, big: true),
+              OcCallButton(key: const Key('gcall-decline'), icon: Icons.call_end_rounded, label: m.t('calls.decline'), color: ocCallRed, onTap: m.decline, big: true),
               OcCallButton(key: const Key('gcall-accept'), icon: m.video ? Icons.videocam_rounded : Icons.call_rounded, label: m.t('gcall.join'), color: ocCallGreen, onTap: m.accept, big: true),
             ],
           ),
@@ -106,7 +107,7 @@ class _InCall extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.oc, tiles = m.tiles;
+    final tiles = m.tiles;
     return Column(
       children: [
         Padding(
@@ -150,7 +151,7 @@ class _InCall extends StatelessWidget {
               OcCallButton(key: const Key('gcall-camera'), icon: m.cam ? Icons.videocam_rounded : Icons.videocam_off_rounded, label: m.t('calls.camera'), on: m.cam, onTap: m.active ? m.camera : null),
               if (m.cam) OcCallButton(key: const Key('gcall-flip'), icon: Icons.cameraswitch_rounded, label: m.t('calls.flip'), onTap: m.flip),
               OcCallButton(key: const Key('gcall-mute'), icon: m.muted ? Icons.mic_off_rounded : Icons.mic_none_rounded, label: m.muted ? m.t('calls.unmute') : m.t('calls.mute'), on: m.muted, onTap: m.over ? null : m.mute),
-              OcCallButton(key: const Key('gcall-leave'), icon: Icons.call_end_rounded, label: m.t('gcall.leave'), color: p.bad, onTap: m.over ? null : m.leave),
+              OcCallButton(key: const Key('gcall-leave'), icon: Icons.call_end_rounded, label: m.t('gcall.leave'), color: ocCallRed, onTap: m.over ? null : m.leave),
             ],
           ),
         ),

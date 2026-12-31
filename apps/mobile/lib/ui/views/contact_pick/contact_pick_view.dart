@@ -42,6 +42,7 @@ class ContactPickView extends StackedView<ContactPickViewModel> {
       back: () => Navigator.of(context).maybePop(),
       backLabel: m.t('app.back'),
       title: m.t('contact.title'),
+      about: m.t('app.sendTo', {'name': m.chat.titleOf(room)}),
       gap: OcSpace.m,
       actions: [OcButton(key: const Key('contact-send'), label: m.t('fwd.send'), icon: Icons.send_rounded, expand: true, onTap: m.picked == null ? null : m.send)],
       children: [

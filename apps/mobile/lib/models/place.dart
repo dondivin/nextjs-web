@@ -42,8 +42,8 @@ class OcPlace {
   String get _at => '${_plain(lat)},${_plain(lng)}';
   static String _plain(double v) => v.toStringAsFixed(5).replaceFirst(RegExp(r'\.?0+$'), '');
 
-  /// "12 m", "1.2 km"
-  static String metres(int m) => m < 1000 ? '$m m' : '${(m / 1000).toStringAsFixed(m < 10000 ? 1 : 0).replaceFirst(RegExp(r'\.0$'), '')} km';
+  /// "12 m", "1.2 km" (the number and its unit stay on one line)
+  static String metres(int m) => m < 1000 ? '$m\u00a0m' : '${(m / 1000).toStringAsFixed(m < 10000 ? 1 : 0).replaceFirst(RegExp(r'\.0$'), '')}\u00a0km';
 
   /// The message's text, for older apps: the name and a map link (as the server writes it: src/chat/cards.ts).
   String get text => '${name.isEmpty ? '' : '$name\n'}$_link$_at';

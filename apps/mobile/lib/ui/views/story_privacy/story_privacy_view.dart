@@ -19,14 +19,14 @@ class StoryPrivacyView extends StackedView<StoryPrivacyViewModel> {
     Widget section(String title, List<String> people, String action, void Function(String) onAction, {Widget? footer}) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            OcInset(Semantics(header: true, child: Text(title, style: OcType.meta.copyWith(fontWeight: FontWeight.w700, color: p.inkSoft)))),
+            OcInset(Semantics(container: true, header: true, child: Text(title, style: OcType.meta.copyWith(fontWeight: FontWeight.w700, color: p.inkSoft)))),
             const SizedBox(height: OcSpace.s),
             OcInset(
               OcSurface(
                 kind: OcSurfaceKind.card,
                 radius: 22,
                 child: Column(children: [
-                  if (people.isEmpty) OcListRow(title: m.t('stories.nobody')),
+                  if (people.isEmpty) Semantics(container: true, child: OcListRow(title: m.t('stories.nobody'))),
                   for (var i = 0; i < people.length; i++) ...[
                     if (i > 0) Divider(height: 1, indent: 72, color: p.line),
                     OcListRow(
@@ -38,7 +38,6 @@ class StoryPrivacyView extends StackedView<StoryPrivacyViewModel> {
                   if (footer != null) ...[Divider(height: 1, color: p.line), footer],
                 ]),
               ),
-              margin: OcSpace.l,
             ),
           ],
         );
@@ -54,12 +53,12 @@ class StoryPrivacyView extends StackedView<StoryPrivacyViewModel> {
           m.hidden,
           m.t('stories.show'),
           m.show,
-          footer: OcListRow(
+          footer: Semantics(container: true, child: OcListRow(
             key: const Key('story-hide-add'),
             leading: Icon(Icons.person_add_alt_1_outlined, color: p.action),
             title: m.t('stories.addPeople'),
             onTap: m.addHidden,
-          ),
+          )),
         ),
         section(m.t('stories.mutedPeople'), m.muted, m.t('stories.unmute'), m.unmute),
       ],

@@ -128,7 +128,7 @@ void main() {
     expect(OcChatLook.fromJson(look.toJson()), look);
     expect(OcChatLook.fromJson(const OcChatLook(theme: 'mint').toJson()), const OcChatLook(theme: 'mint'));
     expect(OcChatLook.fromJson({'b': 'rounded', 's': 1, 'w': 'plain', 'd': true, 'f': 'club'}), const OcChatLook());
-    expect((const OcChatLook().shape, const OcChatLook().paper), (OcBubbleShape.rounded, OcWall.plain));
+    expect((const OcChatLook().shape, const OcChatLook().paper), (OcBubbleShape.classic, OcWall.plain));
     expect(OcChatLook.fromJson({'t': 'gone'}).theme, 'app');
   });
 
@@ -197,7 +197,7 @@ void main() {
     for (final bad in <Map<String, Object?>>[{}, {'--c-accent': '#7CC242', '--fs-msg': 14.5}, {...team, '--i': 'red'}, {...team}..remove('--mb')]) {
       expect(OcChatTheme.fromServer(bad), isNull);
     }
-    expect(OcChatTheme.fromServer({...team, 'bubble': 'star'})!.bubble, OcBubbleShape.rounded);
+    expect(OcChatTheme.fromServer({...team, 'bubble': 'star'})!.bubble, OcBubbleShape.classic);
   });
 
   testWidgets('the team changes Navy: an open chat turns when the app is back on screen; the other themes stay', (tester) async {
@@ -300,7 +300,7 @@ void main() {
     for (final t in OcChatTheme.all) {
       await tester.runAsync(() => walls.setTheme(t.id));
       for (final style in t.id == 'lines' || t.id == 'garden' ? OcStyle.values : [OcStyle.flat, OcStyle.glass]) {
-        for (final page in <Widget>[const ConversationView(roomId: pm), const WallpaperView(room: pm), const AppearanceView(step: 2), const AppearanceView(step: 3), const AppearanceView(step: 4)]) {
+        for (final page in <Widget>[const ConversationView(roomId: pm), const WallpaperView(room: pm), const AppearanceView(chats: true)]) {
           await tester.pumpWidget(MediaQuery(
             data: const MediaQueryData(size: Size(360, 780), disableAnimations: true),
             child: MaterialApp(theme: OcTheme.build(theme.palette, style, look: theme.look), home: page),

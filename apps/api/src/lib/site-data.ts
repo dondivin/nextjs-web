@@ -4,7 +4,7 @@ import { getLanguages, loadSite } from '../i18n/data'
 import { getBrand } from './brand'
 import { pickLocalized } from '../fields/localizedText'
 import { loadBio } from '../site/bio-data'
-import { roomVisibility } from '../chat/groups'
+import { roomSize, roomVisibility } from '../chat/groups'
 import type { RoomCard, SitePayload } from '@oddsclub/shared/site-types'
 
 /*
@@ -32,7 +32,7 @@ export async function siteBrand() {
 }
 
 /**
- * The link-preview card of a chat address: a group (g-<id>) or an invite link (join-<token>), like a WhatsApp group link.
+ * What the website shows of a chat address, on its invite page and in link previews: a group (g-<id>) or an invite link (join-<token>), like a WhatsApp group link.
  * Only a public group shows its name and picture by its address; an invite link shows its group (the link is the key).
  */
 export async function roomCard(slug: string): Promise<RoomCard | null> {
@@ -46,7 +46,12 @@ export async function roomCard(slug: string): Promise<RoomCard | null> {
   const photo = doc.photo && typeof doc.photo === 'object' ? doc.photo : null
   return {
     name: String(doc.name || ''),
-    description: doc.description ? String(doc.description).slice(0, 200) : '',
+    description: String(doc.description || ''),
+    rules: String(doc.rules || ''),
+    kind: doc.kind === 'channel' ? 'channel' : 'group',
+    members: await roomSize(payload, doc),
+    gradient: doc.gradient || null,
+    e2ee: !!doc.e2ee,
     // served as JPEG by /brand/room/<id> (an invite link passes its token: the room may be hidden)
     image: photo?.url ? { url: `/brand/room/${doc.id}?v=${photo.id}` + (j ? '&t=' + encodeURIComponent(j[1]) : ''), width: 600, height: 600 } : null,
   }

@@ -118,35 +118,39 @@ class OcPageNoteSlot extends StatelessWidget {
   }
 }
 
-/// A line of the page: what went wrong ([problem]) or what has to be known. A tap closes it.
+/// What went wrong ([problem]) or what has to be known, said by the page: plain words on a page; in a chat ([bubble]) and over a photo
+/// or call ([night]) the small centred bubble a chat has for its own lines. No icon, no edge. A tap closes it.
 class OcNoteLine extends StatelessWidget {
-  const OcNoteLine(this.text, {super.key, this.problem = true, this.night = false, this.onClose, this.closeLabel});
+  const OcNoteLine(this.text, {super.key, this.problem = true, this.night = false, this.bubble = false, this.onClose, this.closeLabel});
 
   final String text;
-  final bool problem, night;
+  final bool problem, night, bubble;
   final VoidCallback? onClose;
   final String? closeLabel;
 
   @override
   Widget build(BuildContext context) {
-    final p = context.oc;
-    const padding = EdgeInsets.fromLTRB(14, 12, 14, 12);
-    final row = Row(children: [
-      Icon(problem ? Icons.error_outline_rounded : Icons.info_outline_rounded, size: 20, color: night ? (problem ? const Color(0xFFFF8A80) : Colors.white) : (problem ? p.bad : p.action)),
-      const SizedBox(width: OcSpace.s),
-      Expanded(child: Text(text, style: OcType.meta.copyWith(color: night ? Colors.white : p.ink))),
-      const SizedBox(width: OcSpace.s),
-      Icon(Icons.close_rounded, size: 18, color: night ? Colors.white70 : p.inkSoft),
-    ]);
+    final p = context.oc, small = night || bubble;
+    const padding = EdgeInsets.symmetric(horizontal: 14, vertical: 8);
+    final words = Text(text, textAlign: small ? TextAlign.center : TextAlign.start, style: OcType.meta.copyWith(height: 1.35, color: night ? Colors.white : problem && !bubble ? p.bad : bubble ? p.ink : p.inkSoft));
     return Semantics(
       liveRegion: true,
       container: true,
       child: OcPressable(
         onTap: onClose,
         label: closeLabel == null ? null : '$text. $closeLabel',
-        child: night
-            ? DecoratedBox(decoration: BoxDecoration(color: const Color(0xF22A2A2E), borderRadius: OcShapes.r(18)), child: Padding(padding: padding, child: row))
-            : OcSurface(kind: OcSurfaceKind.card, radius: 18, padding: padding, child: row),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: OcShapes.tap),   // (easy to tap away)
+          child: Align(
+            alignment: small ? Alignment.center : Alignment.centerLeft,
+            heightFactor: 1,
+            child: night
+                ? DecoratedBox(decoration: BoxDecoration(color: const Color(0xF22A2A2E), borderRadius: OcShapes.r(16)), child: Padding(padding: padding, child: words))
+                : bubble
+                    ? OcSurface(kind: OcSurfaceKind.card, radius: 16, padding: padding, child: words)
+                    : words,
+          ),
+        ),
       ),
     );
   }

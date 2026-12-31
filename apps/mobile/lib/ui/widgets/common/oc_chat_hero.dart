@@ -72,7 +72,8 @@ class _OcChatHeroState extends State<OcChatHero> with SingleTickerProviderStateM
     // (a drawing of a chat, not text to read: the phone's text size doesn't change it)
     return ExcludeSemantics(
       child: MediaQuery.withNoTextScaling(child: SizedBox(
-        height: 345,
+        // (a small phone: less of the empty room under the last message, so the words below stay in sight)
+        height: (MediaQuery.sizeOf(context).height * .44).clamp(272, 345),
         child: AnimatedBuilder(
           animation: _c,
           builder: (context, _) {

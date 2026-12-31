@@ -4,7 +4,6 @@ import 'package:stacked/stacked.dart';
 import '../../../utils/format.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
-import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
 import '../../widgets/common/widgets.dart';
 import 'message_info_viewmodel.dart';
@@ -35,7 +34,6 @@ class MessageInfoView extends StackedView<MessageInfoViewModel> {
                   ),
               ]),
             ),
-            margin: OcSpace.l,
           ),
         ]);
     return OcPage(

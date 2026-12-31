@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:talkbie/models/video_cut.dart';
 import 'package:talkbie/app/app.locator.dart';
 import 'package:talkbie/constants/oc_storage_keys.dart';
 import 'package:talkbie/models/chat_room.dart';
@@ -43,7 +44,7 @@ class _Videos extends FakeMedia {
   final done = Completer<OcPickedVideo>();
 
   @override
-  Future<OcPickedVideo> videoFrom(String path, {OcWatch? watch, void Function(double part)? onPart}) {
+  Future<OcPickedVideo> videoFrom(String path, {OcVideoCut? cut, OcWatch? watch, void Function(double part)? onPart}) {
     part = onPart;
     return Future.any([done.future, if (watch != null) watch.stopped.then((_) => throw const OcStopped())]);
   }

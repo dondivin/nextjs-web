@@ -5,6 +5,7 @@ import '../../../models/chat_room.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../common/oc_gallery.dart';
 import '../../common/oc_media_spots.dart';
+import '../../common/oc_room_media.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
@@ -88,16 +89,13 @@ class PersonView extends StackedView<PersonViewModel> {
         ]),
         // ---- what I can do: Message · Voice · Video · Search (someone I chat with), else the relation's buttons ----
         if (m.chatting)
-          OcInset(Row(children: [
-            _Action(key: const Key('person-message'), icon: Icons.chat_bubble_outline_rounded, label: m.t('pm.message'), onTap: m.openChat),
+          OcInset(OcPageActions([
+            OcPageAction(key: const Key('person-message'), icon: Icons.chat_bubble_outline_rounded, label: m.t('pm.message'), onTap: m.openChat),
             if (m.canCall) ...[
-              const SizedBox(width: OcSpace.s),
-              _Action(key: const Key('person-voice'), icon: Icons.call_outlined, label: m.t('person.voice'), onTap: m.voiceCall),
-              const SizedBox(width: OcSpace.s),
-              _Action(key: const Key('person-video'), icon: Icons.videocam_outlined, label: m.t('person.video'), onTap: m.videoCall),
+              OcPageAction(key: const Key('person-voice'), icon: Icons.call_outlined, label: m.t('person.voice'), onTap: m.voiceCall),
+              OcPageAction(key: const Key('person-video'), icon: Icons.videocam_outlined, label: m.t('person.video'), onTap: m.videoCall),
             ],
-            const SizedBox(width: OcSpace.s),
-            _Action(key: const Key('person-search'), icon: Icons.search_rounded, label: m.t('person.search'), onTap: m.searchChat),
+            OcPageAction(key: const Key('person-search'), icon: Icons.search_rounded, label: m.t('person.search'), onTap: m.searchChat),
           ]))
         else
           OcInset(Wrap(spacing: OcSpace.s, runSpacing: OcSpace.s, alignment: WrapAlignment.center, children: actions)),
@@ -125,19 +123,33 @@ class PersonView extends StackedView<PersonViewModel> {
         if (media.isNotEmpty)
           card(
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Expanded(child: Text(m.t('person.media'), style: OcType.meta.copyWith(color: p.inkSoft))),
-                Text('${media.length}', style: OcType.meta.copyWith(color: p.inkSoft, fontFeatures: const [FontFeature.tabularFigures()])),
-              ]),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: OcSpace.m),
+                child: Row(children: [
+                  Expanded(child: Text(m.t('person.media'), style: OcType.meta.copyWith(color: p.inkSoft))),
+                  if (!m.gallery.more) Text('${media.length}', style: OcType.meta.copyWith(color: p.inkSoft, fontFeatures: const [FontFeature.tabularFigures()])),
+                ]),
+              ),
               const SizedBox(height: OcSpace.s),
-              Row(key: const Key('person-media'), children: [
-                for (var i = 0; i < 4; i++) ...[
-                  if (i > 0) const SizedBox(width: 6),
-                  Expanded(child: i < media.length ? _Thumb(message: media[i], label: m.t('chat.viewImage'), onTap: () => m.openMedia(media[i])) : const SizedBox()),
-                ],
-              ]),
+              SizedBox(
+                height: PersonViewModel.thumb,
+                child: ListView.separated(
+                  key: const Key('person-media'),
+                  controller: m.strip,
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: OcSpace.m),   // (it slides to the edges of the card)
+                  itemCount: media.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: PersonViewModel.thumbGap),
+                  itemBuilder: (_, i) => OcMediaSpot(
+                    spots: m.spots,
+                    id: OcRoomMedia.spotOf(media[i]),
+                    corners: OcShapes.r(12),
+                    child: _Thumb(message: media[i], url: m.previewOf(media[i]), label: m.t(media[i].video == null ? 'chat.viewImage' : 'up.play'), onTap: () => m.openMedia(media[i])),
+                  ),
+                ),
+              ),
             ]),
-            padding: const EdgeInsets.all(OcSpace.m),
+            padding: const EdgeInsets.symmetric(vertical: OcSpace.m),
           ),
         // ---- this chat: notifications, encryption ----
         if (m.chatting)
@@ -207,48 +219,17 @@ class PersonView extends StackedView<PersonViewModel> {
   PersonViewModel viewModelBuilder(BuildContext context) => PersonViewModel(uid: uid);
 }
 
-/// A quick action under the name: the icon over its name, on a card (Message, Voice, Video, Search).
-class _Action extends StatelessWidget {
-  const _Action({super.key, required this.icon, required this.label, required this.onTap});
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.oc;
-    return Expanded(
-      child: OcPressable(
-        onTap: onTap,
-        label: label,
-        child: OcSurface(
-          kind: OcSurfaceKind.card,
-          radius: 18,
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
-          child: Column(children: [
-            Icon(icon, size: 24, color: p.action),
-            const SizedBox(height: 6),
-            ExcludeSemantics(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: OcType.label.copyWith(color: p.ink)))),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
 /// One of our photos or videos, small and square (its preview; a play mark on a video).
 class _Thumb extends StatelessWidget {
-  const _Thumb({required this.message, required this.label, required this.onTap});
+  const _Thumb({required this.message, required this.url, required this.label, required this.onTap});
 
   final ApiMessage message;
+  final String? url;
   final String label;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final p = context.oc;
-    final img = OcPhotoView.thumbImage(message.image?.thumb ?? message.video?.thumb);
     return OcPressable(
       onTap: onTap,
       label: label,
@@ -258,7 +239,7 @@ class _Thumb extends StatelessWidget {
         child: ClipRRect(
           borderRadius: OcShapes.r(12),
           child: Stack(fit: StackFit.expand, children: [
-            img == null ? ColoredBox(color: p.soft, child: Icon(Icons.photo_outlined, color: p.inkSoft)) : Image(image: img, fit: BoxFit.cover, gaplessPlayback: true),
+            OcSmallPhoto(url: url, thumb: message.image?.thumb ?? message.video?.thumb),
             if (message.video != null) const Center(child: Icon(Icons.play_circle_fill_rounded, color: Colors.white, size: 28)),
           ]),
         ),

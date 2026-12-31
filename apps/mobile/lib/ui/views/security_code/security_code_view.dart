@@ -28,18 +28,15 @@ class SecurityCodeView extends StackedView<SecurityCodeViewModel> {
       gap: OcSpace.l,
       children: [
         Center(
-          child: Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(color: (m.verified ? p.ok : p.action).withValues(alpha: .14), shape: BoxShape.circle),
-            child: OcChange.pop(value: m.verified, child: Icon(m.verified ? Icons.verified_user_rounded : Icons.lock_outline_rounded, size: 30, color: m.verified ? p.ok : p.action)),
-          ),
+          child: OcChange.pop(value: m.verified, child: Icon(m.verified ? Icons.verified_user_outlined : Icons.lock_outline_rounded, size: 48, color: m.verified ? p.ok : p.action)),
         ),
         Text(m.name, textAlign: TextAlign.center, style: OcType.heading.copyWith(color: p.ink)),
         if (m.loading)
           OcInset(OcCodeWaiting(text: m.t('md.loading')))
         else if (groups.isNotEmpty)
           OcInset(OcCodeCard(groups: groups)),
+        if (!m.loading)
+          OcInset(Text(m.t(groups.isEmpty ? 'e2ee.noCode' : 'e2ee.compare', {'name': m.name}), key: const Key('code-what'), textAlign: TextAlign.center, style: OcType.body.copyWith(height: 1.45, color: p.inkSoft))),
         if (!m.loading && groups.isNotEmpty)
           OcInset(OcButton(
             label: m.verified ? m.t('e2ee.verified') : m.t('e2ee.markVerified'),

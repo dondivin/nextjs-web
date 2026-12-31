@@ -41,7 +41,6 @@ class StoryViewersView extends StackedView<StoryViewersViewModel> {
                 ],
               ]),
             ),
-            margin: OcSpace.l,
           ),
       ],
     );

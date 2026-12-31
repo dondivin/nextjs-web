@@ -39,7 +39,7 @@ export const THEME: ThemeSection[] = [
     fields: [
       c('--c-in', 'Their messages', '#14385F'), c('--c-out', 'My messages', '#1860C6'),
       c('--c-out-text', 'My text', '#FFFFFF'), c('--c-meta-out', 'Time on my messages', '#DCE8FB'), c('--c-tick-read', 'Ticks when read', '#8CF7BA'),
-      pick('--bubble', 'Shape', 'rounded', [['rounded', 'Rounded'], ['classic', 'Classic (point at the top)'], ['curl', 'Curl (tail at the bottom)'], ['pill', 'Pill'], ['card', 'Card'], ['outline', 'Outline'], ['comic', 'Comic'], ['leaf', 'Leaf'], ['soft', 'Soft'], ['square', 'Square'], ['lines', 'Lines (no bubbles)']], 'Members who picked a shape of their own keep it'),
+      pick('--bubble', 'Shape', 'classic', [['rounded', 'Rounded'], ['classic', 'Classic (point at the top)'], ['curl', 'Curl (tail at the bottom)'], ['pill', 'Pill'], ['card', 'Card'], ['outline', 'Outline'], ['comic', 'Comic'], ['leaf', 'Leaf'], ['soft', 'Soft'], ['square', 'Square'], ['lines', 'Lines (no bubbles)']], 'Members who picked a shape of their own keep it'),
     ],
   },
 ]

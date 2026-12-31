@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 
-import '../../../models/photo_edit.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
 
@@ -33,13 +32,13 @@ class OcSwap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final time = context.motion(OcMotion.pop);
+    final time = context.motion(expand ? OcMotion.colour : OcMotion.pop);
     final switcher = AnimatedSwitcher(
       duration: time,
       // the old one is almost gone before the new one shows: never two rows of buttons through each other
-      reverseDuration: context.motion(OcMotion.leave),
-      switchInCurve: const Interval(.25, 1, curve: OcMotion.curve),
-      switchOutCurve: Curves.easeIn,
+      reverseDuration: context.motion(expand ? OcMotion.swap : OcMotion.leave),
+      switchInCurve: expand ? Curves.easeInOut : const Interval(.25, 1, curve: OcMotion.curve),   // (all over the picture: nothing leaves before it)
+      switchOutCurve: expand ? Curves.easeInOut : Curves.easeIn,
       transitionBuilder: (child, t) => AnimatedBuilder(
         animation: t,
         // (what is leaving can't be tapped any more)
@@ -114,46 +113,5 @@ class _OcPlopState extends State<OcPlop> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) => IgnorePointer(
         ignoring: widget.leaving,
         child: FadeTransition(opacity: _fade, child: ScaleTransition(scale: _scale, child: widget.child)),
-      );
-}
-
-/// Back from the crop page: the whole picture (what the crop page showed) closes in on the part that was kept.
-class OcCropZoom extends StatefulWidget {
-  const OcCropZoom({super.key, required this.crop, required this.builder, this.still = false});
-
-  final OcCrop crop;
-  final bool still;
-  final Widget Function(BuildContext context, OcCrop crop) builder;
-
-  @override
-  State<OcCropZoom> createState() => _OcCropZoomState();
-}
-
-class _OcCropZoomState extends State<OcCropZoom> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: OcMotion.zoom, value: 1);
-
-  @override
-  void didUpdateWidget(OcCropZoom old) {
-    super.didUpdateWidget(old);
-    if (widget.still || context.reduceMotion) {
-      _c.value = 1;
-    } else if (old.crop.rect != widget.crop.rect || old.crop.turns != widget.crop.turns) {
-      _c.forward(from: 0);
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-        animation: _c,
-        builder: (context, _) => widget.builder(
-          context,
-          _c.value == 1 ? widget.crop : widget.crop.copyWith(rect: Rect.lerp(const Rect.fromLTWH(0, 0, 1, 1), widget.crop.rect, Curves.easeInOutCubic.transform(_c.value))),
-        ),
       );
 }

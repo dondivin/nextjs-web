@@ -344,9 +344,14 @@ void main() {
       expect(FakeDialogs.of().shown, hasLength(2));
       expect(signedIn(), isTrue);
       b.serve(s.server);
+      await AccountViewModel().signOut();   // (nothing to lose: still asked, cancelled)
+      expect(FakeDialogs.of().shown.last, t('app.signOut.title'));
+      expect(signedIn(), isTrue);
+      FakeDialogs.of().answers.add(true);
+      final puts = b.puts;
       await AccountViewModel().signOut();
-      expect(b.puts, 2);
-      expect(FakeDialogs.of().shown, hasLength(2));
+      expect(b.puts, puts + 1, reason: 'backed up first');
+      expect(FakeDialogs.of().shown, hasLength(4));
       expect(signedIn(), isFalse);
     });
   });

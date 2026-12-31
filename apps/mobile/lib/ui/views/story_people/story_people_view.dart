@@ -46,7 +46,6 @@ class StoryPeopleView extends StackedView<StoryPeopleViewModel> {
                 ],
               ]),
             ),
-            margin: OcSpace.l,
           ),
       ],
     );

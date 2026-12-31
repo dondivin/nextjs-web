@@ -8,7 +8,6 @@ import '../../../services/api/generated/api_client.g.dart' show OcUpload;
 import '../../../services/chat_service.dart';
 import '../../../services/logger_service.dart';
 import '../../../services/session_service.dart';
-import '../../../services/start_service.dart';
 import '../../../utils/gradient.dart';
 import '../../../utils/validators.dart';
 import '../../common/oc_form_model.dart';
@@ -18,7 +17,7 @@ import '../../common/profile_photo.dart';
 /// of the avatar and the Terms and agreements (no age limit: it is a chat with football scores, not betting). Ticking the box records the agreement too (`rules` right after)
 /// again. Also a @username, ready-made from the name until it is typed over (shuffle = another one), an optional
 /// about and an optional photo (uploaded once the account exists).
-class SignUpViewModel extends OcFormModel {
+class SignUpViewModel extends OcFormModel with OcSignInStep {
   SignUpViewModel() {
     field('name').addListener(_follow);
   }
@@ -71,7 +70,7 @@ class SignUpViewModel extends OcFormModel {
       };
 
   /// the address the code went to
-  String get email => _session.flow?.email ?? '';
+  String get email => flow?.email ?? '';
 
   /// the avatar shows the name as it is typed
   String get name => value('name').trim().isEmpty ? '?' : value('name');
@@ -104,6 +103,7 @@ class SignUpViewModel extends OcFormModel {
           gradient: gradient,
         ));
     if (!ok) return;
+    setBusy(true);   // (until the chats are there)
     final file = photo;
     if (file != null) {
       try {
@@ -117,7 +117,7 @@ class SignUpViewModel extends OcFormModel {
     } catch (e) {
       locator<LoggerService>().warn('sign up: rules not saved; A9 will ask', e);
     }
-    await locator<StartService>().signedIn();
+    await enter();
   }
 
   void terms() => _nav.navigateToTermsView();

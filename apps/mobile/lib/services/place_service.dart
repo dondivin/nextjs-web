@@ -16,6 +16,9 @@ enum OcPlaceProblem {
   notFound,
 }
 
+/// one answer of a search: the place with its name, and where that is
+typedef OcFoundPlace = ({OcPlace place, String address});
+
 /// Where the phone is, once, when asked (Places.kt, Places.swift): never followed, nothing kept. Tests replace it.
 class PlaceService {
   static const _channel = MethodChannel('talkbie/place');
@@ -59,6 +62,29 @@ class PlaceService {
       return s == null || s.trim().isEmpty ? null : s.trim();
     } catch (_) {
       return null;
+    }
+  }
+
+  /// Places called [words], the ones around [near] first, from the phone's own maps; empty: none, or no network.
+  Future<List<OcFoundPlace>> find(String words, String locale, {OcPlace? near}) async {
+    try {
+      final got = await _channel.invokeListMethod<Object?>('find', {'words': words, 'lat': near?.lat, 'lng': near?.lng, 'locale': locale}).timeout(const Duration(seconds: 10));
+      return [
+        for (final x in got ?? const <Object?>[])
+          if (x is Map)
+            if (OcPlace.parse(x) case final place?) (place: place, address: x['address'] is String ? (x['address'] as String).trim() : ''),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// who made the map, as its licence asks
+  Future<void> credit() async {
+    try {
+      await launchUrl(Uri.https('www.openstreetmap.org', '/copyright'), mode: LaunchMode.externalApplication);
+    } catch (_) {
+      // (no browser)
     }
   }
 

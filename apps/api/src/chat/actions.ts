@@ -60,6 +60,7 @@ export const ACTIONS: Record<string, Handler> = {
   'room-member': chat.roomMember,
   'room-invite': chat.roomInvite,
   'join-link': chat.roomJoinLink,
+  'join-look': chat.roomLinkLook,
   'push-subscribe': chat.pushSubscribe,
   'push-unsubscribe': chat.pushUnsubscribe,
   'push-prefs': chat.pushPrefs,

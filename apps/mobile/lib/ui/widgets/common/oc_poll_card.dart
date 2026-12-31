@@ -66,7 +66,7 @@ class OcPollCard extends StatelessWidget {
                             color: fg.withValues(alpha: .14),
                             child: SizedBox(
                               height: 6,
-                              child: AnimatedFractionallySizedBox(duration: context.motion(OcMotion.fade), curve: OcMotion.curve, alignment: AlignmentDirectional.centerStart, widthFactor: people == 0 ? 0 : (r.count / people).clamp(0.0, 1.0), child: ColoredBox(color: strong)),
+                              child: AnimatedFractionallySizedBox(duration: context.motion(OcMotion.page), curve: OcMotion.pageCurve, alignment: AlignmentDirectional.centerStart, widthFactor: people == 0 ? 0 : (r.count / people).clamp(0.0, 1.0), child: ColoredBox(color: strong)),
                             ),
                           ),
                         ),

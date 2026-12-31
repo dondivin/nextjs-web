@@ -187,6 +187,16 @@ the design was made, not a missing download (checked on 2026-12-13: all 425 file
 row of every board has the same screens). For a screen a style doesn't show, use its Flat version from
 `8-v2-single-screens` and apply the style rules above.
 
+**As built, and what differs from the boards** (owner, 2026-12-31: "some looks are not good, like glass in dark mode"). All of it is in `oc_surfaces.dart`:
+- Every style has a **night version** of its light and its shadow; the boards only had the daylight one. Glass and Aurora at night have three soft
+  lights behind them (`ocGlassLights`: the theme's own colour and the two that follow it, `oc_hue.dart`), else there is nothing for glass to show.
+- Kinds: `card` lies on the page, **`sheet` lies over other content** (sheets, dialogs, menus, plates on a wallpaper or a map) and is dense enough that
+  nothing can be read through it. Only `sheet` and the dock blur: behind a card there is only the smooth background.
+- A see-through surface has its shadow around it, never under it. A selected field or choice has its ring outside.
+- **The background never moves for the keyboard.** `OcBackground` draws at full height when the page makes room; a page with something else behind it (a story,
+  a photo) uses `resizeToAvoidBottomInset: false` and lifts only what is typed in. A small picture of a page uses `OcBackground(still: true)`.
+- `theme_test.dart` measures the contrast of the words (4.45 or more) in every theme and style, day and night. Run it after any change of colour.
+
 Build the style as **one place** that decorates the few surface kinds (screen background, card, soft card, their bubble,
 my bubble, dock, action button). Screens must never branch on the style themselves.
 
@@ -264,6 +274,15 @@ Shared pieces, so no screen builds its own (`widgets/common/`):
 **The tray under the message box** (smile button): Emoji · GIF · Recent · Match day · Mine, as high as the keyboard it replaces. `EmojiTray` (every emoji, recent ones,
 search in English and French, skin tones by holding) is also the story editor's. Its list is `assets/emojis.json`, made by `tool/gen_emojis.py`; what the phone can't
 draw is left out. While searching, the bars over the chat make room.
+
+**The editor, trimming and other movements** (2026-12-31): page moves use `OcMotion.pageCurve`, fades `Curves.easeInOut`. The group call slides up like a call, a view-once photo fades in; every
+`CustomRoute` has its own movement (`page_push_test.dart`). A video is trimmed on its strip of pictures, with two handles (`OcVideoTrim`), before it goes to a chat or a story.
+
+**Words to know, and problems: plain words** (owner, 2026-12-31: "this kind of UI is slop, imitate Telegram or WhatsApp"). Small grey words under the thing they are about, red for a problem
+(`OcNotice`, `OcNoteLine`, the error of a field). Never a box with a coloured edge and an icon. In a chat: the small centred bubble (`OcSystemNote`). `test/unit/plain_notes_test.dart` guards it.
+
+**Small phones:** `test/widgets/small_phone_test.dart` draws 59 pages at 320 × 568 with the real fonts; nothing may overflow. A button's words shrink, they are never cut. What a setting is now goes in
+`OcListRow.value`: at the end of the line, under the name when there is no room.
 
 ### 4.7 Gestures and haptics (board N2)
 

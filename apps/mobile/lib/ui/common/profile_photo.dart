@@ -13,7 +13,7 @@ import '../../services/media_service.dart';
 import '../../services/menu_service.dart';
 import '../../services/permission_service.dart';
 import '../widgets/common/oc_message_menu.dart';
-import '../widgets/common/oc_photo_canvas.dart';
+import '../widgets/common/oc_edit_picture.dart';
 
 /// A profile photo (Edit profile, the new-account step): library or camera, cropped to a square, made small.
 /// Null when cancelled at any step.
@@ -39,7 +39,7 @@ Future<OcUpload?> pickProfilePhoto() async {
   try {
     final crop = await locator<NavigationService>().navigateToPhotoCropView(image: image, crop: const OcCrop(), square: true);
     if (crop is! OcCrop) return null;
-    final png = await OcPhotoCanvas.encode(image, crop);
+    final png = await ocCropped(image, crop);
     if (png == null) return null;
     return OcUpload(bytes: png, filename: 'profile.png', contentType: 'image/png');
   } finally {

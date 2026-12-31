@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:stacked/stacked.dart';
 
+import '../../../models/chat_room.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../utils/gradient.dart';
 import '../../common/theme/oc_surfaces.dart';
@@ -29,7 +30,8 @@ class RoomFormView extends StackedView<RoomFormViewModel> {
     return OcPage(
       back: () => Navigator.of(context).maybePop(),
       backLabel: m.t('app.back'),
-      title: m.creating ? m.t('app.newRoom') : m.t('app.settingsTitle'),
+      title: m.creating ? m.t('app.newRoom') : m.t(m.kind == ApiGroupKind.channel ? 'app.channelSettings' : 'app.groupSettings'),
+      about: m.creating ? null : m.chat.titleOf(OcRoomIds.group(groupId!)),
       gap: 0,
       actions: [OcButton(label: m.creating ? m.t('rooms.create') : m.t('rooms.save'), busy: m.isBusy, onTap: m.save, expand: true)],
       children: [
@@ -51,11 +53,11 @@ class RoomFormView extends StackedView<RoomFormViewModel> {
         ])),
         section(m.t('app.colours')),
         OcInset(Wrap(spacing: 10, runSpacing: 10, children: [
-          for (final g in OcGradient.roomColors)
+          for (final (i, g) in OcGradient.roomColors.indexed)
             OcPressable(
               onTap: () => m.set(() => m.gradient = g),
               selected: m.gradient == g,
-              label: m.t('app.colours'),
+              label: '${m.t('app.colours')} ${i + 1}',
               child: Container(
                 width: 46,
                 height: 46,
@@ -94,7 +96,7 @@ class RoomFormView extends StackedView<RoomFormViewModel> {
               ),
               Divider(height: 1, color: p.line),
             ] else if (m.e2ee) ...[
-              OcListRow(leading: Icon(Icons.lock_outline_rounded, color: p.ink), title: m.t('e2ee.encryptedGroup')),
+              OcListRow(leading: Icon(Icons.lock_outline_rounded, color: p.action), title: m.t('e2ee.encryptedGroup')),
               Divider(height: 1, color: p.line),
             ],
             if (!m.e2ee) ...[
@@ -118,13 +120,13 @@ class RoomFormView extends StackedView<RoomFormViewModel> {
               ),
             ],
           ]),
-        ), margin: OcSpace.l),
+        )),
         section(m.t('app.questions')),
         OcInset(Text(m.t('app.questionsHint'), style: OcType.meta.copyWith(color: p.inkSoft))),
         for (var i = 0; i < m.questions.length; i++) _QuestionEditor(m: m, q: m.questions[i], index: i),
         if (m.questions.length < RoomFormViewModel.maxQuestions)
-          OcInset(Align(alignment: Alignment.centerLeft, child: OcButton(label: m.t('app.qAdd'), icon: Icons.add_rounded, kind: OcButtonKind.soft, onTap: m.addQuestion))),
-        section(m.t('rooms.words')),
+          Padding(padding: const EdgeInsets.fromLTRB(OcSpace.screen, OcSpace.m, OcSpace.screen, 0), child: Align(alignment: Alignment.centerLeft, child: OcButton(label: m.t('app.qAdd'), icon: Icons.add_rounded, kind: OcButtonKind.soft, onTap: m.addQuestion))),
+        const SizedBox(height: OcSpace.l),
         OcInset(OcTextField(controller: m.field('words'), label: m.t('rooms.words'), hint: m.t('rooms.wordsPh'), help: m.t('rooms.wordsHint'), maxLines: 6)),
         if (!m.creating && m.canRemove) ...[
           const SizedBox(height: OcSpace.l),
@@ -132,7 +134,7 @@ class RoomFormView extends StackedView<RoomFormViewModel> {
             kind: OcSurfaceKind.card,
             radius: 22,
             child: OcListRow(leading: Icon(Icons.delete_outline_rounded, color: p.bad), title: m.t('app.dangerZone'), danger: true, onTap: m.remove),
-          ), margin: OcSpace.l),
+          )),
         ],
         const SizedBox(height: OcSpace.l),
       ],
@@ -153,7 +155,7 @@ class _QuestionEditor extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.oc;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(OcSpace.l, OcSpace.m, OcSpace.l, 0),
+      padding: const EdgeInsets.fromLTRB(OcSpace.screen, OcSpace.m, OcSpace.screen, 0),
       child: OcSurface(
         kind: OcSurfaceKind.card,
         radius: 22,
@@ -171,7 +173,7 @@ class _QuestionEditor extends StatelessWidget {
             OcTextField(key: ValueKey('${q.key}.options'), controller: m.field('${q.key}.options'), label: m.t('app.qOptions'), error: m.errors['${q.key}.options'], maxLines: 6),
           ],
           OcSwitchRow(title: m.t('app.qRequired'), value: q.required, onChanged: (v) => m.set(() => q.required = v)),
-          Padding(padding: const EdgeInsets.only(left: 4, top: 4, bottom: 6), child: Text(m.t('app.qBadge'), style: OcType.meta.copyWith(color: p.inkSoft))),
+          Padding(padding: const EdgeInsets.only(left: OcSpace.l, top: 4, bottom: OcSpace.s), child: Text(m.t('app.qBadge'), style: OcType.meta.copyWith(color: p.inkSoft))),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final b in [ApiQuestionBadge.none, ApiQuestionBadge.admins, ApiQuestionBadge.everyone])
               OcChip(label: m.t('app.qBadge.${b.wire}'), selected: q.badge == b, onTap: () => m.set(() => q.badge = b)),

@@ -799,6 +799,13 @@ class OcApi {
     return ApiJoinLinkResult.fromJson(await _t.postJson('/chat-api/join-link', input.toJson()));
   }
 
+  /// What an invite link leads to, before joining
+  /// 
+  /// `POST /chat-api/join-look`
+  Future<ApiJoinLookResult> joinLook(ApiJoinLookInput input) async {
+    return ApiJoinLookResult.fromJson(await _t.postJson('/chat-api/join-look', input.toJson()));
+  }
+
   /// Create a group or channel
   /// 
   /// `POST /chat-api/room-create`

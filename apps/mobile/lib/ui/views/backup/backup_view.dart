@@ -18,10 +18,10 @@ class BackupView extends StackedView<BackupViewModel> {
         backLabel: m.t('app.back'),
         title: m.t('app.backup.title'),
         children: [
-          if (m.linked) OcInset(OcNotice(kind: OcNoticeKind.info, text: m.t('app.devices.backupMain'))),
+          if (m.linked) OcInset(OcNotice(m.t('app.devices.backupMain'))),
           if (!m.linked && !m.loaded && m.loadError == null) OcInset(OcSkeleton(label: m.t('md.loading'), child: const Column(children: [OcSkeletonBox(height: 132, radius: 20), SizedBox(height: OcSpace.l), OcSkeletonBox(height: OcShapes.buttonHeight, radius: OcShapes.buttonRadius)]))),
           if (!m.linked && !m.loaded && m.loadError != null) ...[
-            OcInset(OcNotice(text: m.loadError!)),
+            OcInset(OcNotice(m.loadError!, bad: true)),
             OcInset(OcButton(key: const Key('backup-retry'), label: m.t('mp.retry'), kind: OcButtonKind.soft, expand: true, onTap: m.load)),
           ],
           if (!m.linked && m.loaded)

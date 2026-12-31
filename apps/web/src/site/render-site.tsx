@@ -7,7 +7,7 @@ import { storeLinks } from '@/site/store-badges'
 
 /**
  * The public site for one language. `/[locale]` renders it normally; `/[locale]/matches` the same with the All matches
- * page open. The website has no chat (it lives in the mobile app): `/[locale]/chat…` redirects to the home page.
+ * page open. The website has no chat (it lives in the mobile app): only `/[locale]/chat/join-<token>`, a group's invite, has a page (src/invite); other `/[locale]/chat…` redirect home.
  */
 export async function renderSite(locale: string, page?: 'matches' | 'about') {
   const data = await getSite(locale)

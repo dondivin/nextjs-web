@@ -26,7 +26,7 @@ class SendRequestSheet extends StatelessWidget {
             child: SafeArea(
               minimum: const EdgeInsets.fromLTRB(OcSpace.s, 0, OcSpace.s, OcSpace.s),
               child: OcSurface(
-                kind: OcSurfaceKind.card,
+                kind: OcSurfaceKind.sheet,
                 radius: OcShapes.sheetRadius,
                 padding: const EdgeInsets.fromLTRB(OcSpace.screen, 10, OcSpace.screen, OcSpace.l),
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -40,7 +40,7 @@ class SendRequestSheet extends StatelessWidget {
                     Expanded(child: Text(m.name, style: OcType.name.copyWith(color: p.ink))),
                   ]),
                   const SizedBox(height: OcSpace.m),
-                  if (m.notice != null) ...[OcNotice(text: m.notice!), const SizedBox(height: OcSpace.m)],
+                  if (m.notice != null) ...[OcNotice(m.notice!, bad: true), const SizedBox(height: OcSpace.m)],
                   OcTextField(
                     controller: m.field('note'),
                     label: m.t('pm.noteLabel'),

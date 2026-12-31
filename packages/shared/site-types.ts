@@ -40,4 +40,14 @@ export type SitePayload = {
   seoDescription: string
 }
 
-export type RoomCard = { name: string; description: string; image: { url: string; width: number; height: number } | null }
+/** What a group's invite link leads to: shown on the website's invite page and in link previews. How many are in it, never who. */
+export type RoomCard = {
+  name: string
+  description: string
+  rules: string
+  kind: 'group' | 'channel'
+  members: number
+  gradient: string | null
+  e2ee: boolean
+  image: { url: string; width: number; height: number } | null
+}

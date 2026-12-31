@@ -1,5 +1,5 @@
 /**
- * Android App Links: lets the TalkBie app open https://<site>/signin links itself (the sign-in email's link).
+ * Android App Links: lets the TalkBie app open https://<site>/signin and invite links itself (the paths are in its manifest).
  * ANDROID_CERT_SHA256: the SHA-256 fingerprint(s) of the app's signing certificate (Play Console → App integrity → App
  * signing key), comma-separated, "AA:BB:…". ANDROID_PACKAGE: the app id (default com.talkbie.app).
  */

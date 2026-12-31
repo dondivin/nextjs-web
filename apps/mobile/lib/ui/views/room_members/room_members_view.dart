@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:stacked/stacked.dart';
 
+import '../../../models/chat_room.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
@@ -35,13 +36,14 @@ class RoomMembersView extends StackedView<RoomMembersViewModel> {
       back: () => Navigator.of(context).maybePop(),
       backLabel: m.t('app.back'),
       title: m.t('rooms.members'),
-      headerActions: [OcIconButton(icon: Icons.person_add_alt_rounded, label: m.t('rooms.inviteLabel'), onTap: m.invite)],
+      about: m.chat.titleOf(OcRoomIds.group(groupId)),
+      headerActions: [OcIconButton(icon: Icons.person_add_outlined, label: m.t('rooms.inviteLabel'), onTap: m.invite)],
       children: [
         OcInset(OcSegmented(
           items: [
             '${m.t('rooms.members')} ${m.members.length}',
-            '${m.t('app.requestsTab')} ${m.requests.length}',
-            '${m.t('app.invitedTab')} ${m.invited.length}',
+            m.requests.isEmpty ? m.t('app.requestsTab') : '${m.t('app.requestsTab')} ${m.requests.length}',
+            m.invited.isEmpty ? m.t('app.invitedTab') : '${m.t('app.invitedTab')} ${m.invited.length}',
           ],
           selected: m.tab,
           onSelect: m.setTab,
@@ -49,7 +51,7 @@ class RoomMembersView extends StackedView<RoomMembersViewModel> {
         if (m.data == null)
           const SizedBox.shrink()   // (first time only, a moment: no skeleton)
         else if (list.isEmpty)
-          Padding(padding: const EdgeInsets.only(top: OcSpace.xl), child: OcEmptyState(icon: Icons.group_outlined, title: m.t('rooms.noMembers')))
+          Padding(padding: const EdgeInsets.only(top: OcSpace.xl), child: OcEmptyState(icon: Icons.group_outlined, title: m.t(const ['rooms.noMembers', 'app.noRequestsHere', 'app.noInvited'][m.tab])))
         else
           OcInset(
             OcSurface(
@@ -68,13 +70,12 @@ class RoomMembersView extends StackedView<RoomMembersViewModel> {
                 ],
               ]),
             ),
-            margin: OcSpace.l,
           ),
         OcInset(OcSurface(
           kind: OcSurfaceKind.card,
           radius: 22,
-          child: OcListRow(leading: Icon(Icons.link_rounded, color: p.ink), title: m.t('rooms.inviteLink'), trailing: Icon(Icons.chevron_right_rounded, color: p.inkSoft), onTap: m.inviteLink),
-        ), margin: OcSpace.l),
+          child: OcListRow(leading: Icon(Icons.link_rounded, color: p.action), title: m.t('rooms.inviteLink'), trailing: Icon(Icons.chevron_right_rounded, color: p.inkSoft), onTap: m.inviteLink),
+        )),
       ],
     );
   }

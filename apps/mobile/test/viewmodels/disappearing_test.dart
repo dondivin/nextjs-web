@@ -135,6 +135,10 @@ void main() {
       final stays = await say(s, 'see you there', ts: at + 1);
       File('${dir.path}/${goes.id}-plan.pdf').writeAsStringSync('x');
       File('${dir.path}/${stays.id}-plan.pdf').writeAsStringSync('x');
+      // (each under its real name now, which the app that opens it shows; above: how they were kept before)
+      final mine = await ExpiryService.keepCopy(goes.id, 'Lake walk: the plan.pdf', [1]), other = await ExpiryService.keepCopy(stays.id, 'plan.pdf', [1]);
+      expect(mine.path, '${dir.path}/${goes.id}/Lake walk_ the plan.pdf');
+      expect([ExpiryService.safeName('../../x.pdf'), ExpiryService.safeName('...'), ExpiryService.safeName('${'é' * 300}.docx').length], ['_.._x.pdf', 'file', 65]);
       s.server.on('/chat-api/pins', (_) => {'list': [goes.toJson()], 'profiles': <String, Object?>{}});
       await chat.loadPinned(pm);
       expect(chat.pinnedMessages(pm), hasLength(1));
@@ -150,7 +154,7 @@ void main() {
       expect(await chat.searchMessages('4411'), isEmpty);
       expect(await locator<SyncService>().messages.search('4411'), isEmpty);
       expect(await KeptAnswerRepository().read('pins:$pm'), isNot(contains('4411')));
-      expect(dir.listSync().map((f) => f.uri.pathSegments.last), ['${stays.id}-plan.pdf']);
+      expect([for (final f in dir.listSync()) f.path], unorderedEquals(['${dir.path}/${stays.id}-plan.pdf', other.parent.path]));
     });
 
     testWidgets('the page: a tap picks for everyone; members of a group only see it', (tester) async {

@@ -17,20 +17,23 @@ class NewChatView extends StackedView<NewChatViewModel> {
     final list = m.people;
     Widget action(Key key, IconData icon, String title, VoidCallback onTap) => OcListRow(
           key: key,
-          leading: SizedBox.square(dimension: 48, child: Icon(icon, size: 26, color: p.action)),
+          leading: Icon(icon, size: 24, color: p.action),
           title: title,
+          trailing: Icon(Icons.chevron_right_rounded, size: 22, color: p.inkSoft),
           onTap: onTap,
         );
+    // (the same card as on the Groups tab)
     return OcPage(
       back: () => Navigator.of(context).maybePop(),
       backLabel: m.t('app.back'),
       title: m.t('chat.newChat'),
       children: [
         OcInset(OcSearchField(key: const Key('new-chat-search'), controller: m.query, hint: m.t('chat.newChatSearch'), onChanged: m.changed, clearLabel: m.t('app.search.clear'))),
-        if (!m.typing) ...[
-          if (m.canCreate) action(const Key('new-chat-group'), Icons.group_add_outlined, m.t('groups.new'), m.newGroup),
-          if (m.canFindPeople) action(const Key('new-chat-find'), Icons.alternate_email_rounded, m.t('chat.findPeople'), m.findPeople),
-        ],
+        if (!m.typing && (m.canCreate || m.canFindPeople))
+          OcCardGroup(children: [
+            if (m.canCreate) action(const Key('new-chat-group'), Icons.group_add_outlined, m.t('groups.new'), m.newGroup),
+            if (m.canFindPeople) action(const Key('new-chat-find'), Icons.alternate_email_rounded, m.t('chat.findPeople'), m.findPeople),
+          ]),
         if (m.hasContacts) OcSectionTitle(m.t('chat.contactsTitle')),
         if (!m.hasContacts)
           OcInset(Text(m.t('chat.noContacts'), style: OcType.meta.copyWith(color: p.inkSoft)))
@@ -45,7 +48,7 @@ class NewChatView extends StackedView<NewChatViewModel> {
               subtitle: m.handle(id),
               onTap: () => m.open(id),
             ),
-        if (m.typing && m.canFindPeople) action(const Key('new-chat-find-typed'), Icons.search_rounded, m.t('chat.findPeople'), m.findPeople),
+        if (m.typing && m.canFindPeople) OcCardGroup(children: [action(const Key('new-chat-find-typed'), Icons.search_rounded, m.t('chat.findPeople'), m.findPeople)]),
         const SizedBox(height: OcSpace.l),
       ],
     );

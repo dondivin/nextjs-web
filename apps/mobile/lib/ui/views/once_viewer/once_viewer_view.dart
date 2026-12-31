@@ -14,6 +14,7 @@ import '../../../services/transfer_service.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
 import '../../widgets/common/oc_change.dart';
+import '../../widgets/common/oc_coming.dart';
 import '../../widgets/common/oc_moving.dart';
 
 /// A view-once photo, the only time it is seen. It stays in memory and is gone with this page: on Back, or when the
@@ -129,8 +130,8 @@ class _OnceViewerViewState extends State<OnceViewerView> with WidgetsBindingObse
                           ),
                         ))),
             ),
-            if (p != null && !_covered)
-              Padding(
+            if (!_covered)
+              OcComing(child: p == null ? null : Padding(
                 padding: const EdgeInsets.fromLTRB(OcSpace.l, OcSpace.m, OcSpace.l, OcSpace.m),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   if (p.caption.isNotEmpty) ...[
@@ -139,7 +140,7 @@ class _OnceViewerViewState extends State<OnceViewerView> with WidgetsBindingObse
                   ],
                   Text(_t('once.hint'), textAlign: TextAlign.center, style: OcType.meta.copyWith(color: Colors.white70)),
                 ]),
-              ),
+              )),
           ]),
         ),
       ),

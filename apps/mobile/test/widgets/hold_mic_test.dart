@@ -110,4 +110,15 @@ void main() {
     await t.tap(find.byKey(const Key('draft-send')));
     expect(log2, ['play', 'delete', 'send']);
   });
+
+  testWidgets('a long recording: its sound waves stay inside the bar (they went over the pause button after 15 seconds)', (t) async {
+    t.view.physicalSize = const Size(320, 200);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(body: OcRecordingBar(time: '12:07', levels: List.filled(40, .8), onCancel: () {}, onSend: () {}, onReview: () {})),
+    ));
+    expect(t.takeException(), isNull);
+    expect(t.getSize(find.byType(OcRecordingBar)).height, 46);
+  });
 }

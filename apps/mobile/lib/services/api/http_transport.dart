@@ -129,12 +129,16 @@ class OcHttpTransport implements OcTransport {
     }
   }
 
-  /// The bytes at [url], followed by [watch]; [size]: how many there should be, when the server doesn't say.
-  static Future<Uint8List> download(String url, {OcWatch? watch, int size = 0, http.Client? client}) async {
+  /// The bytes at [url], followed by [watch]; [size]: how many there should be, when the server doesn't say. [headers]: my
+  /// sign-in, only for our own server (ApiService.fileHeaders).
+  /// what the app says it is to the servers of others (a map service refuses who doesn't)
+  static const agent = 'TalkBie (com.talkbie.app)';
+
+  static Future<Uint8List> download(String url, {OcWatch? watch, int size = 0, http.Client? client, Map<String, String> headers = const {}}) async {
     final at = Uri.parse(url), c = client ?? http.Client();
     try {
       return await _watched(watch, at, (giveUp, alive) async {
-        final res = await c.send(http.AbortableRequest('GET', at, abortTrigger: giveUp));
+        final res = await c.send(http.AbortableRequest('GET', at, abortTrigger: giveUp)..headers.addAll({'user-agent': agent, ...headers}));
         if (res.statusCode != 200) throw http.ClientException('download failed (${res.statusCode})', at);
         final out = BytesBuilder(copy: false), total = res.contentLength ?? size;
         await for (final chunk in res.stream) {

@@ -44,13 +44,14 @@ class OcPickTile extends StatelessWidget {
   }
 }
 
-/// Two bubbles in the chosen look: a small picture of a chat, not text to read (the phone's text size doesn't change it).
+/// Two bubbles in the chosen look, or ([small]) two short ones as large as they are in a chat, so that a choice shows its shape: a small picture of a chat, not text to read (the phone's text size doesn't change it).
 class OcChatPreview extends StatelessWidget {
-  const OcChatPreview({super.key, required this.theirs, required this.mine, this.them, this.me});
+  const OcChatPreview({super.key, required this.theirs, required this.mine, this.them, this.me, this.small = false});
   final String theirs, mine;
 
   /// who wrote them: shown where messages are lines, all on the same side
   final String? them, me;
+  final bool small;
 
   @override
   Widget build(BuildContext context) {
@@ -58,12 +59,12 @@ class OcChatPreview extends StatelessWidget {
     return FittedBox(
         fit: BoxFit.scaleDown,
         child: MediaQuery.withNoTextScaling(child: Container(
-          width: 246,
+          width: small ? 156 : 246,
           padding: const EdgeInsets.symmetric(horizontal: 5),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            OcBubble(mine: false, author: lines ? them : null, text: theirs, time: '20:05'),
+            OcBubble(mine: false, author: lines ? them : null, text: theirs, time: small ? null : '20:05'),
             const SizedBox(height: 6),
-            OcBubble(mine: true, author: lines ? me : null, text: mine, time: '20:16'),
+            OcBubble(mine: true, author: lines ? me : null, text: mine, time: small ? null : '20:16'),
           ]),
         )),
       );

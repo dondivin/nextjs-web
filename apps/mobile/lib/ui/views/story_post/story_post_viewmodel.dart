@@ -1,5 +1,5 @@
-import 'dart:io';
-import 'dart:typed_data';
+import 'dart:async';
+import 'dart:ui' show Rect, Size;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show Listenable, ValueNotifier;
@@ -9,7 +9,8 @@ import 'package:stacked_services/stacked_services.dart';
 import '../../../app/app.locator.dart';
 import '../../../app/app.router.dart';
 import '../../../models/oc_error.dart';
-import '../../../models/photo_edit.dart' show OcCrop;
+import '../../../models/photo_edit.dart';
+import '../../../models/video_cut.dart';
 import '../../../services/api/generated/api_client.g.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/api/oc_watch.dart';
@@ -21,7 +22,7 @@ import '../../../services/transfer_service.dart';
 import '../../../utils/gradient.dart';
 import '../../common/oc_form_model.dart';
 import '../../common/theme/oc_type.dart';
-import 'story_layers.dart';
+import '../../widgets/common/oc_edit_picture.dart';
 
 /// How a new story starts: typed text, a photo or a video from the library, or the camera.
 enum OcStoryStart { text, photo, video, camera }
@@ -59,18 +60,19 @@ class StoryPostViewModel extends BaseViewModel with OcTexts {
   String font = OcType.storyFonts.first;
 
   /// photo / video: what is put on it, the lines drawn, and the photo's crop (a part of it, and quarter turns)
-  final layers = <OcStoryLayer>[];
-  final strokes = <OcStroke>[];
-  OcCrop crop = const OcCrop();
+  final board = OcEditBoard();
 
   /// the photo decoded (to draw it cropped, and for the crop screen)
   ui.Image? image;
 
-  /// the picked video, played in the editor
-  File? videoFile;
+  /// the photo was read, whether it could be drawn or not
+  bool ready = false;
+
+  /// where the picked video is: played in the editor
+  String? videoPath;
 
   /// a photo or video with something put on it (or cropped / turned): it needs painting before it goes
-  bool get edited => layers.isNotEmpty || strokes.isNotEmpty || !crop.isNone;
+  bool get edited => board.edited;
 
   ApiStoryItemAudience audience = ApiStoryItemAudience.contacts;
   List<String> people = const [];
@@ -98,11 +100,12 @@ class StoryPostViewModel extends BaseViewModel with OcTexts {
         if (path != null) {
           opening = true;
           rebuildUi();
-          // (too long for a story is said now, not after the wait)
-          look = await _media.lookOf(path, most: maxVideoSeconds, tooLong: const OcMediaLimit('stories.err.videoLong', {'s': maxVideoSeconds}));
+          final seen = await _media.lookOf(path);
           if (_gone) return;
-          videoFile = File(path);
-          _ready = _prepare(path);
+          look = seen;
+          videoPath = path;
+          // (a long one: its first minute, until something else is chosen)
+          cutTo(OcVideoCut.first(seen.seconds, maxVideoSeconds), after: seen.seconds > maxVideoSeconds ? _settle : Duration.zero);
         }
       }
     } on OcStopped {
@@ -117,21 +120,53 @@ class StoryPostViewModel extends BaseViewModel with OcTexts {
       _nav.back();
       return;
     }
+    if (photo case final p?) {
+      image = await MediaService.imageOf(p);   // (null: not a picture Flutter can read; shown as it is, no crop)
+      if (_gone) return;
+      ready = true;
+      final img = image;
+      board.size = img != null ? Size(img.width.toDouble(), img.height.toDouble()) : Size(p.width.toDouble(), p.height.toDouble());
+    } else if (look case final v?) {
+      board.size = v.width > 0 && v.height > 0 ? Size(v.width.toDouble(), v.height.toDouble()) : const Size(9, 16);
+    }
     rebuildUi();
-    if (photo != null) await _decode();
   }
 
-  /// The video is made smaller while things are put on it: nobody waits for that, unless Share comes first. How far it is
-  /// (0–1); null once it is done.
+  /// What is kept of the video. It is made smaller while things are put on it: nobody waits for that, unless Share comes first.
+  /// Another part chosen: what was being made stops, and that part is made once it stays the same for a moment.
+  OcVideoCut? cut;
+  static const _settle = Duration(milliseconds: 1500);
+  Timer? _later;
+  void cutTo(OcVideoCut to, {Duration after = _settle}) {
+    cut = to;
+    _squeeze.stop();
+    _squeeze = OcWatch();
+    _ready = video = null;
+    preparing.value = null;
+    _later?.cancel();
+    if (after == Duration.zero) {
+      _made();
+    } else {
+      _later = Timer(after, _made);
+    }
+  }
+
+  Future<OcPickedVideo?> _made() {
+    _later?.cancel();
+    return _ready ??= _prepare(videoPath!, cut, _squeeze);
+  }
+
+  /// How far that is (0–1); null once it is done.
   final preparing = ValueNotifier<double?>(null);
 
   /// it is there, or it can't be sent (null, and this page is left)
   Future<OcPickedVideo?>? _ready;
 
   /// (left meanwhile: it stops)
-  final _squeeze = OcWatch();
+  var _squeeze = OcWatch();
   bool _gone = false;
   void leave() {
+    _later?.cancel();
     _squeeze.stop();
     _nav.back();
   }
@@ -141,12 +176,14 @@ class StoryPostViewModel extends BaseViewModel with OcTexts {
   final _posting = locator<TransferService>().of(StoryService.postingKey);
   OcTransfer? get going => preparing.value == null ? _posting.value : OcTransfer(OcStep.preparing, done: (preparing.value! * 100).round(), total: 100);
 
-  Future<OcPickedVideo?> _prepare(String path) async {
+  Future<OcPickedVideo?> _prepare(String path, OcVideoCut? part, OcWatch mine) async {
     preparing.value = 0;
+    final all = part == null || part.to <= 0 || part.keepsAll(look?.seconds ?? 0);
     try {
-      final v = await _media.videoFrom(path, watch: _squeeze, onPart: (p) {
-        if (!_gone) preparing.value = p;
+      final v = await _media.videoFrom(path, cut: all ? null : part, watch: mine, onPart: (p) {
+        if (!_gone && mine == _squeeze) preparing.value = p;
       });
+      if (mine != _squeeze) return null;   // (another part was chosen meanwhile)
       if (v.seconds > maxVideoSeconds + .5) throw const OcMediaLimit('stories.err.videoLong', {'s': maxVideoSeconds});
       if (v.upload.bytes.length > maxVideoMb * 1024 * 1024) throw const OcMediaLimit('stories.err.videoBig');
       return video = v;
@@ -157,7 +194,7 @@ class StoryPostViewModel extends BaseViewModel with OcTexts {
     } catch (_) {
       _refuse(t('app.photoFailed'));
     } finally {
-      if (!_gone) preparing.value = null;
+      if (!_gone && mine == _squeeze) preparing.value = null;
     }
     return null;
   }
@@ -186,56 +223,13 @@ class StoryPostViewModel extends BaseViewModel with OcTexts {
     rebuildUi();
   }
 
-  /// Crop the photo (the chat editor's crop screen: free, square, 4:5, 16:9, turn left / right).
-  Future<void> cropPhoto() async {
-    final img = image ?? await _decode();
-    if (img == null) return;
-    final r = await _nav.navigateToPhotoCropView(image: img, crop: crop);
-    if (r is OcCrop) {
-      crop = r;
-      rebuildUi();
-    }
-  }
-
-  Future<ui.Image?> _decode() async {
-    final p = photo;
-    if (p == null || p.upload.bytes.isEmpty) return null;
-    try {
-      final codec = await ui.instantiateImageCodec(Uint8List.fromList(p.upload.bytes));
-      image?.dispose();
-      image = (await codec.getNextFrame()).image;
-      rebuildUi();
-      return image;
-    } catch (_) {
-      return null;   // (not a picture Flutter can read: shown as it is, no crop)
-    }
-  }
-
-  void addLayer(OcStoryLayer l) {
-    layers.add(l);
-    rebuildUi();
-  }
-
-  void removeLayer(OcStoryLayer l) {
-    layers.remove(l);
-    rebuildUi();
-  }
-
-  /// a layer touched comes on top
-  void raise(OcStoryLayer l) {
-    if (layers.isNotEmpty && layers.last == l) return;
-    layers
-      ..remove(l)
-      ..add(l);
-    rebuildUi();
-  }
-
-  void changed() => rebuildUi();
-
-  /// the last line drawn goes
-  void undoStroke() {
-    if (strokes.isNotEmpty) strokes.removeLast();
-    rebuildUi();
+  /// Crop the photo (the chat editor's crop screen: free, square, 4:5, 16:9, turn left / right). [room]: where it is on the
+  /// editor's page.
+  Future<void> cropPhoto(Rect room) async {
+    final img = image;
+    if (img == null) return board.setAway(false);
+    final r = await _nav.navigateToPhotoCropView(image: img, crop: board.crop, board: board, room: room);
+    if (r is OcCrop) board.setCrop(r);
   }
 
   void setHours(int h) {
@@ -280,7 +274,7 @@ class StoryPostViewModel extends BaseViewModel with OcTexts {
     try {
       // (what is on it first: then the page may be left, and the story still goes)
       final painted = !isText && edited && paint != null ? await paint() : null;
-      final v = video ?? await _ready;
+      final v = video ?? (look == null ? null : await _made());
       if (look != null && v == null) return;   // (it can't be sent: said already)
       final draft = isText
           ? OcStoryDraft.text(text: text.trim(), gradient: gradient, font: font)
@@ -293,16 +287,29 @@ class StoryPostViewModel extends BaseViewModel with OcTexts {
       _notes.say(e.message ?? t('auth.err.generic'));
     } finally {
       sending = false;
-      if (!_gone) rebuildUi();
+      if (_gone) _forget();
+      if (!_gone) {
+        board.release();
+        rebuildUi();
+      }
     }
+  }
+
+  void _forget() {
+    if (videoPath case final p?) unawaited(_media.forget(p));
   }
 
   @override
   void dispose() {
     _gone = true;
-    if (!sending) _squeeze.stop();   // (shared: it goes on)
+    _later?.cancel();
+    if (!sending) {
+      _squeeze.stop();
+      _forget();
+    }   // (shared: it goes on)
     preparing.dispose();
     image?.dispose();
+    board.dispose();
     super.dispose();
   }
 }

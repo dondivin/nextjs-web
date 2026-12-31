@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../models/chat_room.dart';
+import '../../common/oc_media_source.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
@@ -50,7 +51,7 @@ class OcDayChip extends StatelessWidget {
       child: Semantics(
         header: true,
         child: OcSurface(
-          kind: OcSurfaceKind.card,
+          kind: OcSurfaceKind.sheet,
           radius: 13,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
           child: Text(text, style: OcType.tiny.copyWith(color: context.oc.inkSoft)),
@@ -79,7 +80,7 @@ class OcSystemNote extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: OcSpace.xs, horizontal: OcSpace.xxl),
         child: OcSurface(
-          kind: OcSurfaceKind.card,
+          kind: OcSurfaceKind.sheet,
           radius: 13,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           child: icon == null
@@ -156,7 +157,7 @@ class OcEventRow extends StatelessWidget {
         height: 16,
         decoration: BoxDecoration(color: const Color(0xFFD83A2B), borderRadius: OcShapes.r(2)),
       ),
-      _ => Icon(Icons.sports_soccer_rounded, size: 18, color: goal ? p.action : p.inkSoft),
+      _ => Icon(Icons.sports_soccer_rounded, size: 22, color: goal ? p.onAction : p.inkSoft),
     };
     return Center(
       child: Padding(
@@ -175,13 +176,7 @@ class OcEventRow extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: goal ? p.onAction : p.soft, shape: BoxShape.circle),
-                  child: icon,
-                ),
+                SizedBox.square(dimension: 30, child: Center(child: icon)),
                 const SizedBox(width: 10),
                 Text(
                   '$title $minute',
@@ -242,7 +237,7 @@ class _OcTypingRowState extends State<OcTypingRow> with SingleTickerProviderStat
         child: Row(
           children: [
             OcSurface(
-              kind: OcSurfaceKind.card,
+              kind: OcSurfaceKind.sheet,
               radius: 14,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               child: AnimatedBuilder(
@@ -590,6 +585,38 @@ class _OcReactionBurstState extends State<OcReactionBurst> with SingleTickerProv
 }
 
 /// A photo in a bubble: the tiny blurred preview first, then the picture; a padlock / "expired" card instead when
+/// A photo of a message, small, filling its box (the media of a person): its tiny preview, and over it the photo itself as soon
+/// as it is there. [url]: its address, or one that can't be shown yet (`sealed:`).
+class OcSmallPhoto extends StatelessWidget {
+  const OcSmallPhoto({super.key, this.url, this.thumb, this.pixels = 320, this.bare = false});
+  final String? url, thumb;
+
+  /// read no wider than this
+  final int pixels;
+
+  /// no picture sign when there is nothing to show
+  final bool bare;
+
+  static ImageProvider of(String url, int pixels) => ResizeImage(OcMediaSource.image(url), width: pixels);
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.oc, blur = OcPhotoView.thumbImage(thumb), u = url;
+    final there = u != null && (u.startsWith('file:') || u.startsWith('http'));
+    return Stack(fit: StackFit.expand, children: [
+      if (blur != null) Image(image: blur, fit: BoxFit.cover, gaplessPlayback: true) else ColoredBox(color: p.soft, child: there || bare ? null : Icon(Icons.photo_outlined, color: p.inkSoft)),
+      if (there)
+        Image(
+          image: of(u, pixels),
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          frameBuilder: (context, child, frame, sync) => sync ? child : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: context.motion(OcMotion.swap), child: child),
+          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+        ),
+    ]);
+  }
+}
+
 /// it can't be seen.
 class OcPhotoView extends StatelessWidget {
   const OcPhotoView({
@@ -663,6 +690,7 @@ class OcPhotoView extends StatelessWidget {
         ? Image.file(File.fromUri(Uri.parse(url)), fit: BoxFit.cover, gaplessPlayback: true, frameBuilder: soft, errorBuilder: broken)
         : Image.network(
             url,
+            headers: OcMediaSource.headers(url),
             fit: BoxFit.cover,
             gaplessPlayback: true,
             frameBuilder: soft,
@@ -730,6 +758,9 @@ class OcMediaPill extends StatelessWidget {
 class OcVoiceWords extends StatelessWidget {
   const OcVoiceWords({super.key, required this.voice, this.text, this.problem, this.mine = false});
 
+  /// the message and its words fill the bubble, as the other cards do: the same width with and without the words
+  static const width = double.infinity;
+
   final Widget voice;
   final String? text, problem;
   final bool mine;
@@ -740,7 +771,7 @@ class OcVoiceWords extends StatelessWidget {
     final style = text != null
         ? look.message(OcType.message.copyWith(color: mine ? p.myText : p.ink))
         : OcType.meta.copyWith(color: mine ? p.myText.withValues(alpha: .8) : p.inkSoft);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+    return SizedBox(width: width, child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       voice,
       OcSwap(
         from: const Offset(0, -.15),
@@ -749,10 +780,10 @@ class OcVoiceWords extends StatelessWidget {
             : Padding(
                 key: ValueKey(words),
                 padding: const EdgeInsets.fromLTRB(2, 6, 2, 0),
-                child: SizedBox(width: 260, child: Semantics(liveRegion: true, child: Text(words, style: style))),
+                child: SizedBox(width: width, child: Semantics(liveRegion: true, child: Text(words, style: style))),
               ),
       ),
-    ]);
+    ]));
   }
 }
 
@@ -777,6 +808,8 @@ class OcVoiceView extends StatefulWidget {
     this.speedLabel,
     this.onSpeed,
     this.moving,
+    this.playLabel,
+    this.pauseLabel,
   });
 
   /// its file is on its way: a ring in place of the play button
@@ -786,6 +819,9 @@ class OcVoiceView extends StatefulWidget {
   final String? speed;
   final String? speedLabel;
   final VoidCallback? onSpeed;
+
+  /// the button, for a screen reader
+  final String? playLabel, pauseLabel;
 
   /// its width: a fixed one in a bubble, `double.infinity` where it fills the bar it is in
   final double width;
@@ -870,7 +906,7 @@ class _OcVoiceViewState extends State<OcVoiceView> {
           back: widget.mine ? p.myText.withValues(alpha: .18) : p.action,
           idle: OcPressable(
             onTap: widget.onPlay,
-            selected: widget.playing,
+            label: widget.playing ? widget.pauseLabel : widget.playLabel,
             child: Container(
               width: 38,
               height: 38,
@@ -1017,10 +1053,16 @@ class OcLinkCard extends StatelessWidget {
 
 /// A video in a bubble: its blurred first frame, a play button and the length. [onTap] null: opening isn't available.
 class OcVideoView extends StatelessWidget {
-  const OcVideoView({super.key, required this.thumb, required this.width, required this.height, required this.length, this.size, this.onTap, this.label, this.moving});
+  /// how wide its sharp picture is read
+  static const pixels = 720;
+
+  const OcVideoView({super.key, this.frame, required this.thumb, required this.width, required this.height, required this.length, this.size, this.onTap, this.label, this.moving});
 
   /// its file is on its way (mine going, or it is being brought to the phone)
   final OcMoving? moving;
+
+  /// a sharp picture of it (a file), when it is on the phone
+  final String? frame;
 
   /// `data:image/...;base64,…` (from the server)
   final String? thumb;
@@ -1036,9 +1078,7 @@ class OcVideoView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.oc;
     final box = OcPhotoView.sizeOf(context, width, height, unknown: 16 / 9);
-    final blur = OcPhotoView.thumbImage(thumb);
     return Semantics(
       button: onTap != null,
       label: label,
@@ -1050,7 +1090,7 @@ class OcVideoView extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (blur != null) Image(image: blur, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => ColoredBox(color: p.soft)) else ColoredBox(color: p.soft),
+              OcSmallPhoto(url: frame, thumb: thumb, pixels: pixels, bare: true),
               Center(child: OcMovingMark(moving: moving, idle: const OcRing.still(child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: 32)))),
               OcMediaPill(moving: moving, idle: size == null ? length : '$length · $size'),
             ],
@@ -1150,13 +1190,8 @@ class OcCallLine extends StatelessWidget {
           width: 220,
           padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
           child: Row(children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(color: accent.withValues(alpha: mine ? .16 : .12), shape: BoxShape.circle),
-              child: Icon(video ? Icons.videocam_rounded : Icons.call_rounded, size: 22, color: accent),
-            ),
-            const SizedBox(width: 12),
+            SizedBox.square(dimension: 40, child: Icon(video ? Icons.videocam_outlined : Icons.call_outlined, size: 26, color: accent)),
+            const SizedBox(width: 8),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: missed ? p.bad : fg)),

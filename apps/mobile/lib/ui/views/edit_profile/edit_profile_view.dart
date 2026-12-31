@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:stacked/stacked.dart';
 
+import '../../common/theme/oc_theme.dart';
+import '../../common/theme/oc_type.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../widgets/common/widgets.dart';
 import 'edit_profile_viewmodel.dart';
@@ -35,7 +37,7 @@ class EditProfileView extends StackedView<EditProfileViewModel> {
               if (m.photo != null) OcButton(label: m.t('app.removePhoto'), kind: OcButtonKind.plain, onTap: m.dropPhoto),
             ]),
           ),
-          OcInset(Text(m.t('auth.profileIntro'), textAlign: TextAlign.center)),
+          OcInset(Text(m.t('auth.profileIntro'), textAlign: TextAlign.center, style: OcType.body.copyWith(color: context.oc.inkSoft))),
           OcInset(OcTextField(controller: m.field('name'), label: m.t('auth.username'), error: m.errors['name'], maxLength: 24)),
           OcInset(OcUsernameField(
             controller: m.field('username'),

@@ -167,4 +167,23 @@ void main() {
       expect(t.elapsedMilliseconds, inInclusiveRange(1400, 4000));
     });
   });
+
+  testWidgets('one that can’t be had, and is gone from the screen by then, is no error of the app', (t) async {
+    await t.runAsync(setUpServices);
+    final late = Completer<Uint8List>();
+    var asked = false;
+    locator<PictureService>().download = (_) {
+      asked = true;
+      return late.future;
+    };
+    await t.runAsync(() async {
+      await t.pumpWidget(const Image(image: OcKeptPicture('https://maps.test/3/2/1.png')));
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(asked, isTrue);
+      await t.pumpWidget(const SizedBox());
+      late.completeError('no internet');
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+    });
+    expect(t.takeException(), isNull);
+  });
 }

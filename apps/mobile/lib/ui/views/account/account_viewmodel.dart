@@ -51,8 +51,8 @@ class AccountViewModel extends ReactiveViewModel with OcTexts {
   bool get devTools => OcEnv.devTools;
 
   void editProfile() => _nav.navigateToEditProfileView();
-  void theme() => _nav.navigateToAppearanceView(step: 1);
-  void bubbles() => _nav.navigateToAppearanceView(step: 3);
+  void theme() => _nav.navigateToAppearanceView();
+  void bubbles() => _nav.navigateToAppearanceView(chats: true);
   void wallpaper() => _nav.navigateToWallpaperView();
   void languages() => _nav.navigateToLanguageView();
   String get lockValue => t(locator<AppLockService>().on ? 'app.security.on' : 'app.security.off');
@@ -103,32 +103,27 @@ class AccountViewModel extends ReactiveViewModel with OcTexts {
   int get savedCount => chat.saved.length;
   void savedScreen() => _nav.navigateToSavedView();
 
+  /// always asked first: it is one tap at the end of a long page, and it empties this phone
   Future<void> signOut() async {
+    Future<bool> ask(String title, String text) async {
+      final r = await locator<DialogService>().showCustomDialog(
+        variant: DialogType.confirm,
+        title: t(title),
+        description: t(text),
+        mainButtonTitle: t('auth.signOut'),
+        secondaryButtonTitle: t('search.cancel'),
+        data: true,
+      );
+      return r?.confirmed == true;
+    }
+
     // the main phone takes the others with it
-    final devices = locator<DevicesService>();
-    if (devices.several && !devices.linked) {
-      final r = await locator<DialogService>().showCustomDialog(
-        variant: DialogType.confirm,
-        title: t('app.devices.leaveTitle'),
-        description: t('app.devices.leaveText'),
-        mainButtonTitle: t('auth.signOut'),
-        secondaryButtonTitle: t('search.cancel'),
-        data: true,
-      );
-      if (r?.confirmed != true) return;
-    }
+    final devices = locator<DevicesService>(), others = devices.several && !devices.linked;
+    if (others && !await ask('app.devices.leaveTitle', 'app.devices.leaveText')) return;
     // signing out empties this phone: private chats must be in a backup first, or the member says so
-    if (!await runBusyFuture(_backup.safeToLeave())) {
-      final r = await locator<DialogService>().showCustomDialog(
-        variant: DialogType.confirm,
-        title: t('app.backup.outTitle'),
-        description: t('app.backup.outText'),
-        mainButtonTitle: t('auth.signOut'),
-        secondaryButtonTitle: t('search.cancel'),
-        data: true,
-      );
-      if (r?.confirmed != true) return;
-    }
+    final safe = await runBusyFuture(_backup.safeToLeave());
+    if (!safe && !await ask('app.backup.outTitle', 'app.backup.outText')) return;
+    if (safe && !others && !await ask('app.signOut.title', 'app.signOut.text')) return;
     await runBusyFuture(_session.signOut());
     await locator<StartService>().signedOut();
   }

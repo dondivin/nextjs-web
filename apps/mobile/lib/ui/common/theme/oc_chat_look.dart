@@ -6,7 +6,12 @@ import 'oc_palette.dart';
 
 /// F6 bubble shapes, in the order they are offered: ours, the website's seven (docs/CHAT-MOBILE-API.md §12), two quieter
 /// ones, then none at all: lines under each other, with who wrote them. How each is drawn: oc_bubble_style.dart. (The names are kept on the phones: never rename one.)
-enum OcBubbleShape { rounded, classic, curl, pill, card, outline, comic, leaf, soft, square, lines }
+enum OcBubbleShape {
+  rounded, classic, curl, pill, card, outline, comic, leaf, soft, square, lines;
+
+  /// the ones to choose from. Soft was Rounded with a slightly different corner: who has it keeps it, it isn't offered any more
+  static List<OcBubbleShape> offered({OcBubbleShape? has}) => [for (final b in values) if (b != soft || has == soft) b];
+}
 
 /// F7 patterns behind a conversation (drawn, no image files). (The names are kept on the phones: never rename one.)
 enum OcWallpaper { plain, pitch, stripes, floodlit, sky, dots, doodle }
@@ -18,7 +23,8 @@ class OcChatTheme {
   const OcChatTheme({required this.id, this.palette, required this.bubble, required this.wallpaper});
 
   /// the chat looks like the rest of the app
-  static const app = OcChatTheme(id: 'app', bubble: OcBubbleShape.rounded, wallpaper: OcWallpaper.plain);
+  /// (its bubbles have a tail, like WhatsApp's: owner, 2026-12-31)
+  static const app = OcChatTheme(id: 'app', bubble: OcBubbleShape.classic, wallpaper: OcWallpaper.plain);
 
   /// all of them, the app's own first
   static List<OcChatTheme> get all => [app, for (final id in ocChatThemes.keys) of(id)];

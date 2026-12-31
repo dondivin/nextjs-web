@@ -24,14 +24,14 @@ class RequestsView extends StackedView<RequestsViewModel> {
       title: m.t('people.requests'),
       children: [
         OcInset(OcSegmented(
-          items: ['${m.t('app.received')} ${m.received.length}', '${m.t('app.sent')} ${m.sent.length}'],
+          items: [for (final (name, n) in [(m.t('app.received'), m.received.length), (m.t('app.sent'), m.sent.length)]) n == 0 ? name : '$name $n'],
           selected: m.sentTab ? 1 : 0,
           onSelect: (i) => m.showSent(i == 1),
         )),
         if (list.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: OcSpace.xxl),
-            child: OcEmptyState(icon: m.sentTab ? Icons.outbox_outlined : Icons.inbox_outlined, title: m.sentTab ? m.t('app.noSent') : m.t('app.noReceived')),
+            child: OcEmptyState(icon: m.sentTab ? Icons.outbox_outlined : Icons.inbox_outlined, title: m.sentTab ? m.t('app.noSent') : m.t('app.noReceived'), text: m.t(m.sentTab ? 'app.sentHow' : 'app.receivedHow')),
           )
         else
           OcInset(
@@ -59,7 +59,6 @@ class RequestsView extends StackedView<RequestsViewModel> {
                 ],
               ]),
             ),
-            margin: OcSpace.l,
           ),
         if (!m.sentTab && m.received.isNotEmpty) OcInset(Text(m.t('app.requestsNote'), style: OcType.meta.copyWith(color: p.inkSoft))),
       ],

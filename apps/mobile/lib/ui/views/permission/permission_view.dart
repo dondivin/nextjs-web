@@ -39,7 +39,7 @@ class PermissionView extends StackedView<PermissionViewModel> {
       ],
       children: [
         const SizedBox(height: OcSpace.xl),
-        Center(child: OcStatusIcon(icon: iconOf(kind, off: denied), waiting: !denied)),
+        Center(child: OcStatusIcon(icon: iconOf(kind, off: denied))),
         OcInset(Column(crossAxisAlignment: denied ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
           Semantics(header: true, child: Text(denied ? m.text('offTitle') : m.text('title'), textAlign: denied ? TextAlign.center : TextAlign.start, style: OcType.title.copyWith(color: p.ink))),
           const SizedBox(height: OcSpace.s),

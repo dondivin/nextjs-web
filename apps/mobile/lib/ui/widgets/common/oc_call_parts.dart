@@ -7,7 +7,7 @@ import 'oc_change.dart';
 import 'oc_pressable.dart';
 
 /// The dark ground of a call screen, and the green of "answer".
-const ocCallGround = Color(0xFF0E1512), ocCallGreen = Color(0xFF1FA855);
+const ocCallGround = Color(0xFF0E1512), ocCallGreen = Color(0xFF1FA855), ocCallRed = Color(0xFFE5383B);
 
 /// A round call button with its name under it. [on]: switched on (light fill); [color]: end / accept.
 class OcCallButton extends StatelessWidget {

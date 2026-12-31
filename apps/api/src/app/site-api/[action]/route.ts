@@ -8,7 +8,7 @@ export const runtime = 'nodejs'
  *  GET /site-api/site?locale=fr        everything one language's page needs (404 when the language isn't enabled)
  *  GET /site-api/languages             the enabled languages, default first
  *  GET /site-api/brand                 site name, logo / icon, colours (manifest, tab icons)
- *  GET /site-api/room-card?slug=g-<id> link-preview card of a public group / an invite link (null otherwise)
+ *  GET /site-api/room-card?slug=g-<id> what a public group / an invite link is: name, picture, size… (null otherwise)
  * Short cache: the website asks on every page view; changes in the back office show within seconds.
  */
 export async function GET(req: Request, { params }: { params: Promise<{ action: string }> }) {

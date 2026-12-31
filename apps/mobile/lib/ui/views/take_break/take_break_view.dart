@@ -21,10 +21,10 @@ class TakeBreakView extends StackedView<TakeBreakViewModel> {
       actions: [OcButton(key: const Key('break-start'), label: m.startLabel, onTap: m.start, busy: m.isBusy, expand: true)],
       children: [
         const Center(child: OcStatusIcon(icon: Icons.dark_mode_outlined)),
-        OcInset(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(m.t('app.breakTitle'), style: OcType.title.copyWith(color: p.ink)),
+        OcInset(Column(children: [
+          Text(m.t('app.breakTitle'), textAlign: TextAlign.center, style: OcType.title.copyWith(color: p.ink)),
           const SizedBox(height: OcSpace.s),
-          Text(m.t('app.breakBody'), style: OcType.body.copyWith(height: 1.45, color: p.inkSoft)),
+          Text(m.t('app.breakBody'), textAlign: TextAlign.center, style: OcType.body.copyWith(height: 1.45, color: p.inkSoft)),
         ])),
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           OcInset(Text(m.t('app.breakFor'), style: OcType.label.copyWith(color: p.inkSoft))),

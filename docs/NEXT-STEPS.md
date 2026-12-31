@@ -245,7 +245,8 @@ Looked at on the live server on 2026-12-30: deployed, texts and the 16 terms see
 - [x] **C4h. Polls** (2026-12-28, API §8.19): `apps/api/src/chat/polls.ts`, `OcPoll`, `OcPollCard`, `PollNewView`, `PollVotesView`.
   Left: try it on phones. Possible later: closing a poll, a poll with hidden voters.
 - [x] **C4i. Send a location or a contact** (2026-12-28, API §8.20): `apps/api/src/chat/cards.ts`, `OcPlace`, `PlaceService`, `Places.kt`, `Places.swift`,
-  `PlaceSendView`, `ContactPickView`. Left: try it on phones; the stores' privacy forms (owner). Possible later: live location, a map picture.
+  `PlaceSendView`, `ContactPickView`. Left: try it on phones; the stores' privacy forms (owner). The map in the bubble, any place under a pin, search (2026-12-31): `maps.ts`, `OcMap`, `PlaceViewView`.
+  Before many people use it: a map service with a plan in `MAP_TILES_URL` (owner). Possible later: live location, a list of places nearby.
 - [x] **C4j. Storage used per chat** (2026-12-28): `SpaceService`, `SpaceRepository`, `RoomSpaceView`, `OcShareBar`. Settings → Data and storage: chats by size,
   free the files of a chat (they come back on a tap). Never removes files of saved messages, or files the server no longer has.
 - [x] **C4k. Group calls** (2026-12-29): voice and video in a group, 8 people, 4 cameras, phone to phone. Server `src/chat/group-calls.ts`

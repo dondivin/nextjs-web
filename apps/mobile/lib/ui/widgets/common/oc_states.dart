@@ -5,7 +5,7 @@ import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
 import 'oc_button.dart';
 
-/// "Nothing here yet": an icon in a soft circle, a title, a line and maybe one action. With [ghost], the shape of
+/// "Nothing here yet": a bare icon (never on a circle), a title, a line and maybe one action. With [ghost], the shape of
 /// what will come instead of the icon: 3 faded rows like the real ones (a round picture, a name, a line), the
 /// last ones fading out.
 class OcEmptyState extends StatelessWidget {
@@ -27,7 +27,7 @@ class OcEmptyState extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(OcSpace.xxxl),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (ghost) _Ghost(icon: icon) else Container(width: 72, height: 72, decoration: BoxDecoration(color: p.soft, shape: BoxShape.circle), child: Icon(icon, size: 32, color: p.inkSoft)),
+          if (ghost) _Ghost(icon: icon) else Icon(icon, size: 44, color: p.action),
           SizedBox(height: ghost ? OcSpace.xxl : OcSpace.l),
           Text(title, textAlign: TextAlign.center, style: OcType.heading.copyWith(color: p.ink)),
           if (text != null) ...[const SizedBox(height: OcSpace.s), Text(text!, textAlign: TextAlign.center, style: OcType.body.copyWith(color: p.inkSoft))],

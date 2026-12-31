@@ -47,6 +47,10 @@ const questions = [
   {'id': 'q2', 'text': 'Who invited you?', 'kind': 'text', 'options': <String>[], 'required': false, 'badge': 'none'},
 ];
 
+/// what an invite link leads to
+Map<String, Object?> invited({String kind = 'group', bool joined = false, bool e2ee = false, String description = 'Coach trips to every away game', String rules = 'Be on time'}) =>
+    {'id': other, 'name': 'Away Days', 'description': description, 'rules': rules, 'kind': kind, 'photo': null, 'gradient': 'linear-gradient(135deg, #3e63dd, #8e4ec6)', 'members': 24, 'e2ee': e2ee, 'joined': joined};
+
 Future<FakeServer> member() async {
   final s = await setUpServices(secrets: {OcStorageKeys.token: 't', OcStorageKeys.name: 'Ana Test'});
   await locator<ConfigService>().load();
@@ -63,6 +67,7 @@ Future<FakeServer> member() async {
         {'uid': '6b1e9be452f3730f6bbe9c00', 'status': 'requested', 'admin': false, 'owner': false, 'answers': {'q1': 'A'}},
       ]});
   s.server.on('/chat-api/room-invite', (_) => {'ok': true, 'token': 'tok123'});
+  s.server.on('/chat-api/join-look', (_) => {'ok': true, 'room': invited()});
   return s.server;
 }
 

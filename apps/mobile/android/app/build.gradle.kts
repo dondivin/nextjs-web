@@ -93,6 +93,8 @@ dependencies {
     implementation("com.google.mlkit:language-id:17.0.6")
     // the round picture on the page of a call that rings (Rings.kt): the version the ringing plugin brings itself
     implementation("de.hdodenhof:circleimageview:3.1.0")
+    // a part of a video (Videos.kt): the version the video_compress plugin brings itself
+    implementation("com.otaliastudios:transcoder:0.10.5")
 }
 
 // A bundle signed with the debug key would be rejected by Play, or worse, registered as the upload key by

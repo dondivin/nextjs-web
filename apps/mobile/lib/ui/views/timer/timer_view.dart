@@ -46,6 +46,7 @@ class TimerView extends StackedView<TimerViewModel> {
       back: () => Navigator.of(context).maybePop(),
       backLabel: m.t('app.back'),
       title: m.t('timer.title'),
+      about: m.chat.titleOf(room),
       gap: OcSpace.s,
       children: [
         OcInset(Text(m.t('timer.body'), style: OcType.body.copyWith(color: soft))),

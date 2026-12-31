@@ -8,7 +8,7 @@ import '../../common/theme/oc_type.dart';
 import '../../widgets/common/widgets.dart';
 import 'delete_account_viewmodel.dart';
 
-/// J5 Delete account: "This can't be undone" with what goes, a break instead, type DELETE, the red button.
+/// J5 Delete account: "This can't be undone" with what goes in plain lines, a break instead, type DELETE, the red button.
 class DeleteAccountView extends StackedView<DeleteAccountViewModel> {
   const DeleteAccountView({super.key});
 
@@ -18,8 +18,7 @@ class DeleteAccountView extends StackedView<DeleteAccountViewModel> {
     Widget line(String text) => Padding(
           padding: const EdgeInsets.only(top: OcSpace.s),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(Icons.close_rounded, size: 18, color: p.bad),
-            const SizedBox(width: OcSpace.s),
+            SizedBox(width: 18, child: ExcludeSemantics(child: Text('•', style: OcType.body.copyWith(color: p.inkSoft)))),
             Expanded(child: Text(text, style: OcType.body.copyWith(color: p.inkSoft))),
           ]),
         );
@@ -31,21 +30,12 @@ class DeleteAccountView extends StackedView<DeleteAccountViewModel> {
         OcButton(key: const Key('delete-account'), label: m.t('app.deleteButton'), kind: OcButtonKind.danger, busy: m.isBusy, expand: true, onTap: m.ready ? m.delete : null),
       ],
       children: [
-        OcInset(OcSurface(
-          kind: OcSurfaceKind.card,
-          radius: OcShapes.cardRadius,
-          padding: const EdgeInsets.all(OcSpace.l),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Icon(Icons.error_outline_rounded, color: p.bad),
-              const SizedBox(width: OcSpace.s),
-              Expanded(child: Semantics(header: true, child: Text(m.t('app.deleteWarn'), style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: p.ink)))),
-            ]),
-            line(m.t('app.deleteLine1')),
-            line(m.t('app.deleteLine2')),
-            line(m.t('app.deleteLine3')),
-          ]),
-        )),
+        OcInset(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Semantics(header: true, child: Text(m.t('app.deleteWarn'), style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: p.bad))),
+          line(m.t('app.deleteLine1')),
+          line(m.t('app.deleteLine2')),
+          line(m.t('app.deleteLine3')),
+        ])),
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           OcSectionTitle(m.t('app.beforeYouGo')),
           OcInset(OcSurface(

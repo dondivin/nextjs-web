@@ -12,6 +12,7 @@ import '../../../app/app.dialogs.dart';
 import '../../../app/app.locator.dart';
 import '../../../app/app.router.dart';
 import '../../../models/gif.dart';
+import '../../../models/video_cut.dart';
 import '../../../models/chat_room.dart';
 import '../../../models/oc_error.dart';
 import '../../../models/place.dart';
@@ -27,21 +28,18 @@ import '../../common/theme/oc_chat_look.dart';
 import '../../../services/gif_service.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/api/oc_watch.dart';
-import '../../../services/api_service.dart';
 import '../../../constants/oc_features.dart';
 import '../../../services/call_service.dart';
 import '../../../services/group_call_service.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/match_service.dart';
-import '../../../services/place_service.dart';
 import '../../../services/permission_service.dart';
 import '../../../services/menu_service.dart';
 import '../../../services/data_service.dart';
 import '../../../services/media_service.dart';
 import '../../../services/config_service.dart';
-import '../../../services/e2ee/oc_sealed.dart';
+import '../../../services/deep_link_service.dart';
 import '../../../services/e2ee_service.dart';
-import '../../../services/expiry_service.dart';
 import '../../../services/live_service.dart';
 import '../../../services/room_service.dart';
 import '../../../utils/text_edit.dart';
@@ -57,12 +55,10 @@ import '../../widgets/common/oc_sticker.dart';
 import '../photo_editor/photo_editor_viewmodel.dart';
 import '../poll_new/poll_new_view.dart';
 import '../../common/oc_form_model.dart';
-import '../../common/oc_gallery.dart';
 import '../../common/oc_media_source.dart';
-import '../../common/oc_media_spots.dart';
+import '../../common/oc_open_chat.dart';
+import '../../common/oc_room_media.dart';
 import '../../widgets/common/oc_message_parts.dart';
-import '../../widgets/common/oc_moving.dart';
-import 'conversation_gallery.dart';
 import 'conversation_items.dart';
 
 /// How a message looks when it is answered (OcReplyQuote).
@@ -75,13 +71,15 @@ class OcQuoteLook {
 }
 
 /// C1 Conversation (every kind of chat), with C2 message menu, C3 reply, C4 composer, C11 match header, C13 gates.
-class ConversationViewModel extends ReactiveViewModel with OcTexts {
+class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia {
   ConversationViewModel({required this.roomId, int? fromMinute, this.searchFor, this.atMessage}) : travelMin = fromMinute;
 
+  @override
   final String roomId;
 
   /// opened from a message found by the search: the search open with these words, on that message
   final String? searchFor, atMessage;
+  @override
   final chat = locator<ChatService>();
   final _e2ee = locator<E2eeService>();
   final _live = locator<LiveService>();
@@ -120,6 +118,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     if (searchFor case final q? when q.trim().length >= 2) unawaited(_openOnResult(q));
     // opened from the person's page (Search): the search bar, empty, ready for words
     if (searchFor case final q? when q.trim().isEmpty) startSearch();
+    OcOpenChat.search.addListener(_onSearchAsked);
     final list = chat.messages(roomId);
     _countAtOpen = chat.unread(roomId);
     // (just before the first unread one; nothing before it: no line)
@@ -544,6 +543,8 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   Future<void> openUrl(String url) async {
     final u = OcLinks.uri(url);
     if (u == null) return;
+    // (an invite to a group of ours opens here, not in the browser)
+    if (DeepLinkService.ownInviteOf(u) case final token?) return unawaited(_nav.navigateToJoinLinkView(token: token));
     try {
       await launchUrl(u, mode: LaunchMode.externalApplication);
     } catch (_) {
@@ -638,6 +639,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   Timer? _noteTimer;
   static const noteStays = Duration(seconds: 6);
 
+  @override
   void say(String text) {
     if (disposed) return;
     _noteTimer?.cancel();
@@ -664,8 +666,14 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     });
   }
 
+  /// Search, on the page of this person or group, opened from here
+  void _onSearchAsked() {
+    if (OcOpenChat.search.value == roomId) startSearch();
+  }
+
   @override
   void dispose() {
+    OcOpenChat.search.removeListener(_onSearchAsked);
     _goalSub?.cancel();
     _goalTimer?.cancel();
     _e2eeSub?.cancel();
@@ -721,7 +729,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
           ? chat.threads[r.uid]?.lastSeen
           : chat.lastSeenOf(r.uid);
       if (seen != null && seen > 0) return (text: lastSeen(seen), accent: false);
-      return (text: r.kind == OcRoomKind.support ? t('chat.agentSub') : '', accent: false);
+      return (text: r.kind == OcRoomKind.support ? t(title == t('chat.agentDefault') ? 'app.helpSub' : 'chat.agentSub') : '', accent: false);
     }
     final here = chat.hereCount(roomId);
     if (r.isMatch) {
@@ -879,23 +887,12 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   }
 
   // ---- one message ----
-  bool mine(ApiMessage m) => m.by != null && m.by == chat.uid;
-
   /// names in shared rooms (not in one-to-one chats, not mine)
   bool showAuthor(ApiMessage m) => !(room?.isPerson ?? false) && !mine(m);
 
-  String author(ApiMessage m) => chat.nameOf(m.by);
-
-  Color? authorColor(ApiMessage m) {
-    final p = chat.profiles[m.by];
-    return OcGradient.firstColor(p?.gradient) ?? _hex(p?.color);
-  }
-
-  static Color? _hex(String? h) => h == null || !RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(h) ? null : Color(int.parse('FF${h.substring(1)}', radix: 16));
+  Color? authorColor(ApiMessage m) => OcGradient.nameColor(chat.profiles[m.by]?.gradient, chat.profiles[m.by]?.color);
 
   bool staffBadge(ApiMessage m) => chat.profiles[m.by]?.staff == true;
-
-  String time(ApiMessage m) => OcFormat.timeMs(chat.timeOf(m));
 
   /// my message's ticks (clock while sending)
   OcTick? tick(ApiMessage m) {
@@ -1000,8 +997,6 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     _ => 'goal',
   };
 
-  String fileUrl(String url) => locator<ApiService>().fileUrl(url);
-
   /// a picture / voice message that can't be seen, and why
   String? lockedText(ApiMessage m) {
     final what = m.locked?.kind == ApiReplyRefKind.voice ? t('media.whatVoice') : t('media.whatPhoto');
@@ -1018,131 +1013,29 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     return null;
   }
 
-  // ---- J11 photos load by themselves, or on a tap (on mobile data / never) ----
+  // ---- photos, videos, files: see [OcRoomMedia] ----
   final _data = locator<DataService>();
-  final _loaded = <String>{};
-  /// (one removed to free space waits for a tap, mine too)
-  bool photoLoads(ApiMessage m) => _loaded.contains(m.id) || (!_e2ee.freed(m.image?.url ?? '') && (_data.autoLoadPhotos || mine(m)));
-
-  /// encrypted photos being downloaded, and the ones whose download failed (a tap tries again)
-  final _fetchingPhoto = <String>{}, _failedPhoto = <String>{};
-  /// the photo is on screen in full (not a preview waiting for a tap or a download)
-  bool photoReady(ApiMessage m) => photoLoads(m) && !m.image!.url.startsWith('sealed:');
-
-  /// The photo's address. An encrypted one not on the phone yet (`sealed:`) starts downloading here when photos load
-  /// by themselves (or after a tap); it shows once it is decrypted.
-  String photoUrl(ApiMessage m) {
-    final u = m.image!.url;
-    if (!u.startsWith('sealed:')) return fileUrl(u);
-    if (photoLoads(m) && !_fetchingPhoto.contains(m.id) && !_failedPhoto.contains(m.id)) {
-      _fetchingPhoto.add(m.id);
-      // (asked while the bubble is drawn: it starts right after)
-      scheduleMicrotask(() => unawaited(_openPhoto(m, u)));
-    }
-    return u;
-  }
-
-  Future<void> _openPhoto(ApiMessage m, String sealed) async {
-    String? at;
-    var stopped = false;
-    final watch = _transfers.begin(m.id, step: OcStep.moving);
-    try {
-      at = await _e2ee.openSealed(sealed, watch: watch);
-    } on OcStopped {
-      stopped = true;
-    } catch (_) {
-      at = null;
-    } finally {
-      _transfers.end(m.id, watch);
-    }
-    _fetchingPhoto.remove(m.id);
-    if (at == null) {
-      _failedPhoto.add(m.id);
-      if (!stopped && _loaded.contains(m.id)) say(t('media.err.download'));
-    }
-    rebuildUi();
-  }
-
-  // ---- files on their way: the ring on a photo, a video, a document, a voice message ----
   final _transfers = locator<TransferService>();
-
-  /// The file of [m]: mine going (stop it, or try again when it was refused), or one coming. Null: nothing to say about it.
-  OcMoving? moving(ApiMessage m) {
-    final state = chat.stateOf(m), id = m.clientId;
-    if (state != null && id != null) {
-      final failed = state == OcSendState.failed;
-      return OcMoving(
-        on: _transfers.of(id),
-        // (one of several photos: "2 of 4 · 1.2 MB of 3.4 MB")
-        text: switch (chat.albumPlace(m)) {
-          (final at, final of) => (now) => '${t('up.of', {'a': at, 'b': of})} · ${transferText(now)}',
-          null => transferText,
-        },
-        waiting: !failed,
-        onStop: failed ? null : () => chat.discard(m),
-        stopLabel: t('up.stop'),
-        onRetry: failed ? () => unawaited(retry(m, 'retry')) : null,
-        retryLabel: t('mp.retry'),
-      );
-    }
-    return OcMoving(on: _transfers.of(m.id), text: transferText, onStop: () => _transfers.stop(m.id), stopLabel: t('up.stop'));
-  }
 
   /// "Didn't send this one · Tap to try again", or why the server refused it
   String failedText(ApiMessage m) => '${chat.whyNot(m) ?? t('app.didntSend')} · ${t('app.tapRetry')}';
 
-  /// a photo, a video or a GIF in this chat that the viewer can show
-  bool canView(ApiMessage m) {
-    if (m.locked != null || m.expired != null || m.once != null || hidden(m) || chat.hidesAuthor(roomId, m.by)) return false;
-    if (m.image case final i?) return i.url.isNotEmpty || i.thumb != null;
-    return m.video != null ? m.video!.url.isNotEmpty : OcGif.of(m) != null;
-  }
-
-  /// what a picture is called in [spots]: the same before and after it is sent
-  static String spotOf(ApiMessage m) => m.clientId ?? m.id;
-  final spots = OcMediaSpots();
-  late final OcGallery gallery = ConversationGallery(this);
-
   /// The viewer is at this message: the list goes there at once, behind it (a count the list watches).
   String? followId;
   int follows = 0;
+  @override
   void follow(String id) {
-    final m = chat.messages(roomId).where((m) => spotOf(m) == id).firstOrNull;
-    if (m == null) return;
-    // (seen in the viewer: its bubble shows it too)
-    if (m.image != null || m.gif != null) _loaded.add(m.id);
-    followId = m.id;
-    follows++;
-    rebuildUi();
+    if (messageAt(id) case final m?) {
+      followId = m.id;
+      follows++;
+    }
+    super.follow(id);
   }
 
-  /// an encrypted photo for the viewer: the message has its address once it is here
-  Future<void> bringPhoto(ApiMessage m) async {
-    _loaded.add(m.id);
-    if (!m.image!.url.startsWith('sealed:') || !_fetchingPhoto.add(m.id)) return;
-    _failedPhoto.remove(m.id);
-    await _openPhoto(m, m.image!.url);
-  }
-
-  bool photoFailed(ApiMessage m) => _failedPhoto.contains(m.id);
-
-  /// "Today, 14:20"
-  String when(ApiMessage m) => '${OcFormat.day(DateTime.fromMillisecondsSinceEpoch(chat.timeOf(m)), DateTime.now(), today: t('time.today'), yesterday: t('time.yesterday'))}, ${time(m)}';
-
+  @override
   Future<void> openMedia(ApiMessage m) async {
-    if (!canView(m)) return;
-    focus.unfocus();
-    await _nav.navigateToMediaViewerView(gallery: gallery, start: spotOf(m));
-  }
-
-  /// "↓ 1.2 MB" on a photo waiting for a tap or its download
-  String photoPill(ApiMessage m) => m.image!.size == null ? t('app.data.tapToLoad') : OcFormat.size(m.image!.size!);
-
-  /// a tap on a photo waiting: load it (again, after a failed download)
-  void loadPhoto(ApiMessage m) {
-    _loaded.add(m.id);
-    _failedPhoto.remove(m.id);
-    rebuildUi();
+    if (canView(m)) focus.unfocus();
+    await super.openMedia(m);
   }
 
   // ---- C5 voice messages: playing ----
@@ -1329,7 +1222,16 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   bool get canSticker => canEmoji && editing == null;
 
   /// the tab that is open: the one I chose last, when it is there
-  OcStickerTab get trayTab => !canSticker || (stickerTab == OcStickerTab.gif && !canGif) ? OcStickerTab.emoji : stickerTab;
+  OcStickerTab get trayTab => hasTrayTab(stickerTab) ? stickerTab : OcStickerTab.emoji;
+
+  /// (a tab with nothing behind it isn't there; mine is: it says how to make one)
+  bool hasTrayTab(OcStickerTab t) => switch (t) {
+        OcStickerTab.emoji => true,
+        OcStickerTab.gif => canSticker && canGif,
+        OcStickerTab.recent => canSticker && chat.recentStickers.isNotEmpty,
+        OcStickerTab.team => canSticker && teamStickers.isNotEmpty,
+        OcStickerTab.mine => canSticker,
+      };
 
   /// how high the keyboard was: the tray takes the same room, so nothing jumps
   static double keyboardHeight = 0;
@@ -1386,9 +1288,6 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   }
 
   Future<void> sendGif(OcGif gif) => _sendCard((quote) => chat.sendGif(roomId, gif, replyTo: quote));
-
-  /// a GIF waits for a tap on mobile data, as photos do (the same setting); mine is on its way from here anyway
-  bool gifLoads(ApiMessage m) => _loaded.contains(m.id) || _data.autoLoadPhotos || mine(m);
 
   void pickStickerTab(OcStickerTab t) {
     stickerTab = t;
@@ -1593,7 +1492,6 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
 
   // ---- a place, a contact ----
   Future<void> _newPlace() async {
-    if (!await locator<PermissionFlow>().ensure(OcPermission.location)) return;
     final p = await _nav.navigateToPlaceSendView(room: roomId);
     if (p is OcPlace) await _sendCard((quote) => chat.sendPlace(roomId, p, replyTo: quote));
   }
@@ -1612,11 +1510,9 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     await _guard(() => send(quote));
   }
 
-  String placeTitle(OcPlace p) => p.name.isEmpty ? t('place.label') : p.name;
-  List<String> placeLines(OcPlace p) => [p.coordinates, if (p.acc case final a?) t('place.accuracy', {'n': OcPlace.metres(a)})];
-  Future<void> openPlace(OcPlace p) async {
-    if (!await locator<PlaceService>().open(p)) say(t('place.noMaps'));
-  }
+  /// where maps come from; null: none here
+  ApiConfigMaps? get maps => _config.config?.maps;
+  Future<void> openPlace(ApiMessage m, OcPlace p) => _nav.navigateToPlaceViewView(place: p, from: m.by == chat.uid ? t('chat.you') : author(m));
 
   /// the person as they are now; until their profile is here, the name that came with the message
   ({String name, String? handle, String? gradient, String? photo}) contactOf(ApiMessage m) {
@@ -1713,6 +1609,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
   /// C6 + : a photo from the library or the camera; the text in the box goes with it as its caption
   /// a video (squeezed first) or a document: picked, then queued like a photo
   Future<void> _attachFile({required bool video, bool camera = false}) async {
+    String? copy;
     final caption = text.text.trim(), quote = replyTo;
     // (recording needs the camera and the microphone; the library needs nothing)
     if (camera && !(await locator<PermissionFlow>().ensure(OcPermission.camera) && await locator<PermissionFlow>().ensure(OcPermission.microphone))) return;
@@ -1720,21 +1617,28 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
       if (video) {
         final path = await _media.pickVideoFile(camera: camera);
         if (path == null) return;
-        final look = await _media.lookOf(path);
+        copy = path;
+        var look = await _media.lookOf(path);
+        // (seen first, with its caption: a wrong one is not sent by one tap)
+        final go = await _nav.navigateToSendPreviewView(video: path, look: look, caption: caption, to: title);
+        if (go is! OcToSend || disposed) return;
         text.clear();
         replyTo = null;
         sends++;
         rebuildUi();
         // (in the chat at once: it is made smaller and sent there)
-        await chat.sendVideoFrom(roomId, path, look, caption: caption, replyTo: quote);
+        if (go.cut case final cut?) look = await _media.lookOf(path, cut: cut);
+        await chat.sendVideoFrom(roomId, path, look, cut: go.cut, caption: go.caption, replyTo: quote);
       } else {
         final d = await _media.pickDocument();
         if (d == null) return;
+        final go = await _nav.navigateToSendPreviewView(document: d, caption: caption, to: title);
+        if (go is! OcToSend || disposed) return;
         text.clear();
         replyTo = null;
         sends++;
         rebuildUi();
-        await chat.sendDocument(roomId, d, caption: caption, replyTo: quote);
+        await chat.sendDocument(roomId, d, caption: go.caption, replyTo: quote);
       }
     } on OcMediaLimit catch (e) {
       say(t(e.key, e.args));
@@ -1742,47 +1646,13 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
       say(e.message ?? t('chat.sendFailed'));
     } catch (_) {
       say(t('app.pickFailed'));
-    }
-  }
-
-  // ---- opening a video or a document: it is brought to the phone (checked), then shown ----
-  final _bringing = <String, Future<String?>>{};
-
-  /// The file of a video or a document, on the phone under its real name (the viewers need the extension); null when I stopped
-  /// it. Throws when it can't be had. Asked twice: the same answer.
-  Future<String?> bring(ApiMessage m) => _bringing[m.id] ??= _bring(m).whenComplete(() {
-        _bringing.remove(m.id);   // (not returned: it would wait for itself)
-      });
-
-  Future<String?> _bring(ApiMessage m) async {
-    final v = m.video, d = m.doc;
-    var u = v?.url ?? d?.url ?? '';
-    if (u.isEmpty) return null; // (still sending)
-    final name = v != null ? 'video.mp4' : d!.name;
-    final out = await ExpiryService.copyOf(m.id, name);
-    if (out.existsSync()) return out.path;
-    final watch = _transfers.begin(m.id, step: OcStep.moving);
-    try {
-      if (u.startsWith('sealed:')) {
-        u = await _e2ee.openSealed(u, watch: watch) ?? '';
-        if (u.isEmpty) throw const FormatException('not here');
-      }
-      if (u.startsWith('file:')) {
-        await out.parent.create(recursive: true);
-        await File.fromUri(Uri.parse(u)).copy(out.path);
-      } else {
-        await ExpiryService.keepCopy(m.id, name, await OcFileCrypto.openAway(await locator<ApiService>().download(fileUrl(u), watch: watch), sha: v?.sha256 ?? d?.sha256));
-      }
-      return out.path;
-    } on OcStopped {
-      return null;
     } finally {
-      _transfers.end(m.id, watch);
+      if (copy != null) unawaited(_media.forget(copy));
     }
   }
 
   Future<void> openDocument(ApiMessage m) async {
-    if ((m.doc?.url ?? '').isEmpty || _bringing.containsKey(m.id)) return;
+    if ((m.doc?.url ?? '').isEmpty || isBringing(m)) return;
     try {
       final path = await bring(m);
       if (path == null) return;
@@ -1802,8 +1672,8 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
         if (canAttach) ...[
           OcMenuAction(id: 'library', label: t('app.photoLibrary'), icon: Icons.photo_library_outlined),
           OcMenuAction(id: 'camera', label: t('app.camera'), icon: Icons.photo_camera_outlined),
-          OcMenuAction(id: 'recordVideo', label: t('app.recordVideo'), icon: Icons.video_camera_back_outlined),
-          OcMenuAction(id: 'video', label: t('chat.video'), icon: Icons.videocam_outlined),
+          OcMenuAction(id: 'recordVideo', label: t('app.recordVideo'), icon: Icons.videocam_outlined),
+          OcMenuAction(id: 'video', label: t('chat.video'), icon: Icons.video_library_outlined),
           OcMenuAction(id: 'document', label: t('chat.document'), icon: Icons.description_outlined),
         ],
         if (canPoll) OcMenuAction(id: 'poll', label: t('poll.label'), icon: Icons.poll_outlined),
@@ -1839,7 +1709,8 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
         return;
       }
       // C7 one: the editor first (crop, text, stickers, drawing, the caption)
-      final r = await _nav.navigateToPhotoEditorView(photo: photos.single, caption: caption, canOnce: chat.canOnce(roomId));
+      // (read first: the page comes in with its photo on it, not empty)
+      final r = await _nav.navigateToPhotoEditorView(photo: photos.single, image: await MediaService.imageOf(photos.single), caption: caption, canOnce: chat.canOnce(roomId), to: title);
       if (r is! OcEditedPhoto) return;
       text.clear();
       replyTo = null;
@@ -1876,16 +1747,6 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts {
     OcMenuAction(id: 'retry', label: t('mp.retry'), icon: Icons.refresh_rounded),
     OcMenuAction(id: 'discard', label: t('app.discard'), icon: Icons.delete_outline_rounded, danger: true),
   ];
-
-  Future<void> retry(ApiMessage m, String? picked) async {
-    if (picked == 'discard') return chat.discard(m);
-    if (picked != 'retry') return;
-    try {
-      await chat.retry(m);
-    } on OcError catch (e) {
-      say(e.message ?? t('chat.sendFailed'));
-    }
-  }
 
   // ---- C2 message menu ----
   /// reacting: whoever may write, and also members of channels / a team-only lounge (they can't write but react)

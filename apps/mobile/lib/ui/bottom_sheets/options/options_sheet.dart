@@ -33,7 +33,7 @@ class OptionsSheet extends StatelessWidget {
     return SafeArea(
       minimum: const EdgeInsets.fromLTRB(OcSpace.s, 0, OcSpace.s, OcSpace.s),
       child: OcSurface(
-        kind: OcSurfaceKind.card,
+        kind: OcSurfaceKind.sheet,
         radius: OcShapes.sheetRadius,
         padding: const EdgeInsets.only(top: 10, bottom: OcSpace.s),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [

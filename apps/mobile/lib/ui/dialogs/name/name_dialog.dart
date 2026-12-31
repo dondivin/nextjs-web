@@ -44,7 +44,7 @@ class _NameDialogState extends State<NameDialog> {
       elevation: 0,
       insetPadding: const EdgeInsets.symmetric(horizontal: 28),
       child: OcSurface(
-        kind: OcSurfaceKind.card,
+        kind: OcSurfaceKind.sheet,
         radius: OcShapes.sheetRadius,
         padding: const EdgeInsets.fromLTRB(OcSpace.xxl, OcSpace.xxl, OcSpace.xxl, OcSpace.l),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [

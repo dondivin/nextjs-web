@@ -118,11 +118,12 @@ class SessionService with ListenableServiceMixin {
   // ---- code sign-in (members) ----
   /// Step 1: ask for a code for [email]. It goes by email, or is shown on the device signed in now.
   Future<OcAuthFlow> startCode(String email) async {
-    final r = await _api.authStart(ApiAuthStartInput(email: email.trim().toLowerCase(), device: await locator<DeviceService>().describe()));
+    final typed = email.trim().toLowerCase();
+    final r = await _api.authStart(ApiAuthStartInput(email: typed, device: await locator<DeviceService>().describe()));
     return _flow.value = OcAuthFlow(
       id: r.id,
       token: r.token,
-      email: r.email,
+      email: typed,   // (the server's answer hides a part of it: I couldn't see a letter I got wrong)
       byEmail: r.via != ApiAuthStartResultVia.device,
       device: r.device?.name,
       resendAt: DateTime.now().add(Duration(seconds: r.resendIn)),
@@ -137,7 +138,6 @@ class SessionService with ListenableServiceMixin {
     final f = _f;
     final r = await _api.authResend(ApiAuthResendInput(id: f.id, token: f.token, via: byEmail ? ApiAuthStartInputVia.email : null));
     _flow.value = f.copyWith(
-      email: r.email,
       byEmail: r.via != ApiAuthStartResultVia.device,
       resendAt: DateTime.now().add(Duration(seconds: r.resendIn)),
       expiresAt: DateTime.fromMillisecondsSinceEpoch(r.expiresAt),

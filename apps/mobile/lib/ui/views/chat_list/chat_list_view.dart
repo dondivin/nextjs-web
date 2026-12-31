@@ -89,7 +89,7 @@ class ChatListView extends StackedView<ChatListViewModel> {
             locked: m.isLocked(r),
             semanticsLabel: m.rowLabel(row),
             onTap: lifted ? null : () => m.open(r),
-            onLongPress: lifted ? null : () => m.rowActions(row, preview: OcSurface(kind: OcSurfaceKind.card, radius: 24, child: chatRow(lifted: true))),
+            onLongPress: lifted ? null : () => m.rowActions(row, preview: OcSurface(kind: OcSurfaceKind.sheet, radius: 24, child: chatRow(lifted: true))),
           );
       return chatRow();
     }
@@ -166,6 +166,7 @@ class ChatListView extends StackedView<ChatListViewModel> {
     return OcPageNotes(child: Scaffold(
       backgroundColor: Colors.transparent,
       extendBody: true,
+      resizeToAvoidBottomInset: false,   // (nothing is typed here: the dock stays down behind a dialog with a field)
       // the tabs side by side: swipe between them, or tap the dock and the pages slide there; each keeps its place
       body: OcSwipePages(index: m.tabIndex, onChanged: m.dock, position: m.swipe, children: [
         for (final tab in m.homeTabs)
@@ -391,7 +392,7 @@ class _StoriesRow extends StatelessWidget {
       actions: [
         OcMenuAction(id: 'text', label: m.t('stories.text'), icon: Icons.text_fields_rounded),
         OcMenuAction(id: 'photo', label: m.t('stories.photo'), icon: Icons.photo_outlined),
-        OcMenuAction(id: 'video', label: m.t('stories.video'), icon: Icons.videocam_outlined),
+        OcMenuAction(id: 'video', label: m.t('stories.video'), icon: Icons.video_library_outlined),
         OcMenuAction(id: 'camera', label: m.t('stories.camera'), icon: Icons.photo_camera_outlined),
         OcMenuAction(id: 'privacy', label: m.t('stories.privacy'), icon: Icons.lock_outline_rounded, aside: true),
       ],
@@ -465,7 +466,7 @@ class _StoriesRow extends StatelessWidget {
             leading: mine(),
             title: m.postingStory ? m.t('stories.sending') : m.t('stories.mine'),
             subtitle: m.hasMyStory ? null : m.t('stories.addHint'),
-            onTap: m.openMyStory,
+            onTap: () => m.hasMyStory ? m.openMyStory() : _add(context),   // (none yet: which kind)
             onLongPress: () => _add(context),
           ),
         ]),
@@ -486,7 +487,7 @@ class _StoriesRow extends StatelessWidget {
               return item(
                 key: const Key('story-mine'),
                 label: m.postingStory ? m.t('stories.sending') : m.t('stories.mine'),
-                onTap: m.openMyStory,
+                onTap: () => m.hasMyStory ? m.openMyStory() : _add(context),   // (none yet: which kind)
                 onLongPress: () => _add(context),
                 avatar: mine(),
               );

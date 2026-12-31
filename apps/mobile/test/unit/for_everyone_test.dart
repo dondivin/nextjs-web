@@ -17,7 +17,7 @@ void main() {
     const old = {'app.odds', 'app.wonOdds', 'app.drawOdds', 'app.breakHideOdds'};
     expect(keys.intersection(old), isEmpty);
     final betting = RegExp(
-        r'18\s?\+|\bodds\b|\bcotes?\b|\bbet(s|ting)?\b|\bparis?\b|gambl|bookmak|\b1x ?bet|\bbonus\b|\bdeposits?\b|dépôts?|\bpartners?\b|partenaire|official promo|promo officiel',
+        r'18\s?\+|\bodds\b|\bcotes?\b|\bbet(s|ting)?\b|\bparis?\b|gambl|bookmak|\b1x ?bet|\bbonus\b|\bdeposits?\b|dépôts?|\bpartners?\b|partenaire|official promo|promo officiel|\bpronos?\b|\btips\b|\btickets\b|match rooms|SITE_URL',
         caseSensitive: false);
     var read = 0;
     final wrong = <String>[];

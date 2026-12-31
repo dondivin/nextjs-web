@@ -50,6 +50,7 @@ class OcBubble extends StatelessWidget {
     this.onLongPress,
     this.onDoubleTap,
     this.wide = false,
+    this.picture = false,
     this.semanticsLabel,
     this.mentions = const [],
     this.highlight,
@@ -123,14 +124,33 @@ class OcBubble extends StatelessWidget {
   final String? flag;
   /// [media] is a photo or a video: as wide as the bubble, whatever is written under it
   final bool wide;
+
+  /// [media] is a picture: with nothing written under it, the time is on it
+  final bool picture;
   final VoidCallback? onLongPress;
   final VoidCallback? onDoubleTap;
   final String? semanticsLabel;
 
-  static BorderSide _stripe(Color c) => BorderSide(color: c.withValues(alpha: .45), width: OcBubbleStyle.stripe);
+  static BorderSide _stripe(Color c) => BorderSide(color: c.withValues(alpha: .6), width: OcBubbleStyle.stripe);
 
   /// (with a [foot] the two are one card, as wide as the bubble)
   Widget _above(Widget w) => foot == null && !wide ? w : _Fill(child: w);
+
+  Widget _timeOver(Widget stamp) => Stack(children: [
+        media!,
+        Positioned(
+          right: 8,
+          bottom: 8,
+          child: IgnorePointer(
+            child: Container(
+              key: const Key('time-over'),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(10)),
+              child: stamp,
+            ),
+          ),
+        ),
+      ]);
 
   @override
   Widget build(BuildContext context) {
@@ -138,24 +158,26 @@ class OcBubble extends StatelessWidget {
     final style = OcBubbleStyle(shape: look.shape, mine: mine, first: first, last: last);
     final p = style.inside(theme.palette);
     final ink = mine ? p.myText : p.ink, meta = mine ? p.myMeta : p.inkSoft;
-    final lines = style.shape == OcBubbleShape.lines, inset = style.inset;
+    final lines = style.shape == OcBubbleShape.lines, inset = style.inset, outset = style.outset;
     final width = MediaQuery.sizeOf(context).width * (lines ? .86 : .78);
+    final hasText = text != null && text!.isNotEmpty;
+    final over = picture && media != null && !hasText && foot == null && link == null && note == null;
+    final said = over ? Colors.white : meta;
     final stamp = time == null
         ? null
         : Padding(
-            padding: const EdgeInsets.only(top: 3),
+            padding: EdgeInsets.only(top: over ? 0 : 3),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (pinned) ...[Icon(Icons.push_pin_rounded, size: 13, color: meta), const SizedBox(width: 3)],
-              if (saved) ...[Icon(Icons.bookmark_rounded, size: 13, color: meta), const SizedBox(width: 3)],
-              Text(time!, style: OcType.tiny.copyWith(color: meta)),
-              if (tick != null) ...[const SizedBox(width: 3), OcTickIcon(tick!, color: meta, readColor: mine ? p.tick ?? p.myText : p.action, size: 15)],
+              if (pinned) ...[Icon(Icons.push_pin_rounded, size: 13, color: said), const SizedBox(width: 3)],
+              if (saved) ...[Icon(Icons.bookmark_rounded, size: 13, color: said), const SizedBox(width: 3)],
+              Text(time!, style: OcType.tiny.copyWith(color: said)),
+              if (tick != null) ...[const SizedBox(width: 3), OcTickIcon(tick!, color: said, readColor: over ? const Color(0xFF8FD3FF) : mine ? p.tick ?? p.myText : p.action, size: 15)],
             ]),
           );
-    final hasText = text != null && text!.isNotEmpty;
     Widget inner = _FillColumn(children: [
       if (author != null)
         Padding(
-          padding: EdgeInsets.fromLTRB(inset, lines ? 2 : 8, 12, 0),
+          padding: EdgeInsets.fromLTRB(inset, lines ? 2 : 8, outset, 0),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Flexible(child: Text(author!, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(fontWeight: FontWeight.w700, color: ocLegible(authorColor ?? p.action, on: lines ? p.ground : p.theirBubble, ink: p.ink)))),
             if (badge != null) ...[const SizedBox(width: 6), badge!],
@@ -163,7 +185,7 @@ class OcBubble extends StatelessWidget {
         ),
       if (forwarded != null)
         Padding(
-          padding: EdgeInsets.fromLTRB(inset, author == null ? 8 : 2, 12, 0),
+          padding: EdgeInsets.fromLTRB(inset, author == null ? 8 : 2, outset, 0),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.shortcut_rounded, size: 14, color: meta),
             const SizedBox(width: 4),
@@ -172,20 +194,20 @@ class OcBubble extends StatelessWidget {
         ),
       if (quote != null) _Fill(child: Padding(padding: const EdgeInsets.fromLTRB(6, 6, 6, 0), child: quote!)),
       if (child != null) Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 0), child: child!),
-      if (media != null) _above(Padding(padding: EdgeInsets.only(top: author != null || quote != null || forwarded != null ? 6 : 0), child: media!)),
+      if (media != null) _above(Padding(padding: EdgeInsets.only(top: author != null || quote != null || forwarded != null ? 6 : 0), child: over && stamp != null ? _timeOver(stamp) : media!)),
       if (link != null) _Fill(child: Padding(padding: const EdgeInsets.fromLTRB(6, 6, 6, 0), child: link!)),
       if (hasText && note != null) ...[
         Padding(
-          padding: EdgeInsets.fromLTRB(inset, lines ? 2 : 7, 12, 0),
+          padding: EdgeInsets.fromLTRB(inset, lines ? 2 : 7, outset, 0),
           child: OcSwap(
             from: const Offset(0, .12),
             child: KeyedSubtree(key: ValueKey(text), child: _text(text!, look.message(style.text(OcType.message.copyWith(color: ink))), mine ? ink : p.action, look.message(OcType.message.copyWith(fontWeight: FontWeight.w700)))),
           ),
         ),
-        Padding(padding: EdgeInsets.fromLTRB(inset, 6, 12, 0), child: note!),
+        Padding(padding: EdgeInsets.fromLTRB(inset, 6, outset, 0), child: note!),
         _Fill(
           child: Padding(
-            padding: EdgeInsets.fromLTRB(inset, 0, 12, 2),
+            padding: EdgeInsets.fromLTRB(inset, 0, outset, 2),
             child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               Flexible(child: note!.action == null ? const SizedBox(height: 26) : OcBubbleAction(label: note!.action!, mine: mine, onTap: note!.onAction)),
               if (stamp != null) Padding(padding: const EdgeInsets.only(left: 12), child: stamp),
@@ -194,7 +216,7 @@ class OcBubble extends StatelessWidget {
         ),
       ] else if (hasText || media == null)
         Padding(
-          padding: EdgeInsets.fromLTRB(inset, lines ? 2 : 7, 12, lines ? 3 : 7),
+          padding: EdgeInsets.fromLTRB(inset, lines ? 2 : 7, outset, lines ? 3 : 7),
           child: Wrap(
             alignment: WrapAlignment.end,
             crossAxisAlignment: WrapCrossAlignment.end,
@@ -207,13 +229,14 @@ class OcBubble extends StatelessWidget {
         )
       else if (foot != null)
         _Fill(child: Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 2), child: Row(children: [Expanded(child: foot!), if (stamp != null) ...[const SizedBox(width: 8), stamp]])))
-      else if (stamp != null)
-        Padding(padding: const EdgeInsets.fromLTRB(12, 2, 10, 6), child: Align(alignment: Alignment.centerRight, widthFactor: 1, child: stamp)),
+      else if (stamp != null && !over)
+        // (at the right, however wide what is above it is)
+        _Fill(child: Padding(padding: const EdgeInsets.fromLTRB(12, 2, 10, 6), child: Align(alignment: Alignment.centerRight, widthFactor: 1, heightFactor: 1, child: stamp))),
     ]);
     if (style.shape == OcBubbleShape.card) {
       inner = DecoratedBox(
         position: DecorationPosition.foreground,
-        decoration: BoxDecoration(border: Border(left: mine ? BorderSide.none : _stripe(p.ink), right: mine ? _stripe(p.myText) : BorderSide.none)),
+        decoration: BoxDecoration(border: Border(left: mine ? BorderSide.none : _stripe(p.action), right: mine ? _stripe(p.myText) : BorderSide.none)),
         child: Padding(padding: style.padding, child: inner),
       );
     }

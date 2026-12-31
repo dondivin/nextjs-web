@@ -1,5 +1,6 @@
 import CoreLocation
 import Flutter
+import MapKit
 
 /// Where the phone is, once, when the person asks to send it (lib/services/place_service.dart). Never in the background: only
 /// "while using the app" is ever asked for.
@@ -34,6 +35,7 @@ final class Places: NSObject, CLLocationManagerDelegate {
         self.manager.requestWhenInUseAuthorization()
       case "here": self.here(result)
       case "street": self.street(call.arguments as? [String: Any] ?? [:], result)
+      case "find": self.find(call.arguments as? [String: Any] ?? [:], result)
       default: result(FlutterMethodNotImplemented)
       }
     }
@@ -113,6 +115,32 @@ final class Places: NSObject, CLLocationManagerDelegate {
       var parts: [String] = []
       for s in [road, p.subLocality, p.locality ?? p.administrativeArea].compactMap({ $0 }) where !s.isEmpty && !parts.contains(s) { parts.append(s) }
       result(parts.isEmpty ? nil : parts.joined(separator: ", "))
+    }
+  }
+
+  /// a newer search ends the one before
+  private var searching: MKLocalSearch?
+
+  /// Places and addresses by their name, the ones around the given place first.
+  private func find(_ a: [String: Any], _ result: @escaping FlutterResult) {
+    let words = (a["words"] as? String ?? "").trimmingCharacters(in: .whitespaces)
+    if words.isEmpty { return result([]) }
+    let ask = MKLocalSearch.Request()
+    ask.naturalLanguageQuery = words
+    if let lat = a["lat"] as? Double, let lng = a["lng"] as? Double {
+      ask.region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: lat, longitude: lng), latitudinalMeters: 50_000, longitudinalMeters: 50_000)
+    }
+    searching?.cancel()
+    let search = MKLocalSearch(request: ask)
+    searching = search
+    search.start { answer, _ in
+      result((answer?.mapItems ?? []).prefix(8).map { item -> [String: Any] in
+        let p = item.placemark, name = item.name ?? p.name ?? ""
+        let road = p.thoroughfare.map { r in [r, p.subThoroughfare].compactMap { $0 }.joined(separator: " ") }
+        var parts: [String] = []
+        for s in [road, p.subLocality, p.locality ?? p.administrativeArea, p.country].compactMap({ $0 }) where !s.isEmpty && s != name && !parts.contains(s) { parts.append(s) }
+        return ["lat": p.coordinate.latitude, "lng": p.coordinate.longitude, "name": name, "address": parts.joined(separator: ", ")]
+      })
     }
   }
 }

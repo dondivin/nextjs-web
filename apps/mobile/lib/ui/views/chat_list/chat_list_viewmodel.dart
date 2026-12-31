@@ -62,14 +62,8 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
     _nav.navigateToStoryViewerView(people: people, start: i);
   }
 
-  /// my story: watch mine when I have some, else make one
-  Future<void> openMyStory() async {
-    if (hasMyStory) {
-      await _nav.navigateToStoryViewerView(people: [myUid], start: 0);
-    } else {
-      await newStory(OcStoryStart.text);
-    }
-  }
+  /// watch my own story
+  Future<void> openMyStory() async => _nav.navigateToStoryViewerView(people: [myUid], start: 0);
 
   Future<void> newStory(OcStoryStart start) async => _nav.navigateToStoryPostView(start: start);
   Future<void> openStoryPrivacy() async => _nav.navigateToStoryPrivacyView();
@@ -378,6 +372,7 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
         final ok = await _dialogs.showCustomDialog(
           variant: DialogType.confirm,
           title: t('groups.leaveConfirm', {'name': r.title}),
+          description: t('groups.leaveText'),
           mainButtonTitle: t('groups.leave'),
           secondaryButtonTitle: t('search.cancel'),
           data: true,

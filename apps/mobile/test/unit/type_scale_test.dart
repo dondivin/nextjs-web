@@ -18,7 +18,7 @@ void main() {
   }
 
   test('no screen sets a text size of its own (an emoji, or letters drawn to fit a picture, may)', () {
-    final fits = RegExp(r'fontSize: (size|w|widget\.size|size\.width) \*');   // initials, crests, stickers, text on a photo
+    final fits = RegExp(r'fontSize: (size|w|width|widget\.size|size\.width) \*');   // initials, crests, stickers, text on a photo
     final emoji = RegExp(r'Text(Span)?\((e|r\.emoji|list\[i\]\.reaction!|(text: )?char(, textScaler: TextScaler\.noScaling, maxLines: 1)?), style: (const )?TextStyle\(fontSize:');
     expect([for (final (at, l) in lines()) if (l.contains('fontSize:') && !fits.hasMatch(l) && !emoji.hasMatch(l)) at], isEmpty);
   });

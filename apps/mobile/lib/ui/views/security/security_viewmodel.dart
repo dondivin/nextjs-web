@@ -76,8 +76,6 @@ class SecurityViewModel extends ReactiveViewModel with OcTexts {
     }
   }
 
-  int get blocked => _chat.blockedPeople.length;
-
   Future<void> load() async {
     loadError = null;
     try {
@@ -124,6 +122,5 @@ class SecurityViewModel extends ReactiveViewModel with OcTexts {
     }
   }
 
-  void blockedScreen() => _nav.navigateToBlockedView();
   void deleteAccount() => _nav.navigateToDeleteAccountView();
 }

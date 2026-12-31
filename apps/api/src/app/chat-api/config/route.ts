@@ -3,6 +3,7 @@ import { getPayload } from 'payload'
 import { getLanguages, loadSite } from '@/i18n/data'
 import { nativePush } from '@/chat/push'
 import { gifConfig } from '@/chat/gifs'
+import { mapConfig } from '@/chat/maps'
 import { translateConfig } from '@/chat/translate'
 
 export const dynamic = 'force-dynamic'
@@ -40,6 +41,8 @@ export async function GET(req: Request) {
       wallpapers: cfg.wallpapers || [],
       // GIFs: the key the app asks KLIPY with (null: no GIFs)
       gifs: gifConfig(),
+      // maps: where the app loads their pictures from (null: no maps)
+      maps: mapConfig(),
       // messages of open rooms in another language, by Google (null: only what the phone can do)
       translate: translateConfig(locale),
       matches: cfg.matches,

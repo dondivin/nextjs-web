@@ -3787,3 +3787,88 @@ Copied from the way the sister project does it (`bazame-mobile/tool`), adapted t
 - **Not known:** why the picture was empty on the live server (photo added after that call, or that setting missing there): look for `[push] NEXT_PUBLIC_SERVER_URL is not set` in its log.
 - Tests: `tests/int/push-ring.int.spec.ts` (a member with a photo, a real database), `push_test.dart` (our page has every part the plugin looks for).
 - Not tried: a real push on a sleeping phone; Android 13 and older (the banner is drawn another way there). An iPhone's call screen is Apple's: it shows the name, never a picture.
+
+### 2026-12-31 (last, part 4): going through the screens
+- Owner: "fix all slop, visit all screens, check their transitions, the media editor too"; text and stickers in the editor; trimming a video; "this kind of UI is slop" (the notice box).
+- **Editor:** text is written on the picture and resized with a handle or two fingers, stickers too; crop, stories and photos share one editor (`oc_media_editor.dart`). **Trimming** for chats and stories
+  (`OcVideoTrim`, `Videos.swift`, `Videos.kt` with `com.otaliastudios:transcoder`). A preview page before a video or document goes.
+- **Faults found and fixed:** a file just sent couldn't be opened until a restart (my copy overwrote the server's: `MessageRepository.put(onlyNew:)`); the code and sign-up pages showed a wrong address (the server hides part
+  of it with `****`, which the app read as bold); the Notifications page always said that they can't be turned on (now: only when the server can't reach this kind of phone, else "Allow notifications" when the phone says no);
+  **a group's invite link never opened the app**, its page was there but nothing led to it (now `DeepLinkService`: App Links `/<lang>/chat/join-<token>` on both phones, and a tap on one in a chat).
+- iPhone release builds had `OC_SITE_HOST = localhost`: now `avitburundi.com`.
+- **"Forgot it?"** (two-step password) asks first, and says on every visit when the password goes. Signing out is always asked.
+- **Notices** are plain words now (12 places), errors of fields too. Delete account: plain lines.
+- **Small phones and French:** 59 pages drawn at 320, 360, 375 and 402 wide. Months in the app's language (`time.months`), "chaîne" and "discussion" everywhere in the app's French, two themes per line, short names on the group's buttons.
+- Not tried: a real phone; an Android build; cutting a video on Android (compiled only); two-finger resizing outside tests; an invite link opened from another app (needs the website and a new build).
+- The group's name and picture on the invite page: built in part 5.
+
+### 2026-12-31 (last, part 5): every page says what it is about
+- Owner: "you are joining what??? no more info what it does or is, and it means that there are more screens like that". The rule: a page says who or what it is about, and what its button does.
+- **Invite page:** the group's picture, name, size, description, rules, and what Join does; "Open chat" when already in it; no Join without internet (try again). New API action `join-look` (looking joins nothing;
+  says how many are in it, never who). On a server without it the page says that the name can't be shown.
+- **The name under the title** (`OcPage.about`): Members, Invite people, Invite link, Group / Channel settings, Archive or delete, Disappearing messages, Translate into, Chat theme and wallpaper (of one chat), New poll,
+  Send location, Send a contact, Data and storage of a chat, My answers. The photo editor says "To {name}".
+- **Pages that explained nothing:** Security code (what to compare, or why there is none), Find channels / groups, Archived, Chat requests, Search, Update (always a button on Android), leaving a group, archiving one.
+  "Join" or "Request to join" instead of "Send" under a group's questions.
+- Changed words have **new keys**: the seed never overwrites a text that is in the database.
+- Shared: `OcGroupHead`, `OcGroupWords`, `OcTexts.groupSize` / `groupJoin`, `ChatService.titleOf`.
+- Guard: `test/widgets/page_says_what_test.dart` fails when a new page takes a chat, a group or a person and doesn't show its name. Server: `tests/int/join-look.int.spec.ts` (a real database).
+- Looked at: 67 pages drawn (390 wide), again in French at 360 and with big text at 320. All app tests pass (four failed only while the computer was overloaded, and pass alone). Not seen on a real phone. The device test `integration_test/groups_test.dart` was changed, not run.
+- **Order:** deploy the API before the new build, else the invite page can't show the name.
+- **The website too** (owner: "yes, show the group's name and picture on the website too"): `/<lang>/chat/join-<token>` opened without the app shows the group's picture (or its initials on its colours), name, size,
+  description, rules, how to join and the store badges (`apps/web/src/invite/`), in the colours of the legal pages, with nothing about betting. A dead link says so. A link sent in WhatsApp & co. now previews with the
+  group's name and picture (the app's icon when it has none); before, it previewed the home page. Not indexed by search engines. Other old chat addresses still go to "Get the app".
+  - `GET /site-api/room-card` also gives rules, kind, members, gradient, e2ee; the size is counted by `roomSize` (`chat/groups.ts`), shared with `join-look`. Test: `join-look.int.spec.ts`.
+  - Shared: `PlainTop` (top bar of the legal pages and this one), `APP_NAME`. Fixed on the way: "Google Play" broke onto two lines in its badge on phones (home page and sign-in page too).
+  - Looked at in a browser on a scratch database: English and French, day and night, 320 to 1280 wide. Not tried: a real WhatsApp preview, the live site. **Deploy the API before the website.**
+
+### 2026-12-31 (last, part 6): icons are bare
+- Owner, about the lock on a tinted circle of the Security code page: "this UI isn't in our rules and skills right?? why did you use it and check everywhere". The rule (skill `reference-grade-mobile-ui`, §0.9): **an icon has no circle,
+  tile, ring or tint behind it.** Only something to press (send, record, play, back, +) or a tick has one; a group's or a person's picture is a picture.
+- **App:** Security code, every empty / error page (`OcEmptyState`), every state page (`OcStatusIcon`: offline, take a break, permissions, report sent, a dead invite; its rings are gone too), Update (the badge on the logo), sharing my screen
+  in a call, a call in a chat, a match event in a chat. Outline icons in the action colour.
+- **Website:** the four features, the "Get the app" card, the contacts of the biography, the arrow of "all matches". **Back office:** empty tables, the figures of Members and Moderation.
+- Guard: `test/widgets/bare_icons_test.dart` reads the app's code and fails on an icon in a coloured box that isn't listed as a button. The website and the back office have no such guard.
+- Looked at: 67 app pages drawn, the website at 1280 and 390, three back office pages, on a scratch database. Not seen on a real phone.
+
+### 2026-12-31 (last, part 7): a location is a map
+- Owner: "why it shows coordinates not a preview like whatsapp or telegram, and how we pick the location is different".
+- **In the chat:** the map around the place with a pin, its name under it (else "Location"). No coordinates. A tap opens it on a map to move around in (`PlaceViewView`), with "Open in Maps".
+- **Sending:** a map under a fixed pin: where I am, any place the map is moved to, or a search. The street becomes its name, which can be changed. Works without the location permission too (move the map or search).
+- **Where maps come from:** `config.maps` (`apps/api/src/chat/maps.ts`), loaded by each phone itself like the GIFs. OpenStreetMap without a setting; another service with `MAP_TILES_URL`, no new app version needed.
+  OpenStreetMap may stop a busy app without notice: a service with a plan before many people use it. Search and street names: the phone's own service, no key.
+- Shared: `OcMap`, `OcMapEye`, `OcMapPage` (`oc_map.dart`), no new package. A picture that can't be had after it left the screen is no error any more (`OcKeptPicture`).
+- Privacy policy (en, fr), store forms, API §8.20 and encryption §9e say what the map service sees.
+- Tests: `map_test.dart`, `place_contact_test.dart`, `maps.int.spec.ts`. Looked at with real map pictures: 390 and 320 wide, day and night, French with big text. `Places.kt` and `Places.swift` compile.
+  Not tried: a real phone (moving with fingers, search, street names).
+- **Order:** deploy the API before the new build, else there are no maps (the pin and the name show).
+
+### 2026-12-31 (last, part 8): the background stays still for the keyboard; the styles at night
+- Owner: "the background is not static: if I open the keyboard it is also pushed to the top when it mustn't", and "check our theme, some looks are not good, like glass in dark mode and others".
+- **Keyboard:** the page got shorter and its background was drawn again in what was left. Now it is drawn at full height, in every style. Also fixed: the tabs and the + of home jumped up behind a dialog with a field; the
+  colour of a text story and the story being answered shrank; a chat opened with the keyboard up resized its wallpaper later; the list of places found had a second background over the first.
+- **Glass and Aurora at night:** no colour behind the glass, a grey slab of shadow showing through the cards, words readable through a sheet, a selected field filled with green. Now soft lights behind, light on the edges, dense
+  sheets. By day the turquoise is calmer. Aurora moves at night too, and its button goes from one clean colour to the next.
+- **Clay and Soft UI at night:** white glare round the cards, gone. **Bold, Flat:** calmer at night. The Comic bubble was white words on white on glass at night.
+- The small previews (bubbles, font, wallpaper) show the background a chat really has.
+- Tests: `theme_test.dart` (contrast in every theme and style, the background with the keyboard), `keyboard_still_test.dart` (home, stories, wallpaper; fails on a new page whose background would move).
+- Looked at, drawn: 6 styles by day and night on 6 pages, glass in the other palettes, some with the keyboard up. All 782 app tests pass (2 skipped). **Not seen on a real phone**: how smooth Aurora and the blur of sheets are must be checked there.
+
+### 2026-12-31 (last, part 9): bubbles that don't look alike
+- Owner: "why bubble has almost one shape". Two causes: Rounded, Soft, Pill, Square and Leaf differed by a few pixels of corner, which can't be seen on a message of one line; and the choices were long messages shrunk to 60 %.
+- **Shapes** (`oc_bubble_style.dart`): Rounded a little less round, with a clear small corner; Classic a bigger point; Curl a real hook under a round corner; Pill a capsule with room at its ends; Leaf two large round corners;
+  Square no round corner at all; Card a wider stripe in the action colour. Outline, Comic and Lines as they were.
+- **Soft is not offered any more** (it was Rounded again); who chose it keeps it and still sees it (`OcBubbleShape.offered`). The back office's list for the team's chat theme still has it.
+- **The choices** are two short messages at the size they have in a chat, also in the strip of chat themes (`OcChatPreview(small: true)`). New texts `app.sampleHi`, `app.sampleOk` (en, fr): **deploy the API before the new build**, else their keys show.
+- Tests: `bubble_style_test.dart` compares the outlines on a message of one line. Its "every shape × style" test drew before the theme had changed, so it only ever saw the one before: fixed.
+- Looked at, drawn: every choice (Flat by day, Glass at night); long, short, quoted, voice, photo, failed and found messages in 7 shapes. Not seen on a real phone.
+
+### 2026-12-31 (last, part 10): the bubbles have a tail
+- Owner: "wait wait where tail???" Only Classic and Curl had one, and the app's own bubble was Rounded, without.
+- **The app's own bubble is now Classic, with a tail** at the top of the first message of a run, like WhatsApp (`OcChatTheme.app`). Who never chose a shape gets it; who chose one keeps it. Rounded is a choice of its own.
+- Outline (top) and Comic (bottom) have a tail too, and all tails are bigger (12 px). Pill, Card, Leaf, Square, Rounded and Lines have none.
+- In Flat the other person's bubble was nearly the colour of the page's top in Silver, Ink, Dusk and most night themes (1.01 to 1.12 to 1): it has a thin edge now, around its tail too.
+- The small pictures of the Theme page show the tail as well. All 783 app tests pass (2 skipped). Not seen on a real phone.
+- **Navy, Sunset and Azure too** (owner: "yes, give Navy, Sunset and Azure a tail too"): Navy Classic, Sunset and Azure Curl, in `design/mobile/tokens.json` (then `gen_tokens.dart`). Every chat theme but Lines has a tail now.
+  Navy's default is also in `apps/api/src/chat/theme.ts`, which the app follows: **deploy the API too**, else Navy stays without. A shape the team saved in the back office is kept (Rounded was the default, so it was never saved: it becomes Classic).
+- The back office's preview of the chat theme draws the app's present shapes and tails (`chat-theme-preview.tsx`; change it together with `oc_bubble_style.dart`).

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
-import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
 import 'widgets.dart';
 
@@ -10,10 +9,13 @@ typedef OcLangRow = ({Key key, String name, String? detail, bool on, VoidCallbac
 
 /// A page to pick one language: what happens with the message in words ([about]), then the languages in a card.
 class OcLangPage extends StatelessWidget {
-  const OcLangPage({super.key, required this.title, required this.backLabel, required this.about, required this.rows, this.top});
+  const OcLangPage({super.key, required this.title, required this.backLabel, required this.about, required this.rows, this.top, this.of});
 
   final String title, backLabel, about;
   final List<OcLangRow> rows;
+
+  /// the chat it is for
+  final String? of;
 
   /// a setting over the languages
   final Widget? top;
@@ -25,9 +27,10 @@ class OcLangPage extends StatelessWidget {
       back: () => Navigator.of(context).maybePop(),
       backLabel: backLabel,
       title: title,
+      about: of,
       children: [
         OcInset(Text(about, style: OcType.body.copyWith(color: p.inkSoft))),
-        if (top != null) OcInset(OcSurface(kind: OcSurfaceKind.card, radius: 22, child: top!), margin: OcSpace.l),
+        if (top != null) OcInset(OcSurface(kind: OcSurfaceKind.card, radius: 22, child: top!)),
         OcInset(OcSurface(
           kind: OcSurfaceKind.card,
           radius: 22,
@@ -41,7 +44,7 @@ class OcLangPage extends StatelessWidget {
               ),
             ],
           ]),
-        ), margin: OcSpace.l),
+        )),
       ],
     );
   }

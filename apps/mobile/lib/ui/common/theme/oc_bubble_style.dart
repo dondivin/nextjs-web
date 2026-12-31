@@ -27,43 +27,45 @@ class OcBubbleStyle {
 
   /// how far a tail reaches out; every bubble of a shape with a tail keeps this room, so a run stays in line. (A comic
   /// bubble keeps room for its shadow.)
-  static const tailWidth = 8.0;
-  bool get _hasTail => shape == OcBubbleShape.classic || shape == OcBubbleShape.curl;
+  static const tailWidth = 12.0;
+  bool get _hasTail => const {OcBubbleShape.classic, OcBubbleShape.curl, OcBubbleShape.outline, OcBubbleShape.comic}.contains(shape);
   EdgeInsets get room => _hasTail
-      ? EdgeInsets.only(left: mine ? 0 : tailWidth, right: mine ? tailWidth : 0)
-      : shape == OcBubbleShape.comic
-          ? const EdgeInsets.only(bottom: 3)
-          : EdgeInsets.zero;
+      ? EdgeInsets.only(left: mine ? 0 : tailWidth, right: mine ? tailWidth : 0, bottom: shape == OcBubbleShape.comic ? 3 : 0)
+      : EdgeInsets.zero;
 
   /// on the right: mine, except in lines, which all start on the same side
   bool get end => mine && shape != OcBubbleShape.lines;
 
   /// from the bubble's side to its words
-  double get inset => shape == OcBubbleShape.lines ? 4 : 14;
+  double get inset => switch (shape) { OcBubbleShape.lines => 4, OcBubbleShape.pill => 20, _ => 14 };
+
+  /// from its words to the other side (a capsule needs room for its round ends)
+  double get outset => shape == OcBubbleShape.pill ? 18 : 12;
 
   OcBubbleTail? get tail => switch (shape) {
-        OcBubbleShape.classic when first => OcBubbleTail.top,
-        OcBubbleShape.curl when last => OcBubbleTail.bottom,
+        OcBubbleShape.classic || OcBubbleShape.outline when first => OcBubbleTail.top,
+        OcBubbleShape.curl || OcBubbleShape.comic when last => OcBubbleTail.bottom,
         _ => null,
       };
 
   /// room inside, for the stripe of a card
   EdgeInsets get padding => shape == OcBubbleShape.lines ? EdgeInsets.zero : shape == OcBubbleShape.card ? EdgeInsets.only(left: mine ? 0 : stripe, right: mine ? stripe : 0) : EdgeInsets.zero;
-  static const stripe = 4.0;
+  static const stripe = 5.0;
 
-  /// the corners. "near" is the speaker's side; [_run] is the corner between two messages of the same run
+  /// the corners: every shape is told from the others on a message of one line, not only on a long one (owner, 2026-12-31:
+  /// "why do bubbles have almost one shape"; bubble_style_test.dart measures it). "near" is the speaker's side; [_run] is the corner between two messages of the same run
   BorderRadius get corners => switch (shape) {
-        OcBubbleShape.rounded => _of(20, last: last ? 6 : 20),
+        OcBubbleShape.rounded => _of(16, last: last ? 4 : 16),
         OcBubbleShape.soft => _of(14),
         OcBubbleShape.pill => _of(24),
-        OcBubbleShape.square => _of(6, last: last ? 2 : 6),
-        OcBubbleShape.classic => _of(8, first: first ? 0 : 8),
-        OcBubbleShape.curl => _of(18, first: first ? 18 : 6, last: last ? 0 : 6),
-        OcBubbleShape.card => _of(2),
-        OcBubbleShape.outline => _of(14, first: first ? 14 : 5, last: last ? 14 : 5),
+        OcBubbleShape.square => _of(0),
+        OcBubbleShape.classic => _of(9, first: first ? 0 : 9),
+        OcBubbleShape.curl => _of(18, first: first ? 18 : 6, last: last ? 18 : 6),
+        OcBubbleShape.card => _of(5),
+        OcBubbleShape.outline => _of(14, first: first ? 0 : 5, last: last ? 14 : 5),
         OcBubbleShape.comic => _of(16),
         OcBubbleShape.lines => _of(8),
-        OcBubbleShape.leaf => mine ? _four(18, 3, 18, 3) : _four(3, 18, 3, 18),
+        OcBubbleShape.leaf => mine ? _four(28, 2, 28, 2) : _four(2, 28, 2, 28),
       };
 
   /// [r] everywhere, [first] at the top and [last] at the bottom of the speaker's side
@@ -94,9 +96,10 @@ class OcBubbleStyle {
         return OcSurfaceLook(color: onWall ? p.card.withValues(alpha: .9) : Colors.transparent);
       case OcBubbleShape.comic:
         final ink = ocMix(p.ink, .88, p.ground);
-        return OcSurfaceLook(color: base.color?.withValues(alpha: 1), gradient: base.gradient, shadows: [BoxShadow(offset: Offset(mine ? -3 : 3, 3), color: ink)], insets: [BoxShadow(spreadRadius: 2, color: ink)]);
+        return OcSurfaceLook(color: base.gradient != null ? null : (mine ? p.myBubble.solid : p.theirBubble).withValues(alpha: 1), gradient: base.gradient, shadows: [BoxShadow(offset: Offset(mine ? -3 : 3, 3), color: ink)], insets: [BoxShadow(spreadRadius: 2, color: ink)]);
       default:
-        return base;
+        // (on a wallpaper glass is frosted and denser: the words come first)
+        return onWall && base.color != null && base.seeThrough ? OcSurfaceLook(color: p.theirBubble.withValues(alpha: .84), rim: base.rim, blur: 20) : base;
     }
   }
 
@@ -130,7 +133,7 @@ class OcBubbleBorder extends OutlinedBorder {
   Path getOuterPath(Rect r, {TextDirection? textDirection}) {
     // (the tail goes 1 px into the bubble: no hairline between the two)
     final t = Path();
-    final h = math.min(tail == OcBubbleTail.top ? 12.0 : 15.0, r.height);
+    final h = math.min(tail == OcBubbleTail.top ? 17.0 : 19.0, r.height);
     double x(double out) => onRight ? r.right + out : r.left - out;
     if (tail == OcBubbleTail.top) {
       t
@@ -144,8 +147,9 @@ class OcBubbleBorder extends OutlinedBorder {
       t
         ..moveTo(x(-1), r.bottom - h)
         ..lineTo(x(0), r.bottom - h)
-        ..cubicTo(x(0), r.bottom - h * .44, x(_w * .4), r.bottom - h * .12, x(_w), r.bottom)
-        ..lineTo(x(-1), r.bottom)
+        ..cubicTo(x(0), r.bottom - h * .4, x(_w * .35), r.bottom - h * .1, x(_w), r.bottom)
+        // (back under the round corner, like a hook)
+        ..cubicTo(x(_w * .3), r.bottom + .6, x(-5), r.bottom - .4, x(-13), r.bottom - 1)
         ..close();
     }
     return Path.combine(PathOperation.union, Path()..addRRect(corners.toRRect(r)), t);

@@ -30,7 +30,8 @@ class OcUsernameField extends StatelessWidget {
           tooltip: shuffleLabel,
           onPressed: onShuffle,
           padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 36, height: 32),
+          style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+          constraints: const BoxConstraints.tightFor(width: 44, height: 44),
           icon: const Icon(Icons.shuffle_rounded, size: 20),
         ),
       );

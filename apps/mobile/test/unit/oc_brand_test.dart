@@ -15,9 +15,10 @@ void main() {
     expect(s.first.style!.color, base.color);
   });
 
-  test('a text without the name stays one piece; the name is found in any letter case', () {
+  test('a text without the name stays one piece; only the name is found, not a piece of an address', () {
     expect(OcBrand.spans('Hello', base, accent), hasLength(1));
-    expect(OcBrand.has('talkbie'), isTrue);
+    expect(['TalkBie', 'TALKBIE', 'on TalkBie.', 'TalkBie’s'].every(OcBrand.has), isTrue);
+    expect(['ana@talkbie.app', 'ana@TalkBie.app', 'talkbie.app/join', 'https://TalkBie.app', 'TalkBie@mail.com', 'talkbie'].any(OcBrand.has), isFalse);
     expect(OcBrand.has('Talk'), isFalse);
     expect(OcBrand.spans('TalkBie, TalkBie', base, accent).whereType<TextSpan>().where((e) => e.text == 'Bie'), hasLength(2));
   });

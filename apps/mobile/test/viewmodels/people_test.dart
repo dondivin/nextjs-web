@@ -71,7 +71,7 @@ void main() {
     await m.searchChat();
     expect(nav.args.last, isA<ConversationViewArguments>().having((a) => (a.roomId, a.searchFor), 'chat, search open', ('pm:$ben', '')));
     await m.openMedia(m.media.last);
-    expect(nav.args.last, isA<ConversationViewArguments>().having((a) => a.atMessage, 'at the photo', '6b1e9c1c968bc6553d770001'));
+    expect(nav.args.last, isA<MediaViewerViewArguments>().having((a) => (a.start, a.gallery.shots.length), 'the viewer, at the photo, with the others', ('6b1e9c1c968bc6553d770001', 2)));
     m.dispose();
   });
 

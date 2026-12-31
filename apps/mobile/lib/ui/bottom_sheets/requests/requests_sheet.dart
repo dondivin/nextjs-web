@@ -27,7 +27,7 @@ class RequestsSheet extends StatelessWidget {
             child: ConstrainedBox(
               constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .8),
               child: OcSurface(
-                kind: OcSurfaceKind.card,
+                kind: OcSurfaceKind.sheet,
                 radius: OcShapes.sheetRadius,
                 padding: const EdgeInsets.only(top: 10, bottom: OcSpace.s),
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [

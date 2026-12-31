@@ -33,43 +33,22 @@ class AccountView extends StackedView<AccountViewModel> {
               ],
             ),
           ),
-          margin: OcSpace.l,
         ),
       ],
     );
     Widget row(IconData icon, String title, VoidCallback onTap, {String? value}) => OcListRow(
-      leading: Icon(icon, color: p.ink, size: 22),
+      leading: Icon(icon, color: p.action, size: 22),
       title: title,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (value != null)
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 130),
-              child: Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: OcType.meta.copyWith(color: p.inkSoft),
-              ),
-            ),
-          Icon(Icons.chevron_right_rounded, color: p.inkSoft),
-        ],
-      ),
+      value: value,
+      trailing: Icon(Icons.chevron_right_rounded, color: p.inkSoft),
       onTap: onTap,
     );
     return OcPage(
       back: embedded ? null : () => Navigator.of(context).maybePop(),
       backLabel: m.t('app.back'),
+      title: m.t('app.dock.settings'),
       gap: 0,
       children: [
-        OcInset(
-          Semantics(
-            header: true,
-            child: Text(m.t('app.dock.settings'), style: OcType.big.copyWith(color: p.ink)),
-          ),
-        ),
-        const SizedBox(height: OcSpace.m),
         OcInset(
           OcSurface(
             kind: OcSurfaceKind.card,
@@ -82,7 +61,6 @@ class AccountView extends StackedView<AccountViewModel> {
               onTap: m.editProfile,
             ),
           ),
-          margin: OcSpace.l,
         ),
         group(m.t('app.lookAndFeel'), [
           row(Icons.palette_outlined, m.t('app.theme'), m.theme, value: m.themeName),
@@ -119,7 +97,7 @@ class AccountView extends StackedView<AccountViewModel> {
           child: OcButton(label: m.t('auth.signOut'), kind: OcButtonKind.plain, busy: m.isBusy, onTap: m.signOut),
         ),
         Center(
-          child: OcButton(key: const Key('account-delete'), label: m.t('app.deleteAccount'), kind: OcButtonKind.plain, onTap: m.deleteAccount),
+          child: OcButton(key: const Key('account-delete'), label: m.t('app.deleteAccount'), kind: OcButtonKind.plainDanger, onTap: m.deleteAccount),
         ),
         // (the licence of the animated reactions asks for this credit)
         Padding(

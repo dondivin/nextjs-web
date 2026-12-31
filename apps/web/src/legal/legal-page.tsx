@@ -1,11 +1,12 @@
 import React from 'react'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { iconVersion } from '@oddsclub/shared/brand'
 import type { SiteLegal } from '@oddsclub/shared/site-types'
 import { getSite } from '@/web/api'
 import { siteMetadata } from '@/lib/site-metadata'
+import { APP_NAME as APP } from '@/site/store-badges'
 import { deleteAccount } from './delete-account'
+import { PlainTop } from './plain-top'
 import { privacy, UPDATED } from './privacy'
 import type { Block, LegalDoc } from './types'
 import './legal.css'
@@ -18,12 +19,9 @@ import './legal.css'
 const DOCS = { privacy, 'delete-account': deleteAccount }
 export type LegalName = keyof typeof DOCS
 
-/** the name of the app, as in both stores (the site's own name can differ) */
-const APP = 'TalkBie'
-
 const WORDS = {
   en: {
-    home: 'Home', team: 'the {app} team',
+    team: 'the {app} team',
     contact: 'write to [{email}](mailto:{email}), or in the app under Settings → Help',
     noEmail: 'write to our team in the app, under Settings → Help',
     long: 'Email: [{email}](mailto:{email}). In the app: Settings → Help.', longNoEmail: 'In the app: Settings → Help.',
@@ -33,7 +31,7 @@ const WORDS = {
     subject: 'Delete my TalkBie account',
   },
   fr: {
-    home: 'Accueil', team: 'l’équipe {app}',
+    team: 'l’équipe {app}',
     contact: 'écrivez à [{email}](mailto:{email}), ou dans l’application sous Paramètres → Aide',
     noEmail: 'écrivez à notre équipe dans l’application, sous Paramètres → Aide',
     long: 'E-mail : [{email}](mailto:{email}). Dans l’application : Paramètres → Aide.', longNoEmail: 'Dans l’application : Paramètres → Aide.',
@@ -120,22 +118,11 @@ export async function legalMetadata(page: LegalName, locale: string): Promise<Me
 export async function LegalPage({ page, locale }: { page: LegalName; locale: string }) {
   const data = await getSite(locale)
   if (!data) notFound()
-  const lang = textLocale(locale), w = WORDS[lang], v = valuesFor(locale, data.extras.legal)
+  const lang = textLocale(locale), v = valuesFor(locale, data.extras.legal)
   const doc: LegalDoc = DOCS[page][lang]
   return (
     <div className="legal" lang={lang}>
-      <header className="legal-top">
-        <a className="legal-brand" href={`/${locale}`} aria-label={`${APP} · ${w.home}`}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={'/brand/icon/192?v=' + iconVersion(data.brand)} width={32} height={32} alt="" />
-          <span>Talk<b>Bie</b></span>
-        </a>
-        {data.languages.length > 1 ? (
-          <nav className="legal-langs" aria-label={data.cfg.strings['nav.language'] || 'Language'}>
-            {data.languages.map((l) => <a key={l.code} href={`/${l.code}/${page}`} hrefLang={l.code} lang={l.code} aria-current={l.code === locale ? 'page' : undefined}>{l.nativeName}</a>)}
-          </nav>
-        ) : null}
-      </header>
+      <PlainTop data={data} locale={locale} path={page} />
       <main>
         <h1>{fill(doc.title, v)}</h1>
         <p className="legal-date">{fill(doc.updated, v)}</p>

@@ -83,6 +83,7 @@ class PollNewView extends StackedView<PollNewViewModel> {
       back: () => Navigator.of(context).maybePop(),
       backLabel: m.t('app.back'),
       title: m.t('poll.title'),
+      about: m.chat.titleOf(room),
       gap: OcSpace.m,
       actions: [
         if (m.refusal case final why?) Text(why, key: const Key('poll-error'), textAlign: TextAlign.center, style: OcType.meta.copyWith(color: p.bad)),

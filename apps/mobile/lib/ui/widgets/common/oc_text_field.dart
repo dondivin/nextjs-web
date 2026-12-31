@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
@@ -109,6 +110,8 @@ class _OcTextFieldState extends State<OcTextField> with SingleTickerProviderStat
       onSubmitted: widget.onSubmitted,
       autofillHints: widget.autofill,
       maxLength: widget.maxLength,
+      // (a number field takes digits only, also from a paste such as "123 456")
+      inputFormatters: widget.keyboard == TextInputType.number ? [FilteringTextInputFormatter.digitsOnly] : null,
       maxLines: widget.secret ? 1 : widget.maxLines,
       minLines: 1,
       autofocus: widget.autofocus,
@@ -120,8 +123,6 @@ class _OcTextFieldState extends State<OcTextField> with SingleTickerProviderStat
         counterText: '',
         border: InputBorder.none,
         hintText: widget.hint,
-        prefixText: widget.prefix,
-        prefixStyle: OcType.message.copyWith(color: p.inkSoft),
         hintStyle: OcType.message.copyWith(color: p.inkSoft.withValues(alpha: .7)),
         contentPadding: const EdgeInsets.symmetric(vertical: 3),
       ),
@@ -133,7 +134,7 @@ class _OcTextFieldState extends State<OcTextField> with SingleTickerProviderStat
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => setState(() => _hidden = !_hidden),
-              child: SizedBox(width: 36, height: 32, child: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: p.inkSoft, size: 20)),
+              child: SizedBox(width: 44, height: 44, child: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: p.inkSoft, size: 20)),
             ),
           )
         : null;
@@ -149,31 +150,40 @@ class _OcTextFieldState extends State<OcTextField> with SingleTickerProviderStat
             onTap: () => _focus.requestFocus(),
             child: AnimatedContainer(
               duration: OcMotion.colour,
-              decoration: BoxDecoration(
+              // (around it and over its shadow, not under it: glass would show it)
+              foregroundDecoration: BoxDecoration(
                 borderRadius: OcShapes.r(18),
-                boxShadow: ring == null ? null : [BoxShadow(color: ring, spreadRadius: 2)],
+                border: Border.all(color: ring ?? p.action.withValues(alpha: 0), width: 2, strokeAlign: BorderSide.strokeAlignOutside),
               ),
               child: OcSurface(
                 kind: OcSurfaceKind.card,
                 radius: 18,
                 padding: EdgeInsets.fromLTRB(16, 12, toggle == null && widget.suffix == null ? 16 : 8, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
+                // (the button stands beside both lines: the field is as high as one without)
+                child: Row(
                   children: [
-                    if (widget.label != null)
-                      ExcludeSemantics(
-                        child: Text(widget.label!, style: OcType.label.copyWith(color: p.inkSoft)),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (widget.label != null)
+                            ExcludeSemantics(
+                              child: Text(widget.label!, style: OcType.label.copyWith(color: p.inkSoft)),
+                            ),
+                          Row(
+                            children: [
+                              if (widget.prefix != null) ExcludeSemantics(child: Text(widget.prefix!, style: OcType.message.copyWith(color: p.inkSoft, height: 1.3))),
+                              Expanded(
+                                child: Semantics(label: widget.label, child: field),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Semantics(label: widget.label, child: field),
-                        ),
-                        ?widget.suffix,
-                        ?toggle,
-                      ],
                     ),
+                    ?widget.suffix,
+                    ?toggle,
                   ],
                 ),
               ),
@@ -198,26 +208,15 @@ class _OcTextFieldState extends State<OcTextField> with SingleTickerProviderStat
                     padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
                     child: Semantics(
                       liveRegion: true,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(top: 1),
-                            child: Icon(Icons.error_outline_rounded, size: 16, color: p.bad),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(widget.error!, style: OcType.meta.copyWith(color: p.bad)),
-                          ),
-                        ],
-                      ),
+                      child: SizedBox(width: double.infinity, child: Text(widget.error!, style: OcType.meta.copyWith(color: p.bad))),
                     ),
                   )
                 : widget.help != null
                 ? Padding(
                     key: const ValueKey('help'),
                     padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
-                    child: Text(widget.help!, style: OcType.meta.copyWith(color: p.inkSoft)),
+                    // (as wide as the field: a short line stays on the left too)
+                    child: SizedBox(width: double.infinity, child: Text(widget.help!, style: OcType.meta.copyWith(color: p.inkSoft))),
                   )
                 : const SizedBox(key: ValueKey('none'), width: double.infinity),
           ),

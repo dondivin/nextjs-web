@@ -7,7 +7,7 @@ import 'oc_palette.dart';
 
 /// The chat themes, by id, in the order they are offered. (The ids are kept on the phones: never rename one.)
 const ocChatThemes = <String, OcChatTheme>{
-  'navy': OcChatTheme(id: 'navy', bubble: OcBubbleShape.rounded, wallpaper: OcWallpaper.dots, palette: OcPalette(
+  'navy': OcChatTheme(id: 'navy', bubble: OcBubbleShape.classic, wallpaper: OcWallpaper.dots, palette: OcPalette(
     id: 'chat-navy',
     label: 'Navy',
     subtitle: '',
@@ -133,7 +133,7 @@ const ocChatThemes = <String, OcChatTheme>{
     dock: Color(0xE0FFFFFF),
     tick: Color(0xFFB9F7D2),
   )),
-  'sunset': OcChatTheme(id: 'sunset', bubble: OcBubbleShape.rounded, wallpaper: OcWallpaper.plain, palette: OcPalette(
+  'sunset': OcChatTheme(id: 'sunset', bubble: OcBubbleShape.curl, wallpaper: OcWallpaper.plain, palette: OcPalette(
     id: 'chat-sunset',
     label: 'Sunset',
     subtitle: '',
@@ -183,7 +183,7 @@ const ocChatThemes = <String, OcChatTheme>{
     dock: Color(0xE02B2D31),
     tick: Color(0xFF4CC98A),
   )),
-  'azure': OcChatTheme(id: 'azure', bubble: OcBubbleShape.rounded, wallpaper: OcWallpaper.plain, palette: OcPalette(
+  'azure': OcChatTheme(id: 'azure', bubble: OcBubbleShape.curl, wallpaper: OcWallpaper.plain, palette: OcPalette(
     id: 'chat-azure',
     label: 'Azure',
     subtitle: '',

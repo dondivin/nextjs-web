@@ -27,6 +27,7 @@ import flutter_callkit_incoming
     if let r = registrar(forPlugin: "TalkBiePlaces") { Places.shared.listen(r.messenger()) }
     if let r = registrar(forPlugin: "TalkBieTranslate") { Translate.shared.listen(r.messenger()) }
     if let r = registrar(forPlugin: "TalkBiePictures") { Pictures.shared.listen(r.messenger()) }
+    if let r = registrar(forPlugin: "TalkBieVideos") { Videos.shared.listen(r.messenger()) }
     if let r = registrar(forPlugin: "TalkBieVoiceText") { VoiceText.shared.listen(r.messenger()) }
     if let r = registrar(forPlugin: "TalkBieShares") { Shares.shared.listen(r.messenger()) }
     UNUserNotificationCenter.current().delegate = self   // (before the app has started: a reply or a tap may be why it starts)

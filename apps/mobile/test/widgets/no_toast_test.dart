@@ -56,7 +56,7 @@ void main() {
     });
 
     test('every page that says something has a place for it', () {
-      final frame = RegExp(r'\b(OcPage|OcLangPage|OcPageNotes)\(');
+      final frame = RegExp(r'\b(OcPage|OcLangPage|OcMapPage|OcPageNotes)\(');
       for (final f in _files('lib/ui/views', ['.dart']).where((f) => RegExp(r'PageNoteService>\(\)|extends OcFormModel').hasMatch(f.readAsStringSync()))) {
         final views = _files(f.parent.path, ['.dart']).map((x) => x.readAsStringSync());
         expect(views.any(frame.hasMatch), isTrue, reason: f.path);

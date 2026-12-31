@@ -74,7 +74,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.codes",
-      "text": "Promo codes and referral links can’t be shared here."
+      "text": "Codes and referral links can’t be shared here."
     },
     {
       "status": 400,
@@ -99,7 +99,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.scams",
-      "text": "Paid tips, fixed matches and money requests aren’t allowed."
+      "text": "Scams and requests for money aren’t allowed."
     },
     {
       "status": 400,
@@ -215,7 +215,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.codes",
-      "text": "Promo codes and referral links can’t be shared here."
+      "text": "Codes and referral links can’t be shared here."
     },
     {
       "status": 400,
@@ -240,7 +240,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.scams",
-      "text": "Paid tips, fixed matches and money requests aren’t allowed."
+      "text": "Scams and requests for money aren’t allowed."
     },
     {
       "status": 400,
@@ -334,7 +334,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.codes",
-      "text": "Promo codes and referral links can’t be shared here."
+      "text": "Codes and referral links can’t be shared here."
     },
     {
       "status": 400,
@@ -359,7 +359,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.scams",
-      "text": "Paid tips, fixed matches and money requests aren’t allowed."
+      "text": "Scams and requests for money aren’t allowed."
     },
     {
       "status": 400,
@@ -650,7 +650,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.codes",
-      "text": "Promo codes and referral links can’t be shared here."
+      "text": "Codes and referral links can’t be shared here."
     },
     {
       "status": 400,
@@ -675,7 +675,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.scams",
-      "text": "Paid tips, fixed matches and money requests aren’t allowed."
+      "text": "Scams and requests for money aren’t allowed."
     },
     {
       "status": 400,
@@ -765,6 +765,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "text": "An encrypted group holds at most {n} members."
     }
   ],
+  "join-look": [],
   "login": [
     {
       "status": 401,
@@ -890,7 +891,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.codes",
-      "text": "Promo codes and referral links can’t be shared here."
+      "text": "Codes and referral links can’t be shared here."
     },
     {
       "status": 400,
@@ -915,7 +916,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.scams",
-      "text": "Paid tips, fixed matches and money requests aren’t allowed."
+      "text": "Scams and requests for money aren’t allowed."
     },
     {
       "status": 400,
@@ -1128,7 +1129,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.codes",
-      "text": "Promo codes and referral links can’t be shared here."
+      "text": "Codes and referral links can’t be shared here."
     },
     {
       "status": 400,
@@ -1153,7 +1154,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.scams",
-      "text": "Paid tips, fixed matches and money requests aren’t allowed."
+      "text": "Scams and requests for money aren’t allowed."
     },
     {
       "status": 400,
@@ -1327,7 +1328,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.codes",
-      "text": "Promo codes and referral links can’t be shared here."
+      "text": "Codes and referral links can’t be shared here."
     },
     {
       "status": 400,
@@ -1352,7 +1353,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.scams",
-      "text": "Paid tips, fixed matches and money requests aren’t allowed."
+      "text": "Scams and requests for money aren’t allowed."
     },
     {
       "status": 400,
@@ -1406,7 +1407,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.codes",
-      "text": "Promo codes and referral links can’t be shared here."
+      "text": "Codes and referral links can’t be shared here."
     },
     {
       "status": 400,
@@ -1431,7 +1432,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.scams",
-      "text": "Paid tips, fixed matches and money requests aren’t allowed."
+      "text": "Scams and requests for money aren’t allowed."
     },
     {
       "status": 400,
@@ -1614,7 +1615,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.codes",
-      "text": "Promo codes and referral links can’t be shared here."
+      "text": "Codes and referral links can’t be shared here."
     },
     {
       "status": 400,
@@ -1639,7 +1640,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.scams",
-      "text": "Paid tips, fixed matches and money requests aren’t allowed."
+      "text": "Scams and requests for money aren’t allowed."
     },
     {
       "status": 400,
@@ -1775,7 +1776,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.codes",
-      "text": "Promo codes and referral links can’t be shared here."
+      "text": "Codes and referral links can’t be shared here."
     },
     {
       "status": 400,
@@ -1800,7 +1801,7 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     {
       "status": 400,
       "key": "rule.scams",
-      "text": "Paid tips, fixed matches and money requests aren’t allowed."
+      "text": "Scams and requests for money aren’t allowed."
     },
     {
       "status": 400,

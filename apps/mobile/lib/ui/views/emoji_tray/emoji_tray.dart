@@ -198,7 +198,7 @@ class EmojiTray extends StackedView<EmojiTrayModel> {
                   key: ValueKey(e.char),
                   child: OcSurface(
                     key: const Key('emoji-tones'),
-                    kind: OcSurfaceKind.card,
+                    kind: OcSurfaceKind.sheet,
                     radius: 26,
                     padding: const EdgeInsets.symmetric(horizontal: OcSpace.xs, vertical: 3),
                     child: FittedBox(

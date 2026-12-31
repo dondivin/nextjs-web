@@ -288,16 +288,27 @@ class FakePlaces extends PlaceService {
   OcPlaceProblem problem = OcPlaceProblem.notFound;
   String? name = 'KG 11 Ave, Kigali';
   final opened = <OcPlace>[];
+
+  /// what a search finds
+  List<OcFoundPlace> found = const [];
+  final searched = <String>[];
+  bool may = true;
   bool hasMaps = true;
 
   @override
-  Future<bool> allowed() async => true;
+  Future<bool> allowed() async => may;
 
   @override
   Future<({OcPlace? place, OcPlaceProblem? problem})> here() async => (place: next, problem: next == null ? problem : null);
 
   @override
   Future<String?> street(OcPlace p, String locale) async => name;
+
+  @override
+  Future<List<OcFoundPlace>> find(String words, String locale, {OcPlace? near}) async {
+    searched.add(words);
+    return found;
+  }
 
   @override
   Future<bool> open(OcPlace p) async {

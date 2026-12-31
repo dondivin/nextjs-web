@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:talkbie/models/video_cut.dart';
 import 'package:talkbie/services/api/oc_watch.dart';
 import 'package:talkbie/app/app.locator.dart';
 import 'package:talkbie/app/app.router.dart';
@@ -55,7 +56,7 @@ class _Media extends FakeMedia {
       OcPickedPhoto(upload: OcUpload(bytes: const [1, 2, 3], filename: name, contentType: 'image/jpeg'), width: 40, height: 30);
 
   @override
-  Future<OcPickedVideo> videoFrom(String path, {OcWatch? watch, void Function(double part)? onPart}) async => throw const OcMediaLimit('app.videoTooLong', {'n': 60});
+  Future<OcPickedVideo> videoFrom(String path, {OcVideoCut? cut, OcWatch? watch, void Function(double part)? onPart}) async => throw const OcMediaLimit('app.videoTooLong', {'n': 60});
 }
 
 typedef Phone = ({ChatService chat, FakeServer server, FakeNavigation nav, PhoneShare share, String Function(String, [Map<String, Object>]) t});
@@ -163,7 +164,8 @@ void main() {
       await m.start();
       final two = m.rooms.take(2).map((r) => r.id).toList();
       two.forEach(m.toggle);
-      x.server.on('/chat-api/send', (_) => {'id': '6b1e9c1c968bc6553d7414ff'});
+      var n = 0;
+      x.server.on('/chat-api/send', (_) => {'id': '6b1e9c1c968bc6553d7414f${n++}'});   // (each message has its own)
       await m.send();
       expect(x.nav.log.last, startsWith('back'));
       await until(() => sends(x.server).length == 2);

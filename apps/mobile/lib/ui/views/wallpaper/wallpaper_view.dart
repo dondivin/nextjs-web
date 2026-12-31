@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/app.locator.dart';
+import '../../../services/chat_service.dart';
 import '../../../services/config_service.dart';
 import '../../widgets/common/widgets.dart';
 import 'wall_picker.dart';
@@ -19,6 +20,7 @@ class WallpaperView extends StatelessWidget {
       back: () => Navigator.of(context).maybePop(),
       backLabel: t('app.back'),
       title: t('app.themeWall'),
+      about: room == null ? null : locator<ChatService>().titleOf(room!),
       children: [WallPicker(room: room)],
     );
   }

@@ -19,6 +19,9 @@ enum OcButtonKind {
 
   /// red text on a soft surface: leave, delete, block
   danger,
+
+  /// red text only
+  plainDanger,
 }
 
 /// The pill button (54 tall, radius 27; design V2-Foundations "Actions"). Shows a spinner while [busy].
@@ -40,7 +43,7 @@ class OcButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.oc;
-    final fg = switch (kind) { OcButtonKind.main => p.onAction, OcButtonKind.danger => p.bad, OcButtonKind.soft => p.ink, OcButtonKind.plain => p.action };
+    final fg = switch (kind) { OcButtonKind.main => p.onAction, OcButtonKind.danger || OcButtonKind.plainDanger => p.bad, OcButtonKind.soft => p.ink, OcButtonKind.plain => p.action };
     final inner = Row(
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -49,7 +52,8 @@ class OcButton extends StatelessWidget {
           SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: fg))
         else ...[
           if (icon != null) ...[Icon(icon, size: 20, color: fg), const SizedBox(width: OcSpace.s)],
-          Flexible(child: Text(label, style: OcType.button.copyWith(color: fg), maxLines: 1, overflow: TextOverflow.ellipsis)),
+          // (words too long for a small phone get a little smaller: a button is never cut)
+          Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: OcType.button.copyWith(color: fg), maxLines: 1))),
         ],
       ],
     );
@@ -57,7 +61,7 @@ class OcButton extends StatelessWidget {
     final body = switch (kind) {
       OcButtonKind.main => OcSurface(kind: OcSurfaceKind.action, radius: OcShapes.buttonRadius, child: padded),
       OcButtonKind.soft || OcButtonKind.danger => OcSurface(kind: OcSurfaceKind.soft, radius: OcShapes.buttonRadius, child: padded),
-      OcButtonKind.plain => padded,
+      OcButtonKind.plain || OcButtonKind.plainDanger => padded,
     };
     return OcPressable(onTap: busy ? null : onTap, label: busy ? label : null, child: body);
   }
@@ -65,7 +69,7 @@ class OcButton extends StatelessWidget {
 
 /// The round icon button (44, a card with a line; design "Search" button). [filled] uses the action colour.
 class OcIconButton extends StatelessWidget {
-  const OcIconButton({super.key, required this.icon, required this.label, this.onTap, this.filled = false, this.bare = false, this.size = OcShapes.tap, this.badge});
+  const OcIconButton({super.key, required this.icon, required this.label, this.onTap, this.filled = false, this.bare = false, this.over = false, this.size = OcShapes.tap, this.badge});
 
   final IconData icon;
 
@@ -76,6 +80,9 @@ class OcIconButton extends StatelessWidget {
 
   /// just the icon, no card behind it (a row of actions in a header, WhatsApp's way)
   final bool bare;
+
+  /// it lies over a picture or a map: what is behind it must not show through
+  final bool over;
   final double size;
 
   /// a small count or dot on the corner
@@ -87,7 +94,7 @@ class OcIconButton extends StatelessWidget {
     Widget b = bare
         ? SizedBox.square(dimension: size, child: Icon(icon, size: 24, color: p.ink))
         : OcSurface(
-            kind: filled ? OcSurfaceKind.action : OcSurfaceKind.card,
+            kind: filled ? OcSurfaceKind.action : over ? OcSurfaceKind.sheet : OcSurfaceKind.card,
             radius: size / 2,
             child: SizedBox.square(dimension: size, child: Icon(icon, size: 21, color: filled ? p.onAction : p.ink)),
           );
@@ -106,11 +113,14 @@ class OcTextLink extends StatelessWidget {
   final bool muted;
 
   @override
-  Widget build(BuildContext context) => OcPressable(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: OcShapes.tap),
-          child: Align(widthFactor: 1, child: Text(label, textAlign: TextAlign.center, style: OcType.button.copyWith(color: muted ? context.oc.inkSoft : context.oc.action, fontWeight: muted ? FontWeight.w500 : null))),
+  Widget build(BuildContext context) => Semantics(
+        container: true,   // (its own place, not that of the row it stands in)
+        child: OcPressable(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: OcShapes.tap),
+            child: Align(widthFactor: 1, child: Text(label, textAlign: TextAlign.center, style: OcType.button.copyWith(color: muted ? context.oc.inkSoft : context.oc.action, fontWeight: muted ? FontWeight.w500 : null))),
+          ),
         ),
       );
 }

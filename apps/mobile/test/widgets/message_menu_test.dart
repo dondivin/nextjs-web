@@ -37,6 +37,42 @@ void main() {
     expect(find.text('Reply'), findsOneWidget);
   });
 
+  for (final (what, tall, big) in [('a tall video', 420.0, 1.0), ('a very long text', 2400.0, 1.0), ('a tall video with big letters', 420.0, 1.4)]) {
+    testWidgets('$what: every action is in sight, the message is smaller for them', (t) async {
+      t.view.physicalSize = const Size(402, 874);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      const names = ['Reply', 'Edit', 'Forward', 'Copy', 'Save', 'Pin', 'Select', 'Delete for me', 'Delete for everyone'];
+      final from = Rect.fromLTWH(120, 200, 270, tall);
+      await t.pumpWidget(MaterialApp(
+        builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(big), padding: const EdgeInsets.only(top: 62, bottom: 34)), child: child!),
+        home: Builder(
+          builder: (c) => TextButton(
+            onPressed: () => showOcMessageMenu(c,
+                message: SizedBox(key: const Key('tall'), width: 270, height: tall),
+                mine: true,
+                from: from,
+                reactions: const [OcMenuReaction(id: 'like', emoji: '👍', label: 'Like')],
+                actions: [for (final n in names) OcMenuAction(id: n, label: n)]),
+            child: const Text('open'),
+          ),
+        ),
+      ));
+      await t.tap(find.text('open'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 1));
+      expect(t.getRect(find.byKey(const Key('tall'))).width, closeTo(270, 12), reason: 'it starts as it is in the list');
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      for (final n in names) {
+        final r = t.getRect(find.text(n));
+        expect(r.top >= 62 && r.bottom <= 840, isTrue, reason: '$n at $r');
+      }
+      expect(t.getRect(find.byKey(const Key('tall'))).width, lessThan(270));
+      expect(t.getRect(find.byKey(const Key('tall'))).width, greaterThanOrEqualTo(270 * .59));
+    });
+  }
+
   testWidgets('closing puts the message back where it came from, and a tap on an action returns its id', (t) async {
     String? picked;
     await t.pumpWidget(MaterialApp(

@@ -74,7 +74,7 @@ class StartService {
       unawaited(locator<PushService>().attach());   // notifications, and ringing when the app is closed
     }   // stories: the feed kept on the phone, then the server's
     locator<SecurityService>().attach();   // codes asked for this account elsewhere; signed out when replaced
-    locator<DeepLinkService>().start();   // the sign-in link of the code email
+    locator<DeepLinkService>().start();   // the sign-in link of the code email, invite links
     // the live stream is for signed-in members only (no guests in the app); on a break it stays closed (I7)
     if (_session.signedIn && !locator<BreakService>().on) _live.start();
     if (_session.signedIn) {
@@ -155,6 +155,7 @@ class StartService {
     await locator<PushService>().off();   // this phone stops getting the account's notifications and calls
     unawaited(locator<NoticeService>().signedOut());
     locator<ShareService>().signedOut();
+    locator<DeepLinkService>().signedOut();
     _live.stop();
     await locator<ChatService>().signedOut();
     locator<BackupService>().reset();
@@ -179,8 +180,10 @@ class StartService {
 
   /// home: the chat list (B1)
   Future<void> home() async {
+    unawaited(locator<VoiceTextService>().ready());   // (known before a chat opens: "Show text" is there with the message)
     final shown = _nav.clearStackAndShow(Routes.chatListView);
     locator<NoticeService>().home();   // (opened by a tap on a notification: its chat)
+    locator<DeepLinkService>().home();   // (an invite link opened the app: its group)
     unawaited(locator<ShareService>().home());   // (something shared from another app: where to send it)
     await shown;
   }

@@ -23,7 +23,8 @@ class RoomSpaceView extends StackedView<RoomSpaceViewModel> {
     return OcPage(
       back: () => Navigator.of(context).maybePop(),
       backLabel: m.t('app.back'),
-      title: m.title,
+      title: m.t('app.data.title'),
+      about: m.title,
       actions: [
         if (m.files.isNotEmpty)
           OcButton(
@@ -50,15 +51,15 @@ class RoomSpaceView extends StackedView<RoomSpaceViewModel> {
                   checked: m.picked.contains(k),
                   child: OcListRow(
                     key: Key('kind-${k.name}'),
-                    leading: Icon(OcSpaceLabels.icons[k], color: p.ink),
+                    leading: Icon(OcSpaceLabels.icons[k], color: p.action),
                     title: m.kindLabel(k),
                     subtitle: '${OcFormat.size(x.bytes)} · ${x.count}',
                     trailing: OcMark(m.picked.contains(k)),
                     onTap: () => m.toggle(k),
                   ),
                 ),
-              OcListRow(leading: Icon(Icons.chat_bubble_outline_rounded, color: p.ink), title: m.t('app.data.messages'), subtitle: OcFormat.size(s.text)),
-              if (s.waiting > 0) OcListRow(leading: Icon(Icons.schedule_rounded, color: p.ink), title: m.t('app.data.waiting'), subtitle: OcFormat.size(s.waiting)),
+              OcListRow(leading: Icon(Icons.chat_bubble_outline_rounded, color: p.action), title: m.t('app.data.messages'), subtitle: OcFormat.size(s.text)),
+              if (s.waiting > 0) OcListRow(leading: Icon(Icons.schedule_rounded, color: p.action), title: m.t('app.data.waiting'), subtitle: OcFormat.size(s.waiting)),
             ]),
           )),
         if (s != null)

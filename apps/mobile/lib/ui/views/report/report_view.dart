@@ -3,6 +3,7 @@ import 'package:stacked/stacked.dart';
 
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../utils/format.dart';
+import '../../../utils/gradient.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
@@ -29,17 +30,17 @@ class ReportView extends StackedView<ReportViewModel> {
       backLabel: m.t('app.back'),
       title: m.t('app.reportTitle'),
       gap: OcSpace.m,
-      actions: [OcButton(key: const Key('report-send'), label: m.t('app.reportSend'), busy: m.isBusy, expand: true, onTap: msg == null ? null : m.send)],
+      actions: [OcButton(key: const Key('report-send'), label: m.t('app.reportSend'), busy: m.isBusy, expand: true, onTap: msg == null || m.reason == null ? null : m.send)],
       children: [
         OcInset(Text(m.t('app.reportAnon', {'name': m.name}), style: OcType.meta.copyWith(color: p.inkSoft))),
         if (msg != null)
           OcInset(Align(
             alignment: Alignment.centerLeft,
-            child: OcBubble(mine: false, author: m.name, text: msg.text.isEmpty ? m.chat.messagePreview(msg) : msg.text, time: OcFormat.timeMs(msg.ts)),
+            child: OcBubble(mine: false, author: m.name, authorColor: OcGradient.nameColor(m.chat.profiles[msg.by]?.gradient, m.chat.profiles[msg.by]?.color), text: msg.text.isEmpty ? m.chat.messagePreview(msg) : msg.text, time: OcFormat.timeMs(msg.ts)),
           )),
         for (final r in ReportViewModel.reasons)
           OcInset(OcChoiceCard(title: m.label(r), hint: m.hint(r), selected: m.reason == r, onTap: () => m.pick(r))),
-        if (m.reason == ApiReportInputReason.other) OcInset(OcTextField(key: const Key('report-note'), controller: m.note, label: m.t('app.reportNote'), maxLength: 140)),
+        OcComing(child: m.reason == ApiReportInputReason.other ? OcInset(OcTextField(key: const Key('report-note'), controller: m.note, label: m.t('app.reportNote'), maxLength: 140)) : null),
       ],
     );
   }
@@ -61,9 +62,11 @@ class ReportView extends StackedView<ReportViewModel> {
         OcInset(OcSurface(
           kind: OcSurfaceKind.card,
           radius: OcShapes.cardRadius,
-          padding: const EdgeInsets.symmetric(horizontal: OcSpace.l, vertical: OcSpace.xs),
           child: Column(children: [
-            if (m.canBlock) OcSwitchRow(title: m.t('app.alsoBlock', {'name': m.name}), hint: m.t('app.alsoBlockHint'), value: m.blocked, onChanged: m.setBlocked),
+            if (m.canBlock) ...[
+              OcSwitchRow(title: m.t('app.alsoBlock', {'name': m.name}), hint: m.t('app.alsoBlockHint'), value: m.blocked, onChanged: m.setBlocked),
+              Divider(height: 1, color: p.line),
+            ],
             OcSwitchRow(title: m.t('app.hideTheirs'), value: m.hidden, onChanged: m.setHidden),
           ]),
         )),

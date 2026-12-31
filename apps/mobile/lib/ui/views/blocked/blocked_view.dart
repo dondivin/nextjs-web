@@ -43,7 +43,6 @@ class BlockedView extends StackedView<BlockedViewModel> {
                 ],
               ]),
             ),
-            margin: OcSpace.l,
           ),
       ],
     );

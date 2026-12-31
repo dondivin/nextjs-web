@@ -62,7 +62,6 @@ class LastSeenView extends StackedView<LastSeenViewModel> {
             radius: 22,
             child: OcSwitchRow(title: m.t('app.readReceipts'), hint: m.t('app.readReceiptsHint'), value: m.chat.readReceipts, onChanged: m.setReceipts),
           ),
-          margin: OcSpace.l,
         ),
       ],
     );

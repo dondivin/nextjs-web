@@ -251,6 +251,12 @@ again before it goes.
 The envelope carries the GIF's address at KLIPY, so our server doesn't know a GIF was sent. The picture itself loads from KLIPY on each phone: KLIPY sees that
 some phone (its internet address) shows that GIF, not who sent it or to whom. Only `https://static*.klipy.com` is ever loaded.
 
+## 9e. Maps of places in encrypted chats
+
+The envelope carries the place, so our server doesn't know one was sent. The map around it loads from the map service (`config.maps`) on each phone: the
+service sees that some phone (its internet address) shows that area, not who sent it or to whom. Search and street names go to the phone's own service
+(Google or Apple). `MAP_TILES_URL=off`: no maps, the pin and the name only.
+
 ## 9e. Voice messages as text
 
 The phone writes them down itself, only when asked ("Show text"): iPhone with `requiresOnDeviceRecognition`, Android 13 and newer with

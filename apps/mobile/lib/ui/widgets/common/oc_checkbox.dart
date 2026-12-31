@@ -57,11 +57,7 @@ class OcCheckbox extends StatelessWidget {
                     liveRegion: true,
                     child: Padding(
                       padding: const EdgeInsets.only(top: 4),
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Padding(padding: const EdgeInsets.only(top: 1), child: Icon(Icons.error_outline_rounded, size: 16, color: p.bad)),
-                        const SizedBox(width: 6),
-                        Expanded(child: Text(error!, style: OcType.meta.copyWith(color: p.bad))),
-                      ]),
+                      child: Text(error!, style: OcType.meta.copyWith(color: p.bad)),
                     ),
                   ),
               ]),

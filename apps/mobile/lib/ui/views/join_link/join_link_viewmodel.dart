@@ -5,31 +5,79 @@ import '../../../app/app.locator.dart';
 import '../../../app/app.router.dart';
 import '../../../models/chat_room.dart';
 import '../../../models/oc_error.dart';
+import '../../../services/api/generated/api_models.g.dart';
+import '../../../services/api_service.dart';
+import '../../../services/page_note_service.dart';
 import '../../../services/room_service.dart';
 import '../../../services/session_service.dart';
-import '../../../services/page_note_service.dart';
 import '../../common/oc_form_model.dart';
 
-/// E8 Join by link (E8x when it doesn't work). Signed out: sign in first, then join.
+/// E8 Join by link: which group it is first (nobody joins something without a name), then Join. E8x when the link doesn't work.
+/// Signed out: sign in first, then join.
 class JoinLinkViewModel extends BaseViewModel with OcTexts {
   JoinLinkViewModel({required this.token});
 
   final String token;
   final _nav = locator<NavigationService>();
+  final _rooms = locator<RoomService>();
 
+  /// null: still being asked for, or it couldn't be ([problem], [noName])
+  ApiJoinLookResultRoom? room;
+
+  /// the link leads nowhere: reset, turned off, or the group is gone
   bool broken = false;
+
+  /// a server that can't say yet what a link leads to
+  bool noName = false;
+
+  /// why the group couldn't be shown (no internet…): the page offers to try again
+  String? problem;
+
+  bool get looking => room == null && !broken && !noName && problem == null;
   bool get signedIn => locator<SessionService>().signedIn;
+  bool get joined => signedIn && room?.joined == true;
+  bool get _channel => room?.kind == ApiGroupKind.channel;
+
+  String? get photo => room?.photo == null || room!.photo!.isEmpty ? null : locator<ApiService>().fileUrl(room!.photo!);
+  String get over => t(!joined ? 'app.joinByLink' : _channel ? 'app.invited.inChannel' : 'app.invited.inGroup');
+  String get size => groupSize(room!.kind, room!.members);
+
+  /// what the button does
+  String? get what => joined
+      ? null
+      : !signedIn
+          ? t('app.invited.signIn', {'name': room!.name})
+          : t(_channel ? 'app.invited.channel' : 'app.invited.group');
+
+  String get button => t(joined ? 'pm.openChat' : signedIn ? 'groups.join' : 'auth.submitSignIn');
+
+  Future<void> load() async {
+    problem = null;
+    rebuildUi();
+    try {
+      room = await _rooms.lookLink(token);
+      broken = room == null;
+    } on OcError catch (e) {
+      if (e.status == 404) {
+        noName = true;
+      } else {
+        problem = e.message ?? t(e.offline ? 'chat.offline' : 'auth.err.generic');
+      }
+    }
+    if (!disposed) rebuildUi();
+  }
 
   Future<void> join() async {
+    if (joined) return _open(room!.id);
     if (!signedIn) {
       await _nav.navigateToSignInView();
       if (!signedIn) return;
     }
     try {
-      final r = await runBusyFuture(locator<RoomService>().joinLink(token), throwException: true);
-      await _nav.replaceWithConversationView(roomId: OcRoomIds.group(r.id));
+      final r = await runBusyFuture(_rooms.joinLink(token), throwException: true);
+      await _open(r.id);
     } on OcError catch (e) {
-      if (e.status == 404 || e.status == 400 || e.status == 403) {
+      if (e.status == 404) {
         broken = true;
         rebuildUi();
       } else {
@@ -38,6 +86,9 @@ class JoinLinkViewModel extends BaseViewModel with OcTexts {
     }
   }
 
-  Future<void> toChats() async => _nav.clearStackAndShow(Routes.chatListView);
-  void search() => _nav.replaceWithSearchView();
+  Future<void> _open(String id) async => _nav.replaceWithConversationView(roomId: OcRoomIds.group(id));
+
+  /// back to where the link was opened
+  void close() => _nav.back();
+  void toChats() => _nav.popUntil((r) => r.isFirst);
 }

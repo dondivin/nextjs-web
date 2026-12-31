@@ -1,0 +1,15 @@
+/* A group's invite (invite-page.tsx): the colours and the top bar of the legal pages, one centred column. */
+.invite main{max-width:440px;padding-top:clamp(20px,7vh,72px);text-align:center}
+.invite-pic{position:relative;display:grid;place-items:center;width:128px;height:128px;margin:0 auto 24px;border-radius:50%;overflow:hidden;background:var(--a);color:light-dark(#fff,#101C22);font-size:42px;font-weight:700;line-height:1}
+.invite-pic div{position:absolute;inset:0;background:center/cover no-repeat}
+.legal .invite-over{color:var(--i2)}
+.legal.invite h1{font-size:clamp(28px,7vw,36px);margin:4px 0 6px}
+.legal .invite-line{margin-top:0;color:var(--i2);font-size:15px}
+.legal .invite-words{margin-top:24px;padding:18px 20px;border-radius:20px;background:var(--c);text-align:start;white-space:pre-line}
+.legal .invite-words h2{margin:0 0 2px;color:var(--i2);font-size:15px}
+.legal .invite-words p + h2{margin-top:14px}
+.legal .invite-words h2 + p{margin-top:0}
+.legal .invite-how{margin:28px 0 16px;font-weight:700;text-wrap:balance}
+.invite .store-badges{justify-content:center;margin-bottom:20px}
+.legal.invite .store-badge{color:#fff;text-align:start}
+.legal.invite .store-badge:focus-visible{border-radius:12px}

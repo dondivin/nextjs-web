@@ -5,7 +5,8 @@ import 'package:flutter/widgets.dart';
 class OcBrand {
   OcBrand._();
 
-  static final _name = RegExp(r'(talk)(bie)', caseSensitive: false);
+  // (as the name is written; not a piece of an address: ana@talkbie.app, talkbie.app/join)
+  static final _name = RegExp(r'(?<![\w@./-])(Talk|TALK)(Bie|BIE)(?![\w@/-]|\.\w)');
 
   /// [text] as spans, with "Bie" of every "TalkBie" in [accent]; [style] is the style of all the rest
   static List<InlineSpan> spans(String text, TextStyle style, Color accent) {

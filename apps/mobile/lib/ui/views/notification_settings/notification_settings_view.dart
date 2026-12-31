@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:stacked/stacked.dart';
 
@@ -5,6 +7,8 @@ import '../../../app/app.locator.dart';
 import '../../../models/oc_error.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/page_note_service.dart';
+import '../../../services/permission_service.dart';
+import '../../../services/push_service.dart';
 import '../../common/oc_form_model.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
@@ -12,9 +16,45 @@ import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
 import '../../widgets/common/widgets.dart';
 
-/// F4 Notifications: message text on the lock screen (`push-prefs {preview}`), muted groups (unmute).
-class NotificationSettingsViewModel extends ReactiveViewModel with OcTexts {
+/// F4 Notifications: allow them (only when the phone doesn't), message text on the lock screen (`push-prefs {preview}`), muted groups (unmute).
+class NotificationSettingsViewModel extends ReactiveViewModel with OcTexts, WidgetsBindingObserver {
   final chat = locator<ChatService>();
+
+  bool get reachable => locator<PushService>().reachable;
+
+  /// the phone lets TalkBie notify (null: not known yet)
+  bool? allowed;
+
+  Future<void> init() async {
+    WidgetsBinding.instance.addObserver(this);
+    await _look();
+  }
+
+  Future<void> _look() async {
+    if (!reachable) return;
+    final now = await locator<PermissionService>().status(OcPermission.notifications) == OcPermissionState.granted;
+    if (disposed || now == allowed) return;
+    allowed = now;
+    rebuildUi();
+  }
+
+  /// asks the phone, or shows the way to its Settings when it was refused for good
+  Future<void> allow() async {
+    await locator<PermissionFlow>().ensure(OcPermission.notifications);
+    await _look();
+  }
+
+  /// (back from the phone's Settings)
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_look());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   @override
   List<ListenableServiceMixin> get listenableServices => [chat];
@@ -46,12 +86,29 @@ class NotificationSettingsView extends StackedView<NotificationSettingsViewModel
       backLabel: m.t('app.back'),
       title: m.t('app.notifications'),
       children: [
-        OcInset(OcNotice(text: m.t('app.pushOnPhone'), kind: OcNoticeKind.info)),
-        OcInset(OcSurface(
-          kind: OcSurfaceKind.card,
-          radius: 22,
-          child: OcSwitchRow(title: m.t('app.lockText'), hint: m.t('app.lockTextHint'), value: m.chat.lockText, onChanged: m.isBusy ? null : m.setLockText),
-        ), margin: OcSpace.l),
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // (said only when it is so: notifications that work need no words)
+          if (!m.reachable) OcInset(Padding(padding: const EdgeInsets.only(bottom: OcSpace.l), child: OcNotice(m.t('app.pushOnPhone')))),
+          OcComing(
+            child: m.allowed != false
+                ? null
+                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    OcInset(OcSurface(
+                      kind: OcSurfaceKind.card,
+                      radius: 22,
+                      child: OcListRow(key: const Key('notifications-allow'), leading: Icon(Icons.notifications_none_rounded, color: p.action), title: m.t('app.perm.notifications.allow'), onTap: m.allow),
+                    )),
+                    const SizedBox(height: OcSpace.s),
+                    OcInset(OcNotice(m.t('app.perm.notifications.offBody'))),
+                    const SizedBox(height: OcSpace.l),
+                  ]),
+          ),
+          OcInset(OcSurface(
+            kind: OcSurfaceKind.card,
+            radius: 22,
+            child: OcSwitchRow(title: m.t('app.lockText'), hint: m.t('app.lockTextHint'), value: m.chat.lockText, onChanged: m.isBusy ? null : m.setLockText),
+          )),
+        ]),
         OcSectionTitle(m.t('app.mutedGroups')),
         if (m.muted.isEmpty)
           OcInset(Text(m.t('app.noMuted'), style: OcType.meta.copyWith(color: p.inkSoft)))
@@ -69,11 +126,14 @@ class NotificationSettingsView extends StackedView<NotificationSettingsViewModel
                 ),
               ],
             ]),
-          ), margin: OcSpace.l),
+          )),
       ],
     );
   }
 
   @override
   NotificationSettingsViewModel viewModelBuilder(BuildContext context) => NotificationSettingsViewModel();
+
+  @override
+  void onViewModelReady(NotificationSettingsViewModel viewModel) => viewModel.init();
 }

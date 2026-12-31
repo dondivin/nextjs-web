@@ -34,7 +34,7 @@ class ForwardSheet extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .82),
                 child: OcSurface(
-                  kind: OcSurfaceKind.card,
+                  kind: OcSurfaceKind.sheet,
                   radius: OcShapes.sheetRadius,
                   padding: const EdgeInsets.only(top: 10, bottom: OcSpace.m),
                   child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [

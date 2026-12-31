@@ -91,8 +91,8 @@ class SpaceService {
       _log.warn('space: no folder of opened copies', e);
     }
     if (open != null) {
-      final list = await _filesIn(open);
-      String idOf(File f) => f.uri.pathSegments.last.split('-').first;
+      final list = await _filesIn(open, recursive: true), dir = open;
+      String idOf(File f) => ExpiryService.messageOf(f, dir);
       final rooms = await repo.rooms({for (final (f, _) in list) idOf(f)});
       for (final (f, s) in list) {
         final id = idOf(f), m = rooms[id];

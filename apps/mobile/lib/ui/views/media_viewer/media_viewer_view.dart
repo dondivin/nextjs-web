@@ -274,7 +274,8 @@ class _MediaViewerViewState extends State<MediaViewerView> with TickerProviderSt
   double _shrink(Size screen) => 1 - (_drag.dy.abs() / screen.height).clamp(0.0, 1.0) * .45;
   double _back(Size screen) => 1 - (_drag.dy.abs() / (screen.height * .4)).clamp(0.0, 1.0) * .85;
 
-  double _opened(double t) => _route == null ? 1 : OcMotion.curve.transform(t.clamp(0.0, 1.0));
+  // (even at both ends: over a whole screen the app's own curve is there in two frames)
+  double _opened(double t) => _route == null ? 1 : Curves.easeInOutCubic.transform(t.clamp(0.0, 1.0));
 
   Rect _pulled(Size screen) {
     final whole = _whole(screen);
@@ -385,15 +386,17 @@ class _MediaViewerViewState extends State<MediaViewerView> with TickerProviderSt
   /// the photo, or the video's frame of now
   Widget _picture(OcShot s, BoxFit fit) {
     final small = OcPhotoView.thumbImage(s.thumb), v = _video, url = s.video ? null : _at[s.id] ?? s.url;
+    // (the very one of its bubble: it is read already)
+    final picture = s.video ? (s.frame == null ? null : OcSmallPhoto.of(s.frame!, OcVideoView.pixels)) : (url == null ? null : OcMediaSource.image(url));
     return Stack(fit: StackFit.expand, children: [
       if (small != null) Image(image: small, fit: fit, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox.shrink()),
-      if (url != null)
+      if (picture != null)
         Image(
-          image: OcMediaSource.image(url),
+          image: picture,
           fit: fit,
           gaplessPlayback: true,
           frameBuilder: (context, child, frame, sync) => sync ? child : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: context.motion(OcMotion.swap), child: child),
-          loadingBuilder: (_, child, now) => now == null || s.sharp
+          loadingBuilder: (_, child, now) => now == null || s.sharp || s.video
               ? child
               : Stack(fit: StackFit.expand, children: [child, Center(child: OcRing(part: now.expectedTotalBytes == null ? null : now.cumulativeBytesLoaded / now.expectedTotalBytes!))]),
           errorBuilder: (_, _, _) => small != null ? const SizedBox.shrink() : const Center(child: Icon(Icons.broken_image_outlined, color: Colors.white54, size: 48)),
@@ -558,7 +561,7 @@ class _MediaViewerViewState extends State<MediaViewerView> with TickerProviderSt
                     constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .3),
                     child: SingleChildScrollView(child: Text(words, style: OcType.message.copyWith(color: Colors.white))),
                   ),
-                if (v != null) _VideoBar(v) else if (s.video) Center(child: Padding(padding: const EdgeInsets.all(OcSpace.s), child: OcMovingText(moving: g.moving(s), idle: s.length, style: OcType.meta.copyWith(color: Colors.white)))),
+                if (v != null) OcVideoBar(v, playLabel: g.playLabel, pauseLabel: g.pauseLabel) else if (s.video) Center(child: Padding(padding: const EdgeInsets.all(OcSpace.s), child: OcMovingText(moving: g.moving(s), idle: s.length, style: OcType.meta.copyWith(color: Colors.white)))),
               ]),
             ),
           ),
@@ -574,37 +577,4 @@ class _View extends CustomClipper<Rect> {
   Rect getClip(Size size) => view;
   @override
   bool shouldReclip(_View old) => old.view != view;
-}
-
-/// Play or pause, where the video is, and its length; a drag on the line goes elsewhere.
-class _VideoBar extends StatelessWidget {
-  const _VideoBar(this.c);
-  final VideoPlayerController c;
-
-  static String _clock(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
-
-  Future<void> _toggle() async {
-    if (c.value.isPlaying) return c.pause();
-    // (at the end: from the start again)
-    if (c.value.position >= c.value.duration) await c.seekTo(Duration.zero);
-    await c.play();
-  }
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<VideoPlayerValue>(
-        valueListenable: c,
-        builder: (context, v, _) {
-          final style = OcType.meta.copyWith(color: Colors.white, fontFeatures: const [FontFeature.tabularFigures()]);
-          return Row(children: [
-            IconButton(key: const Key('video-toggle'), onPressed: _toggle, icon: OcChange.pop(value: v.isPlaying, child: Icon(v.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 30))),
-            Text(_clock(v.position), style: style),
-            const SizedBox(width: 10),
-            Expanded(
-              child: VideoProgressIndicator(c, allowScrubbing: true, padding: const EdgeInsets.symmetric(vertical: 14), colors: const VideoProgressColors(playedColor: Colors.white, bufferedColor: Colors.white30, backgroundColor: Colors.white12)),
-            ),
-            const SizedBox(width: 10),
-            Text(_clock(v.duration), style: style.copyWith(color: Colors.white70)),
-          ]);
-        },
-      );
 }

@@ -25,6 +25,10 @@ abstract final class OcGradient {
     return m == null ? null : _hex(m[2]!);
   }
 
+  /// Somebody's name above their message: the first colour of their picture, else their plain colour.
+  static Color? nameColor(String? gradient, String? colour) =>
+      firstColor(gradient) ?? (colour != null && RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(colour) ? _hex(colour) : null);
+
   /// A random, readable gradient (two neighbouring hues; white initials stay legible). Same recipe as the server.
   static String random([math.Random? rand]) {
     final r = rand ?? math.Random();

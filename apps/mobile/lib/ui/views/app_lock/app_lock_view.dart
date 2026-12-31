@@ -44,7 +44,6 @@ class AppLockView extends StackedView<AppLockViewModel> {
             radius: 22,
             child: OcSwitchRow(title: m.t('app.lock.use', {'name': brand.OcBrand.name}), hint: m.t('app.lock.useHint', {'name': brand.OcBrand.name}), value: m.lock.on, onChanged: m.toggle),
           ),
-          margin: OcSpace.l,
         ),
         if (m.lock.on) ...[
           const SizedBox(height: OcSpace.s),

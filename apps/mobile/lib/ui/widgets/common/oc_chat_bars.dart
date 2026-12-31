@@ -81,6 +81,7 @@ class OcSelectBar extends StatelessWidget {
     final p = context.oc;
     return OcSurface(
       kind: OcSurfaceKind.dock,
+      bar: true,
       radius: 0,
       child: SafeArea(
         top: false,

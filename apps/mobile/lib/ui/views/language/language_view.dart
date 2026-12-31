@@ -94,7 +94,7 @@ class LanguageView extends StackedView<LanguageViewModel> {
               ),
             ],
           ]),
-        ), margin: OcSpace.l),
+        )),
       ],
     );
   }

@@ -4,6 +4,7 @@ import 'package:stacked_services/stacked_services.dart';
 
 import '../../../app/app.locator.dart';
 import '../../../models/translation.dart';
+import '../../../services/chat_service.dart';
 import '../../../services/translate_service.dart';
 import '../../common/oc_form_model.dart';
 import '../../widgets/common/widgets.dart';
@@ -40,6 +41,7 @@ class TranslateLangView extends StackedView<TranslateLangViewModel> {
   Widget builder(BuildContext context, TranslateLangViewModel m, Widget? child) => OcLangPage(
         title: m.t('tr.to'),
         backLabel: m.t('app.back'),
+        of: locator<ChatService>().titleOf(room),
         about: m.about,
         top: OcSwitchRow(key: const Key('tr-auto'), title: m.t('tr.auto'), hint: m.t('tr.autoHint'), value: m.auto, onChanged: m.setAuto),
         rows: [for (final l in m.langs) (key: Key('tr-lang-${l.code}'), name: l.name, detail: l.ready ? null : m.t('voiceText.once'), on: m.isLast(l), onTap: () => m.pick(l))],

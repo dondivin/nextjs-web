@@ -23,9 +23,13 @@ double _contrast(Color a, Color b) {
 void main() {
   test('every shape of the website is here, and a choice made before is kept', () {
     expect(OcBubbleShape.values.map((b) => b.name), containsAll(['classic', 'curl', 'pill', 'card', 'outline', 'comic', 'leaf']));
-    for (final old in ['rounded', 'soft', 'pill', 'square']) {
+    for (final old in ['soft', 'pill', 'square']) {
       expect(OcChatLook.fromJson({'b': old}).shape.name, old);
     }
+    // (before there were chat themes everybody had Rounded without choosing it: they get the app's own, with a tail)
+    expect(OcChatLook.fromJson({'b': 'rounded'}).shape, OcChatTheme.app.bubble);
+    expect(OcChatLook.fromJson({'t': 'app', 'b': 'rounded'}).shape, OcBubbleShape.rounded);
+    expect(OcBubbleStyle(shape: OcChatTheme.app.bubble, mine: true).tail, isNotNull);
   });
 
   test('no two shapes are drawn the same', () {
@@ -34,6 +38,29 @@ void main() {
       final s = OcBubbleStyle(shape: b, mine: false), p = ocPalettes[ocDefaultPalette]!, look = s.surface(p, OcStyle.flat);
       expect(seen.add((s.corners, s.tail, s.padding, look.color, look.shadows.length, look.insets.length)), isTrue, reason: b.name);
     }
+  });
+
+  test('no two shapes look alike on a message of one line', () {
+    // (drawn like nothing else: a line around it, a shadow, a stripe, or no bubble at all)
+    const ownLook = {OcBubbleShape.card, OcBubbleShape.outline, OcBubbleShape.comic, OcBubbleShape.lines};
+    const r = Rect.fromLTWH(12, 0, 110, 39);
+    final plain = OcBubbleShape.offered().where((b) => !ownLook.contains(b)).toList();
+    Path of(OcBubbleShape b) => OcBubbleStyle(shape: b, mine: true).border().getOuterPath(r);
+    for (final (i, a) in plain.indexed) {
+      for (final b in plain.skip(i + 1)) {
+        final x = of(a), y = of(b);
+        var off = 0;
+        for (var px = 0; px < 136; px++) {
+          for (var py = 0; py < 40; py++) {
+            final at = Offset(px + .5, py + .5);
+            if (x.contains(at) != y.contains(at)) off++;
+          }
+        }
+        expect(off, greaterThan(60), reason: '${a.name} and ${b.name} differ by $off points only');
+      }
+    }
+    expect(OcBubbleShape.offered(), isNot(contains(OcBubbleShape.soft)));
+    expect(OcBubbleShape.offered(has: OcBubbleShape.soft), contains(OcBubbleShape.soft), reason: 'who chose it before still sees it');
   });
 
   test('the tail: at the top of a run, or at its end; the run stays in line', () {
@@ -63,6 +90,7 @@ void main() {
         await tester.pumpWidget(MediaQuery(
           data: const MediaQueryData(size: Size(390, 844), disableAnimations: true),
           child: MaterialApp(
+            key: ValueKey((b, style)),   // (a new app each time: else the theme before is still on its way out)
             theme: OcTheme.build(ocPalettes[ocDefaultPalette]!, style, look: OcChatLook(bubble: b)),
             home: Scaffold(
               body: ListView(children: [
@@ -76,6 +104,7 @@ void main() {
           ),
         ));
         await tester.pump();
+        expect(tester.element(find.byType(OcBubble).first).ocLook.shape, b);
         expect(tester.takeException(), isNull, reason: '${b.name} / ${style.id}');
       }
     }
@@ -89,11 +118,12 @@ void main() {
     tester.view.physicalSize = const Size(1170, 4200);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(theme: OcTheme.build(ocPalettes[ocDefaultPalette]!, OcStyle.flat), home: const AppearanceView(step: 3)));
+    await tester.pumpWidget(MaterialApp(theme: OcTheme.build(ocPalettes[ocDefaultPalette]!, OcStyle.flat), home: const AppearanceView(chats: true)));
     await tester.pumpAndSettle();
-    expect(find.text(locator<ConfigService>().t('app.own')), findsOneWidget, reason: 'the rounded ones: they come with the theme');
-    for (final b in OcBubbleShape.values.where((b) => b != OcBubbleShape.rounded)) {
-      expect(find.text(locator<ConfigService>().t('app.bubble.${b.name}')), findsOneWidget, reason: b.name);
+    expect(find.text(locator<ConfigService>().t('app.own')), findsOneWidget, reason: 'the ones with a tail: they come with the theme');
+    for (final b in OcBubbleShape.offered().where((b) => b != OcChatTheme.app.bubble)) {
+      // (a font is called Rounded too)
+      expect(find.descendant(of: find.byKey(Key('bubble-${b.name}')), matching: find.text(locator<ConfigService>().t('app.bubble.${b.name}'))), findsOneWidget, reason: b.name);
     }
   });
 }

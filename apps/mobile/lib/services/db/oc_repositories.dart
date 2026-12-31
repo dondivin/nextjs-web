@@ -76,7 +76,9 @@ class MessageRepository {
   /// [changes]: what came live or from `sync`, not a page of history. A change (a reaction, a pin) to a message older
   /// than all this phone holds of that chat is then left out: kept alone it would make a hole, and scrolling up would
   /// jump over the messages between. It comes with its page of history.
-  Future<void> put(Iterable<ApiMessage> list, {bool changes = false}) async {
+  /// [onlyNew]: left out when this phone has a copy already (mine, made here when the server says it is sent: the server's copy, which
+  /// alone knows where its file is, may have come first).
+  Future<void> put(Iterable<ApiMessage> list, {bool changes = false, bool onlyNew = false}) async {
     var keep = <ApiMessage>[];
     final gone = <String>[];
     for (final m in list) {
@@ -100,6 +102,7 @@ class MessageRepository {
           if (_decode(r.json) case final m?) had[r.id] = m;
         }
       }
+      if (onlyNew) keep = [for (final m in keep) if (!had.containsKey(m.id)) m];
       if (changes) {
         final first = <String, int?>{};
         for (final room in {for (final m in keep) if (!had.containsKey(m.id)) m.room}) {

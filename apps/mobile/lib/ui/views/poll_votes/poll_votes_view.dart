@@ -67,7 +67,6 @@ class PollVotesView extends StackedView<PollVotesViewModel> {
                     for (final u in poll.voters[i]) OcListRow(key: Key('voter-$i-$u'), leading: OcAvatar(name: m.chat.avatarName(u), gradient: m.gradient(u), photo: m.photo(u), size: 40), title: m.name(u)),
                   ]),
                 ),
-                margin: OcSpace.l,
               ),
           ],
         ],

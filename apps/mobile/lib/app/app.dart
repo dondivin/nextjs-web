@@ -28,6 +28,7 @@ import '../services/place_service.dart';
 import '../services/share_service.dart';
 import '../ui/views/contact_pick/contact_pick_view.dart';
 import '../ui/views/place_send/place_send_view.dart';
+import '../ui/views/place_view/place_view_view.dart';
 import '../services/story_service.dart';
 import '../services/deep_link_service.dart';
 import '../services/room_marks_service.dart';
@@ -119,6 +120,7 @@ import '../ui/views/backup/backup_view.dart';
 import '../ui/views/backup_password/backup_password_view.dart';
 import '../ui/views/restore_backup/restore_backup_view.dart';
 import '../ui/views/photo_crop/photo_crop_view.dart';
+import '../ui/views/send_preview/send_preview_view.dart';
 import '../ui/views/photo_editor/photo_editor_view.dart';
 import '../ui/views/pick_teams/pick_teams_view.dart';
 import '../ui/views/poll_new/poll_new_view.dart';
@@ -136,8 +138,8 @@ import '../ui/views/welcome/welcome_view.dart';
   routes: [
     // A. Start & account
     MaterialRoute(page: StartupView, initial: true),
-    CustomRoute(page: ChatUnavailableView, transitionsBuilder: ocFade, durationInMilliseconds: 240, reverseDurationInMilliseconds: 160),
-    CustomRoute(page: WelcomeView, transitionsBuilder: ocFade, durationInMilliseconds: 240, reverseDurationInMilliseconds: 160),
+    CustomRoute(page: ChatUnavailableView, transitionsBuilder: ocFade, durationInMilliseconds: 300, reverseDurationInMilliseconds: 220),
+    CustomRoute(page: WelcomeView, transitionsBuilder: ocFade, durationInMilliseconds: 300, reverseDurationInMilliseconds: 220),
     MaterialRoute(page: SignInView),
     MaterialRoute(page: SignInCodeView),
     MaterialRoute(page: SignInPasswordView),
@@ -147,7 +149,7 @@ import '../ui/views/welcome/welcome_view.dart';
     MaterialRoute(page: SignUpView),
     MaterialRoute(page: TermsView),
     // B. Chat list
-    CustomRoute(page: ChatListView, transitionsBuilder: ocFade, durationInMilliseconds: 240, reverseDurationInMilliseconds: 160),
+    CustomRoute(page: ChatListView, transitionsBuilder: ocFade, durationInMilliseconds: 300, reverseDurationInMilliseconds: 220),
     MaterialRoute(page: SearchView),
     // C. Conversation
     MaterialRoute(page: ConversationView),
@@ -160,7 +162,7 @@ import '../ui/views/welcome/welcome_view.dart';
     MaterialRoute(page: PredictionsView),
     MaterialRoute(page: PickTeamsView),
     MaterialRoute(page: PermissionView),
-    CustomRoute(page: UpdateRequiredView, transitionsBuilder: ocFade, durationInMilliseconds: 240, reverseDurationInMilliseconds: 160),
+    CustomRoute(page: UpdateRequiredView, transitionsBuilder: ocFade, durationInMilliseconds: 300, reverseDurationInMilliseconds: 220),
     MaterialRoute(page: DataStorageView),
     MaterialRoute(page: RoomSpaceView),
     MaterialRoute(page: SecurityView),
@@ -172,22 +174,24 @@ import '../ui/views/welcome/welcome_view.dart';
     MaterialRoute(page: PollNewView),
     MaterialRoute(page: PollVotesView),
     MaterialRoute(page: PlaceSendView),
+    MaterialRoute(page: PlaceViewView),
     MaterialRoute(page: ContactPickView),
-    CustomRoute(page: PhotoEditorView, transitionsBuilder: ocSlideUp),
-    CustomRoute(page: PhotoCropView, transitionsBuilder: ocFade, durationInMilliseconds: 240, reverseDurationInMilliseconds: 160),
+    CustomRoute(page: PhotoEditorView, transitionsBuilder: ocFade, durationInMilliseconds: 300, reverseDurationInMilliseconds: 220),   // (the library slides away over it)
+    CustomRoute(page: SendPreviewView, transitionsBuilder: ocFade, durationInMilliseconds: 300, reverseDurationInMilliseconds: 220),
+    CustomRoute(page: PhotoCropView, opaque: false, transitionsBuilder: ocOwnMotion, durationInMilliseconds: 320, reverseDurationInMilliseconds: 280),
     CustomRoute(page: MediaViewerView, opaque: false, transitionsBuilder: ocOwnMotion, durationInMilliseconds: 340, reverseDurationInMilliseconds: 300),   // (OcMotion.flyOut, flyBack)
     // stories
     // a sheet over the whole screen: it slides up, and the chats show behind it while it is swiped down
-    CustomRoute(page: StoryViewerView, transitionsBuilder: ocSlideUp, durationInMilliseconds: 320, reverseDurationInMilliseconds: 260, opaque: false),
-    CustomRoute(page: StoryPostView, transitionsBuilder: ocSlideUp),
+    CustomRoute(page: StoryViewerView, transitionsBuilder: ocSlideUp, durationInMilliseconds: 400, reverseDurationInMilliseconds: 340, opaque: false),
+    CustomRoute(page: StoryPostView, opaque: false, transitionsBuilder: ocFade, durationInMilliseconds: 300, reverseDurationInMilliseconds: 220),   // (see-through until something is picked)
     MaterialRoute(page: StoryViewersView),
     MaterialRoute(page: StoryPeopleView),
     MaterialRoute(page: StoryPrivacyView),
     MaterialRoute(page: NewCallView),
     MaterialRoute(page: NewChatView),
     MaterialRoute(page: FindGroupsView),
-    CustomRoute(page: GroupCallView, durationInMilliseconds: 0, reverseDurationInMilliseconds: 0),
-    CustomRoute(page: CallView, transitionsBuilder: ocSlideUp, durationInMilliseconds: 300, reverseDurationInMilliseconds: 240),
+    CustomRoute(page: GroupCallView, transitionsBuilder: ocSlideUp, durationInMilliseconds: 400, reverseDurationInMilliseconds: 340),
+    CustomRoute(page: CallView, transitionsBuilder: ocSlideUp, durationInMilliseconds: 400, reverseDurationInMilliseconds: 340),
     // D. People
     MaterialRoute(page: PersonView),
     MaterialRoute(page: SecurityCodeView),
@@ -208,7 +212,7 @@ import '../ui/views/welcome/welcome_view.dart';
     MaterialRoute(page: WhoCanMessageView),
     MaterialRoute(page: LastSeenView),
     MaterialRoute(page: TimerView),
-    CustomRoute(page: OnceViewerView, durationInMilliseconds: 0, reverseDurationInMilliseconds: 0),
+    CustomRoute(page: OnceViewerView, transitionsBuilder: ocFade, durationInMilliseconds: 300, reverseDurationInMilliseconds: 220),
     MaterialRoute(page: AppLockView),
     MaterialRoute(page: NotificationSettingsView),
     MaterialRoute(page: AppearanceView),

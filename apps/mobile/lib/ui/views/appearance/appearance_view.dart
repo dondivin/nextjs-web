@@ -8,35 +8,33 @@ import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
 import '../../widgets/common/widgets.dart';
-import '../wallpaper/wall_picker.dart';
 import 'appearance_viewmodel.dart';
 
-/// F5 Theme of the app · F7 Chat theme and wallpaper · F6 Bubbles · F8 Font.
+/// F5 Theme of the app, or ([chats]) F6 Bubbles, the size of the text and F8 the font. Every choice shows at once; the chat theme
+/// and the wallpaper have their own page (WallpaperView).
 class AppearanceView extends StackedView<AppearanceViewModel> {
-  const AppearanceView({super.key, this.step = 1});
+  const AppearanceView({super.key, this.chats = false});
 
-  final int step;
+  final bool chats;
 
   @override
   Widget builder(BuildContext context, AppearanceViewModel m, Widget? child) {
     final p = context.oc;
     final look = m.look;
     String label(String prefix, Enum e) => m.t('app.$prefix.${e.name}');
-    final steps = Row(children: [
-      for (var i = 1; i <= 4; i++) ...[
-        if (i > 1) const SizedBox(width: 5),
-        Expanded(child: Container(height: 5, decoration: BoxDecoration(color: i <= step ? p.action : p.soft, borderRadius: OcShapes.r(3)))),
-      ],
-    ]);
     final preview = OcChatPreview(theirs: m.t('app.sampleTheirs'), mine: m.t('app.sampleMine'), them: m.t('app.sampleName'), me: m.t('chat.you'));
 
+    final small = OcChatPreview(small: true, theirs: m.t('app.sampleHi'), mine: m.t('app.sampleOk'), them: m.t('app.sampleName'), me: m.t('chat.you'));
+
     final body = <Widget>[
-      OcInset(Semantics(label: m.t('app.step', {'n': step}), child: steps)),
-      switch (step) {
-        1 => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (!chats)
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             OcInset(Text(m.t('app.themeIntro'), style: OcType.body.copyWith(color: p.inkSoft))),
             const SizedBox(height: OcSpace.m),
-            OcInset(Wrap(spacing: OcSpace.s, runSpacing: OcSpace.s, alignment: WrapAlignment.center, children: [
+            // (two beside each other on every phone; more on a tablet)
+            OcInset(LayoutBuilder(builder: (context, box) {
+              final n = (box.maxWidth / 200).round().clamp(2, 6), w = (box.maxWidth - (n - 1) * OcSpace.s) / n;
+              return Wrap(spacing: OcSpace.s, runSpacing: OcSpace.s, children: [
               for (final x in m.palettes)
                 OcPressable(
                   onTap: () => m.pickPalette(x),
@@ -45,27 +43,28 @@ class AppearanceView extends StackedView<AppearanceViewModel> {
                   child: Container(
                     padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(borderRadius: OcShapes.r(OcShapes.softRadius + 3), border: Border.all(color: m.dayId == x.id ? p.action : Colors.transparent, width: 2)),
-                    child: ExcludeSemantics(child: OcThemePreview(palette: x, style: m.theme.style, width: 160, height: 120, sample: m.t('app.sampleTheirs'), sampleMine: m.t('app.sampleMine'), action: m.t('groups.join'))),
+                    child: ExcludeSemantics(child: OcThemePreview(palette: x, style: m.theme.style, width: (w - 10).floorToDouble(), height: 120, sample: m.t('app.sampleTheirs'), sampleMine: m.t('app.sampleMine'), action: m.t('groups.join'))),
                   ),
                 ),
-            ]), margin: OcSpace.m),
+              ]);
+            }), margin: OcSpace.m),
             OcSectionTitle(m.t('app.style')),
             OcInset(Wrap(spacing: OcSpace.s, runSpacing: OcSpace.s, children: [for (final s in OcStyle.values) OcChip(label: s.label, selected: s == m.theme.style, onTap: () => m.pickStyle(s))])),
             const SizedBox(height: OcSpace.m),
-            OcInset(OcSurface(kind: OcSurfaceKind.card, radius: 22, child: OcSwitchRow(title: m.t('app.night'), value: m.night, onChanged: (_) => m.toggleNight())), margin: OcSpace.l),
-          ]),
-        2 => const WallPicker(),
-        3 => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            OcInset(OcSurface(kind: OcSurfaceKind.card, radius: 22, child: OcSwitchRow(title: m.t('app.night'), value: m.night, onChanged: (_) => m.toggleNight()))),
+        ])
+      else ...[
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             OcInset(GridView.count(
               crossAxisCount: 2,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: OcSpace.s,
               crossAxisSpacing: OcSpace.s,
-              childAspectRatio: 1.3,
+              childAspectRatio: 1.25,
               children: [
                 // (null: the ones that come with the chat theme; the same ones aren't offered twice)
-                for (final b in [null, ...OcBubbleShape.values.where((b) => b != look.chat.bubble)])
+                for (final b in [null, ...OcBubbleShape.offered(has: look.bubble).where((b) => b != look.chat.bubble)])
                   OcPickTile(
                     key: Key('bubble-${b?.name ?? 'own'}'),
                     selected: b == null ? look.shape == look.chat.bubble : look.bubble == b,
@@ -73,11 +72,11 @@ class AppearanceView extends StackedView<AppearanceViewModel> {
                     onTap: () => m.setLook(look.copyWith(bubble: () => b)),
                     child: OcChatSkin(
                       look: look.copyWith(bubble: () => b),
-                      child: Builder(builder: (context) => ColoredBox(color: look.chat.palette == null ? Colors.transparent : context.oc.ground, child: Center(child: preview))),
+                      child: look.chat.palette == null ? Center(child: small) : OcBackground(still: true, child: Center(child: small)),
                     ),
                   ),
               ],
-            ), margin: OcSpace.l),
+            )),
             OcSectionTitle(m.t('app.textSize')),
             OcInset(Row(children: [
               Text('A', style: OcType.tiny.copyWith(color: p.ink)),
@@ -93,17 +92,17 @@ class AppearanceView extends StackedView<AppearanceViewModel> {
               ),
               Text('A', style: OcType.title.copyWith(fontWeight: FontWeight.w500, color: p.ink)),
             ])),
-          ]),
-        _ => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ]),
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            OcSectionTitle(m.t('app.font')),
             OcInset(
               ClipRRect(
                 borderRadius: OcShapes.r(22),
                 child: OcChatSkin(
                   look: look,
-                  child: Builder(builder: (context) => ColoredBox(color: context.oc.ground, child: OcWallpaperView(picture: m.wallPicture, child: Padding(padding: const EdgeInsets.all(OcSpace.l), child: preview)))),
+                  child: OcBackground(still: true, child: OcWallpaperView(picture: m.wallPicture, child: Padding(padding: const EdgeInsets.all(OcSpace.l), child: preview))),
                 ),
               ),
-              margin: OcSpace.l,
             ),
             const SizedBox(height: OcSpace.m),
             OcInset(GridView.count(
@@ -141,9 +140,9 @@ class AppearanceView extends StackedView<AppearanceViewModel> {
                     ),
                   ),
               ],
-            ), margin: OcSpace.l),
-          ]),
-      },
+            )),
+        ]),
+      ],
     ];
 
     return OcPage(
@@ -151,11 +150,10 @@ class AppearanceView extends StackedView<AppearanceViewModel> {
       backLabel: m.t('app.back'),
       title: m.title,
       gap: OcSpace.m,
-      actions: [OcButton(label: m.next, onTap: m.goNext, expand: true)],
       children: body,
     );
   }
 
   @override
-  AppearanceViewModel viewModelBuilder(BuildContext context) => AppearanceViewModel(step: step);
+  AppearanceViewModel viewModelBuilder(BuildContext context) => AppearanceViewModel(chats: chats);
 }

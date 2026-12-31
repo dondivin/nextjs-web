@@ -104,7 +104,7 @@ offline starts. Unknown language → the default one (`locale` in the answer say
   "stickers": [{ "name", "url" }],                                 // team stickers (photo editor)
   "wallpapers": [{ "id", "name", "url", "mode": "cover" | "tile", "dim" (percent, 0–70) }],
   "matches": [ … ],                                                // the board's matches, as on the website
-  "theme": { "dark": true, "--g": "#0A2140", "--a": "#7CC242", "--ln": "#D6E6FF1F", …, "bubble": "rounded", "wallpaper": "dots" }, // the Navy chat theme in the back office's colours (#RRGGBB or #RRGGBBAA), always readable
+  "theme": { "dark": true, "--g": "#0A2140", "--a": "#7CC242", "--ln": "#D6E6FF1F", …, "bubble": "classic", "wallpaper": "dots" }, // the Navy chat theme in the back office's colours (#RRGGBB or #RRGGBBAA), always readable
   "push": { "web": "<VAPID key>" | null, "native": ["expo" | "fcm" | "apns"] }
 }
 ```
@@ -459,6 +459,7 @@ Accept: text/event-stream
 | `group-answers` | `{ id, answers }` | `{}` | Answer / change my answers (members & people waiting) |
 | `group-leave` | `{ id }` | `{}` | Leave · cancel my request · decline an invite |
 | `room-info` | `{ id }` | `{ id, name, description, rules, kind, join, createdAt, members: [{ uid, role: owner\|admin\|member, team? }], profiles }` | Group info screen, for anyone who can see the room |
+| `join-look` | `{ token }` | `{ room: { id, name, description, rules, kind, photo, gradient, members, e2ee, joined } \| null }` | What an invite link leads to, before joining (signed out too). How many are in it, never who. `null`: the link doesn't work. A 404 means a server without this action. |
 | `join-link` | `{ token }` | `{ id, name }` | Join with an invite link (works for invite-only rooms). Signed out → sign in first, keep the token. |
 
 ### 8.6 Groups & channels — owners / admins
@@ -926,9 +927,14 @@ A poll is a message: `text` is the question (so older apps, notifications and qu
 Both are messages with a card. `text` is made by the server for older apps; the app draws the card instead of it.
 They can't be edited or forwarded.
 
-- **Location**: `send { room | pmTo, text: "", loc: { lat, lng, acc?, name? } }` → the message has `loc`. Where the author was at that moment,
-  never live. `acc` in metres, `name` ≤ 100 characters (the message rules hold for it). Rounded to about a metre. Private chats, and groups
-  and channels only their members can read (`preview: false`): **403** elsewhere. A tap opens the phone's maps.
+- **Location**: `send { room | pmTo, text: "", loc: { lat, lng, acc?, name? } }` → the message has `loc`. Where the author is, or any
+  place they put the pin on or searched for (then without `acc`); never live. `acc` in metres, `name` ≤ 100 characters (the message rules hold for it). Rounded to about a metre. Private chats, and groups
+  and channels only their members can read (`preview: false`): **403** elsewhere. A tap opens
+  the place on a map in the app, and from there the phone's maps.
+- **Its map**: `config.maps` = `{ url, credit, zoom }`, or `null`: no maps (draw a pin and the name). `url` has `{z}`, `{x}`, `{y}` and maybe `{r}`
+  (`@2x` on a sharp screen); square pictures of 256 points, Web Mercator. The app loads them itself and keeps them (7 days at least), only
+  what is on the screen, says its own name (`User-Agent`), and always shows `credit` on the map. Set with `MAP_TILES_URL`, `MAP_TILES_CREDIT`,
+  `MAP_TILES_ZOOM`; without them OpenStreetMap's own servers, which promise nothing to a busy app.
 - **Contact**: `send { room | pmTo, text: "", contact: { uid } }` → `contact: { uid }`. Someone on TalkBie: myself, or someone I have an accepted chat
   with (**404** otherwise). Never a phone number. Private chats, groups and channels. Their name and picture come from `profiles`.
 - **Encrypted chats**: `loc` and `contact` are in the envelope, with the same shape, and not in the `send` call: the server doesn't know.

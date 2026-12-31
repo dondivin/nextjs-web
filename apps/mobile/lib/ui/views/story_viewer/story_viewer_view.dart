@@ -111,7 +111,7 @@ class _ViewerState extends State<_Viewer> with SingleTickerProviderStateMixin {
       child: Scaffold(
         // (the sheet lets the chats show behind it as it is swiped down)
         backgroundColor: Colors.black.withValues(alpha: (1 - _drag / 500).clamp(0, 1)),
-        resizeToAvoidBottomInset: true,
+        resizeToAvoidBottomInset: false,   // (the story keeps its place: the answer comes up over it)
         body: GestureDetector(
           onVerticalDragStart: (_) => setState(() {
             _snap.stop();
@@ -453,7 +453,7 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
         Positioned(
           left: 0,
           right: 0,
-          bottom: 0,
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
           child: DecoratedBox(
             decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0xB3000000)])),
             child: SafeArea(
@@ -472,7 +472,10 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
                       key: const Key('story-views'),
                       onPressed: () async {
                         _pause();
+                        unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));   // (an ordinary page: the clock is back)
                         await m.openViewers(item);
+                        if (!mounted) return;
+                        unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
                         _resume();
                       },
                       icon: const Icon(Icons.visibility_outlined, color: Colors.white),

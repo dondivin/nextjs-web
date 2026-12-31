@@ -14,12 +14,16 @@ class UpdateRequiredViewModel extends BaseViewModel with OcTexts {
   /// this app's version
   final String current;
 
+  /// (Google Play's address is known without the server; an iPhone's needs the number of the app there)
   String? get storeUrl {
     final a = locator<ConfigService>().config?.app;
-    return Platform.isIOS ? a?.ios : a?.android;
+    return Platform.isIOS ? a?.ios : a?.android ?? 'https://play.google.com/store/apps/details?id=com.talkbie.app';
   }
 
-  String get versionLine => t('app.update.version', {'current': current, 'min': locator<ConfigService>().config?.app?.minVersion ?? ''});
+  String get versionLine {
+    final min = locator<ConfigService>().config?.app?.minVersion ?? '';
+    return min.isEmpty ? t('app.update.mine', {'current': current}) : t('app.update.version', {'current': current, 'min': min});
+  }
 
   Future<void> update() async {
     final u = storeUrl;

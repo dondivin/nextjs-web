@@ -60,7 +60,9 @@ class _OcWallpaperViewState extends State<OcWallpaperView> {
     if (widget.steady) {
       final inner = layer;
       layer = LayoutBuilder(builder: (context, box) {
-        _tall = _wide == box.maxWidth ? max(_tall, box.maxHeight) : box.maxHeight;
+        // (with the keyboard up already: as tall as it is once the keyboard leaves)
+        final view = View.of(context), room = box.maxHeight + view.viewInsets.bottom / view.devicePixelRatio;
+        _tall = _wide == box.maxWidth ? max(_tall, room) : room;
         _wide = box.maxWidth;
         return ClipRect(child: OverflowBox(alignment: Alignment.topCenter, minHeight: _tall, maxHeight: _tall, child: inner));
       });
@@ -83,7 +85,7 @@ class OcOnWall extends InheritedWidget {
 
   /// [child] on a small card when there is a wallpaper, as it is otherwise
   static Widget plate(BuildContext context, Widget child, {EdgeInsets padding = const EdgeInsets.symmetric(horizontal: 8, vertical: 3), double radius = 11}) =>
-      of(context) ? OcSurface(kind: OcSurfaceKind.card, radius: radius, padding: padding, child: child) : child;
+      of(context) ? OcSurface(kind: OcSurfaceKind.sheet, radius: radius, padding: padding, child: child) : child;
 
   @override
   bool updateShouldNotify(OcOnWall old) => old.on != on;

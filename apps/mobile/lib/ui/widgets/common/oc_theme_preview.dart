@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../common/theme/oc_palette.dart';
 import '../../common/theme/oc_style.dart';
+import '../../common/theme/oc_bubble_style.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
@@ -31,7 +32,10 @@ class OcThemePreview extends StatelessWidget {
   Widget build(BuildContext context) => Theme(
     data: OcTheme.build(palette, style),
     child: Builder(
-      builder: (context) => ClipRRect(
+      builder: (context) {
+        // (the bubbles as they come with the app)
+        final their = OcBubbleStyle(shape: context.ocLook.shape, mine: false), my = OcBubbleStyle(shape: context.ocLook.shape, mine: true);
+        return ClipRRect(
         borderRadius: OcShapes.r(OcShapes.softRadius),
         child: SizedBox(
           width: width,
@@ -45,7 +49,7 @@ class OcThemePreview extends StatelessWidget {
                 alignment: Alignment.topLeft,
                 // (a small picture of the app, not text to read: the phone's text size doesn't change it)
                 child: MediaQuery.withNoTextScaling(child: SizedBox(
-                  width: 140,
+                  width: (width - 20) * 120 / (height - 20),   // (scaled, it fills the card)
                   height: 120,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -57,31 +61,23 @@ class OcThemePreview extends StatelessWidget {
                         style: OcType.label.copyWith(color: palette.ink),
                       ),
                       const Spacer(),
-                      OcSurface(
+                      Padding(padding: their.room, child: OcSurface(
                         kind: OcSurfaceKind.theirBubble,
-                        radius: 12,
+                        borderRadius: their.corners,
+ shape: their.border(),
                         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                        child: Text(
-                          sample,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: OcType.meta.copyWith(color: palette.ink),
-                        ),
-                      ),
+                        child: FittedBox(fit: BoxFit.scaleDown, child: Text(sample, maxLines: 1, style: OcType.meta.copyWith(color: palette.ink))),
+                      )),
                       const SizedBox(height: 4),
                       Align(
                         alignment: Alignment.centerRight,
-                        child: OcSurface(
+                        child: Padding(padding: my.room, child: OcSurface(
                           kind: OcSurfaceKind.myBubble,
-                          radius: 12,
+                          borderRadius: my.corners,
+ shape: my.border(),
                           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                          child: Text(
-                            sampleMine,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: OcType.meta.copyWith(color: palette.myText),
-                          ),
-                        ),
+                          child: FittedBox(fit: BoxFit.scaleDown, child: Text(sampleMine, maxLines: 1, style: OcType.meta.copyWith(color: palette.myText))),
+                        )),
                       ),
                       const SizedBox(height: 6),
                       OcSurface(
@@ -101,7 +97,8 @@ class OcThemePreview extends StatelessWidget {
             ),
           ),
         ),
-      ),
+      );
+      },
     ),
   );
 }

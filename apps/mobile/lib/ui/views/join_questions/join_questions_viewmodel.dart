@@ -30,6 +30,9 @@ class JoinQuestionsViewModel extends OcFormModel {
 
   ApiGroup? get group => chat.groupOf(OcRoomIds.group(groupId));
   String get name => group?.name ?? '';
+
+  /// what the button does: join, or ask to
+  String get joinLabel => groupJoin(group);
   String get rules => group?.rules ?? '';
   List<ApiQuestion> get questions => group?.questions ?? const [];
 

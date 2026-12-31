@@ -8,6 +8,9 @@
 
 export type StoreLinks = { ios: string; android: string }
 
+/** The name of the app, as in both stores (the site's own name can differ). */
+export const APP_NAME = 'TalkBie'
+
 /** The app's package name on Google Play (apps/mobile/android/app/build.gradle.kts applicationId). */
 const ANDROID_PACKAGE = 'com.talkbie.app'
 
@@ -24,6 +27,7 @@ export function storeLinks(): StoreLinks {
 /* Built-in wording until the back office has these texts (the API seeds the same keys: apps/api/src/i18n/strings.ts). */
 const TEXT: Record<string, Record<string, string>> = {
   en: {
+    'home': 'Home',
     'getapp.get': 'Get the app',
     'getapp.title': 'The chat lives in the app',
     'getapp.body': 'Rooms for every match, private chats, calls and stories: all in the {siteName} app.',
@@ -35,8 +39,10 @@ const TEXT: Record<string, Record<string, string>> = {
     'signin.title': 'Open this link on your phone',
     'signin.body': 'This sign-in link opens the {siteName} app on the phone where you asked for the code. If you are reading this on a computer, type the 6-digit code from the email in the app instead.',
     'signin.noapp': "Don't have the app yet?",
+    'invite.how': 'To join, get the {siteName} app on your phone, then tap the invite link again.',
   },
   fr: {
+    'home': 'Accueil',
     'getapp.get': "Télécharger l'app",
     'getapp.title': "Le chat est dans l'app",
     'getapp.body': "Un salon pour chaque match, les discussions privées, les appels et les stories : tout est dans l'app {siteName}.",
@@ -48,6 +54,7 @@ const TEXT: Record<string, Record<string, string>> = {
     'signin.title': 'Ouvrez ce lien sur votre téléphone',
     'signin.body': "Ce lien de connexion ouvre l'app {siteName} sur le téléphone où vous avez demandé le code. Si vous lisez ceci sur un ordinateur, tapez plutôt dans l'app le code à 6 chiffres de l'e-mail.",
     'signin.noapp': "Vous n'avez pas encore l'app ?",
+    'invite.how': "Pour rejoindre, installez l'app {siteName} sur votre téléphone, puis touchez à nouveau le lien d'invitation.",
   },
 }
 

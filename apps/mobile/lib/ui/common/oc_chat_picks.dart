@@ -48,7 +48,7 @@ mixin OcChatPicks on ReactiveViewModel, OcTexts {
 
   String get sendLabel => picked.isEmpty ? t('fwd.send') : t('fwd.sendN', {'n': picked.length});
 
-  String titleOf(String id) => chat.rooms.where((x) => x.id == id).firstOrNull?.title ?? '';
+  String titleOf(String id) => chat.titleOf(id);
 
   @override
   void dispose() {

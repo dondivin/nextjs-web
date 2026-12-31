@@ -109,7 +109,8 @@ Resolution order everywhere: requested locale → default language → seeded En
 - Switching partner tweens these variables with GSAP and recolours the 3D phone (`phoneBrand`).
 - The website has no chat any more (2026-12-14): the chat, accounts and chat themes live in the mobile app. The website
   keeps the board, match pages, biography and promo; live scores come from `src/site/engine/live.ts` (the server's live
-  feed, `matches` events only); `/<locale>/chat…` redirects to the home page's "Get the app" card.
+  feed, `matches` events only); `/<locale>/chat/join-<token>` (a group's invite link) shows the group and how to get the app (`src/invite/`);
+  every other `/<locale>/chat…` redirects to the home page's "Get the app" card.
 
 ## 6. Prototype map (`design/prototype/oddsclub-prototype.html`)
 

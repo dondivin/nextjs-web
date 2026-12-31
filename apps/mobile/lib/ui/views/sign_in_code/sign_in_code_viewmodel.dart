@@ -6,13 +6,12 @@ import '../../../app/app.locator.dart';
 import '../../../app/app.router.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/session_service.dart';
-import '../../../services/start_service.dart';
 import '../../common/oc_form_model.dart';
 
 /// A4c The code: typed (6 digits, sent by itself when complete) or the sign-in link of the email opened on this phone
 /// ([SessionService.link]). Then home, the two-step password, "use both?" (my main phone is signed in), or the new
 /// account's name.
-class SignInCodeViewModel extends OcFormModel {
+class SignInCodeViewModel extends OcFormModel with OcSignInStep {
   SignInCodeViewModel() {
     _session.addListener(_onSession);
     _tick = Timer.periodic(const Duration(seconds: 1), (_) => rebuildUi());
@@ -26,16 +25,16 @@ class SignInCodeViewModel extends OcFormModel {
   Map<String, List<String>> get serverErrors => const {'code': ['auth.err.codeFormat']};
 
   String get intro {
-    final f = _session.flow;
+    final f = flow;
     if (f == null) return '';
     return f.byEmail ? t('auth.codeIntroEmail', {'email': f.email}) : t('auth.codeIntroDevice', {'device': f.device ?? '?'});
   }
 
-  bool get onOtherDevice => _session.flow?.byEmail == false;
+  bool get onOtherDevice => flow?.byEmail == false;
 
   /// seconds before a new code can be asked (0: now)
   int get resendIn {
-    final at = _session.flow?.resendAt;
+    final at = flow?.resendAt;
     if (at == null) return 0;
     final s = at.difference(DateTime.now()).inMilliseconds;
     return s <= 0 ? 0 : (s / 1000).ceil();
@@ -72,7 +71,7 @@ class SignInCodeViewModel extends OcFormModel {
     if (!ok) return;
     switch (next) {
       case ApiAuthStepNext.done:
-        await locator<StartService>().signedIn();
+        await enter();
       case ApiAuthStepNext.password:
         await _nav.navigateToSignInPasswordView();
       case ApiAuthStepNext.devices:

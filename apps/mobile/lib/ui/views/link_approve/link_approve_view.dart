@@ -28,7 +28,7 @@ class LinkApproveView extends StackedView<LinkApproveViewModel> {
       children: [
         if (!known && m.problem == null) OcInset(OcCodeWaiting(text: m.t('md.loading'))),
         if (m.problem != null) ...[
-          OcInset(OcNotice(text: m.problem!)),
+          OcInset(OcNotice(m.problem!, bad: true)),
           OcInset(OcButton(key: const Key('link-retry'), label: m.t('mp.retry'), kind: OcButtonKind.soft, expand: true, onTap: m.load)),
         ],
         // (the code comes first: with a big text size it must not hide below the buttons)

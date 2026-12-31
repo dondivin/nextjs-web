@@ -177,7 +177,7 @@ export function MembersView({ rows, roles }: { rows: MemberRow[]; roles: RoleOpt
 function Stat({ icon: I, label, value }: { icon: React.ComponentType<{ className?: string }>; label: string; value: number }) {
   return (
     <div className="flex items-center gap-3 rounded-xl border bg-card p-3">
-      <span className="flex size-9 items-center justify-center rounded-md bg-muted text-muted-foreground"><I className="size-4" /></span>
+      <I className="size-6 shrink-0 text-muted-foreground" />
       <div><div className="text-2xl font-semibold tabular-nums leading-none">{value}</div><div className="mt-1 text-xs text-muted-foreground">{label}</div></div>
     </div>
   )

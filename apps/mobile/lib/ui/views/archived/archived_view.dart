@@ -27,7 +27,7 @@ class ArchivedView extends StackedView<ArchivedViewModel> {
         muted: row.muted,
         semanticsLabel: row.room.title,
         onTap: lifted ? null : () => m.open(row.room),
-        onLongPress: lifted ? null : () => m.actions(row, preview: OcSurface(kind: OcSurfaceKind.card, radius: 24, child: tile(row, lifted: true))),
+        onLongPress: lifted ? null : () => m.actions(row, preview: OcSurface(kind: OcSurfaceKind.sheet, radius: 24, child: tile(row, lifted: true))),
       );
     }
 
@@ -37,7 +37,7 @@ class ArchivedView extends StackedView<ArchivedViewModel> {
       title: m.t('app.archivedTitle'),
       gap: 0,
       children: [
-        if (rows.isEmpty) OcEmptyState(icon: Icons.archive_outlined, title: m.t('app.archivedEmpty')) else for (final r in rows) KeyedSubtree(key: ValueKey(r.room.id), child: tile(r)),
+        if (rows.isEmpty) OcEmptyState(icon: Icons.archive_outlined, title: m.t('app.archivedEmpty'), text: m.t('app.archivedHow')) else for (final r in rows) KeyedSubtree(key: ValueKey(r.room.id), child: tile(r)),
       ],
     );
   }

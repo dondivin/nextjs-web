@@ -15,7 +15,10 @@ import 'package:talkbie/ui/views/sign_up/sign_up_view.dart';
 import 'package:talkbie/ui/views/welcome/welcome_view.dart';
 import 'package:talkbie/ui/widgets/common/oc_rich_text.dart';
 
+import 'package:talkbie/ui/widgets/common/oc_button.dart';
+
 import '../helpers/oc_test_services.dart';
+import '../tool/render_store_test.dart' show loadFonts;
 
 void main() {
   test('markup: **bold** and __em__', () {
@@ -77,6 +80,22 @@ void main() {
     await tester.pump();
     expect(find.textContaining('auth.'), findsNothing);
     expect(find.textContaining('Pixel 8'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('welcome on a small iPhone (SE): every word stands above the button', (tester) async {
+    await tester.runAsync(() async {
+      await loadFonts();
+      await setUpServices();
+      await locator<ConfigService>().load();
+    });
+    tester.view.physicalSize = const Size(375, 667);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MediaQuery(data: MediaQueryData(size: Size(375, 667), disableAnimations: true), child: MaterialApp(home: WelcomeView())));
+    await tester.pump();
+    final t = locator<ConfigService>().t;
+    expect(tester.getBottomLeft(find.text(t('app.welcomeIntro'))).dy, lessThanOrEqualTo(tester.getTopLeft(find.byType(OcButton)).dy));
     await tester.pumpWidget(const SizedBox());
   });
 

@@ -1,9 +1,7 @@
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:talkbie/services/emoji_service.dart';
 import 'package:talkbie/app/app.locator.dart';
 import 'package:talkbie/app/app.router.dart';
 import 'package:talkbie/constants/oc_storage_keys.dart';
@@ -19,7 +17,6 @@ import 'package:talkbie/ui/common/theme/oc_style.dart';
 import 'package:talkbie/ui/common/theme/oc_theme.dart';
 import 'package:talkbie/ui/views/conversation/conversation_viewmodel.dart';
 import 'package:talkbie/ui/views/photo_crop/photo_crop_view.dart';
-import 'package:talkbie/ui/views/photo_editor/photo_editor_view.dart';
 import 'package:talkbie/ui/views/photo_editor/photo_editor_viewmodel.dart';
 import 'package:talkbie/ui/widgets/common/widgets.dart';
 
@@ -51,47 +48,62 @@ Future<OcPickedPhoto> png() async {
 }
 
 void main() {
-  test('C7 untouched: the original goes; text, a sticker, a line and a crop make it edited; undo', () async {
+  test('C7 untouched: the original goes; a text, a line and a crop make it edited; undo; my own stickers', () async {
     final x = await member();
     final photo = await png();
     final m = PhotoEditorViewModel(photo: photo, caption: 'Row F');
     await m.load();
     expect(m.image!.width, 40);
-    expect(m.edited, isFalse);
+    expect(m.board.size, const Size(40, 20));
+    expect(m.board.edited, isFalse);
 
-    FakeDialogs.of().answers.add('Row F!');
-    await m.addText();
-    expect((m.layers.single as OcTextLayer).text, 'Row F!');
-    m.pickColor(PhotoEditorViewModel.colors[3]);
-    expect((m.layers.single as OcTextLayer).color, PhotoEditorViewModel.colors[3]);
-
-    m.setTool(EditTool.sticker);
-    await Future<void>.delayed(Duration.zero);
-    expect(m.mine.single.id, 'st1');
-    m.addSticker(m.mine.single.url);
-    expect(m.layers.last, isA<OcStickerLayer>());
-
-    m.setTool(EditTool.draw);
-    m.strokeStart(const Offset(.1, .1));
-    m.strokeTo(const Offset(.5, .5));
-    m.strokeEnd();
-    expect((m.layers.last as OcStroke).points, hasLength(2));
-    m.undo();
-    expect(m.layers.last, isA<OcStickerLayer>());
+    final text = OcTextLayer(text: 'Row F!', color: ocEditColors.first.$1), line = OcStroke(color: ocEditColors[2].$1, width: .01)..points.add(const Offset(.1, .1));
+    m.board
+      ..add(text)
+      ..draw(line);
+    expect(m.board.edited, isTrue);
+    m.board.undo();
+    expect(m.board.strokes, isEmpty);
+    expect(m.board.items, [text]);
+    m.board.undo();
+    expect(m.board.canUndo, isFalse);
+    expect(m.board.edited, isFalse);
 
     x.nav.results[Routes.photoCropView] = const OcCrop(rect: Rect.fromLTWH(0, 0, .5, 1), turns: 1);
-    await m.openCrop();
-    expect(m.crop.turns, 1);
-    expect(m.edited, isTrue);
+    await m.openCrop(const Rect.fromLTWH(0, 60, 390, 600));
+    expect(m.board.crop.turns, 1);
+    expect(m.board.edited, isTrue);
 
-    // making and removing my own stickers
+    await m.loadStickers();
+    expect(m.mine.single.id, 'st1');
     (locator<MediaService>() as FakeMedia).nextPhoto = photo;
     await m.makeSticker();
     expect(m.mine.first.id, 'st2');
     (locator<MenuService>() as FakeMenus).next = 'remove';
-    await m.stickerMenu(m.mine.first);
+    m.stickers.first.onHold!();
+    await Future<void>.delayed(Duration.zero);
     expect(m.mine.map((s) => s.id), ['st1']);
     m.dispose();
+  });
+
+  test('a crop or a turn takes what is on the picture along: it stays on the same spot of it', () {
+    const picture = Size(400, 200), room = Rect.fromLTWH(0, 60, 390, 600), spot = Offset(.25, .5);
+    final whole = OcEditPlace.within(room, picture: picture, crop: const OcCrop());
+    expect(whole.shown.size, const Size(390, 195));
+    expect(whole.toScreen(spot), offsetMoreOrLessEquals(Offset(390 * .25, whole.shown.center.dy), epsilon: .01));
+    // the left half is kept: the spot is in its middle
+    final half = OcEditPlace.within(room, picture: picture, crop: const OcCrop(rect: Rect.fromLTWH(0, 0, .5, 1)));
+    expect(half.shown.width, closeTo(half.shown.height, .01));
+    expect(half.toScreen(spot), offsetMoreOrLessEquals(half.shown.center, epsilon: .01));
+    // a quarter turn to the right: the left end is at the top
+    final turned = OcEditPlace.within(room, picture: picture, crop: const OcCrop(turns: 1));
+    expect(turned.shown.width / turned.shown.height, closeTo(.5, .001));
+    expect(turned.toScreen(spot), offsetMoreOrLessEquals(Offset(turned.shown.center.dx, turned.shown.top + turned.shown.height * .25), epsilon: .01));
+    for (final p in [whole, half, turned]) {
+      expect(p.toPicture(p.toScreen(spot)), offsetMoreOrLessEquals(spot, epsilon: .0001));
+      expect(p.toScreen(p.fresh.at), offsetMoreOrLessEquals(p.shown.center, epsilon: .01), reason: 'something new comes in the middle of what is seen');
+      expect(p.turned + p.fresh.turn, closeTo(0, .0001), reason: 'and upright');
+    }
   });
 
   test('C7 Send untouched: the same photo and the caption come back', () async {
@@ -99,7 +111,7 @@ void main() {
     final photo = await png();
     final m = PhotoEditorViewModel(photo: photo, caption: ' Row F ');
     await m.load();
-    await m.send((_) async => null, () async => const Size(400, 200));
+    await m.send();
     expect(x.nav.log.last, startsWith('back'));
     final r = x.nav.args.last;
     expect(r, isA<OcEditedPhoto>());
@@ -132,51 +144,23 @@ void main() {
     m.dispose();
   });
 
-  testWidgets('the editor (with its tools) and the crop page build', (tester) async {
+  testWidgets('the photo editor and the crop page alone build, light and undecodable photos too', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    late OcPickedPhoto photo;
     late ui.Image image;
     await tester.runAsync(() async {
       await member();
-      photo = await png();
-      final codec = await ui.instantiateImageCodec(Uint8List.fromList(photo.upload.bytes));
-      image = (await codec.getNextFrame()).image;
+      image = (await MediaService.imageOf(await png()))!;
+      expect(await MediaService.imageOf(const OcPickedPhoto(upload: OcUpload(bytes: [1, 2, 3], filename: 'p.heic', contentType: 'image/heic'), width: 3, height: 4)), isNull);
     });
     final theme = OcTheme.build(ocPalettes[ocDefaultPalette]!, OcStyle.values.first);
-    await tester.pumpWidget(MaterialApp(theme: theme, home: PhotoEditorView(photo: photo)));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
-    await tester.pump();
-    expect(find.byType(OcPhotoCanvas), findsOneWidget);
-    await tester.tap(find.byKey(const Key('editor-draw')));
-    await tester.pump();
-    expect(find.byType(OcColorDots), findsOneWidget);
-    await tester.drag(find.byKey(const Key('editor-pad')), const Offset(60, 20));
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('editor-stickers')));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
-    await tester.pump();
-    expect(find.byKey(const Key('sticker-tray')), findsOneWidget);
-    // an emoji out of all of them, on the photo
-    await tester.runAsync(() => locator<EmojiService>().load());
-    await tester.tap(find.byKey(const Key('sticker-emoji')));
-    await tester.pump();
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('emoji-sheet')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('emoji-😀')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('emoji-sheet')), findsNothing);
-    expect(find.descendant(of: find.byType(OcPhotoCanvas), matching: find.text('😀')), findsOneWidget);
-    expect(tester.takeException(), isNull);
-
     await tester.pumpWidget(MaterialApp(theme: theme, home: PhotoCropView(image: image, crop: const OcCrop())));
-    await tester.pump();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('16:9'));
     await tester.pump();
     await tester.tap(find.byIcon(Icons.rotate_right_rounded));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

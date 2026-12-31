@@ -107,6 +107,7 @@ class WallPicker extends StackedView<WallPickerModel> {
   Widget builder(BuildContext context, WallPickerModel m, Widget? child) {
     final p = context.oc;
     final chat = OcChatPreview(theirs: m.t('app.sampleTheirs'), mine: m.t('app.sampleMine'), them: m.t('app.sampleName'), me: m.t('chat.you'));
+    final small = OcChatPreview(small: true, theirs: m.t('app.sampleHi'), mine: m.t('app.sampleOk'), them: m.t('app.sampleName'), me: m.t('chat.you'));
     Widget grid(List<Widget> tiles) => OcInset(GridView.count(
           crossAxisCount: 3,
           shrinkWrap: true,
@@ -116,7 +117,7 @@ class WallPicker extends StackedView<WallPickerModel> {
           crossAxisSpacing: OcSpace.s,
           childAspectRatio: .72,
           children: tiles,
-        ), margin: OcSpace.l);
+        ));
     Widget busy(bool on, Widget w) => Stack(fit: StackFit.expand, children: [
           w,
           if (on) const Center(child: SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2.5))),
@@ -140,7 +141,6 @@ class WallPicker extends StackedView<WallPickerModel> {
             ),
           ),
         ),
-        margin: OcSpace.l,
       ),
       OcSwap(
         child: m.wall.file == null || m.same
@@ -175,7 +175,6 @@ class WallPicker extends StackedView<WallPickerModel> {
               child: OcListRow(key: const Key('wall-same'), title: m.t('app.wall.same'), trailing: OcMark(m.same), onTap: m.likeOthers),
             ),
           ),
-          margin: OcSpace.l,
         ),
       ],
       OcSectionTitle(m.t('app.chatTheme')),
@@ -200,7 +199,7 @@ class WallPicker extends StackedView<WallPickerModel> {
                 onTap: () => m.pickTheme(theme),
                 child: OcChatSkin(
                   look: OcChatLook(theme: theme.id),
-                  child: _Page(child: OcWallpaperView(child: Center(child: Padding(padding: const EdgeInsets.all(OcSpace.xs), child: chat)))),
+                  child: _Page(child: OcWallpaperView(child: Center(child: Padding(padding: const EdgeInsets.all(OcSpace.xs), child: small)))),
                 ),
               ),
             );
@@ -283,11 +282,10 @@ class WallPicker extends StackedView<WallPickerModel> {
               ),
           ],
         ),
-        margin: OcSpace.l,
       ),
       if (room == null) ...[
         const SizedBox(height: OcSpace.l),
-        OcInset(OcSurface(kind: OcSurfaceKind.card, radius: 22, child: OcSwitchRow(title: m.t('app.dimAtNight'), value: m.dimAtNight, onChanged: m.setDimAtNight)), margin: OcSpace.l),
+        OcInset(OcSurface(kind: OcSurfaceKind.card, radius: 22, child: OcSwitchRow(title: m.t('app.dimAtNight'), value: m.dimAtNight, onChanged: m.setDimAtNight))),
       ],
     ]);
   }
@@ -302,5 +300,5 @@ class _Page extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(color: context.oc.ground, child: child);
+  Widget build(BuildContext context) => OcBackground(still: true, child: child);
 }

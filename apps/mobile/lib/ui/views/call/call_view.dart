@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:stacked/stacked.dart';
 
 import '../../../services/call_engine.dart';
@@ -22,7 +23,11 @@ class CallView extends StackedView<CallViewModel> {
   void onViewModelReady(CallViewModel viewModel) => viewModel.start();
 
   @override
-  Widget builder(BuildContext context, CallViewModel m, Widget? child) => OcPageNotes(id: CallService.page, child: Builder(builder: (context) => _page(context, m)));
+  Widget builder(BuildContext context, CallViewModel m, Widget? child) => OcPageNotes(
+        id: CallService.page,
+        // (a dark page in every theme: the clock and the battery in white)
+        child: AnnotatedRegion<SystemUiOverlayStyle>(value: ocBars(dark: true), child: Builder(builder: (context) => _page(context, m))),
+      );
 
   Widget _page(BuildContext context, CallViewModel m) {
     final p = context.oc;
@@ -63,7 +68,7 @@ class CallView extends StackedView<CallViewModel> {
           ? Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                OcCallButton(key: const Key('call-decline'), icon: Icons.call_end_rounded, label: m.t('calls.decline'), color: p.bad, onTap: m.decline, big: true),
+                OcCallButton(key: const Key('call-decline'), icon: Icons.call_end_rounded, label: m.t('calls.decline'), color: ocCallRed, onTap: m.decline, big: true),
                 OcCallButton(key: const Key('call-accept'), icon: m.video ? Icons.videocam_rounded : Icons.call_rounded, label: m.t('calls.accept'), color: ocCallGreen, onTap: m.accept, big: true),
               ],
             )
@@ -90,7 +95,7 @@ class CallView extends StackedView<CallViewModel> {
                   // (one screen shared at a time: not while theirs is)
                   onTap: m.active && !m.theyShare ? m.share : null,
                 ),
-                OcCallButton(key: const Key('call-end'), icon: Icons.call_end_rounded, label: m.t('calls.end'), color: p.bad, onTap: m.hangUp),
+                OcCallButton(key: const Key('call-end'), icon: Icons.call_end_rounded, label: m.t('calls.end'), color: ocCallRed, onTap: m.hangUp),
               ],
             ),
     )]);
@@ -112,13 +117,14 @@ class CallView extends StackedView<CallViewModel> {
           children: [
             mine!,
             Positioned(
-              left: 6,
-              bottom: 6,
+              left: 0,
+              bottom: 0,
               child: OcPressable(
                 key: const Key('call-flip'),
                 onTap: m.flip,
                 label: m.t('calls.flip'),
                 child: Container(
+                  margin: const EdgeInsets.all(6),   // (44 to touch)
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(color: Colors.black.withValues(alpha: .45), shape: BoxShape.circle),
@@ -232,10 +238,13 @@ class CallView extends StackedView<CallViewModel> {
                 ),
               ),
             ] else ...[
-              Center(
-                child: Transform.scale(
-                  scale: 3.2,
-                  child: OcAvatar(name: who.name, gradient: who.gradient, photo: who.photo, size: 160),
+              // (round: so big that the whole screen is inside it, corners too)
+              LayoutBuilder(
+                builder: (context, box) => Center(
+                  child: Transform.scale(
+                    scale: box.biggest.bottomRight(Offset.zero).distance / 160,
+                    child: OcAvatar(name: who.name, gradient: who.gradient, photo: who.photo, size: 160),
+                  ),
                 ),
               ),
               BackdropFilter(
@@ -367,12 +376,7 @@ class _ShareCard extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(color: white.withValues(alpha: .12), shape: BoxShape.circle),
-                  child: const Icon(Icons.screen_share_rounded, color: white, size: 30),
-                ),
+                const Icon(Icons.screen_share_outlined, color: white, size: 44),
                 const SizedBox(height: OcSpace.m),
                 Text(
                   title,

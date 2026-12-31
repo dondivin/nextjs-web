@@ -39,6 +39,7 @@ import 'api/generated/api_client.g.dart' show OcUpload;
 import '../models/oc_error.dart';
 import '../models/place.dart';
 import '../models/poll.dart';
+import '../models/video_cut.dart';
 
 /// A view-once photo, for me: I can open it · I sent it · I opened it (or this phone can't) · nobody opened it in time.
 enum OcOnceState { ready, sent, opened, expired }
@@ -597,10 +598,10 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
 
   /// keep messages on the phone (in order: one write after the other); the change comes back through
   /// [_storedChanged]
-  Future<void> _store(List<ApiMessage> list, {bool changes = false}) {
+  Future<void> _store(List<ApiMessage> list, {bool changes = false, bool onlyNew = false}) {
     final ids = [for (final m in list) m.id];
     _unstored.addAll(ids);
-    final next = _writes.then((_) => _sync.messages.put(list, changes: changes)).whenComplete(() => ids.forEach(_unstored.remove)).catchError((Object e) {
+    final next = _writes.then((_) => _sync.messages.put(list, changes: changes, onlyNew: onlyNew)).whenComplete(() => ids.forEach(_unstored.remove)).catchError((Object e) {
       _log.warn('chat: message not kept', e);
       // (not kept: shown anyway, so nothing is lost on screen)
       for (final m in list) {
@@ -987,6 +988,9 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     final p = profiles[id];
     return (name: nameOf(id), gradient: p?.gradient ?? p?.color, photo: _file(p?.avatarUrl), online: isOnline(id));
   }
+
+  /// what the chat [room] is called, for a page about it ('' when it isn't one of mine)
+  String titleOf(String room) => groupOf(room)?.name ?? rooms.where((x) => x.id == room).firstOrNull?.title ?? '';
 
   OcRoomPicture roomPicture(OcRoom r) => switch (r.kind) {
         OcRoomKind.pm || OcRoomKind.sup => personPicture(r.uid!),
@@ -2171,8 +2175,8 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       final sent = ApiMessage.fromJson({...list![i].toJson(), 'id': id, 'room': OcRoomIds.stored(room, uid: uid)});
       list[i] = sent;
       // kept on the phone as the server has it, so reading the room back finds it (the server's own copy, with its
-      // stamp, replaces it when it comes)
-      if (_keeps) unawaited(_store([sent]));
+      // stamp and the address of its file, replaces it when it comes, or is here already)
+      if (_keeps) unawaited(_store([sent], onlyNew: true));
     }
     if (shared(room) && !canEdit) {
       final s = _config.config?.chat.slowSeconds ?? 0;
@@ -2297,9 +2301,9 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     unawaited(kept.then((_) {}, onError: (Object err) => _log.warn('chat: my file not kept', err)));
   }
 
-  /// Send the video at [path] ([look]: what it looks like): it is in the chat at once, is made smaller there, then goes like any
+  /// Send the video at [path], or the part [cut] of it ([look]: what that looks like): it is in the chat at once, is made smaller there, then goes like any
   /// other. Throws [OcMediaLimit] when it can't be sent.
-  Future<void> sendVideoFrom(String room, String path, OcVideoLook look, {String caption = '', ApiMessage? replyTo}) async {
+  Future<void> sendVideoFrom(String room, String path, OcVideoLook look, {OcVideoCut? cut, String caption = '', ApiMessage? replyTo}) async {
     final clientId = _newClientId(), now = DateTime.now().millisecondsSinceEpoch, transfers = locator<TransferService>();
     final shown = ApiMessage(
       id: 'local-$clientId',
@@ -2319,7 +2323,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     _changed();
     final OcPickedVideo video;
     try {
-      video = await locator<MediaService>().videoFrom(path, watch: watch, onPart: (p) => transfers.prepare(clientId, p));
+      video = await locator<MediaService>().videoFrom(path, cut: cut, watch: watch, onPart: (p) => transfers.prepare(clientId, p));
       if (watch.isStopped || !_states.containsKey(clientId)) return discard(shown);
     } on OcStopped {
       return discard(shown);

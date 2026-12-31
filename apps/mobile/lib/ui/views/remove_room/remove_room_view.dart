@@ -17,6 +17,7 @@ class RemoveRoomView extends StackedView<RemoveRoomViewModel> {
         back: () => Navigator.of(context).maybePop(),
         backLabel: m.t('app.back'),
         title: m.t('app.dangerZone'),
+        about: m.name,
         gap: OcSpace.m,
         actions: [
           OcButton(
@@ -28,7 +29,7 @@ class RemoveRoomView extends StackedView<RemoveRoomViewModel> {
           ),
         ],
         children: [
-          OcInset(OcChoiceCard(title: m.t('rooms.archive'), hint: m.t('app.archiveHint'), selected: !m.deleting, onTap: () => m.pick(ApiRoomRemoveInputMode.archive))),
+          OcInset(OcChoiceCard(title: m.t('rooms.archive'), hint: m.t('app.archiveWhat'), selected: !m.deleting, onTap: () => m.pick(ApiRoomRemoveInputMode.archive))),
           OcInset(OcChoiceCard(title: m.t('rooms.delete'), hint: m.t('app.deleteHint'), selected: m.deleting, danger: true, onTap: () => m.pick(ApiRoomRemoveInputMode.delete))),
           if (m.deleting) OcInset(OcTextField(controller: m.field('name'), label: m.t('app.typeName'), hint: m.name)),
         ],

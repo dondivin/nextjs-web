@@ -9,6 +9,7 @@ import 'package:talkbie/constants/oc_storage_keys.dart';
 import 'package:talkbie/services/api/generated/api_models.g.dart';
 import 'package:talkbie/services/chat_service.dart';
 import 'package:talkbie/services/config_service.dart';
+import 'package:talkbie/services/permission_service.dart';
 import 'package:talkbie/services/session_service.dart';
 import 'package:talkbie/services/storage_service.dart';
 import 'package:talkbie/services/theme_service.dart';
@@ -19,6 +20,7 @@ import 'package:talkbie/ui/common/theme/oc_theme.dart';
 import 'package:talkbie/ui/views/account/account_view.dart';
 import 'package:talkbie/ui/views/app_lock/app_lock_view.dart';
 import 'package:talkbie/ui/views/appearance/appearance_view.dart';
+import 'package:talkbie/ui/views/wallpaper/wallpaper_view.dart';
 import 'package:talkbie/ui/views/edit_profile/edit_profile_view.dart';
 import 'package:talkbie/ui/views/edit_profile/edit_profile_viewmodel.dart';
 import 'package:talkbie/ui/views/language/language_view.dart';
@@ -176,7 +178,9 @@ void main() {
       const LastSeenView(),
       const AppLockView(),
       const NotificationSettingsView(),
-      for (var s = 1; s <= 4; s++) AppearanceView(step: s),
+      const AppearanceView(),
+      const AppearanceView(chats: true),
+      const WallpaperView(),
       const LanguageView(),
     ];
     for (final palette in [ocDefaultPalette, ocPalettes[ocDefaultPalette]!.nightId!]) {
@@ -192,5 +196,28 @@ void main() {
       }
     }
     await tester.pumpWidget(const SizedBox());
+  });
+
+  test('notifications: words only when they can\'t reach this phone, a way to allow them only when the phone says no', () async {
+    final server = await member();
+    final perms = locator<PermissionService>() as FakePermissions;
+    var m = NotificationSettingsViewModel();
+    await m.init();
+    expect(m.reachable, isFalse, reason: 'this server sends none to phones');
+    expect(m.allowed, isNull);
+    m.dispose();
+    server.on('/chat-api/config', (_) => {...fixture('config_en.json'), 'push': {'web': null, 'native': ['fcm']}});
+    await locator<ConfigService>().load();
+    m = NotificationSettingsViewModel();
+    await m.init();
+    expect((m.reachable, m.allowed), (true, true), reason: 'they work: the page says nothing');
+    perms.states[OcPermission.notifications] = OcPermissionState.blocked;
+    m.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await pumpEventQueue();
+    expect(m.allowed, isFalse, reason: 'turned off in the phone\'s settings meanwhile');
+    perms.states[OcPermission.notifications] = OcPermissionState.granted;
+    await m.allow();
+    expect(m.allowed, isTrue);
+    m.dispose();
   });
 }

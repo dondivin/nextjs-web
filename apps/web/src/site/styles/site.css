@@ -120,8 +120,8 @@ body.scrolled .nav{background:color-mix(in srgb, var(--nav-bg) 94%, transparent)
   background:var(--green);color:var(--green-ink);font:800 12px var(--body);letter-spacing:.08em;text-transform:uppercase;text-decoration:none;white-space:nowrap;transition:filter .2s}
 .hring-all[hidden]{display:none}
 .hring-all:hover{filter:brightness(1.08)}
-.hring-all i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--green-ink);color:var(--green)}
-.hring-all .icon{width:13px;height:13px}
+.hring-all i{display:grid;place-items:center;width:22px;height:22px}
+.hring-all .icon{width:16px;height:16px}
 @media (max-width:760px), (max-width:1100px) and (orientation:portrait){
   .hring .match{width:220px;padding:12px 14px;gap:10px;border-radius:16px}
   .hring .lg,.hring .m-status{font-size:10px}
@@ -144,8 +144,9 @@ body.scrolled .nav{background:color-mix(in srgb, var(--nav-bg) 94%, transparent)
 .callout{max-width:300px;display:flex;flex-direction:column;gap:10px;opacity:.12;transform:translateY(24px);transition:opacity .7s, transform .9s cubic-bezier(.16,1,.3,1)}
 .f-col.left .callout{align-items:flex-end}
 .callout.seen{opacity:.4;transform:none}.callout.on{opacity:1;transform:none}
-.callout .ic{width:52px;height:52px;border-radius:14px;background:var(--navy);color:var(--light);display:grid;place-items:center;transition:background .4s,color .4s}
-.callout.on .ic{background:var(--blue);color:#fff}
+/* icons are bare everywhere: no circle or tile behind them (only buttons have one) */
+.callout .ic{color:var(--blue)}
+.callout .ic .icon{display:block;width:40px;height:40px}
 .callout h3{font-family:var(--display);font-weight:400;text-transform:uppercase;font-size:34px;line-height:1}
 .callout p{color:#465C78;font-size:16px}
 .callout .rule{height:3px;width:0;background:var(--green);transition:width .9s cubic-bezier(.16,1,.3,1) .1s}
@@ -170,7 +171,6 @@ body.scrolled .nav{background:color-mix(in srgb, var(--nav-bg) 94%, transparent)
   #features .spacer,#features .dots{display:none}
   #features .callout{--fslot:56svh;position:relative;grid-area:auto;max-width:none;align-items:flex-start;text-align:left;opacity:1;pointer-events:auto;background:none;transform:none;padding:var(--fslot) 0 9svh}
   #features .callout[data-i="0"]{order:0}#features .callout[data-i="1"]{order:1}#features .callout[data-i="2"]{order:2}#features .callout[data-i="3"]{order:3}
-  #features .callout .ic{background:var(--blue);color:#fff}
   /* the gliding phone (canvas, z 3) passes BEHIND the words: text above it, the empty slot stays see-through */
   #features .callout,#features .f-head{z-index:4}
 }
@@ -186,7 +186,8 @@ body.scrolled .nav{background:color-mix(in srgb, var(--nav-bg) 94%, transparent)
 .lounge-cta b{font-family:var(--display);font-weight:400;font-size:30px;text-transform:uppercase;letter-spacing:.02em;display:block;line-height:1}
 .lounge-cta span{color:#D7E6FF;font-size:15px}
 .lounge-cta .who{display:flex;align-items:center;gap:14px}
-.lounge-cta .bubbleic{width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.16);display:grid;place-items:center;flex:none}
+.lounge-cta .bubbleic{color:#fff;flex:none}
+.lounge-cta .bubbleic .icon{display:block;width:36px;height:36px}
 /* "Get the app" (#app): App Store / Google Play badges, in the stores' black-badge style */
 .app-cta{scroll-margin-top:90px}
 .store-badges{display:flex;flex-wrap:wrap;gap:10px}
@@ -196,11 +197,11 @@ body.scrolled .nav{background:color-mix(in srgb, var(--nav-bg) 94%, transparent)
 .store-badge .sb-logo{width:26px;height:26px;flex:none}
 .store-badge .sb-text{display:flex;flex-direction:column;line-height:1.05;text-align:left}
 .store-badge .sb-text small{font-size:11px;color:#fff;letter-spacing:.02em}
-.store-badge .sb-text b{font-family:inherit;font-size:19px;font-weight:600;text-transform:none;letter-spacing:0;color:#fff;display:block}
+.store-badge .sb-text b{font-family:inherit;white-space:nowrap;font-size:19px;font-weight:600;text-transform:none;letter-spacing:0;color:#fff;display:block}
 .lounge-cta .store-badge,.lounge-cta .store-badge span{color:#fff;font-size:inherit}
 .store-badge.is-soon{opacity:.6;cursor:default}
 .store-badge.is-soon:hover{transform:none;border-color:rgba(255,255,255,.35)}
-@media (max-width:560px){.store-badges{width:100%}.store-badge{flex:1 1 150px;min-width:0}}
+@media (max-width:560px){.store-badges{width:100%}.store-badge{flex:1 1 auto;min-width:0;gap:8px}.store-badge .sb-text b{font-size:18px}}
 .matches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 @media (max-width:860px){.matches{grid-template-columns:1fr}}
 .match{background:var(--navy);border:1px solid var(--line);border-radius:18px;padding:16px 18px;display:flex;flex-direction:column;gap:14px}
@@ -485,8 +486,8 @@ html.mp-open,body.mp-open{overflow:hidden}
 .bio-contacts{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
 .bio-contacts a,.bio-contacts li > div{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:16px;border:1px solid var(--line);background:var(--navy);color:var(--light);text-decoration:none;transition:border-color .2s, transform .2s}
 .bio-contacts a:hover{border-color:var(--green);transform:translateY(-2px)}
-.bio-contacts .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--green);color:var(--green-ink);flex:none}
-.bio-contacts .ic .icon{width:22px;height:22px}
+.bio-contacts .ic{color:var(--green);flex:none}
+.bio-contacts .ic .icon{display:block;width:26px;height:26px}
 .bio-cl{display:flex;flex-direction:column;min-width:0}
 .bio-cl small{color:var(--mute);font:800 11px var(--body);letter-spacing:.1em;text-transform:uppercase}
 .bio-cl b{font:800 16px var(--body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

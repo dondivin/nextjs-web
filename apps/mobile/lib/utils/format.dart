@@ -48,6 +48,9 @@ abstract final class OcFormat {
     return '${_trim(n / 1000000)}M';
   }
 
+  /// the months in the app's language (ConfigService, `time.months`)
+  static List<String> months = const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
   /// The day a message belongs to, for the day separators: "Today", "Yesterday", or "12 Dec".
   /// [today] and [yesterday] are the translated words.
   static String day(DateTime t, DateTime now, {required String today, required String yesterday}) {
@@ -55,7 +58,6 @@ abstract final class OcFormat {
     final diff = n.difference(d).inDays;
     if (diff == 0) return today;
     if (diff == 1) return yesterday;
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return '${t.day} ${months[t.month - 1]}${t.year != now.year ? ' ${t.year}' : ''}';
   }
 

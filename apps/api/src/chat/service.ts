@@ -7,7 +7,7 @@ import type { Member, User } from '../payload-types'
 import { isGradient, randomGradient } from '@oddsclub/shared/gradient'
 import { findPair, pmMembers, pmRoom, relationsOf, relView, pairKey } from './pm'
 import { joinedGroups, lockWire, mediaPolicy, roomMedia } from './media-policy'
-import { groupIdOf, groupRoom, memberUids, participantUids, roomAccess, roomsFor, setMembership, setRoomAdmin, teamCreatorOf } from './groups'
+import { groupIdOf, groupRoom, memberUids, participantUids, roomAccess, roomSize, roomsFor, setMembership, setRoomAdmin, teamCreatorOf } from './groups'
 import { AvatarError, dropMedia, prepareChatImage, prepareSticker, storeAvatar } from './avatar'
 import { shredRoom } from './crypto'
 import { answersOf, cleanAnswers, cleanQuestions, questionsOf, QuestionError } from './questions'
@@ -1352,14 +1352,38 @@ export async function roomInvite(ctx: Ctx, b: Body) {
   if (token !== ((acc.room as { inviteToken?: string | null }).inviteToken || null)) await ctx.payload.update({ collection: 'chat-rooms', id: acc.room.id, data: { inviteToken: token }, overrideAccess: true })
   return { token }
 }
+/** The active room an invite link's token opens (null: a wrong, reset or turned-off link, or an archived room). */
+async function roomOfLink(ctx: Ctx, token: string) {
+  if (!/^[A-Za-z0-9_-]{8,40}$/.test(token)) return null
+  const found = await ctx.payload.find({ collection: 'chat-rooms', where: { and: [{ inviteToken: { equals: token } }, { active: { equals: true } }] }, limit: 1, depth: 0, overrideAccess: true })
+  return found.docs[0] || null
+}
+/**
+ * What an invite link leads to, to read before joining: the link is the key, as for its preview card (roomCard). How many people
+ * are in it, never who. `room: null` when the link doesn't work (not an error: the app tells it from a server without this action).
+ */
+export async function roomLinkLook(ctx: Ctx, b: Body) {
+  const room = await roomOfLink(ctx, str(b.token, 40))
+  if (!room) return { room: null }
+  const id = String(room.id), photoId = room.photo ? String(typeof room.photo === 'object' ? room.photo.id : room.photo) : null
+  const [members, mine, photo] = await Promise.all([
+    roomSize(ctx.payload, room),
+    ctx.viewer.kind === 'member' ? ctx.payload.count({ collection: 'chat-room-members', where: { and: [{ key: { equals: `${id}_${ctx.viewer.uid}` } }, { status: { equals: 'member' } }] }, overrideAccess: true }) : null,
+    photoId ? ctx.payload.findByID({ collection: 'media', id: photoId, depth: 0, overrideAccess: true, disableErrors: true }) : null,
+  ])
+  return {
+    room: {
+      id, name: room.name, description: room.description || '', rules: room.rules || '', kind: room.kind || 'group',
+      photo: photo?.url || null, gradient: room.gradient || null, members, e2ee: !!room.e2ee,
+      joined: ctx.viewer.kind === 'staff' || !!mine?.totalDocs,   // (the team reads every room already)
+    },
+  }
+}
 /** Join a group / channel with its invite link (signed-in members). */
 export async function roomJoinLink(ctx: Ctx, b: Body) {
   if (ctx.viewer.kind === 'staff') { /* the team reads every room already */ }
   else if (ctx.viewer.kind !== 'member') throw new ChatError(ctx.t('chat.signInToJoin'), 401)
-  const token = str(b.token, 40)
-  if (!/^[A-Za-z0-9_-]{8,40}$/.test(token)) throw new ChatError(ctx.t('rooms.err.badLink'), 404)
-  const found = await ctx.payload.find({ collection: 'chat-rooms', where: { and: [{ inviteToken: { equals: token } }, { active: { equals: true } }] }, limit: 1, depth: 0, overrideAccess: true })
-  const room = found.docs[0]
+  const room = await roomOfLink(ctx, str(b.token, 40))
   if (!room) throw new ChatError(ctx.t('rooms.err.badLink'), 404)
   if (ctx.viewer.kind === 'member') {
     if (ctx.member?.status === 'banned') throw new ChatError(ctx.t('chat.gate.readOnly'), 403)

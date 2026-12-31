@@ -6,7 +6,7 @@ import 'oc_media_spots.dart';
 /// One photo or video of a gallery.
 @immutable
 class OcShot {
-  const OcShot({required this.id, this.video = false, this.url, this.thumb, this.sharp = false, this.width = 0, this.height = 0, this.length, this.title, this.subtitle, this.caption, this.canSave = false});
+  const OcShot({required this.id, this.video = false, this.url, this.thumb, this.frame, this.sharp = false, this.width = 0, this.height = 0, this.length, this.title, this.subtitle, this.caption, this.canSave = false});
 
   /// what it is called in the page's [OcMediaSpots]
   final String id;
@@ -17,6 +17,9 @@ class OcShot {
 
   /// a small copy (`data:`), blurred on the whole screen; [sharp]: it is the photo itself
   final String? thumb;
+
+  /// a video that is on the phone: its sharp picture, as its bubble shows it (`file:`)
+  final String? frame;
   final bool sharp;
   final int width, height;
 
@@ -53,6 +56,7 @@ abstract class OcGallery extends ChangeNotifier {
   String? get savedLabel => null;
   String? get saveFailedLabel => null;
   String? get playLabel => null;
+  String? get pauseLabel => null;
 
   /// "Couldn't download it. Tap to try again."
   String? get failedLabel => null;

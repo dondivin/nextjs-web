@@ -348,6 +348,15 @@ class _Menu extends StatelessWidget {
   final List<OcMenuAction> actions;
   final String closeLabel;
 
+  static const _edge = OcSpace.xl, _leastPreview = 120.0;
+
+  /// about how tall the menu is with a message as small as it may get
+  double _needs(BuildContext context) {
+    final line = MediaQuery.textScalerOf(context).scale(24), small = MediaQuery.textScalerOf(context).scale(18);
+    final rows = [for (final a in actions) 24 + line + (a.hint == null ? 0 : small)].fold(0.0, (x, y) => x + y);
+    return (reactions.isEmpty ? 0 : 60) + (preview == null ? 0 : _leastPreview + OcSpace.s) + (title == null ? 0 : 200) + rows + 12 + OcSpace.s;
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.oc;
@@ -412,9 +421,12 @@ class _Menu extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: close,
           child: SafeArea(
-          child: Center(
+          child: LayoutBuilder(builder: (context, box) => Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: OcSpace.l, vertical: OcSpace.xl),
+              padding: const EdgeInsets.symmetric(horizontal: OcSpace.l, vertical: _edge),
+              // (every action in sight: a tall message gets smaller for them. Only when they alone are too many it scrolls)
+              child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: math.max(box.maxHeight - 2 * _edge, _needs(context))),
               child: Column(
                 crossAxisAlignment: cross,
                 mainAxisSize: MainAxisSize.min,
@@ -422,7 +434,7 @@ class _Menu extends StatelessWidget {
                   if (reactions.isNotEmpty)
                     around(
                       keep(OcSurface(
-                        kind: OcSurfaceKind.card,
+                        kind: OcSurfaceKind.sheet,
                         radius: 28,
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                         // (more than fit: they slide sideways under the finger, the + always in sight)
@@ -465,13 +477,13 @@ class _Menu extends StatelessWidget {
                     ),
                   if (preview != null) ...[
                     const SizedBox(height: OcSpace.s),
-                    from == null
-                        ? IgnorePointer(child: preview)
-                        : _Lift(
-                            from: from!,
-                            animation: ease,
-                            child: IgnorePointer(child: preview),
-                          ),
+                    Flexible(
+                      child: _Lift(
+                        from: from,
+                        animation: from == null ? kAlwaysCompleteAnimation : ease,
+                        child: IgnorePointer(child: OcJustShown(child: preview!)),
+                      ),
+                    ),
                   ],
                   if (actions.isNotEmpty) ...[
                     const SizedBox(height: OcSpace.s),
@@ -479,7 +491,7 @@ class _Menu extends StatelessWidget {
                       constraints: BoxConstraints(maxWidth: preview == null ? 320 : 260),
                       child: around(
                         keep(OcSurface(
-                          kind: OcSurfaceKind.card,
+                          kind: OcSurfaceKind.sheet,
                           radius: 20,
                           padding: const EdgeInsets.symmetric(vertical: 6),
                           child: Column(
@@ -539,8 +551,9 @@ class _Menu extends StatelessWidget {
                   ],
                 ],
               ),
+              ),
             ),
-          ),
+          )),
         ),
         ),
       ],
@@ -552,9 +565,9 @@ class _Menu extends StatelessWidget {
 /// rising a little on the way. Its place is read when it is painted, so it is in the
 /// right spot from the first frame (no frame where it is missing).
 class _Lift extends StatelessWidget {
-  const _Lift({required this.from, required this.animation, required this.child});
+  const _Lift({this.from, required this.animation, required this.child});
 
-  final Rect from;
+  final Rect? from;
   final Animation<double> animation;
   final Widget child;
 
@@ -567,9 +580,9 @@ class _Lift extends StatelessWidget {
 }
 
 class _LiftPaint extends SingleChildRenderObjectWidget {
-  const _LiftPaint({required this.from, required this.t, super.child});
+  const _LiftPaint({this.from, required this.t, super.child});
 
-  final Rect from;
+  final Rect? from;
   final double t;
 
   @override
@@ -584,9 +597,12 @@ class _LiftPaint extends SingleChildRenderObjectWidget {
 class _RenderLift extends RenderProxyBox {
   _RenderLift(this._from, this._t);
 
-  Rect _from;
+  /// smaller than that a message can't be read: the rest of it is cut off instead
+  static const _least = .6;
+
+  Rect? _from;
   double _t;
-  set from(Rect v) {
+  set from(Rect? v) {
     if (v == _from) return;
     _from = v;
     markNeedsPaint();
@@ -602,17 +618,34 @@ class _RenderLift extends RenderProxyBox {
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) => false;
 
+  double _scale = 1;
+
+  @override
+  void performLayout() {
+    final c = child;
+    if (c == null) {
+      size = constraints.smallest;
+      return;
+    }
+    c.layout(BoxConstraints(maxWidth: constraints.maxWidth), parentUsesSize: true);
+    final most = constraints.maxHeight;
+    _scale = c.size.height <= most || c.size.height == 0 ? 1 : math.max(_least, most / c.size.height);
+    size = constraints.constrain(c.size * _scale);
+  }
+
   /// where it is drawn now: on its way between its place in the list and its place in the menu
   Matrix4 _now() {
     final t = _t.clamp(0.0, 1.0);
-    final away = (_from.topLeft - localToGlobal(Offset.zero)) * (1 - t);
+    final away = _from == null ? Offset.zero : (_from!.topLeft - localToGlobal(Offset.zero)) * (1 - t);
+    final small = 1 + (_scale - 1) * t;
     // (a small rise in the middle of the trip, back to its size at both ends)
     final grow = 1 + .035 * math.sin(math.pi * t);
     final centre = size.center(Offset.zero);
     return Matrix4.identity()
       ..translateByDouble(away.dx + centre.dx, away.dy + centre.dy, 0, 1)
       ..scaleByDouble(grow, grow, 1, 1)
-      ..translateByDouble(-centre.dx, -centre.dy, 0, 1);
+      ..translateByDouble(-centre.dx, -centre.dy, 0, 1)
+      ..scaleByDouble(small, small, 1, 1);
   }
 
   @override
@@ -622,7 +655,13 @@ class _RenderLift extends RenderProxyBox {
   void paint(PaintingContext context, Offset offset) {
     final c = child;
     if (c == null) return;
-    context.pushTransform(needsCompositing, offset, _now(), (context, o) => context.paintChild(c, o));
+    final whole = c.size.height, kept = size.height / _scale;
+    context.pushTransform(needsCompositing, offset, _now(), (context, o) {
+      if (kept >= whole - .5) return context.paintChild(c, o);
+      // (too long for the menu, however small: its first lines)
+      final cut = RRect.fromRectAndRadius(Offset.zero & Size(c.size.width, whole + (kept - whole) * _t.clamp(0.0, 1.0)), const Radius.circular(18));
+      context.pushClipRRect(needsCompositing, o, cut.outerRect, cut, (context, o) => context.paintChild(c, o));
+    });
   }
 }
 

@@ -20,11 +20,23 @@ class ExpiryService with WidgetsBindingObserver {
   final _log = locator<LoggerService>();
   MessageRepository get _messages => locator<SyncService>().messages;
 
-  /// copies of files opened in another app: `<message id>-<name>` (tests: a temporary folder)
+  /// copies of files opened in another app: `<message id>/<its name>` (tests: a temporary folder)
   static Future<Directory> Function() openDir = () async => Directory('${(await getTemporaryDirectory()).path}/oc-open');
 
-  /// where the file [name] of message [id] is copied to
-  static Future<File> copyOf(String id, String name) async => File('${(await openDir()).path}/${'$id-$name'.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_')}');
+  /// Where the file [name] of message [id] is copied to. The other app shows this name: it is the one the file was sent with.
+  static Future<File> copyOf(String id, String name) async => File('${(await openDir()).path}/${id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_')}/${safeName(name)}');
+
+  /// [name] as a file can be called: no folder in it, not hidden, not too long (its ending stays: it says what opens it)
+  static String safeName(String name) {
+    final clean = name.replaceAll(RegExp(r'[\x00-\x1f\x7f/\\:*?"<>|]'), '_').trim().replaceFirst(RegExp(r'^\.+'), '');
+    if (clean.isEmpty) return 'file';
+    final dot = clean.lastIndexOf('.'), end = dot > 0 && clean.length - dot <= 10 ? clean.substring(dot) : '';
+    return '${String.fromCharCodes(clean.substring(0, clean.length - end.length).runes.take(60))}$end';
+  }
+
+  /// the message a copy [f] in [open] belongs to (before 31 December 2026 they were all in one folder: `<message id>-<name>`)
+  static String messageOf(File f, Directory open) =>
+      f.parent.path == open.path ? f.uri.pathSegments.last.split('-').first : f.parent.uri.pathSegments.lastWhere((x) => x.isNotEmpty);
 
   static Future<File> keepCopy(String id, String name, List<int> bytes) async {
     final f = await copyOf(id, name);
@@ -82,9 +94,10 @@ class ExpiryService with WidgetsBindingObserver {
     try {
       final dir = await openDir();
       if (!dir.existsSync()) return;
-      for (final f in dir.listSync().whereType<File>()) {
-        final name = f.uri.pathSegments.last, dash = name.indexOf('-');
-        if (dash > 0 && e.ids.contains(name.substring(0, dash))) await f.delete();
+      for (final f in dir.listSync(recursive: true, followLinks: false).whereType<File>()) {
+        if (!e.ids.contains(messageOf(f, dir))) continue;
+        await f.delete();
+        if (f.parent.path != dir.path && f.parent.listSync().isEmpty) await f.parent.delete();
       }
     } catch (err) {
       _log.warn('expiry: opened copies not deleted', err);

@@ -8,7 +8,8 @@ import 'package:talkbie/services/e2ee/oc_sealed.dart';
 import 'package:talkbie/services/db/oc_repositories.dart';
 import 'package:talkbie/app/app.router.dart';
 import 'package:stacked_services/stacked_services.dart';
-import 'package:talkbie/models/photo_edit.dart' show OcCrop;
+import 'package:talkbie/models/photo_edit.dart';
+import 'package:talkbie/ui/widgets/common/oc_edit_picture.dart';
 import 'package:talkbie/app/app.locator.dart';
 import 'package:talkbie/constants/oc_storage_keys.dart';
 import 'package:talkbie/models/oc_error.dart';
@@ -22,7 +23,6 @@ import 'package:talkbie/ui/common/theme/oc_palettes.g.dart';
 import 'package:talkbie/ui/common/theme/oc_style.dart';
 import 'package:talkbie/ui/common/theme/oc_theme.dart';
 import 'package:talkbie/ui/views/chat_list/chat_list_view.dart';
-import 'package:talkbie/ui/views/story_post/story_layers.dart';
 import 'package:talkbie/ui/views/story_post/story_post_view.dart';
 import 'package:talkbie/ui/views/story_post/story_post_viewmodel.dart';
 import 'package:talkbie/ui/views/story_viewer/story_viewer_view.dart';
@@ -180,7 +180,7 @@ void main() {
     final stuck = StoryPostViewModel(OcStoryStart.photo)
       ..audience = ApiStoryItemAudience.everyone
       ..photo = const OcPickedPhoto(upload: original, width: 3, height: 4)
-      ..addLayer(OcStoryLayer.emoji('😀'));
+      ..board.add(OcEmojiLayer(emoji: '😀'));
     expect(stuck.edited, isTrue);
     await stuck.share(paint: paint);
     expect(asked, 1);
@@ -191,9 +191,9 @@ void main() {
       ..photo = const OcPickedPhoto(upload: original, width: 3, height: 4)
       ..image = await createTestImage(width: 30, height: 40);
     (locator<NavigationService>() as FakeNavigation).results[Routes.photoCropView] = const OcCrop(rect: Rect.fromLTWH(0, .25, 1, .5), turns: 1);
-    await cropped.cropPhoto();
+    await cropped.cropPhoto(Rect.zero);
     expect((locator<NavigationService>() as FakeNavigation).last, contains(Routes.photoCropView));
-    expect(cropped.crop.turns, 1);
+    expect(cropped.board.crop.turns, 1);
     expect(cropped.edited, isTrue);
     await cropped.share(paint: paint);
     expect(asked, 2);
@@ -202,15 +202,15 @@ void main() {
     final kept = StoryPostViewModel(OcStoryStart.photo)
       ..photo = const OcPickedPhoto(upload: original, width: 3, height: 4)
       ..image = await createTestImage(width: 30, height: 40);
-    await kept.cropPhoto();
-    expect(kept.crop.isNone, isTrue);
+    await kept.cropPhoto(Rect.zero);
+    expect(kept.board.crop.isNone, isTrue);
     expect(kept.edited, isFalse);
 
     // a video with a line drawn: the video itself, and the drawing as its overlay
     const clip = OcUpload(bytes: [5], filename: 'v.mp4', contentType: 'video/mp4');
     const thumb = OcUpload(bytes: [6], filename: 't.jpg', contentType: 'image/jpeg');
     final film = StoryPostViewModel(OcStoryStart.video)..audience = ApiStoryItemAudience.everyone..video = const OcPickedVideo(upload: clip, thumb: thumb, width: 9, height: 16, seconds: 8);
-    film.strokes.add(OcStroke(ocStoryColors.first, .01)..points.add(const Offset(.5, .5)));
+    film.board.draw(OcStroke(color: ocEditColors.first.$1, width: .01)..points.add(const Offset(.5, .5)));
     await film.share(paint: paint);
     final files = s.server.uploads.last.$2;
     expect(files['file']!.filename, 'v.mp4');
@@ -231,11 +231,14 @@ void main() {
       data: const MediaQueryData(size: Size(390, 844), disableAnimations: true),
       child: MaterialApp(theme: OcTheme.build(ocPalettes[ocDefaultPalette]!, OcStyle.values.first), home: const StoryPostView(start: OcStoryStart.photo)),
     ));
-    await tester.pump();
-    await tester.pump();
+    // (until the photo is read)
+    for (var i = 0; i < 100 && find.byKey(const Key('editor-stickers')).evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
 
     // a sticker
-    await tester.tap(find.byKey(const Key('story-stickers')));
+    await tester.tap(find.byKey(const Key('editor-stickers')));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
     await tester.pump();
     await tester.pump();
@@ -244,20 +247,20 @@ void main() {
     expect(find.text('😀'), findsOneWidget);
 
     // a text
-    await tester.tap(find.byKey(const Key('story-add-text')));
+    await tester.tap(find.byKey(const Key('editor-text')));
     await tester.pump();
-    await tester.enterText(find.byKey(const Key('story-layer-text')), 'Kick-off!');
-    await tester.tap(find.byKey(const Key('story-text-box')));
+    await tester.enterText(find.byKey(const Key('editor-layer-text')), 'Kick-off!');
+    await tester.tap(find.byKey(const Key('editor-text-box')));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('story-text-done')));
+    await tester.tap(find.byKey(const Key('editor-text-done')));
     await tester.pump();
     expect(find.text('Kick-off!'), findsOneWidget);
 
     // a tap on it: typed again
     await tester.tap(find.text('Kick-off!'));
     await tester.pump();
-    await tester.enterText(find.byKey(const Key('story-layer-text')), 'Kick-off at 8!');
-    await tester.tap(find.byKey(const Key('story-text-done')));
+    await tester.enterText(find.byKey(const Key('editor-layer-text')), 'Kick-off at 8!');
+    await tester.tap(find.byKey(const Key('editor-text-done')));
     await tester.pump();
     expect(find.text('Kick-off at 8!'), findsOneWidget);
     expect(find.text('Kick-off!'), findsNothing);

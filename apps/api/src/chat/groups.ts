@@ -137,6 +137,13 @@ export async function roomAccess(payload: Payload, viewer: Viewer, roomId: strin
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const teamCreatorOf = (room: any): string | null => (!room.owner && room.createdBy ? relId(room.createdBy) || null : null)
 
+/** How many people are in a room, its team creator included (what someone reads before joining: never who they are). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function roomSize(payload: Payload, room: any): Promise<number> {
+  const n = await payload.count({ collection: 'chat-room-members', where: { and: [{ room: { equals: String(room.id) } }, { status: { equals: 'member' } }] }, overrideAccess: true })
+  return n.totalDocs + (teamCreatorOf(room) ? 1 : 0)
+}
+
 /** Everyone taking part in a room: its members + the team creator of a team-made room (for read receipts). */
 export async function participantUids(payload: Payload, roomId: string, req?: PayloadRequest) {
   const [uids, room] = await Promise.all([

@@ -39,6 +39,9 @@ class PushService with WidgetsBindingObserver {
   OcApi get _api => locator<ApiService>().api;
   CallService get _calls => locator<CallService>();
 
+  /// the server sends notifications to phones of this kind
+  bool get reachable => locator<ConfigService>().config?.push.native.contains(iphone ? ApiPushInfoNativeItem.apns : ApiPushInfoNativeItem.fcm) ?? false;
+
   bool _on = false;
   ({ApiPushInfoNativeItem kind, String token})? _mine;
   StreamSubscription<Object?>? _ringSub, _tokenSub, _msgSub;

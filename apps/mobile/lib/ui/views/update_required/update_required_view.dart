@@ -27,31 +27,20 @@ class UpdateRequiredView extends StackedView<UpdateRequiredViewModel> {
         children: [
           const SizedBox(height: 96),
           Center(
-            child: Stack(clipBehavior: Clip.none, children: [
-              Container(
-                width: 120,
-                height: 120,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: p.action, borderRadius: OcShapes.r(30)),
-                child: OcLogo(size: 64, bubble: p.onAction, marks: p.action, label: ''),
-              ),
-              Positioned(
-                right: -10,
-                top: -10,
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(color: const Color(0xFFB8E2FF), shape: BoxShape.circle, border: Border.all(color: p.card, width: 3)),
-                  child: const Icon(Icons.download_rounded, size: 20, color: Color(0xFF14202B)),
-                ),
-              ),
-            ]),
+            // (the app's own icon, as on the phone)
+            child: Container(
+              width: 120,
+              height: 120,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: p.action, borderRadius: OcShapes.r(30)),
+              child: OcLogo(size: 64, bubble: p.onAction, marks: p.action, label: ''),
+            ),
           ),
           const SizedBox(height: OcSpace.l),
           OcInset(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Semantics(header: true, child: Text(m.t('app.update.title'), style: OcType.title.copyWith(color: p.ink))),
             const SizedBox(height: OcSpace.s),
-            Text(m.t('app.update.body'), style: OcType.body.copyWith(color: p.inkSoft)),
+            Text(m.t('app.update.what'), style: OcType.body.copyWith(color: p.inkSoft)),
           ])),
         ],
       ),

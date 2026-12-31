@@ -136,6 +136,9 @@ class RoomService {
     return '$site/${c!.locale}/chat/join-$token';
   }
 
+  /// E8: what a link leads to, before joining (null: the link doesn't work)
+  Future<ApiJoinLookResultRoom?> lookLink(String token) async => (await _api.api.joinLook(ApiJoinLookInput(token: token))).room;
+
   /// E8: join with a link; the room
   Future<ApiJoinLinkResult> joinLink(String token) async {
     final r = await _api.api.joinLink(ApiJoinLinkInput(token: token));

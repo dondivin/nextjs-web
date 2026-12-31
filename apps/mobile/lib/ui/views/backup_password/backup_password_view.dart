@@ -39,7 +39,7 @@ class BackupPasswordView extends StackedView<BackupPasswordViewModel> {
             const SizedBox(height: OcSpace.m),
             secret('repeat', m.t('app.twoStep.repeat')),
           ])),
-          OcInset(OcNotice(text: m.t('app.backup.forget'), kind: OcNoticeKind.info, icon: Icons.key_rounded)),
+          OcInset(OcNotice(m.t('app.backup.forget'))),
           OcInset(OcButton(key: const Key('backup-save'), label: m.t(m.isBusy ? 'app.backup.working' : 'app.backup.save'), kind: m.isBusy ? OcButtonKind.soft : OcButtonKind.main, expand: true, onTap: m.isBusy ? null : m.save)),
         ],
       ),

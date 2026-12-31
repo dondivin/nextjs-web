@@ -8,7 +8,6 @@ import '../../../models/chat_room.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/api_service.dart';
 import '../../../services/chat_service.dart';
-import '../../../utils/format.dart';
 import '../../common/oc_form_model.dart';
 
 /// Find channels / Find groups: the public ones I'm not in (the server already sends every group I may see, so this
@@ -42,11 +41,17 @@ class FindGroupsViewModel extends ReactiveViewModel with OcTexts {
 
   String line(ApiGroup g) {
     final kind = t('groups.kind.${g.kind.wire}');
-    final size = g.members == 1 ? t('groups.sub1', {'kind': kind}) : t('groups.sub', {'kind': kind, 'n': OcFormat.count(g.members)});
-    return g.description.trim().isEmpty ? size : '$size · ${g.description.trim()}';
+    final size = groupSize(g.kind, g.members);
+    // (every row here is one of the same kind: "24 members · One book a month")
+    final n = size.replaceFirst('$kind · ', '');
+    return g.description.trim().isEmpty ? n : '$n · ${g.description.trim()}';
   }
 
   String? photo(ApiGroup g) => g.photo == null || g.photo!.isEmpty ? null : locator<ApiService>().fileUrl(g.photo!);
+
+  /// none to join: start one, when my role may
+  bool get canCreate => chat.canEdit || (channels ? chat.perms?.createChannels : chat.perms?.createGroups) == true;
+  void create() => locator<NavigationService>().navigateToRoomFormView(channel: channels);
 
   void open(ApiGroup g) => locator<NavigationService>().navigateToGroupInfoView(groupId: g.id);
 

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../app/app.locator.dart';
 import '../../../models/photo_edit.dart';
@@ -13,12 +14,17 @@ import '../../widgets/common/widgets.dart';
 
 /// C7c Crop: Cancel · Crop · Done; the whole picture with the frame (drag it, or a corner); Free · Square · 4:5 · 16:9;
 /// turn left / right. The frame glides to a new shape, the picture turns, and the thirds brighten under a finger (the
-/// photo editor's motion). Gives back the new OcCrop (Navigator result), or nothing on Cancel.
+/// photo editor's motion). Opened from an editor ([board]) the picture shows what is on it, glides from its place there ([room])
+/// to its place here, and back. Gives back the new OcCrop (Navigator result), or nothing on Cancel.
 class PhotoCropView extends StatefulWidget {
-  const PhotoCropView({super.key, required this.image, required this.crop, this.square = false});
+  const PhotoCropView({super.key, required this.image, required this.crop, this.square = false, this.board, this.room});
 
   final ui.Image image;
   final OcCrop crop;
+
+  /// the editor's picture, and where it is on the editor's page
+  final OcEditBoard? board;
+  final Rect? room;
 
   /// a profile photo: the frame stays square and the shape buttons are hidden
   final bool square;
@@ -48,8 +54,49 @@ class _PhotoCropViewState extends State<PhotoCropView> with TickerProviderStateM
   bool _touching = false;
   void _touch(bool on) => setState(() => _touching = on);
 
+  // ---- coming from the editor and going back: driven by the page's own animation ----
+  Animation<double>? _route;
+
+  /// what the editor shows when this page is gone
+  late OcCrop _there = widget.crop;
+  late final _board = widget.board ?? OcEditBoard(size: Size(widget.image.width.toDouble(), widget.image.height.toDouble()));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final r = ModalRoute.of(context)?.animation;
+    if (r == _route) return;
+    _route?.removeStatusListener(_status);
+    _route = r?..addStatusListener(_status);
+  }
+
+  void _status(AnimationStatus s) {
+    if (s == AnimationStatus.dismissed) widget.board?.setAway(false);   // (the editor shows it from the frame this page is gone)
+  }
+
+  void _leave([OcCrop? done]) {
+    if (done != null) {
+      _there = done;
+    } else if (widget.room != null && !context.reduceMotion) {
+      // (cancelled: the frame and the picture go back to what they were on the way)
+      setState(() {
+        final by = (widget.crop.turns - _turns) % 4;
+        if (by != 0) _turn(by);
+        _from = _frame;
+        _rect = widget.crop.rect;
+        _glide.forward(from: 0);
+      });
+    }
+    Navigator.of(context).pop(done);
+  }
+
   @override
   void dispose() {
+    _route?.removeStatusListener(_status);
+    // (closed without its animation: the editor has it back all the same)
+    final b = widget.board;
+    if (b != null && b.away) WidgetsBinding.instance.addPostFrameCallback((_) => b.setAway(false));
+    if (widget.board == null) _board.dispose();
     _glide.dispose();
     _spin.dispose();
     super.dispose();
@@ -109,8 +156,11 @@ class _PhotoCropViewState extends State<PhotoCropView> with TickerProviderStateM
     _spin.forward(from: 0);
   });
 
-  /// which corner a drag started on (null = the whole frame)
+  /// which corner or (a free shape) side a drag started on (null = the whole frame)
   Alignment? _corner;
+
+  /// a finger may be this far beside the picture and still hold its frame
+  static const _beside = 24.0;
 
   void _start(Offset local, Size box) {
     final r = Rect.fromLTRB(_rect.left * box.width, _rect.top * box.height, _rect.right * box.width, _rect.bottom * box.height);
@@ -120,6 +170,10 @@ class _PhotoCropViewState extends State<PhotoCropView> with TickerProviderStateM
     _corner = null;
     for (final (a, p) in [(Alignment.topLeft, r.topLeft), (Alignment.topRight, r.topRight), (Alignment.bottomLeft, r.bottomLeft), (Alignment.bottomRight, r.bottomRight)]) {
       if ((p - local).distance < reach) _corner = a;
+    }
+    if (_corner != null || _aspect != null || !r.inflate(_beside).contains(local)) return;
+    for (final (a, away) in [(Alignment.centerLeft, local.dx - r.left), (Alignment.centerRight, local.dx - r.right), (Alignment.topCenter, local.dy - r.top), (Alignment.bottomCenter, local.dy - r.bottom)]) {
+      if (away.abs() < _beside) _corner = a;
     }
   }
 
@@ -135,12 +189,12 @@ class _PhotoCropViewState extends State<PhotoCropView> with TickerProviderStateM
       var l = _rect.left, tp = _rect.top, r = _rect.right, b = _rect.bottom;
       if (c.x < 0) {
         l = (l + d.dx).clamp(0, r - _min);
-      } else {
+      } else if (c.x > 0) {
         r = (r + d.dx).clamp(l + _min, 1);
       }
       if (c.y < 0) {
         tp = (tp + d.dy).clamp(0, b - _min);
-      } else {
+      } else if (c.y > 0) {
         b = (b + d.dy).clamp(tp + _min, 1);
       }
       if (_aspect != null) {
@@ -174,8 +228,8 @@ class _PhotoCropViewState extends State<PhotoCropView> with TickerProviderStateM
         child: AnimatedContainer(
           duration: context.motion(OcMotion.swap),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(color: _aspect == a ? const Color(0xFFB8E2FF) : Colors.white12, borderRadius: OcShapes.r(18)),
-          child: AnimatedDefaultTextStyle(duration: context.motion(OcMotion.swap), style: OcType.label.copyWith(color: _aspect == a ? const Color(0xFF14202B) : Colors.white), child: Text(label)),
+          decoration: BoxDecoration(color: _aspect == a ? Colors.white : Colors.white12, borderRadius: OcShapes.r(18)),
+          child: AnimatedDefaultTextStyle(duration: context.motion(OcMotion.swap), style: OcType.label.copyWith(color: _aspect == a ? Colors.black : Colors.white), child: Text(label)),
         ),
       ),
     );
@@ -192,64 +246,83 @@ class _PhotoCropViewState extends State<PhotoCropView> with TickerProviderStateM
         ),
       ),
     );
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: OcSpace.s),
-              child: Row(
-                children: [
+    final screen = MediaQuery.sizeOf(context), safe = MediaQuery.viewPaddingOf(context);
+    // (its place is known before it is drawn: the picture glides there from the editor)
+    const under = 164.0, over = 56.0;
+    final area = Rect.fromLTRB(OcSpace.xl, safe.top + over + OcSpace.l, screen.width - OcSpace.xl, screen.height - safe.bottom - under - OcSpace.l);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Material(
+        type: MaterialType.transparency,
+        child: AnimatedBuilder(
+        animation: _route ?? kAlwaysCompleteAnimation,
+        builder: (context, bars) {
+          final v = _route?.value ?? 1.0, still = context.reduceMotion;
+          final leaving = _route?.status == AnimationStatus.reverse || _route?.status == AnimationStatus.dismissed;
+          final t = still ? (leaving ? 0.0 : 1.0) : Curves.easeInOutCubic.transform(v);
+          final flies = widget.room != null;
+          return Opacity(
+            opacity: flies ? 1 : t,
+            child: Stack(children: [
+              // (the editor's bars fade under it)
+              Positioned.fill(child: ColoredBox(color: Colors.black.withValues(alpha: flies ? (t * 2).clamp(0.0, 1.0) : 1))),
+              Positioned.fromRect(rect: area, child: OverflowBox(minWidth: 0, minHeight: 0, maxWidth: double.infinity, maxHeight: double.infinity, child: _picture(area, flies ? t : 1))),
+              Positioned.fill(child: IgnorePointer(ignoring: leaving, child: Opacity(opacity: flies ? (t * 2 - 1).clamp(0.0, 1.0) : 1, child: bars))),
+            ]),
+          );
+        },
+        child: SizedBox.expand(
+          child: Column(children: [
+            SizedBox(height: safe.top),
+            SizedBox(
+              height: over,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: OcSpace.s),
+                child: Row(children: [
                   TextButton(
                     key: const Key('crop-cancel'),
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: _leave,
                     child: Text(t('search.cancel'), style: OcType.body.copyWith(color: Colors.white70)),
                   ),
                   Expanded(
-                    child: Text(
-                      t('app.edit.crop'),
-                      textAlign: TextAlign.center,
-                      style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: Colors.white),
-                    ),
+                    child: Text(t('app.edit.crop'), textAlign: TextAlign.center, style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: Colors.white)),
                   ),
                   TextButton(
                     key: const Key('crop-done'),
-                    onPressed: () => Navigator.of(context).pop(OcCrop(rect: _rect, turns: _turns)),
-                    child: Text(
-                      t('app.done'),
-                      style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: const Color(0xFFB8E2FF)),
-                    ),
+                    onPressed: () => _leave(OcCrop(rect: _rect, turns: _turns)),
+                    child: Text(t('app.done'), style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: Colors.white)),
                   ),
-                ],
+                ]),
               ),
             ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(OcSpace.xl),
-                child: LayoutBuilder(builder: (context, room) => Center(child: _picture(room.biggest))),
-              ),
+            const Spacer(),
+            SizedBox(
+              height: under,
+              child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                if (!widget.square)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: OcSpace.l),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Row(children: [chip(t('app.edit.free'), null), chip(t('app.edit.square'), 1), chip('4:5', 4 / 5), chip('16:9', 16 / 9)])),
+                  ),
+                const SizedBox(height: OcSpace.l),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [round(Icons.rotate_left_rounded, t('app.edit.turnLeft'), () => _turn(3)), round(Icons.rotate_right_rounded, t('app.edit.turnRight'), () => _turn(1))],
+                ),
+                const SizedBox(height: OcSpace.l),
+              ]),
             ),
-            if (!widget.square)
-              OcArrive(child: Wrap(alignment: WrapAlignment.center, runSpacing: OcSpace.s, children: [chip(t('app.edit.free'), null), chip(t('app.edit.square'), 1), chip('4:5', 4 / 5), chip('16:9', 16 / 9)])),
-            const SizedBox(height: OcSpace.l),
-            OcArrive(
-              index: 1,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [round(Icons.rotate_left_rounded, t('app.edit.turnLeft'), () => _turn(3)), round(Icons.rotate_right_rounded, t('app.edit.turnRight'), () => _turn(1))],
-              ),
-            ),
-            const SizedBox(height: OcSpace.xl),
-          ],
+            SizedBox(height: safe.bottom),
+          ]),
         ),
+      ),
       ),
     );
   }
 
-  /// the picture and its frame in [room]
-  Widget _picture(Size room) {
-    final shape = _px.width / _px.height;
+  /// the picture and its frame in [area]; [come]: how far it is on its way here from the editor (0–1)
+  Widget _picture(Rect area, double come) {
+    final shape = _px.width / _px.height, room = area.size;
     final size = _fitIn(shape, room);
     // on its side it was as big as the room allowed there: while it turns it grows or shrinks between the two
     final onSide = _fitIn(1 / shape, room).height / size.width;
@@ -257,35 +330,54 @@ class _PhotoCropViewState extends State<PhotoCropView> with TickerProviderStateM
       animation: Listenable.merge([_glide, _spin]),
       builder: (context, picture) {
         final a = _angle, side = math.pow(math.sin(a), 2).toDouble();
-        return Transform.rotate(
-          angle: a,
+        // (the part in the frame covers exactly what the editor shows)
+        var grown = 1.0, moved = Offset.zero;
+        final editor = widget.room;
+        if (come < 1 && editor != null) {
+          final f = _frame, middle = area.center + Offset((f.center.dx - .5) * size.width, (f.center.dy - .5) * size.height);
+          final there = OcEditPlace.fit(_there.aspect(_board.size), editor);
+          grown = ui.lerpDouble(there.width / (f.width * size.width), 1, come)!;
+          moved = Offset.lerp(there.center, middle, come)! - area.center - (middle - area.center) * grown;
+        }
+        return Transform.translate(
+          offset: moved,
           child: Transform.scale(
-            scale: 1 + (onSide - 1) * side,
-            child: SizedBox.fromSize(
-              size: size,
-              child: GestureDetector(
-                key: const Key('crop-frame'),
-                onPanDown: (_) => _touch(true),
-                onPanStart: (d) => _start(d.localPosition, size),
-                onPanUpdate: (d) => _drag(d.delta, size),
-                onPanEnd: (_) => _touch(false),
-                onPanCancel: () => _touch(false),
-                child: Stack(children: [
-                  Positioned.fill(child: picture!),
-                  Positioned.fill(
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(end: _touching ? 1 : 0),
-                      duration: context.motion(OcMotion.swap),
-                      builder: (_, touch, _) => CustomPaint(painter: _FramePainter(_frame, touch: touch, shown: 1 - side)),
+            scale: grown,
+            child: Transform.rotate(
+              angle: a,
+              child: Transform.scale(
+                scale: 1 + (onSide - 1) * side,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onPanDown: (_) => _touch(true),
+                  onPanStart: (d) => _start(d.localPosition - const Offset(_beside, _beside), size),
+                  onPanUpdate: (d) => _drag(d.delta, size),
+                  onPanEnd: (_) => _touch(false),
+                  onPanCancel: () => _touch(false),
+                  child: Padding(
+                    padding: const EdgeInsets.all(_beside),
+                    child: SizedBox.fromSize(
+                      key: const Key('crop-frame'),
+                      size: size,
+                      child: Stack(children: [
+                        Positioned.fill(child: picture!),
+                        Positioned.fill(
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween(end: _touching ? 1 : 0),
+                            duration: context.motion(OcMotion.swap),
+                            builder: (_, touch, _) => CustomPaint(painter: _FramePainter(_frame, touch: touch, shown: 1 - side, come: come)),
+                          ),
+                        ),
+                      ]),
                     ),
                   ),
-                ]),
+                ),
               ),
             ),
           ),
         );
       },
-      child: OcPhotoCanvas(image: widget.image, crop: OcCrop(turns: _turns), layers: const [], still: true),
+      child: OcEditPicture(board: _board, base: RawImage(image: widget.image, fit: BoxFit.fill, filterQuality: FilterQuality.medium), crop: OcCrop(turns: _turns), still: true),
     );
   }
 
@@ -294,7 +386,7 @@ class _PhotoCropViewState extends State<PhotoCropView> with TickerProviderStateM
 
 /// the dimmed outside, the frame, its thirds and corners
 class _FramePainter extends CustomPainter {
-  _FramePainter(this.rect, {required this.touch, required this.shown});
+  _FramePainter(this.rect, {required this.touch, required this.shown, required this.come});
   final Rect rect;
 
   /// 0–1: under a finger the thirds brighten and the outside clears a little, to see what is cut off
@@ -303,12 +395,17 @@ class _FramePainter extends CustomPainter {
   /// 0–1: the frame is away while the picture turns
   final double shown;
 
+  /// 0–1: coming from the editor, where the rest of the picture isn't seen
+  final double come;
+
   Color _of(Color c, [double k = 1]) => c.withValues(alpha: c.a * shown * k);
 
   @override
   void paint(Canvas canvas, Size size) {
     final r = Rect.fromLTRB(rect.left * size.width, rect.top * size.height, rect.right * size.width, rect.bottom * size.height);
-    canvas.drawPath(Path.combine(PathOperation.difference, Path()..addRect(Offset.zero & size), Path()..addRect(r)), Paint()..color = _of(Colors.black54, 1 - .35 * touch));
+    canvas.drawPath(Path.combine(PathOperation.difference, Path()..addRect(Offset.zero & size), Path()..addRect(r)), Paint()..color = Colors.black.withValues(alpha: ui.lerpDouble(1, .54 * (1 - .35 * touch) * shown, come)!));
+    if (come == 0) return;
+    canvas.saveLayer(null, Paint()..color = Colors.black.withValues(alpha: come));
     final line = Paint()
       ..color = _of(Colors.white70, .5 + .5 * touch)
       ..strokeWidth = .8;
@@ -332,8 +429,9 @@ class _FramePainter extends CustomPainter {
       canvas.drawLine(p, p + Offset(dx * l, 0), corner);
       canvas.drawLine(p, p + Offset(0, dy * l), corner);
     }
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(covariant _FramePainter old) => old.rect != rect || old.touch != touch || old.shown != shown;
+  bool shouldRepaint(covariant _FramePainter old) => old.rect != rect || old.touch != touch || old.shown != shown || old.come != come;
 }

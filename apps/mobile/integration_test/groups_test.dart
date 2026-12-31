@@ -93,7 +93,7 @@ void main() {
     await tester.scrollUntilVisible(find.text(t('app.dangerZone')), 400, scrollable: mainScroll(), maxScrolls: 60);
     await shot(tester, 'E4-settings-end');
     await tapText(tester, t('app.dangerZone'));
-    await until(tester, find.text(t('app.archiveHint')));
+    await until(tester, find.text(t('app.archiveWhat')));
     await tapText(tester, t('rooms.delete'));
     await tester.enterText(find.byType(TextField).last, name);
     await tester.pump();

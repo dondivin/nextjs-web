@@ -1,9 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:stacked/stacked.dart';
-import 'package:stacked_services/stacked_services.dart';
 
 import '../../../app/app.locator.dart';
-import '../../../app/app.router.dart';
 import '../../../services/theme_service.dart';
 import '../../../services/wallpaper_service.dart';
 import '../../common/oc_form_model.dart';
@@ -11,14 +9,13 @@ import '../../common/theme/oc_chat_look.dart';
 import '../../common/theme/oc_palette.dart';
 import '../../common/theme/oc_style.dart';
 
-/// F5–F8 Appearance, 4 steps: theme (colours + style + night), chat theme + wallpaper, bubbles (+ text size), font.
+/// F5, F6, F8 Appearance: the app's theme (colours, style, night), or how messages look (bubbles, text size, font).
 /// Every choice applies at once and is kept on the phone.
 class AppearanceViewModel extends ReactiveViewModel with OcTexts {
-  AppearanceViewModel({required this.step});
+  AppearanceViewModel({required this.chats});
 
-  final int step;
+  final bool chats;
   final theme = locator<ThemeService>();
-  final _nav = locator<NavigationService>();
 
   @override
   List<ListenableServiceMixin> get listenableServices => [theme];
@@ -52,15 +49,5 @@ class AppearanceViewModel extends ReactiveViewModel with OcTexts {
   Future<void> toggleNight() => theme.toggleNight();
   Future<void> setLook(OcChatLook l) => theme.setLook(l);
 
-  String get title => switch (step) { 1 => t('app.theme'), 2 => t('app.themeWall'), 3 => t('app.bubbles'), _ => t('app.font') };
-  String get next => switch (step) { 1 => t('app.nextWallpaper'), 2 => t('app.nextBubbles'), 3 => t('app.nextFont'), _ => t('pm.done') };
-
-  Future<void> goNext() async {
-    if (step < 4) {
-      // (the same screen again, one step on: allowed on purpose)
-      await _nav.navigateToAppearanceView(step: step + 1, preventDuplicates: false);
-    } else {
-      _nav.popUntil((r) => r.settings.name == Routes.accountView || r.isFirst);
-    }
-  }
+  String get title => t(chats ? 'app.bubblesFont' : 'app.theme');
 }

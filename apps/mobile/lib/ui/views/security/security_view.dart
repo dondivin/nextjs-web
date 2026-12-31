@@ -18,7 +18,7 @@ class SecurityView extends StackedView<SecurityViewModel> {
     Widget card(List<Widget> rows) => OcInset(OcSurface(
           kind: OcSurfaceKind.card,
           radius: OcShapes.cardRadius,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final (i, r) in rows.indexed) ...[if (i > 0) Divider(height: 1, indent: 58, color: p.line), r]]),
         ));
     Widget section(String title, List<Widget> rows, {String? footer}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           OcSectionTitle(title),
@@ -32,12 +32,6 @@ class SecurityView extends StackedView<SecurityViewModel> {
       title: m.t('app.security.title'),
       children: [
         if (m.loadError != null) OcInset(OcButton(key: const Key('security-retry'), label: m.t('mp.retry'), kind: OcButtonKind.soft, expand: true, onTap: m.load)),
-        if (m.resetNotice != null)
-          OcInset(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            OcNotice(text: m.resetNotice!),
-            const SizedBox(height: OcSpace.s),
-            OcButton(key: const Key('security-stop-reset'), label: m.t('app.security.resetStop'), kind: OcButtonKind.soft, expand: true, onTap: m.stopReset),
-          ])),
         if (!m.loaded && m.loadError == null) OcSkeleton(label: m.t('md.loading'), child: const Column(children: [OcSkeletonRow(), OcSkeletonRow()])),
         if (m.loaded) ...[
           section(
@@ -45,7 +39,7 @@ class SecurityView extends StackedView<SecurityViewModel> {
             [
               OcListRow(
                 key: const Key('security-two-step'),
-                leading: Icon(Icons.password_rounded, color: p.ink),
+                leading: Icon(Icons.password_rounded, color: p.action),
                 title: m.t('auth.twoStepTitle'),
                 subtitle: m.hint ?? m.t('app.security.twoStepAbout'),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -54,7 +48,10 @@ class SecurityView extends StackedView<SecurityViewModel> {
                 ]),
                 onTap: m.twoStepScreen,
               ),
+              if (m.resetNotice != null)
+                OcListRow(key: const Key('security-stop-reset'), leading: Icon(Icons.front_hand_outlined, color: p.bad), title: m.t('app.security.resetStop'), danger: true, onTap: m.stopReset),
             ],
+            footer: m.resetNotice,
           ),
           section(
             m.t('app.security.device'),
@@ -62,7 +59,7 @@ class SecurityView extends StackedView<SecurityViewModel> {
               if (current != null)
                 OcListRow(
                   key: const Key('security-current'),
-                  leading: Icon(_icon(m, current.name, phone: m.isPhone(current)), color: p.ink),
+                  leading: Icon(_icon(m, current.name, phone: m.isPhone(current)), color: p.action),
                   title: m.deviceTitle(current),
                   subtitle: m.deviceLine(current, here: true),
                   subtitleLines: 2,
@@ -78,7 +75,7 @@ class SecurityView extends StackedView<SecurityViewModel> {
                 for (final d in m.others)
                   OcListRow(
                     key: Key('security-other-${d.id}'),
-                    leading: Icon(_icon(m, d.name), color: p.ink),
+                    leading: Icon(_icon(m, d.name), color: p.action),
                     title: m.otherTitle(d),
                     subtitle: m.otherLine(d),
                     subtitleLines: 2,
@@ -101,15 +98,6 @@ class SecurityView extends StackedView<SecurityViewModel> {
             ]),
         ],
         section(m.t('app.security.danger'), [
-          OcListRow(
-            leading: Icon(Icons.person_off_outlined, color: p.ink),
-            title: m.t('app.blockedTitle'),
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (m.blocked > 0) Text('${m.blocked}', style: OcType.meta.copyWith(color: p.inkSoft)),
-              Icon(Icons.chevron_right_rounded, color: p.inkSoft),
-            ]),
-            onTap: m.blockedScreen,
-          ),
           OcListRow(key: const Key('security-delete'), leading: Icon(Icons.delete_outline_rounded, color: p.bad), title: m.t('app.deleteAccount'), danger: true, onTap: m.deleteAccount),
         ]),
         const SizedBox(height: OcSpace.xl),

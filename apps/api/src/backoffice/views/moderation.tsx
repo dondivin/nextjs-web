@@ -241,7 +241,7 @@ export function ModerationView({ reports, messages, members, roles = [] }: { rep
 function Stat({ icon: Icon, label, value, tone }: { icon: React.ComponentType<{ className?: string }>; label: string; value: number; tone?: 'danger' }) {
   return (
     <div className="flex items-center gap-3 rounded-lg border bg-card p-4">
-      <span className={'flex size-9 items-center justify-center rounded-md ' + (tone === 'danger' ? 'bg-destructive/10 text-destructive' : 'bg-muted text-muted-foreground')}><Icon className="size-4" /></span>
+      <Icon className={'size-6 shrink-0 ' + (tone === 'danger' ? 'text-destructive' : 'text-muted-foreground')} />
       <div><div className="text-2xl font-semibold tabular-nums leading-none">{value}</div><div className="mt-1 text-xs text-muted-foreground">{label}</div></div>
     </div>
   )

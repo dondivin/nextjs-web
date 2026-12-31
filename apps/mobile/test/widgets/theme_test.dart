@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talkbie/ui/common/theme/oc_palettes.g.dart';
 import 'package:talkbie/ui/common/theme/oc_style.dart';
@@ -42,13 +46,106 @@ void main() {
     }
   });
 
-  test('styles: ids round-trip, glass styles blur the cards', () {
+  double contrast(Color a, Color b) {
+    final x = a.computeLuminance(), y = b.computeLuminance();
+    return (math.max(x, y) + .05) / (math.min(x, y) + .05);
+  }
+
+  test('every theme in every style, day and night: words are easy to read on the page, on a card, a sheet, a bubble', () {
+    final hard = <String>[];
+    for (final p in ocPalettes.values) {
+      for (final style in OcStyle.values) {
+        // the page where its colour is strongest
+        final pages = switch (style) {
+          OcStyle.glass || OcStyle.aurora => [p.ground, for (final x in ocGlassLights(p)) Color.alphaBlend(x, p.ground)],
+          OcStyle.soft => [p.ground],
+          _ => [p.ground, if (!p.dark || style == OcStyle.flat || style == OcStyle.clay) p.dark ? Color.lerp(p.ground, p.wash, .6)! : p.wash],
+        };
+        for (final page in pages) {
+          void read(String where, Color on, Map<String, Color> inks) {
+            for (final e in inks.entries) {
+              final c = contrast(e.value, on);
+              // (by day the theme's colour on the page: at least what the design itself has there, on Flat)
+              final least = e.key == 'action' && where == 'page' && !p.dark ? math.min(4.45, contrast(p.action, p.wash) - .01) : 4.45;
+              if (c < least) hard.add('${p.id} ${style.id} $where ${e.key} ${c.toStringAsFixed(2)}');
+            }
+          }
+
+          final words = {'ink': p.ink, 'inkSoft': p.inkSoft, 'action': p.action};
+          read('page', page, words);
+          for (final kind in [OcSurfaceKind.card, OcSurfaceKind.sheet, OcSurfaceKind.theirBubble, OcSurfaceKind.dock]) {
+            final look = ocSurfaceLook(p, style, kind);
+            read(kind.name, Color.alphaBlend(look.color!, page), kind == OcSurfaceKind.theirBubble ? {'ink': p.ink, 'inkSoft': p.inkSoft} : words);
+          }
+          for (final c in ocSurfaceLook(p, style, OcSurfaceKind.action).gradient?.colors ?? [p.action]) {
+            read('button', c, {'onAction': p.onAction});
+          }
+        }
+      }
+    }
+    expect(hard.toSet().join('\n'), isEmpty);   // (4.5, less what the design's own green on its own wash has: 4.47)
+  });
+
+  test('glass is glass at night too: colour behind it, light on its edge, no shadow under it, nothing readable through a sheet', () {
+    for (final p in ocPalettes.values) {
+      expect(ocGlassLights(p).every((x) => contrast(Color.alphaBlend(x, p.ground), p.ground) > (p.dark ? 1.12 : 1.04)), isTrue, reason: '${p.id}: the page looks flat');
+      for (final kind in [OcSurfaceKind.card, OcSurfaceKind.sheet, OcSurfaceKind.dock]) {
+        final look = ocSurfaceLook(p, OcStyle.glass, kind);
+        expect([look.seeThrough, look.rim != null], [true, true], reason: '${p.id} ${kind.name}');
+      }
+      expect(ocSurfaceLook(p, OcStyle.glass, OcSurfaceKind.sheet).color!.a, greaterThan(.8));
+    }
+  });
+
+  test('styles: ids round-trip, glass blurs what is behind a sheet', () {
     for (final s in OcStyle.values) {
       expect(OcStyle.fromId(s.id), s);
     }
     final p = ocPalettes[ocDefaultPalette]!;
-    expect(ocSurfaceLook(p, OcStyle.glass, OcSurfaceKind.card).blur, greaterThan(0));
-    expect(ocSurfaceLook(p, OcStyle.flat, OcSurfaceKind.card).blur, 0);
+    expect(ocSurfaceLook(p, OcStyle.glass, OcSurfaceKind.sheet).blur, greaterThan(0));
+    expect(ocSurfaceLook(p, OcStyle.flat, OcSurfaceKind.sheet).blur, 0);
+  });
+
+  testWidgets('the background stays where it is when the keyboard comes, in every style', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const key = ValueKey('shot');
+    Future<List<int>> top() async {
+      late List<int> out;
+      await tester.runAsync(() async {
+        final img = await tester.renderObject<RenderRepaintBoundary>(find.byKey(key)).toImage();
+        final all = (await img.toByteData(format: ui.ImageByteFormat.rawRgba))!.buffer.asUint8List();
+        out = all.sublist(0, 390 * 500 * 4);   // (what is over the keyboard)
+        img.dispose();
+      });
+      return out;
+    }
+
+    for (final palette in [ocDefaultPalette, ocPalettes[ocDefaultPalette]!.nightId!]) {
+      for (final style in OcStyle.values) {
+        await tester.pumpWidget(RepaintBoundary(
+          key: key,
+          child: MaterialApp(
+            theme: OcTheme.build(ocPalettes[palette]!, style),
+            home: Builder(builder: (c) => MediaQuery(data: MediaQuery.of(c).copyWith(disableAnimations: true), child: const Scaffold(body: OcBackground(child: SizedBox.expand())))),
+          ),
+        ));
+        await tester.pump(const Duration(milliseconds: 400));
+        final before = await top();
+        tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+        await tester.pump();
+        expect(tester.getSize(find.byType(SizedBox).last).height, 508, reason: 'the page does make room');
+        final after = await top();
+        var most = 0;
+        for (var i = 0; i < before.length; i++) {
+          most = math.max(most, (before[i] - after[i]).abs());
+        }
+        expect(most, lessThan(2), reason: '$palette ${style.id}: it moved');
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await tester.pump();
+      }
+    }
   });
 
   testWidgets('every widget builds in every theme × style without errors', (tester) async {

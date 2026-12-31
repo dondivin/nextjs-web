@@ -10,7 +10,7 @@ import '../../common/theme/oc_tokens.dart';
 ///
 /// In a scrolling page put it in an [OcSteadySliver]: then nothing moves for who has scrolled past it.
 class OcComing extends StatefulWidget {
-  const OcComing({super.key, this.child, this.axis = Axis.vertical, this.arrives = false, this.onGone});
+  const OcComing({super.key, this.child, this.axis = Axis.vertical, this.arrives = false, this.quick = false, this.onGone});
 
   final Widget? child;
 
@@ -19,6 +19,9 @@ class OcComing extends StatefulWidget {
 
   /// it comes in when it is first built too (a person added to a row that is there already)
   final bool arrives;
+
+  /// it answers a finger (the reply bar): sooner there, sooner gone
+  final bool quick;
   final VoidCallback? onGone;
 
   @override
@@ -36,7 +39,7 @@ class _OcComingState extends State<OcComing> with SingleTickerProviderStateMixin
   @override
   void initState() {
     super.initState();
-    _c = AnimationController(vsync: this, duration: OcMotion.come, reverseDuration: OcMotion.go)..addStatusListener(_ended);
+    _c = AnimationController(vsync: this, duration: widget.quick ? OcMotion.pop : OcMotion.come, reverseDuration: widget.quick ? OcMotion.swap : OcMotion.go)..addStatusListener(_ended);
   }
 
   void _ended(AnimationStatus s) {

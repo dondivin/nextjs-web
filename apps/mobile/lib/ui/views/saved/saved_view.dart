@@ -23,14 +23,13 @@ class SavedView extends StackedView<SavedViewModel> {
       return OcPressable(
         onTap: m.canOpen(x) ? () => m.open(x) : null,
         scale: .99,
-        label: '${x.author}, ${m.where(x)}',
         child: OcSurface(
           kind: OcSurfaceKind.card,
           radius: OcShapes.cardRadius,
           padding: const EdgeInsets.fromLTRB(OcSpace.l, OcSpace.m, OcSpace.xs, OcSpace.m),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              OcAvatar(name: x.message.by == null ? who.name : m.chat.avatarName(x.message.by!), gradient: who.gradient, photo: who.photo, size: 24),
+              ExcludeSemantics(child: OcAvatar(name: x.message.by == null ? who.name : m.chat.avatarName(x.message.by!), gradient: who.gradient, photo: who.photo, size: 24)),
               const SizedBox(width: OcSpace.s),
               Flexible(child: Text(x.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(fontWeight: FontWeight.w700, color: p.ink))),
               const SizedBox(width: 6),

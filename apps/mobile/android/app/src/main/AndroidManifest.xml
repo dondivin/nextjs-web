@@ -57,7 +57,8 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- The sign-in email's link (https://<site>/signin#…) opens the app (Android App Links). The site's
+            <!-- The sign-in email's link (https://<site>/signin#…) and a group's invite link (…/<lang>/chat/join-<token>)
+                 open the app (Android App Links). The site's
                  /.well-known/assetlinks.json must list this app's signing key (ANDROID_CERT_SHA256 in apps/web).
                  Site host: -PocSiteHost=… or ocSiteHost=… in android/gradle.properties. -->
             <intent-filter android:autoVerify="true">
@@ -65,6 +66,7 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="https" android:host="${ocSiteHost}" android:path="/signin"/>
+                <data android:pathPattern="/.*/chat/join-.*"/>
             </intent-filter>
         </activity>
         <!-- sharing into TalkBie from other apps: shows nothing, hands it to the app (Shares.kt). The types the server takes. -->

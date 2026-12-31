@@ -193,9 +193,20 @@ void main() {
     // the others, each with a reason of its own: the first pages, what lies over the screen, the editors
     final own = RegExp(r'CustomRoute\(page: (\w+)').allMatches(File('lib/app/app.dart').readAsStringSync()).map((m) => m[1]).toSet();
     expect(own, {
-      'ChatUnavailableView', 'WelcomeView', 'ChatListView', 'UpdateRequiredView', 'PhotoEditorView', 'PhotoCropView', 'MediaViewerView', //
+      'ChatUnavailableView', 'WelcomeView', 'ChatListView', 'UpdateRequiredView', 'PhotoEditorView', 'SendPreviewView', 'PhotoCropView', 'MediaViewerView', //
       'StoryViewerView', 'StoryPostView', 'GroupCallView', 'CallView', 'OnceViewerView',
     });
     expect(OcMotion.page.inMilliseconds, lessThanOrEqualTo(450));
+  });
+
+  test('no page of the app jumps in or out: each has its movement', () {
+    final own = File('lib/app/app.dart').readAsLinesSync().where((l) => l.contains('CustomRoute(page:')).toList();
+    expect(own.length, greaterThan(8));
+    for (final l in own) {
+      expect(l, contains('transitionsBuilder: '), reason: l);
+      for (final m in RegExp(r'urationInMilliseconds: (\d+)').allMatches(l)) {
+        expect(int.parse(m[1]!), greaterThan(150), reason: l);
+      }
+    }
   });
 }

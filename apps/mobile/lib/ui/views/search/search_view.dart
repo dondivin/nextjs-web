@@ -58,19 +58,19 @@ class SearchView extends StackedView<SearchViewModel> {
       if (recent.isEmpty && m.suggested.isEmpty) {
         children.add(Padding(
           padding: const EdgeInsets.only(top: 60),
-          child: OcEmptyState(icon: Icons.search_rounded, title: m.t(m.canFindPeople ? 'chat.searchPlaceholder2' : 'chat.searchPlaceholder')),
+          child: OcEmptyState(icon: Icons.search_rounded, title: m.t(m.canFindPeople ? 'chat.searchPlaceholder2' : 'chat.searchPlaceholder'), text: m.canFindPeople ? m.t('people.byUsername') : null),
         ));
       }
     } else if (m.nothing) {
       children.add(Padding(
         padding: const EdgeInsets.only(top: 60),
-        child: Column(children: [
-          const OcStatusIcon(icon: Icons.search_rounded),
-          const SizedBox(height: OcSpace.l),
-          OcScreenTitle(center: true, title: m.t('app.search.none', {'q': m.q}), intro: m.t(m.showPeople ? 'people.byUsername' : 'app.search.noneBody')),
-          const SizedBox(height: OcSpace.xl),
-          OcButton(label: m.t('app.search.clear'), onTap: m.clear),
-        ]),
+        child: OcEmptyState(
+          icon: Icons.search_off_rounded,
+          title: m.t('app.search.none', {'q': m.q}),
+          text: m.t(m.showPeople ? 'people.byUsername' : 'app.search.noneBody'),
+          action: m.t('app.search.clear'),
+          onAction: m.clear,
+        ),
       ));
     } else {
       final chats = m.chats;
@@ -89,7 +89,9 @@ class SearchView extends StackedView<SearchViewModel> {
           children.add(_MessageResult(hit: hits[i], m: m));
         }
       }
-      if (m.showPeople) {
+      // (nobody has this @username: only said to who looked for one, or when nothing else was found)
+      final nobody = m.people.isEmpty && !m.searchingPeople && children.isNotEmpty && m.filter != OcSearchFilter.people && !m.q.startsWith('@');
+      if (m.showPeople && !nobody) {
         children.add(section(m.t('people.title')));
         if (m.tooShort) {
           children.add(OcInset(Text(m.t('app.search.twoLetters'), style: OcType.meta.copyWith(color: p.inkSoft))));
@@ -139,16 +141,16 @@ class SearchView extends StackedView<SearchViewModel> {
                   labelOf: label,
                 ),
               ),
-            const OcPageNoteSlot(padding: EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.s)),
+            const OcPageNoteSlot(padding: EdgeInsets.fromLTRB(OcSpace.screen, 0, OcSpace.screen, OcSpace.s)),
             Expanded(
-              child: OcSections(
+              child: OcSoftEdge(child: OcSections(
                 builder: (context, pieces) => ListView(
                   keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: const EdgeInsets.only(bottom: OcSpace.xxxl),
                   children: pieces,
                 ),
                 children: children,
-              ),
+              )),
             ),
           ]),
         ),

@@ -437,6 +437,7 @@ Deep links: /<lang>/chat/<room> ─► C1 · /<lang>/chat/join-<token> ─► E8
   invite-only rooms. Shared links show the group's name and photo in WhatsApp & co. (public rooms).
 
 ### E8 · Join by link
+- **What it shows:** the group's picture, name, size, description, rules, and what Join does (`join-look`); already in it → Open chat.
 - **What it does:** landing when opening an invite link → `join-link`. Signed out → sign in first (keep the token),
   then join automatically and open the room. Bad / reset link → "This invite link doesn't work any more".
 

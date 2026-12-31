@@ -5,11 +5,14 @@ import 'package:stacked_services/stacked_services.dart';
 
 import '../../app/app.locator.dart';
 import '../../app/app.router.dart';
+import '../../models/auth_flow.dart';
 import '../../models/oc_error.dart';
+import '../../services/api/generated/api_models.g.dart';
 import '../../services/session_service.dart';
 import '../../services/logger_service.dart';
 import '../../services/config_service.dart';
 import '../../services/page_note_service.dart';
+import '../../services/start_service.dart';
 import '../../services/transfer_service.dart';
 import '../../utils/format.dart';
 import '../../utils/web.dart';
@@ -23,6 +26,12 @@ mixin OcTexts {
   Future<void> privacyPolicy() async {
     if (!await OcWeb.open(_texts.privacyUrl)) locator<PageNoteService>().say(t('app.linkFailed'));
   }
+
+  /// "Group · 24 members", "Channel · 1 member"
+  String groupSize(ApiGroupKind kind, int n) => t(n == 1 ? 'groups.sub1' : 'groups.sub', {'kind': t('groups.kind.${kind.wire}'), 'n': OcFormat.count(n)});
+
+  /// "Join" (open, or I am invited) or "Request to join"
+  String groupJoin(ApiGroup? g) => t(g?.status == ApiGroupStatus.invited || g?.join == ApiGroupJoin.open ? 'groups.join' : 'groups.requestJoin');
 
   /// a file on its way: "Preparing 40%", "2.1 MB of 3.4 MB"; null: it waits its turn
   String transferText(OcTransfer? now) => switch (now) {
@@ -147,5 +156,24 @@ abstract class OcFormModel extends BaseViewModel with OcTexts {
       c.dispose();
     }
     super.dispose();
+  }
+}
+
+/// The pages of signing in (the code, the two-step password, the name, "use both?").
+mixin OcSignInStep on OcFormModel {
+  OcAuthFlow? _last;
+
+  /// The sign-in this page is about. It is over as soon as the server says yes; the page keeps its words until it has left.
+  OcAuthFlow? get flow => _last = locator<SessionService>().flow ?? _last;
+
+  /// signed in: the button stays busy until the chats are there
+  Future<void> enter() async {
+    setBusy(true);
+    try {
+      await locator<StartService>().signedIn();
+    } catch (_) {
+      setBusy(false);
+      rethrow;
+    }
   }
 }

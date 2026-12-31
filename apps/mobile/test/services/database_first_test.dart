@@ -5,6 +5,8 @@ import 'package:talkbie/app/app.locator.dart';
 import 'package:talkbie/constants/oc_storage_keys.dart';
 import 'package:talkbie/services/api/generated/api_models.g.dart';
 import 'package:talkbie/services/chat_service.dart';
+import 'package:talkbie/services/media_service.dart';
+import 'package:talkbie/services/api/generated/api_client.g.dart';
 import 'package:talkbie/services/config_service.dart';
 import 'package:talkbie/services/session_service.dart';
 import 'package:talkbie/services/sync_service.dart';
@@ -107,6 +109,40 @@ void main() {
     expect(chat.unread(pm), 1);
     expect(chat.messages(pm).last.id, 'd3', reason: 'theirs shows when it got here');
     expect(chat.timeOf(chat.messages(pm).last), late + 10000);
+  });
+
+  test('what I just sent can be opened: the server\'s copy, which knows where the file is, often comes before its answer, and my own '
+      'copy never takes its place', () async {
+    final s = await setUpServices(secrets: {OcStorageKeys.token: 't', OcStorageKeys.name: 'Ana Test'});
+    await locator<ConfigService>().load();
+    await locator<SessionService>().restore();
+    final chat = locator<ChatService>()..attach();
+    s.live.emit(fixture('hello_member.json'));
+    await settled();
+    const address = '/api/chat-attachments/file/doc-1.pdf';
+    for (final (id, first) in [('doc1', true), ('doc2', false)]) {
+      void server(String clientId) => s.live.emit({
+            'type': 'msg',
+            'm': {
+              'id': id, 'by': ana, 'text': '', 'ts': DateTime.now().millisecondsSinceEpoch, 'room': stored, 'clientId': clientId, 'reply': null, 'reactions': <String, Object?>{}, //
+              'up': DateTime.now().millisecondsSinceEpoch, 'doc': {'url': address, 'name': 'Plan.pdf', 'mime': 'application/pdf', 'size': 3},
+            },
+          });
+      s.server.on('/chat-api/doc', (_) {
+        if (first) server(chat.messages(pm).last.clientId!);
+        return {'ok': true, 'id': id};
+      });
+      await chat.sendDocument(pm, OcPickedDoc(name: 'Plan.pdf', mime: 'application/pdf', upload: const OcUpload(bytes: [1, 2, 3], filename: 'Plan.pdf')));
+      await settled();
+      final now = chat.messages(pm).last;
+      expect(now.id, id);
+      expect(now.doc!.url, first ? address : '', reason: 'server first: $first');
+      if (!first) server(now.clientId!);
+      await settled();
+      expect(chat.messages(pm).last.doc!.url, address);
+      expect((await locator<SyncService>().messages.inRoom(stored)).firstWhere((x) => x.id == id).doc!.url, address);
+      expect(chat.messages(pm).where((x) => x.id == id || x.clientId == now.clientId), hasLength(1));
+    }
   });
 
   test('a message from the send queue tells the server when it was written', () async {

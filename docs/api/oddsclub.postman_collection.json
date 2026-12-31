@@ -4513,6 +4513,42 @@
             },
             "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
           }
+        },
+        {
+          "name": "What an invite link leads to, before joining (joinLook)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"<token>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/join-look",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "join-look"
+              ]
+            },
+            "description": "Anyone (also signed out).\n\n`room: null`: the link doesn't work (reset, turned off, or the group is gone). Nothing is joined.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
         }
       ]
     },
@@ -5421,7 +5457,7 @@
           }
         },
         {
-          "name": "Link-preview card of a public group / invite link (siteRoomCard)",
+          "name": "What a public group / an invite link is: name, picture, words, size (invite page, link previews) (siteRoomCard)",
           "request": {
             "method": "GET",
             "header": [

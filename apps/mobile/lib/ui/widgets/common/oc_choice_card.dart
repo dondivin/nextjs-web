@@ -38,11 +38,10 @@ class OcChoiceCard extends StatelessWidget {
         scale: .98,
         child: AnimatedContainer(
           duration: context.reduceMotion ? Duration.zero : OcMotion.colour,
-          decoration: BoxDecoration(
+          // (around it and over its shadow, not under it: glass would show it)
+          foregroundDecoration: BoxDecoration(
             borderRadius: OcShapes.r(20),
-            boxShadow: selected
-                ? [BoxShadow(color: edge, spreadRadius: 2)]
-                : null,
+            border: Border.all(color: edge.withValues(alpha: selected ? 1 : 0), width: 2, strokeAlign: BorderSide.strokeAlignOutside),
           ),
           child: OcSurface(
             kind: OcSurfaceKind.card,
@@ -119,7 +118,7 @@ class OcSwitchRow extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onChanged == null ? null : () => onChanged!(!value),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(OcSpace.l, 6, OcSpace.m, 6),
+        padding: EdgeInsets.fromLTRB(OcSpace.l, hint == null ? 6 : 10, OcSpace.m, hint == null ? 6 : 10),
         child: Row(
           children: [
             Expanded(
@@ -131,10 +130,11 @@ class OcSwitchRow extends StatelessWidget {
                     style: OcType.row.copyWith(color: p.ink),
                   ),
                   if (hint != null)
-                    Text(hint!, style: OcType.meta.copyWith(color: p.inkSoft)),
+                    Padding(padding: const EdgeInsets.only(top: 2), child: Text(hint!, style: OcType.meta.copyWith(color: p.inkSoft))),
                 ],
               ),
             ),
+            const SizedBox(width: OcSpace.m),
             OcSwitch(value: value, onChanged: onChanged, label: title),
           ],
         ),

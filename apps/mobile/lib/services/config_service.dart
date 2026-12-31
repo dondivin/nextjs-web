@@ -4,6 +4,7 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:stacked/stacked.dart';
 
 import '../app/app.locator.dart';
+import '../utils/format.dart';
 import '../constants/oc_env.dart';
 import '../constants/oc_storage_keys.dart';
 import 'api/generated/api_models.g.dart';
@@ -50,13 +51,19 @@ class ConfigService with ListenableServiceMixin {
       await _storage.write(OcStorageKeys.config + c.locale, jsonEncode(c.toJson()));
       if (locale != null) await _storage.write(OcStorageKeys.locale, c.locale);
       _fetchedAt = DateTime.now();
-      return _config.value = c;
+      return _use(c);
     } catch (e) {
       final kept = _storage.read(OcStorageKeys.config + want);
       if (kept == null) rethrow;
       _log.warn('config: offline, using the copy on the phone', e);
-      return _config.value = ApiConfig.fromJson(jsonDecode(kept) as Map<String, Object?>);
+      return _use(ApiConfig.fromJson(jsonDecode(kept) as Map<String, Object?>));
     }
+  }
+
+  ApiConfig _use(ApiConfig c) {
+    final months = (c.strings['time.months'] ?? '').split('|');
+    if (months.length == 12) OcFormat.months = months;
+    return _config.value = c;
   }
 
   DateTime? _fetchedAt;
@@ -82,7 +89,7 @@ class ConfigService with ListenableServiceMixin {
     final kept = _storage.read(OcStorageKeys.config + wantedLocale);
     if (kept == null) return false;
     try {
-      _config.value = ApiConfig.fromJson(jsonDecode(kept) as Map<String, Object?>);
+      _use(ApiConfig.fromJson(jsonDecode(kept) as Map<String, Object?>));
       _locale.value = _config.value!.locale;
       return true;
     } catch (e) {
@@ -96,14 +103,18 @@ class ConfigService with ListenableServiceMixin {
 
   /// A text in the current language: `t('chat.title')`, `t('chat.err.tooLong', {'n': 400})`. Unknown key → the key
   /// itself (easy to spot). Markup (**bold**, __em__) is removed: use [rich] for styled text.
-  String t(String key, [Map<String, Object> vars = const {}]) => plain(raw(key, vars));
+  String t(String key, [Map<String, Object> vars = const {}]) => _fill(plain(config?.strings[key] ?? key), vars, (v) => v);
 
   /// the text with its markup kept
   String raw(String key, [Map<String, Object> vars = const {}]) {
-    var s = config?.strings[key] ?? key;
-    vars.forEach((k, v) => s = s.replaceAll('{$k}', '$v'));
-    return s;
+    // (`**` in a name isn't bold: something that isn't seen goes between the two)
+    return _fill(config?.strings[key] ?? key, vars, (v) => v.replaceAll('**', '*\u2060*').replaceAll('__', '_\u2060_'));
   }
+
+  /// what goes into a text (a name, an address, a message) is kept as it is, whatever is written in it
+  static String _fill(String s, Map<String, Object> vars, String Function(String) as) =>
+      vars.isEmpty ? s : s.replaceAllMapped(_hole, (m) => vars.containsKey(m[1]) ? as('${vars[m[1]]}') : m[0]!);
+  static final _hole = RegExp(r'\{(\w+)\}');
 
   static String plain(String s) => s.replaceAll('**', '').replaceAll('__', '');
 }

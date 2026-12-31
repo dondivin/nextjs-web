@@ -13,7 +13,7 @@ void main() {
     expect(find.text('Wrong code. 4 tries left.'), findsOneWidget);
     await t.pumpAndSettle();
     expect(find.text('Six digits'), findsNothing);
-    expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
+    expect(find.byType(Icon), findsNothing, reason: 'words only');
     await t.pumpWidget(app(null));
     await t.pumpAndSettle();
     expect(find.text('Wrong code. 4 tries left.'), findsNothing);
@@ -38,5 +38,17 @@ void main() {
     await t.pumpWidget(quiet('Wrong code.'));
     await t.pump(const Duration(milliseconds: 60));
     expect(t.getTopLeft(find.byType(TextField)).dx, closeTo(still.dx, .01));
+  });
+
+  testWidgets('a short help line stands on the left, under the field', (t) async {
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: OcTextField(label: 'Password', help: 'Hint: dog'))));
+    expect(t.getTopLeft(find.text('Hint: dog')).dx - t.getTopLeft(find.byType(OcTextField)).dx, closeTo(6, .01));
+  });
+
+  testWidgets('a code field takes digits only', (t) async {
+    final text = TextEditingController();
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: OcTextField(controller: text, label: 'Code', keyboard: TextInputType.number, maxLength: 6))));
+    await t.enterText(find.byType(TextField), 'code 123 456');
+    expect(text.text, '123456');
   });
 }

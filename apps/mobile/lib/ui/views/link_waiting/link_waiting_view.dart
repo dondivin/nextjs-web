@@ -34,10 +34,10 @@ class LinkWaitingView extends StackedView<LinkWaitingViewModel> {
           if (m.groups.isNotEmpty)
             OcInset(OcCodeCard(key: const Key('link-code'), groups: m.groups, columns: 3, label: m.t('app.devices.codeLabel')))
           else if (m.codeFailed)
-            OcInset(OcNotice(text: m.t('app.devices.codeFailed')))
+            OcInset(OcNotice(m.t('app.devices.codeFailed'), bad: true))
           else
             OcInset(OcCodeWaiting(text: m.t('app.devices.codeSoon'))),
-          OcInset(Text(m.t('app.devices.waitWhere'), style: soft)),
+          OcInset(Text(m.t('app.devices.waitHow'), style: soft)),
         ] else
           const ExcludeSemantics(child: OcSkeleton(child: Column(children: [OcSkeletonRow(), OcSkeletonRow(), OcSkeletonRow()]))),
       ],

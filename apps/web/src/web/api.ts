@@ -1,6 +1,6 @@
 import { cache } from 'react'
 import type { Brand } from '@oddsclub/shared/brand'
-import type { Language, SitePayload } from '@oddsclub/shared/site-types'
+import type { Language, RoomCard, SitePayload } from '@oddsclub/shared/site-types'
 
 /*
  * The website's only way to the data: the API over HTTP (never the database). Server side only.
@@ -32,4 +32,5 @@ export const getLanguages = cache(async (): Promise<Language[]> => (await get<{ 
 
 export const getBrand = cache(async (): Promise<Brand> => (await get<{ brand: Brand }>('/site-api/brand'))!.brand)
 
-
+/** The group or channel of an invite link's token, or null when the link doesn't work. */
+export const getInvite = cache(async (token: string): Promise<RoomCard | null> => (await get<{ card: RoomCard | null }>('/site-api/room-card?slug=join-' + encodeURIComponent(token)))?.card || null)

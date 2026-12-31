@@ -14,9 +14,9 @@ import '../../../services/api_service.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/room_service.dart';
 import '../../../services/page_note_service.dart';
-import '../../../utils/format.dart';
 import '../../common/oc_gallery.dart';
 import '../../common/oc_media_spots.dart';
+import '../../common/oc_open_chat.dart';
 import '../../common/oc_form_model.dart';
 
 /// E1 Group info: about a group / channel, its members, and what I can do (join, mute, answers, manage, leave).
@@ -63,10 +63,7 @@ class GroupInfoViewModel extends ReactiveViewModel with OcTexts {
   String? get gradient => group?.gradient;
   ApiGroupKind get kind => group?.kind ?? info?.kind ?? ApiGroupKind.group;
 
-  String get subtitle {
-    final n = group?.members ?? info?.count ?? info?.members.length ?? 0;
-    return t(n == 1 ? 'groups.sub1' : 'groups.sub', {'kind': t('groups.kind.${kind.wire}'), 'n': OcFormat.count(n)});
-  }
+  String get subtitle => groupSize(kind, group?.members ?? info?.count ?? info?.members.length ?? 0);
 
   String get howToJoin => switch (group?.join ?? info?.join) { ApiGroupJoin.request => t('gi.join.request'), ApiGroupJoin.invite => t('gi.join.invite'), _ => t('gi.join.open') };
 
@@ -78,7 +75,7 @@ class GroupInfoViewModel extends ReactiveViewModel with OcTexts {
   bool get requested => group?.status == ApiGroupStatus.requested;
 
   /// "Join" (open, invited) or "Request to join"
-  String get joinLabel => group?.status == ApiGroupStatus.invited || group?.join == ApiGroupJoin.open ? t('groups.join') : t('groups.requestJoin');
+  String get joinLabel => groupJoin(group);
 
   bool get hasQuestions => (group?.questions ?? const []).isNotEmpty;
 
@@ -123,9 +120,14 @@ class GroupInfoViewModel extends ReactiveViewModel with OcTexts {
       await _nav.navigateToJoinQuestionsView(groupId: groupId);
       return;
     }
-    await _guard(() => _rooms.join(groupId));
+    ApiGroupJoinResultStatus? status;
+    if (!await _guard(() async => status = await _rooms.join(groupId))) return;
+    if (status == ApiGroupJoinResultStatus.member) return openChat();   // (in: straight to its chat)
     unawaited(load());
   }
+
+  Future<void> openChat() => OcOpenChat.go(OcRoomIds.group(groupId));
+  Future<void> searchChat() => OcOpenChat.go(OcRoomIds.group(groupId), searching: true);
 
   Future<void> setMuted(bool on) => _guard(() => chat.setMuted(OcRoomIds.group(groupId), on));
 
@@ -133,6 +135,7 @@ class GroupInfoViewModel extends ReactiveViewModel with OcTexts {
     final ok = await locator<DialogService>().showCustomDialog(
       variant: DialogType.confirm,
       title: t('groups.leaveConfirm', {'name': name}),
+      description: t('groups.leaveText'),
       mainButtonTitle: t('groups.leave'),
       secondaryButtonTitle: t('search.cancel'),
       data: true,

@@ -13,6 +13,7 @@ import 'package:talkbie/ui/views/conversation/conversation_items.dart';
 import 'package:talkbie/ui/views/conversation/conversation_viewmodel.dart';
 import 'package:talkbie/ui/views/report/report_view.dart';
 import 'package:talkbie/ui/views/report/report_viewmodel.dart';
+import 'package:talkbie/ui/widgets/common/widgets.dart';
 
 import '../helpers/oc_test_services.dart';
 
@@ -43,7 +44,12 @@ void main() {
     expect(x.nav.log.last, contains('report'));
 
     final m = ReportViewModel(roomId: 'lounge', messageId: theirs.id);
-    expect(m.reason, ApiReportInputReason.selling);
+    // (nothing is picked for me: it isn't sent without a reason)
+    expect(m.reason, isNull);
+    final before = x.server.calls.length;
+    await m.send();
+    expect(x.server.calls.length, before);
+    expect(m.sent, isFalse);
     m.pick(ApiReportInputReason.other);
     m.note.text = 'Asks for money in private';
     await m.send();
@@ -78,6 +84,8 @@ void main() {
         expect(tester.takeException(), isNull, reason: 'form $palette ${style.id}');
       }
     }
+    await tester.tap(find.byType(OcChoiceCard).first);
+    await tester.pump();
     await tester.tap(find.byKey(const Key('report-send')));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump();

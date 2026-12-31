@@ -79,7 +79,7 @@ class OcChatRow extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
-  /// what a screen reader says for the row ("Ana, 2 unread")
+  /// what a screen reader says instead of [title] ("Ana, 2 unread"), before the time and the preview
   final String? semanticsLabel;
 
   @override
@@ -89,7 +89,7 @@ class OcChatRow extends StatelessWidget {
     final row = Padding(
       padding: const EdgeInsets.symmetric(horizontal: OcSpace.screen, vertical: 9),
       child: Row(children: [
-        avatar,
+        ExcludeSemantics(child: avatar),   // (the title says who)
         const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -97,7 +97,7 @@ class OcChatRow extends StatelessWidget {
               // the title takes all the room the time leaves (tags stay next to it)
               Expanded(
                 child: Row(children: [
-                  Flexible(child: highlight == null ? Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: titleStyle) : OcHighlight(text: title, query: highlight!, style: titleStyle)),
+                  Flexible(child: ExcludeSemantics(excluding: semanticsLabel != null, child: highlight == null ? Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: titleStyle) : OcHighlight(text: title, query: highlight!, style: titleStyle))),
                   if (locked) ...[const SizedBox(width: 5), Icon(Icons.lock_outline_rounded, size: 14, color: p.inkSoft)],
                   for (final t in tags) ...[const SizedBox(width: 6), t],
                 ]),

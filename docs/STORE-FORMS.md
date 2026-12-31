@@ -130,6 +130,9 @@ web history, health, payments, advertising ID.
 **When `KLIPY_KEY` is set**, add: App activity → In-app search history, collected **and shared**, optional, app
 functionality; and mark Device or other IDs as shared. The phone talks to KLIPY directly, so the safe answer is "shared".
 
+**Maps** (unless `MAP_TILES_URL=off`): the phone loads the map around the person from the map service directly, so the safe answer for
+approximate and precise location is "shared" too, optional, app functionality.
+
 ### Foreground services
 
 Play asks for a description and a short video of each.

@@ -21,10 +21,10 @@ class ReportViewModel extends ReactiveViewModel with OcTexts {
   @override
   List<ListenableServiceMixin> get listenableServices => [chat];
 
-  /// the choices of the design, in order
-  static const reasons = [ApiReportInputReason.selling, ApiReportInputReason.abuse, ApiReportInputReason.spam, ApiReportInputReason.other];
+  static const reasons = [ApiReportInputReason.spam, ApiReportInputReason.abuse, ApiReportInputReason.selling, ApiReportInputReason.other];
 
-  ApiReportInputReason reason = ApiReportInputReason.selling;
+  /// null: not said yet (none is picked for me, and the report waits for it)
+  ApiReportInputReason? reason;
   bool sent = false;
 
   ApiMessage? get message => chat.messages(roomId).where((m) => m.id == messageId).firstOrNull;
@@ -39,8 +39,8 @@ class ReportViewModel extends ReactiveViewModel with OcTexts {
   }
 
   Future<void> send() async {
-    final m = message;
-    if (m == null) return;
+    final m = message, reason = this.reason;
+    if (m == null || reason == null) return;
     try {
       await runBusyFuture(chat.report(m, reason: reason, note: reason == ApiReportInputReason.other ? note.text : null), throwException: true);
       sent = true;

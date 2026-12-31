@@ -92,7 +92,7 @@ void main() {
 
     test('code by email: the address shown; 6 digits typed → sent by themselves → signed in, home', () async {
       final x = await codeAsked();
-      expect(x.code.intro, t('auth.codeIntroEmail', {'email': 'a***@talkbie.test'}));
+      expect(x.code.intro, t('auth.codeIntroEmail', {'email': 'ana@talkbie.test'}));
       expect(x.code.onOtherDevice, isFalse);
       expect(x.code.resendIn, inInclusiveRange(59, 60));
       x.server.on('/chat-api/auth-verify', (b) => {'ok': true, 'next': 'done', ...session('Ana Test')});
@@ -173,6 +173,12 @@ void main() {
       final at = DateTime(2026, 12, 22, 9, 30);
       x.server.on('/chat-api/auth-password-forgot', (_) => {'ok': true, 'resetAt': at.millisecondsSinceEpoch});
       await p.forgot();
+      expect(FakeDialogs.of().shown.last, t('auth.twoStepForgotAsk'));
+      expect(p.info, isNull, reason: 'cancelled: nothing asked of the server');
+      expect(x.server.calls.where((c) => '$c'.contains('auth-password-forgot')), isEmpty);
+      FakeDialogs.of().answers.add(true);
+      await p.forgot();
+      expect(SignInPasswordViewModel().info, p.info, reason: 'still said on the page opened again');
       expect(p.info, t('auth.twoStepForgotDone', {'date': '22/12/2026 09:30'}));
       x.server.fail('/chat-api/auth-password', 400, 'Wrong password.');
       p.field('password').text = 'nope';
@@ -210,7 +216,7 @@ void main() {
     test('the 18+ box is required; a taken name goes under the name field', () async {
       final x = await newEmail();
       final m = SignUpViewModel()..field('name').text = 'Dan';
-      expect(m.email, 'a***@talkbie.test');
+      expect(m.email, 'ana@talkbie.test');
       await m.create();
       expect(m.errors['agree'], t('app.err.agree'));
       expect(x.server.paths, isNot(contains('/chat-api/auth-name')));

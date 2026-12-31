@@ -8776,6 +8776,78 @@ class ApiJoinLinkResult {
       };
 }
 
+class ApiJoinLookInput {
+  const ApiJoinLookInput({required this.token});
+
+  factory ApiJoinLookInput.fromJson(Map<String, Object?> json) => ApiJoinLookInput(
+      token: _req(json, 'token', 'ApiJoinLookInput') as String,
+      );
+
+  final String token;
+
+  Map<String, Object?> toJson() => {
+        'token': token,
+      };
+}
+
+class ApiJoinLookResultRoom {
+  const ApiJoinLookResultRoom({required this.id, required this.name, required this.description, required this.rules, required this.kind, this.photo, this.gradient, required this.members, required this.e2ee, required this.joined});
+
+  factory ApiJoinLookResultRoom.fromJson(Map<String, Object?> json) => ApiJoinLookResultRoom(
+      id: _req(json, 'id', 'ApiJoinLookResultRoom') as String,
+      name: _req(json, 'name', 'ApiJoinLookResultRoom') as String,
+      description: _req(json, 'description', 'ApiJoinLookResultRoom') as String,
+      rules: _req(json, 'rules', 'ApiJoinLookResultRoom') as String,
+      kind: ApiGroupKind.fromJson(_req(json, 'kind', 'ApiJoinLookResultRoom') as String),
+      photo: json['photo'] == null ? null : json['photo'] as String,
+      gradient: json['gradient'] == null ? null : json['gradient'] as String,
+      members: (_req(json, 'members', 'ApiJoinLookResultRoom') as num).toInt(),
+      e2ee: _req(json, 'e2ee', 'ApiJoinLookResultRoom') as bool,
+      joined: _req(json, 'joined', 'ApiJoinLookResultRoom') as bool,
+      );
+
+  final String id;
+  final String name;
+  final String description;
+  final String rules;
+  final ApiGroupKind kind;
+  final String? photo;
+  final String? gradient;
+  /// how many people, never who
+  final int members;
+  final bool e2ee;
+  /// I am in it already
+  final bool joined;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'name': name,
+        'description': description,
+        'rules': rules,
+        'kind': kind.wire,
+        'photo': photo,
+        'gradient': gradient,
+        'members': members,
+        'e2ee': e2ee,
+        'joined': joined,
+      };
+}
+
+class ApiJoinLookResult {
+  const ApiJoinLookResult({this.room});
+
+  factory ApiJoinLookResult.fromJson(Map<String, Object?> json) => ApiJoinLookResult(
+      room: json['room'] == null ? null : ApiJoinLookResultRoom.fromJson(json['room'] as Map<String, Object?>),
+      );
+
+  final ApiJoinLookResultRoom? room;
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+        'room': room?.toJson(),
+      };
+}
+
 class ApiRoomCreateInput {
   const ApiRoomCreateInput({required this.name, this.description, this.rules, this.kind, this.join, this.visibility, this.preview, this.forward, this.contact, this.gradient, this.questions, this.bannedWords, this.e2ee});
 
@@ -9440,6 +9512,30 @@ class ApiConfigGifs {
       };
 }
 
+/// null: no maps
+class ApiConfigMaps {
+  const ApiConfigMaps({required this.url, required this.credit, required this.zoom});
+
+  factory ApiConfigMaps.fromJson(Map<String, Object?> json) => ApiConfigMaps(
+      url: _req(json, 'url', 'ApiConfigMaps') as String,
+      credit: _req(json, 'credit', 'ApiConfigMaps') as String,
+      zoom: (_req(json, 'zoom', 'ApiConfigMaps') as num).toInt(),
+      );
+
+  /// a map picture: {z} zoom, {x}, {y} (and {r}: "@2x" on a sharp screen, else empty); loaded by the app itself (API §8.20)
+  final String url;
+  /// always shown on the map
+  final String credit;
+  /// the closest zoom there is
+  final int zoom;
+
+  Map<String, Object?> toJson() => {
+        'url': url,
+        'credit': credit,
+        'zoom': zoom,
+      };
+}
+
 class ApiConfigTranslateLangsItem {
   const ApiConfigTranslateLangsItem({required this.code, required this.name});
 
@@ -9500,7 +9596,7 @@ class ApiConfigApp {
 
 /// Everything the app needs to draw the chat.
 class ApiConfig {
-  const ApiConfig({required this.locale, required this.defaultLocale, required this.dir, required this.languages, required this.siteName, this.agentName, this.siteUrl, required this.chat, required this.strings, required this.stickers, required this.wallpapers, this.gifs, this.translate, required this.matches, required this.theme, required this.push, this.app});
+  const ApiConfig({required this.locale, required this.defaultLocale, required this.dir, required this.languages, required this.siteName, this.agentName, this.siteUrl, required this.chat, required this.strings, required this.stickers, required this.wallpapers, this.gifs, this.maps, this.translate, required this.matches, required this.theme, required this.push, this.app});
 
   factory ApiConfig.fromJson(Map<String, Object?> json) => ApiConfig(
       locale: _req(json, 'locale', 'ApiConfig') as String,
@@ -9515,6 +9611,7 @@ class ApiConfig {
       stickers: (_req(json, 'stickers', 'ApiConfig') as List<Object?>).map((e) => ApiTeamSticker.fromJson(e as Map<String, Object?>)).toList(),
       wallpapers: (_req(json, 'wallpapers', 'ApiConfig') as List<Object?>).map((e) => ApiWallpaper.fromJson(e as Map<String, Object?>)).toList(),
       gifs: json['gifs'] == null ? null : ApiConfigGifs.fromJson(json['gifs'] as Map<String, Object?>),
+      maps: json['maps'] == null ? null : ApiConfigMaps.fromJson(json['maps'] as Map<String, Object?>),
       translate: json['translate'] == null ? null : ApiConfigTranslate.fromJson(json['translate'] as Map<String, Object?>),
       matches: (_req(json, 'matches', 'ApiConfig') as List<Object?>).map((e) => ApiMatch.fromJson(e as Map<String, Object?>)).toList(),
       theme: (_req(json, 'theme', 'ApiConfig') as Map<String, Object?>).map((k, v) => MapEntry(k, v)),
@@ -9539,6 +9636,8 @@ class ApiConfig {
   final List<ApiWallpaper> wallpapers;
   /// null: no GIFs
   final ApiConfigGifs? gifs;
+  /// null: no maps
+  final ApiConfigMaps? maps;
   /// null: this server translates nothing (API §8.23)
   final ApiConfigTranslate? translate;
   final List<ApiMatch> matches;
@@ -9562,6 +9661,7 @@ class ApiConfig {
         'stickers': stickers.map((e) => e.toJson()).toList(),
         'wallpapers': wallpapers.map((e) => e.toJson()).toList(),
         if (gifs != null) 'gifs': gifs!.toJson(),
+        if (maps != null) 'maps': maps!.toJson(),
         if (translate != null) 'translate': translate!.toJson(),
         'matches': matches.map((e) => e.toJson()).toList(),
         'theme': theme,

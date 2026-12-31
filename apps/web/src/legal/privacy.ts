@@ -4,7 +4,7 @@ import type { LegalDoc } from './types'
  * The privacy policy. It describes what the code does: when the app or the server starts to collect, send or keep
  * something else, change it here (both languages), move UPDATED, and check docs/STORE-FORMS.md too.
  */
-export const UPDATED = '2026-12-30'
+export const UPDATED = '2026-12-31'
 
 const en: LegalDoc = {
   title: 'Privacy policy',
@@ -81,7 +81,7 @@ const en: LegalDoc = {
           '**Camera**: photos, videos and video calls.',
           '**Microphone**: voice messages and calls.',
           '**Photos**: to send the ones you pick and to save ones you receive.',
-          '**Location**: only when you tap to send where you are, and only that once. Never in the background.',
+          '**Location**: only on the page where you send a location, to show where you are on the map. A place is sent only when you tap Send. Never in the background.',
           '**Notifications**: new messages and calls.',
           '**Bluetooth**: to hear calls on your headset.',
           '**Speech recognition** (iPhone): voice messages as text, on the phone.',
@@ -100,7 +100,7 @@ const en: LegalDoc = {
           '**Google Translate**: when you translate messages in a room without a lock, or turn on automatic translation there, Google gets the text and the language, not who wrote it or who asked. The translation is kept on our server for 30 days, encrypted. [How Google handles it](https://cloud.google.com/translate/data-usage).',
           '**Google ML Kit** translates on Android phones. The text stays on the phone; Google receives technical data: phone model, app version, languages used, speed, errors and an installation number. [What ML Kit collects](https://developers.google.com/ml-kit/android-data-disclosure).',
           '**KLIPY** (Kikliko, Inc., USA) provides the GIFs. Your phone gets them from KLIPY directly, so KLIPY sees your internet address, your type of device, what you search for and which GIFs are shown, but not your name or your chats. [KLIPY’s privacy policy](https://klipy.com/support/privacy-policy).',
-          '**Maps**: when you send your location, your phone asks its map service (Google or Apple) for the street name. When you open a location, it opens in your maps app.',
+          '**Maps**: the maps in chats come from a map service, OpenStreetMap unless the map itself names another. Your phone gets them from it directly, so it sees your internet address and which area is shown, but not your name, your chats or who sent the place. [OpenStreetMap’s privacy policy](https://osmfoundation.org/wiki/Privacy_Policy). For the name of a street, and when you search for a place, your phone asks its own service (Google or Apple). “Open in Maps” opens the place in your maps app.',
           '**Calls**: to connect two phones, the app asks a connection server, which may be Google’s, for your internet address. A call goes straight from phone to phone when it can, so the phones in it see each other’s internet address. Otherwise it passes through a relay server, still encrypted.',
         ] },
         { p: 'We may also give data to an authority when the law obliges us to, or when it is needed to protect someone from serious harm. We cannot give the content of encrypted chats: we do not have it.' },
@@ -251,7 +251,7 @@ const fr: LegalDoc = {
           '**Appareil photo** : photos, vidéos et appels vidéo.',
           '**Microphone** : messages vocaux et appels.',
           '**Photos** : pour envoyer celles que vous choisissez et enregistrer celles que vous recevez.',
-          '**Position** : seulement quand vous touchez pour envoyer où vous êtes, et cette fois-là uniquement. Jamais en arrière-plan.',
+          '**Position** : seulement sur la page où vous envoyez un lieu, pour montrer sur la carte où vous êtes. Un lieu n’est envoyé que quand vous touchez Envoyer. Jamais en arrière-plan.',
           '**Notifications** : nouveaux messages et appels.',
           '**Bluetooth** : pour entendre les appels dans votre casque.',
           '**Reconnaissance vocale** (iPhone) : messages vocaux en texte, sur le téléphone.',
@@ -270,7 +270,7 @@ const fr: LegalDoc = {
           '**Google Traduction** : quand vous traduisez des messages dans un salon sans cadenas, ou y activez la traduction automatique, Google reçoit le texte et la langue, pas qui l’a écrit ni qui l’a demandé. La traduction est gardée 30 jours sur notre serveur, chiffrée. [Comment Google la traite](https://cloud.google.com/translate/data-usage).',
           '**Google ML Kit** traduit sur les téléphones Android. Le texte reste sur le téléphone ; Google reçoit des données techniques : modèle du téléphone, version de l’application, langues utilisées, vitesse, erreurs et un numéro d’installation. [Ce que ML Kit collecte](https://developers.google.com/ml-kit/android-data-disclosure).',
           '**KLIPY** (Kikliko, Inc., États-Unis) fournit les GIF. Votre téléphone les reçoit directement de KLIPY, qui voit donc votre adresse internet, votre type d’appareil, ce que vous cherchez et les GIF affichés, mais ni votre nom ni vos discussions. [Politique de confidentialité de KLIPY](https://klipy.com/support/privacy-policy).',
-          '**Cartes** : quand vous envoyez votre position, votre téléphone demande le nom de la rue à son service de cartes (Google ou Apple). Quand vous ouvrez une position, elle s’ouvre dans votre application de cartes.',
+          '**Cartes** : les cartes des discussions viennent d’un service de cartes, OpenStreetMap sauf si la carte en nomme un autre. Votre téléphone les reçoit directement de ce service, qui voit donc votre adresse internet et la zone affichée, mais ni votre nom, ni vos discussions, ni qui a envoyé le lieu. [Politique de confidentialité d’OpenStreetMap](https://osmfoundation.org/wiki/Privacy_Policy). Pour le nom d’une rue, et quand vous cherchez un lieu, votre téléphone demande à son propre service (Google ou Apple). « Ouvrir dans Plans » ouvre le lieu dans votre application de cartes.',
           '**Appels** : pour relier deux téléphones, l’application demande votre adresse internet à un serveur de connexion, qui peut être celui de Google. Un appel va directement d’un téléphone à l’autre quand c’est possible : les téléphones de l’appel voient donc leurs adresses internet. Sinon, il passe par un serveur relais, toujours chiffré.',
         ] },
         { p: 'Nous pouvons aussi remettre des données à une autorité quand la loi nous y oblige, ou quand c’est nécessaire pour protéger quelqu’un d’un danger grave. Nous ne pouvons pas donner le contenu des discussions chiffrées : nous ne l’avons pas.' },
