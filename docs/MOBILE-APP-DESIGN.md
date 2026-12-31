@@ -230,6 +230,7 @@ loops only for what is live. **Reduce motion turns everything off** (`MediaQuery
 | Reaction burst (fire to a room) | 1600 ms, drift ±50 px |
 | Sheet (menus, pickers from below) | 450 ms, slide from 100 % |
 | Photo or video to full screen, and back | 340 ms out of its bubble, 300 ms into the bubble of the one on screen |
+| Coming and going by itself ("Online now", one person of it, a card over the chats, "Online" under a name) | its room opens in 380 ms, closes in 300 ms, while it fades; what is after it glides |
 | Ring of a file on its way | glides 300 ms between two amounts; amount not known: once round in 1100 ms |
 
 **What makes motion feel wrong** (owner, 2026-12-30; `test/widgets/motion_feel_test.dart` measures it frame by frame):
@@ -237,6 +238,10 @@ loops only for what is live. **Reduce motion turns everything off** (`MediaQuery
 - **One movement at a time.** A page or sheet that slides in has its content on it, still (`context.pageComingIn`). Pieces arrive one after another only on a page
   that doesn't slide (welcome: `OcArrive.onFade`); what loads later still arrives.
 - **Nothing jumps.** The message box stands still between the keyboard and the tray (`OcTrayHost`); the chat moves up for a new message (`OcPop`), and for who is writing.
+- **The header of a tab stays** while its list moves under it, and All · Unread with it, with a fine line once something is under it (`_HomeTab`, owner 2026-12-31). Someone whose phone
+  loses its connection stays "online" for 5 s (`OcLimits.onlineStays`), so nobody blinks. `test/widgets/home_motion_test.dart` measures all this.
+- **Pictures of people are there with the first screen.** They are kept on the phone (`PictureService`, `OcKeptPicture`, used by `OcAvatar`); the splash waits for those of the
+  first 14 chats, 1.5 s at most. One still on its way shows the initials, which turn softly into it; never an empty circle. No `Image.network` for a face.
 - **Nothing races past.** A tab, a quoted message or the newest message far away: straight there.
 - **No shaking or mechanical curves:** no `Curves.elastic…`/`bounce…`; pages from below use `ocSlideUp`, the first pages `ocFade` (`common/oc_transitions.dart`).
 - A pressed thing gets at most 8 points smaller (`OcMotion.pressMost`), however wide. The look of the chats (sliders) changes at once; colours of a theme blend.
@@ -247,6 +252,7 @@ Shared pieces, so no screen builds its own (`widgets/common/`):
 |---|---|
 | `OcPage` → `OcSections` | the parts of a page arrive one after another; a part that comes later moves in, the rest stays still. Every page on `OcPage` has it |
 | `OcArrive`, `OcPop`, `OcSwap`, `OcPlop` | one thing arriving; a new message; a bar coming and going; something landing |
+| `OcComing`, `OcSteadySliver` | something in a list that comes and goes by itself; in the second, nothing moves for who has scrolled past it. Never `if (…)` in the list for such a thing |
 | `OcChange`, `OcMark` | one word, number or icon turning into another; a ring turning into its tick |
 | `OcPulse` | rings, only while something is really going on |
 | `OcRing`, `OcMovingMark`, `OcMovingText` | a file going or coming: how far, stop, try again. No spinner on a file |

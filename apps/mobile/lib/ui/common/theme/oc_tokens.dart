@@ -45,6 +45,10 @@ abstract final class OcMotion {
   static const zoom = Duration(milliseconds: 380);
   static const turn = Duration(milliseconds: 280);
 
+  /// a piece of a list coming (its room opens) and going (`OcComing`)
+  static const come = Duration(milliseconds: 380);
+  static const go = Duration(milliseconds: 300);
+
   /// something making room for the next thing
   static const leave = Duration(milliseconds: 90);
   static const sheet = Duration(milliseconds: 450);

@@ -1,5 +1,6 @@
 // Calls that ring when the app is closed: an iPhone registers with Apple's own token (no Firebase), a server that starts
 // to send phone pushes is noticed, and Decline reaches the server when only the ring runs.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -9,6 +10,7 @@ import 'package:talkbie/app/app.locator.dart';
 import 'package:talkbie/constants/oc_storage_keys.dart';
 import 'package:talkbie/services/config_service.dart';
 import 'package:talkbie/services/notice_service.dart';
+import 'package:talkbie/constants/oc_env.dart';
 import 'package:talkbie/services/oc_ring.dart';
 import 'package:talkbie/services/push_service.dart';
 import 'package:talkbie/services/session_service.dart';
@@ -94,6 +96,34 @@ void main() {
     for (final x in shown) {
       expect(OcRing.callOf(x['extra'] as Map), (id: 'p1', from: ben, name: 'Ben', video: true));
       expect(x['avatar'], 'https://api.example.com/ben.jpg');
+    }
+    // what the phone draws itself: the initials on their colours without a photo, and what kind of call it is
+    await OcRing.fromPush({...push, 'caller': ben, 'pic': '/api/media/file/ben.webp', 'tint': 'linear-gradient(135deg, #2F6FE0, #7A5AF8)', 'body': 'Incoming video call'});
+    expect(shown.last['extra'], containsPair('tint', 'linear-gradient(135deg, #2F6FE0, #7A5AF8)'));
+    expect(shown.last['extra'], containsPair('said', 'Incoming video call'));
+    expect(shown.last['avatar'], '${OcEnv.apiBase}/api/media/file/ben.webp', reason: 'on the app\u2019s own server when it names none');
+  });
+
+  test('the page of a ringing call is ours, with every part the ringing plugin looks for', () {
+    const res = 'android/app/src/main/res';
+    for (final d in ['layout', 'layout-w600dp-land']) {
+      expect(File('$res/$d/activity_callkit_incoming.xml').readAsStringSync(), contains('@layout/ring_page'));
+    }
+    final page = File('$res/layout/ring_page.xml').readAsStringSync();
+    final plugin = jsonDecode(File('.dart_tool/package_config.json').readAsStringSync()) as Map<String, Object?>;
+    final at = Uri.parse((plugin['packages']! as List).cast<Map<String, Object?>>().firstWhere((p) => p['name'] == 'flutter_callkit_incoming')['rootUri']! as String);
+    final code = File.fromUri(Uri.parse('$at/android/src/main/kotlin/com/hiennv/flutter_callkit_incoming/CallkitIncomingActivity.kt')).readAsStringSync();
+    final wanted = {for (final m in RegExp(r'findViewById\(R\.id\.(\w+)\)').allMatches(code)) m[1]!};
+    expect(wanted, containsAll(['tvNameCaller', 'ivAvatar']));
+    for (final id in wanted) {
+      expect(page, contains('@+id/$id"'), reason: id);
+    }
+    expect(page, contains('com.talkbie.app.RingFace'));
+    // ...and the names it hands them over by
+    final rings = File('android/app/src/main/kotlin/com/talkbie/app/Rings.kt').readAsStringSync();
+    final names = File.fromUri(Uri.parse('$at/android/src/main/kotlin/com/hiennv/flutter_callkit_incoming/CallkitConstants.kt')).readAsStringSync();
+    for (final m in RegExp(r'"(EXTRA_CALLKIT_\w+)"').allMatches(rings)) {
+      expect(names, contains('"${m[1]}"'));
     }
   });
 

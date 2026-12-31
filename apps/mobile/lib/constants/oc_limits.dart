@@ -7,6 +7,10 @@ abstract final class OcLimits {
   /// the stream: no `hello` after this → "chat unavailable" (and keep retrying)
   static const helloTimeout = Duration(seconds: 12);
 
+  /// someone whose last connection went is still shown online this long: a phone that changes network, or an app put away
+  /// for a moment, is back in a second or two, and a name that goes and comes again is only unrest
+  static const onlineStays = Duration(seconds: 5);
+
   /// the stream: send `presence` at least this often in the foreground (the server drops a silent one after 150 s)
   static const presenceEvery = Duration(seconds: 60);
 

@@ -154,7 +154,7 @@ export async function gcallStart(ctx: Ctx, b: Body) {
   await tell(payload, c, rung)
   const name = String(acc.room.name || '').slice(0, 40)
   for (const uid of rung) {
-    void pushToMember(payload, uid, { call: true, title: name, body: ctx.t(kind === 'video' ? 'calls.push.video' : 'calls.push.voice'), tag: 'call:' + id, data: { kind: 'call', id, from: groupRoom(gid), name, video: kind === 'video' ? '1' : '0' } })
+    void pushToMember(payload, uid, { call: true, title: name, body: ctx.t(kind === 'video' ? 'calls.push.video' : 'calls.push.voice'), i18n: { key: kind === 'video' ? 'calls.push.video' : 'calls.push.voice', vars: {} }, tag: 'call:' + id, data: { kind: 'call', id, from: groupRoom(gid), ...(acc.room.gradient ? { tint: String(acc.room.gradient) } : {}), name, video: kind === 'video' ? '1' : '0' } })
   }
   return entry(ctx, c, sid)
 }

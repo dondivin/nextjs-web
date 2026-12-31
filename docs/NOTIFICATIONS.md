@@ -69,7 +69,7 @@ The same notifications (same people, same text, same muted groups) also go to th
   screen, Dart opens the message (`NoticeService.read`), and the notification shows its words. After 6 s it shows "New message", which the
   words replace when they come (18 s at most). "Show message text" off: nothing is opened. iPhone: not built (needs a Notification Service Extension), it says "New message".
 - **Pictures (Android):** `pic` / `tint` (the sender's photo and colours), `roomTint` (a group's colours; groups have no photo). `Faces.kt`
-  keeps the photos in the cache; without one, the initials as in the app. A call's ring shows `pic` too. Photo addresses use `NEXT_PUBLIC_SERVER_URL`.
+  keeps the photos in the cache; without one, the initials as in the app. A call's push has `pic`, `tint` and `body` too: `Rings.kt` and our own page `res/layout/ring_page.xml` (in place of the ringing plugin's) show the name, "Incoming voice call" and the photo or initials; the small banner gets the same picture. Photo addresses use `NEXT_PUBLIC_SERVER_URL`.
 - A phone the service says is gone (Expo `DeviceNotRegistered`, FCM `UNREGISTERED`, Apple `410`) is forgotten. Apple's
   `BadDeviceToken` is **not**: it usually means `APNS_PRODUCTION` doesn't match the build, so check that setting.
 

@@ -180,7 +180,9 @@ void main() {
     await work(tester);
     final line = find.widgetWithText(OcNoteLine, 'Offline');
     expect(line, findsOneWidget);
-    expect(tester.getTopLeft(line).dy, lessThan(120));
+    // (right under the header and its filter tabs, and outside the list: it doesn't scroll away)
+    expect(tester.getRect(line).top - tester.getRect(find.byType(OcFilterTabs<Object>)).bottom, inInclusiveRange(0, 24));
+    expect(find.ancestor(of: line, matching: find.byType(CustomScrollView)), findsNothing);
     // (a call screen that is about to close is passed over)
     expect(notes.at(CallService.page), isFalse);
     final call = OcNotePlace(id: CallService.page, onScreen: () => true, say: (_, {required problem, required stays}) => fail('said on the page that closes'));

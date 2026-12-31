@@ -2,9 +2,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../services/picture_service.dart';
 import '../../../utils/format.dart';
 import '../../../utils/gradient.dart';
 import '../../common/theme/oc_theme.dart';
+import '../../common/theme/oc_tokens.dart';
 
 /// A person's or room's picture: the photo, else the initials on their colour (a `linear-gradient(…)` from the API).
 /// [online] adds the green dot; [story] draws the ring: unseen, a colour sweep that turns slowly (design V2
@@ -38,8 +40,25 @@ class OcAvatar extends StatelessWidget {
       ),
     );
     if (photo != null) {
+      final initials = face;
       face = ClipOval(
-        child: Image.network(photo!, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, _, _) => face, gaplessPlayback: true),
+        child: Image(
+          image: OcKeptPicture(photo!),
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          errorBuilder: (_, _, _) => initials,
+          // ready (as on the first screen): just there. Still on its way: the initials, which turn softly into it
+          frameBuilder: (context, picture, frame, atOnce) => atOnce
+              ? picture
+              : TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: frame == null ? 0 : 1),
+                  duration: context.motion(OcMotion.colour),
+                  child: picture,
+                  builder: (_, t, picture) => Stack(fit: StackFit.expand, children: [if (t < 1) initials, Opacity(opacity: t, child: picture)]),
+                ),
+        ),
       );
     }
     if (story != null) {
@@ -62,14 +81,19 @@ class OcAvatar extends StatelessWidget {
         dimension: total,
         child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
           face,
-          if (online)
-            Positioned(
+          Positioned(
               right: total * .02,
               bottom: total * .02,
-              child: Container(
+              // (grows in when they come, shrinks away when they go)
+              child: AnimatedScale(
+                scale: online ? 1 : 0,
+                duration: context.motion(OcMotion.turn),
+                curve: OcMotion.curve,
+                child: Container(
                 width: size * .27,
                 height: size * .27,
                 decoration: BoxDecoration(shape: BoxShape.circle, color: p.ok, border: Border.all(color: p.ground, width: size * .05)),
+                ),
               ),
             ),
         ]),

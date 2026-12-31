@@ -37,6 +37,7 @@ import '../services/menu_service.dart';
 import '../services/notice_service.dart';
 import '../services/permission_service.dart';
 import '../services/phone_lock.dart';
+import '../services/picture_service.dart';
 import '../services/place_service.dart';
 import '../services/push_service.dart';
 import '../services/room_marks_service.dart';
@@ -88,6 +89,7 @@ Future<void> setupLocator({
   await wallpaperService.init();
   locator.registerSingleton(wallpaperService);
 
+  locator.registerLazySingleton(() => PictureService());
   locator.registerLazySingleton(() => ExpiryService());
   locator.registerLazySingleton(() => DeepLinkService());
   locator.registerLazySingleton(() => SessionService());

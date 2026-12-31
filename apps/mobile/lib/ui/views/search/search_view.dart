@@ -37,9 +37,12 @@ class SearchView extends StackedView<SearchViewModel> {
           ..add(section(m.t('app.search.recent'), action: OcTextLink(label: m.t('app.search.clearRecent'), onTap: m.clearRecent, muted: true)))
           ..add(OcInset(Wrap(spacing: OcSpace.s, runSpacing: OcSpace.s, children: [for (final s in recent) OcChip(label: s, icon: Icons.history_rounded, onTap: () => m.useRecent(s))])));
       }
-      if (m.suggested.isNotEmpty) {
-        children.add(const SizedBox(height: OcSpace.l));
-        children.add(OcPeopleStrip(
+      children.add(OcComing(
+        child: m.suggested.isEmpty
+            ? null
+            : Padding(
+                padding: const EdgeInsets.only(top: OcSpace.l),
+                child: OcPeopleStrip(
           title: m.t('people.online'),
           people: [
             for (final id in m.suggested)
@@ -50,8 +53,8 @@ class SearchView extends StackedView<SearchViewModel> {
               ),
           ],
           onTap: m.openPerson,
-        ));
-      }
+        )),
+      ));
       if (recent.isEmpty && m.suggested.isEmpty) {
         children.add(Padding(
           padding: const EdgeInsets.only(top: 60),

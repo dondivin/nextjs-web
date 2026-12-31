@@ -3753,3 +3753,37 @@ Copied from the way the sister project does it (`bazame-mobile/tool`), adapted t
 - The black "No connection" bar over the chats is gone (`OcBanner` deleted). The help chat is "TalkBie team" (`chat.agentDefault`), no longer the website's `agentName` ("OddsClub team").
 - **iPhone: not done.** The live server has no Apple key (`native: ["fcm"]`), so iPhones get no notification and no ring; simulators can't ring by push at all. Words and pictures there need a Notification Service Extension.
 - Checked: 692 app tests, 7 new server tests, types, the changed Kotlin compiled against the real libraries. **Not tried:** a full Android build, a real push, a real phone. Needs a deploy of the API **and** a new Android build.
+
+### 2026-12-31 (later still): the splash is the logo and the name
+- Owner: "why that loading bar in the splash screen? remove it". The bar and the "Connecting…" line are gone, and `OcProgressBar` with them (nothing else used it). Test: `test/widgets/splash_test.dart`.
+
+### 2026-12-31 (last): "Online now" comes and goes softly; the header stays
+- Owner: "how it appear and disappear there are no smoothness at all, and why it scroll even the header goes". Both were so: the row was put in and taken out in one frame (the chats jumped
+  about 119 points), and the header was the first line of the list, on all four tabs.
+- **New shared pieces** `OcComing` / `OcSteadySliver` (`widgets/common/oc_coming.dart`): the row, each person in it, the catch-up, break and requests cards, the people in search, and
+  "Online / last seen" under the name (a chat, a person's page) open and close their room softly. Who has scrolled past them sees nothing move. The green dot grows and shrinks.
+- **No blinking:** someone whose connection drops stays online for 5 s (`OcLimits.onlineStays`); back within that, they never left. So "offline" shows 5 s late.
+- **Header:** Chats, Updates, Groups and Calls share `_HomeTab`; logo or title, search and my picture stay, with a fine line once the list is under them. Other pages already kept theirs.
+- Checked: `test/widgets/home_motion_test.dart` measures it frame by frame (largest step 14 points), drawn frames looked at. Not seen on a real phone.
+
+### 2026-12-31 (last, part 2): All / Unread stay; profile pictures ready with the first screen
+- Owner: "why this is also scroll when it mustn't", and "after splash it looks like it tries to load the profile image, it looks jumpy, when it must in the time of the splash, like WhatsApp".
+- **Tabs:** All · Unread · folders are under the header, outside the list; "Online now" and the cards open below them.
+- **Pictures, the cause:** `Image.network` keeps a picture in memory only, so every start downloaded every face again, and showed an empty circle meanwhile.
+  Now `PictureService` keeps them on the phone (temporary folder, 60 MB at most, counted and emptied by "clear cache", erased on sign-out). A new photo has a new address, so a kept one is never old.
+- **Splash:** `StartService.start` has my picture and those of the first 14 chats ready to draw before the home opens, never waiting over 1.5 s; those of 60 chats follow behind.
+- The chats no longer fade in a second time while the home itself fades in.
+- Tests: `test/services/picture_test.dart` (offline after a restart, first frame has the photo, slow server), `home_motion_test.dart`. Not seen on a real phone.
+- Not changed: photos inside group chats, GIFs and stickers from the server are still kept in memory only.
+
+### 2026-12-31 (last, part 3): who calls, on a sleeping Android phone
+- Owner: "why there is no profile image and name of who is calling when the phone was in sleep".
+- **Seen on the emulator's log of a real call:** the name arrived, the picture field was empty. The ringing plugin's page then hides the picture, and writes the name small and white over blinking
+  white rings: hard to read. (Drawn on the emulator with a small test app, removed after.)
+- **Our own ringing page** (`ring_page.xml`, `Rings.kt`): the name big on top, "Incoming voice call" under it, the photo or the initials on their colours in the middle. The banner of a call gets the same picture.
+  The photo comes from the app's own store first (`oc-faces`), so it needs no network.
+- **Server:** the call push now also has the colours (`tint`, groups too) and its words in the language of the phone that rings (it was the caller's). Without `NEXT_PUBLIC_SERVER_URL` the photo's
+  address was dropped silently: now it is sent, the app completes it for a call, and the log says that the setting is missing.
+- **Not known:** why the picture was empty on the live server (photo added after that call, or that setting missing there): look for `[push] NEXT_PUBLIC_SERVER_URL is not set` in its log.
+- Tests: `tests/int/push-ring.int.spec.ts` (a member with a photo, a real database), `push_test.dart` (our page has every part the plugin looks for).
+- Not tried: a real push on a sleeping phone; Android 13 and older (the banner is drawn another way there). An iPhone's call screen is Apple's: it shows the name, never a picture.

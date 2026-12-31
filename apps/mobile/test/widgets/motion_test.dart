@@ -99,6 +99,7 @@ void main() {
     for (final d in Directory('lib/ui/views').listSync().whereType<Directory>()) {
       final code = [for (final f in d.listSync(recursive: true).whereType<File>()) if (f.path.endsWith('.dart')) f.readAsStringSync()].join('\n');
       if (d.path.endsWith('/foundations')) continue;   // (the developers' gallery, not in the app people get)
+      if (d.path.endsWith('/startup')) continue;   // (the logo and the name, still: owner, 2026-12-31, splash_test.dart)
       if (!code.contains('StackedView<') && !code.contains('ViewModelBuilder<')) continue;
       pages++;
       if (!moves.hasMatch(code)) still.add(d.path);

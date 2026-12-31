@@ -351,10 +351,15 @@ object Notices {
 }
 
 /// A push from the server while the app is not on screen: a chat message is drawn here. (Firebase hands the same push to
-/// its own plugin too, which wakes the ringing code for calls.) On screen, the app shows the message itself.
+/// its own plugin too, which wakes the ringing code for calls: only the caller's picture is added here, Rings.kt.) On screen, the app shows the message itself.
 class NoticePushReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val x = intent.extras ?: return
+        if (x.getString("kind") == "call") {
+            // (never held up here: the push goes on to the ringing code only when this is done)
+            if (!MainActivity.inFront) Rings.picture(context.applicationContext, x)
+            return
+        }
         if (x.getString("kind") != "msg" || x.getString("said") == null || MainActivity.inFront) return
         // (only the texts of the message, not Firebase's own fields: they are kept with the Reply button)
         val d = Bundle()

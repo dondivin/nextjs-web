@@ -25,6 +25,7 @@ import 'package:talkbie/services/app_lock_service.dart';
 import 'package:talkbie/services/backup_service.dart';
 import 'package:talkbie/models/place.dart';
 import 'package:talkbie/services/phone_lock.dart';
+import 'package:talkbie/services/picture_service.dart';
 import 'package:talkbie/services/place_service.dart';
 import 'package:talkbie/services/break_service.dart';
 import 'package:talkbie/services/match_service.dart';
@@ -427,6 +428,7 @@ Future<({FakeServer server, FakeNavigation nav, FakeLive live})> setUpServices({
   });
   WallpaperService.folder = () async => folder('oc-walls');
   E2eeService.mediaDir = () async => folder('oc-e2ee');
+  PictureService.folder = () async => folder('oc-faces');
   await locator.reset();
   SharedPreferences.setMockInitialValues({});
   // a phone that is signed in has its key on the server already (a sign-in from before keys would send it at start: one
@@ -465,6 +467,7 @@ Future<({FakeServer server, FakeNavigation nav, FakeLive live})> setUpServices({
     ..registerLazySingleton(() => DevicesService())
     ..registerLazySingleton(() => RoomMarksService())
     ..registerLazySingleton(() => WallpaperService())
+    ..registerLazySingleton(() => PictureService())
     ..registerLazySingleton(() => ExpiryService(), dispose: (s) => s.dispose())
     ..registerLazySingleton(() => E2eeService())
     ..registerLazySingleton(() => DeepLinkService())

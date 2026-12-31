@@ -25,6 +25,7 @@ import 'sync_service.dart';
 import 'session_service.dart';
 import 'share_service.dart';
 import 'page_note_service.dart';
+import 'picture_service.dart';
 import 'translate_service.dart';
 import 'voice_text_service.dart';
 import 'wallpaper_service.dart';
@@ -78,11 +79,20 @@ class StartService {
     if (_session.signedIn && !locator<BreakService>().on) _live.start();
     if (_session.signedIn) {
       if (await locator<DevicesService>().waitsHere()) return _waitForMain();
-      return empty ? _restoreOrHome() : home();
+      if (empty) return _restoreOrHome();
+      // like WhatsApp: the pictures of the first screen are drawn with it, not after it. From the phone that takes a
+      // moment; the first time they are downloaded, and never waited for longer than this.
+      final pictures = locator<PictureService>(), chats = locator<ChatService>();
+      await pictures.ready(chats.homePictures(14), within: picturesWait);
+      unawaited(pictures.ready(chats.homePictures(60), within: const Duration(minutes: 1)).then((_) => pictures.tidy()));
+      return home();
     }
     await locator<AppLockService>().clear();   // (the sign-in ended while the app was closed)
     await _nav.clearStackAndShow(Routes.welcomeView);
   }
+
+  /// the longest the splash stays for the pictures of the first screen
+  static const picturesWait = Duration(milliseconds: 1500);
 
   /// J12: the version this app needs is higher than mine → the update screen (true)
   Future<bool> _tooOld() async {
@@ -154,6 +164,7 @@ class StartService {
     locator<VoiceTextService>().reset();
     locator<TranslateService>().reset();
     await locator<WallpaperService>().signedOut();
+    await locator<PictureService>().signedOut();
     await locator<BreakService>().clear();   // a break belongs to the account
     await locator<AppLockService>().clear();
     locator<SecurityService>().forget();

@@ -37,8 +37,9 @@ class OcRing {
   }
 
   /// Ring for a call. [texts]: the button words in the phone's language (the push brings them).
-  /// [photo]: their picture's address (none: the phone's own drawing).
-  static Future<void> show({required String id, required String from, required String name, required bool video, String? photo, Map<String, String> texts = const {}}) =>
+  /// [photo]: their picture's address, [tint]: the colours behind their initials without one, [said]: "Incoming voice call"
+  /// (Rings.kt draws them on Android; an iPhone's call screen shows the name only).
+  static Future<void> show({required String id, required String from, required String name, required bool video, String? photo, String? tint, String? said, Map<String, String> texts = const {}}) =>
       FlutterCallkitIncoming.showCallkitIncoming(CallKitParams(
         id: uuidOf(id),
         nameCaller: name,
@@ -47,7 +48,7 @@ class OcRing {
         handle: name,
         type: video ? 1 : 0,
         duration: 45000, // the server gives up after 45 s: missed
-        extra: {'callId': id, 'from': from, 'name': name, 'video': video},
+        extra: {'callId': id, 'from': from, 'name': name, 'video': video, 'tint': ?tint, 'said': ?said},
         missedCallNotification: NotificationParams(showNotification: true, isShowCallback: false, subtitle: texts['missed']),
         callingNotification: const NotificationParams(showNotification: false),
         android: AndroidParams(
@@ -83,6 +84,9 @@ class OcRing {
   /// it), `from` in Apple's.
   static String callerOf(Map<String, dynamic> data) => '${data['caller'] ?? data['from'] ?? ''}';
 
+  /// a picture's address: on the app's own server when it names none
+  static String? _whole(String? url) => url == null || !url.startsWith('/') ? url : OcEnv.apiBase + url;
+
   /// A push data message: ring for a call, stop ringing for one that ended (missed / caller hung up).
   static Future<void> fromPush(Map<String, dynamic> data) async {
     final kind = data['kind'], id = data['id'];
@@ -91,7 +95,9 @@ class OcRing {
       await show(
         id: id,
         from: callerOf(data),
-        photo: data['pic'] as String?,
+        photo: _whole(data['pic'] as String?),
+        tint: data['tint'] as String?,
+        said: data['body'] as String?,
         name: '${data['name'] ?? data['title'] ?? ''}',
         video: data['video'] == '1',
         texts: {for (final k in ['accept', 'decline', 'missed']) if (data[k] is String) k: data[k] as String},

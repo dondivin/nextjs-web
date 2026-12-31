@@ -348,7 +348,9 @@ void main() {
       final m = ConversationViewModel(roomId: pm);
       await m.open();
       m.text.text = 'read a-page.com';
-      await tick(650);
+      for (var i = 0; i < 80 && m.link == null; i++) {
+        await tick(50);
+      }
       expect(s.server.calls.last.$2['url'], 'https://a-page.com');
       expect(m.link?.title, 'A page');
       m.dispose();

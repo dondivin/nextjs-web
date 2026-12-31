@@ -7,6 +7,7 @@ import 'package:stacked/stacked.dart';
 
 import '../app/app.locator.dart';
 import '../constants/oc_features.dart';
+import '../constants/oc_limits.dart';
 import '../constants/oc_storage_keys.dart';
 import '../models/gif.dart';
 import '../models/chat_room.dart';
@@ -248,12 +249,11 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
             _goals.add((room: room, message: e.m));
           }
         case ApiPeersDeltaEvent():
-          for (final c in e.del) {
-            _peers.remove(c);
-          }
+          final gone = [for (final c in e.del) ?_peers.remove(c)];
           for (final p in e.set) {
             _peers[p.c] = p;
           }
+          gone.forEach(_left);
         case ApiReceiptEvent():
           _putReceipt(e.receipt);
         case ApiPmEvent():
@@ -363,6 +363,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       ..clear()
       ..addEntries(h.pms.map((r) => MapEntry(r.uid, r)));
     groups = h.groups;
+    _noneLeaving();
     _peers
       ..clear()
       ..addEntries(h.peers.map((p) => MapEntry(p.c, p)));
@@ -769,7 +770,28 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   bool _isMe(ApiPeer p) => p.c == _hello?.conn;
 
   /// online people (not me), each once
-  Set<String> get onlineIds => {for (final p in _peers.values) if (!_isMe(p)) ?_peerId(p)}..remove(uid);
+  Set<String> get onlineIds => {for (final p in _peers.values) if (!_isMe(p)) ?_peerId(p), ..._leaving.keys}..remove(uid);
+
+  /// whose last connection just went: still online for [stays]
+  final _leaving = <String, Timer>{};
+  static Duration stays = OcLimits.onlineStays;
+
+  void _left(ApiPeer p) {
+    final id = _peerId(p);
+    if (id == null || stays == Duration.zero || _peers.values.any((x) => _peerId(x) == id)) return;
+    _leaving.remove(id)?.cancel();
+    _leaving[id] = Timer(stays, () {
+      _leaving.remove(id);
+      _changed();
+    });
+  }
+
+  void _noneLeaving() {
+    for (final t in _leaving.values) {
+      t.cancel();
+    }
+    _leaving.clear();
+  }
 
   /// connected guests (no account)
   int get guestsOnline => _peers.values.where((p) => !_isMe(p) && _peerId(p) == null).length;
@@ -971,6 +993,12 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
         OcRoomKind.support => (name: r.title, gradient: agent?.profile.gradient, photo: _file(agent?.profile.avatarUrl), online: isOnline(r.uid)),
         OcRoomKind.group => (name: r.title, gradient: r.group!.gradient, photo: _file(r.group!.photo), online: false),
         OcRoomKind.lounge || OcRoomKind.match => (name: r.title, gradient: null, photo: null, online: false),
+      };
+
+  /// the pictures the home shows when it opens: mine, then those of the first [chats] chats
+  Set<String> homePictures(int chats) => {
+        if (uid case final me?) ?personPicture(me).photo,
+        for (final r in rows(OcRoomFilter.all).take(chats)) ?roomPicture(r.room).photo,
       };
 
   String? _file(String? url) => url == null || url.isEmpty ? null : locator<ApiService>().fileUrl(url);
@@ -2856,6 +2884,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     _msgs.clear();
     rels.clear();
     groups = const [];
+    _noneLeaving();
     _peers.clear();
     _receipts.clear();
     threads.clear();

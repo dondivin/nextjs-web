@@ -23,62 +23,44 @@ class ChatListView extends StackedView<ChatListViewModel> {
       return OcAvatar(name: pic.name, gradient: pic.gradient, photo: pic.photo, online: pic.online, size: size);
     }
 
+    // what is above the chats, inside the list (under the filter tabs, which stay). What comes and goes there does so softly, and moves nothing for who has
+    // scrolled past it.
+    Widget comes(Widget? child, {double bottom = OcSpace.m, double side = OcSpace.l}) => OcSteadySliver(
+          child: OcComing(child: child == null ? null : Padding(padding: EdgeInsets.fromLTRB(side, 0, side, bottom), child: child)),
+        );
+    final all = m.selectedTab == OcRoomFilter.all && !m.onBreak;
     final top = <Widget>[
-      // header: logo · search · me
-      Padding(
-        padding: const EdgeInsets.fromLTRB(OcSpace.screen, OcSpace.s, OcSpace.m, OcSpace.s),
-        child: Row(children: [
-          Expanded(child: Align(alignment: Alignment.centerLeft, child: OcLogo(size: 30, bubble: p.action, marks: p.onAction, word: m.siteName, wordColor: p.ink, wordSize: 24, label: m.siteName))),
-          OcIconButton(icon: Icons.search_rounded, label: m.t('chat.searchRooms'), onTap: m.search),
-          const SizedBox(width: OcSpace.xs),
-          OcPressable(
-            label: m.t('auth.accountAria'),
-            onTap: m.account,
-            child: SizedBox.square(
-              dimension: OcShapes.tap,
-              // the button says "Your account", not the avatar's name too
-              child: ExcludeSemantics(child: Center(
-                child: OcAvatar(name: m.myName, gradient: m.myGradient, photo: m.myPhoto, size: 40),
-              )),
-            ),
-          ),
-        ]),
+      comes(!m.catchUp
+          ? null
+          : OcSurface(
+              kind: OcSurfaceKind.card,
+              radius: 22,
+              child: OcListRow(
+                key: const Key('catch-up'),
+                leading: Icon(Icons.history_rounded, color: p.action),
+                title: m.t('app.catchUpTitle'),
+                subtitle: m.catchUpLine,
+                trailing: OcIconButton(icon: Icons.close_rounded, label: m.t('md.close'), onTap: m.dismissCatchUp),
+                onTap: m.openCatchUp,
+              ),
+            )),
+      comes(m.onBreak ? _BreakCard(m) : null),
+      comes(
+        side: 0,
+        bottom: OcSpace.s,
+        !all || m.online.isEmpty
+            ? null
+            : OcPeopleStrip(
+                title: m.onlineTitle,
+                people: [
+                  for (final id in m.online.take(30))
+                    OcStripPerson(id: id, name: m.person(id).name, avatar: OcAvatar(name: m.person(id).name, gradient: m.person(id).gradient, photo: m.person(id).photo, online: true)),
+                ],
+                trailing: m.guestsLine == null ? null : Text(m.guestsLine!, style: OcType.meta.copyWith(color: p.inkSoft)),
+                onTap: m.openPerson,
+              ),
       ),
-      if (m.catchUp)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.m),
-          child: OcSurface(
-            kind: OcSurfaceKind.card,
-            radius: 22,
-            child: OcListRow(
-              key: const Key('catch-up'),
-              leading: Icon(Icons.history_rounded, color: p.action),
-              title: m.t('app.catchUpTitle'),
-              subtitle: m.catchUpLine,
-              trailing: OcIconButton(icon: Icons.close_rounded, label: m.t('md.close'), onTap: m.dismissCatchUp),
-              onTap: m.openCatchUp,
-            ),
-          ),
-        ),
-      if (m.onBreak) Padding(padding: const EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.m), child: _BreakCard(m)),
-      if (!m.onBreak && m.online.isNotEmpty && m.selectedTab == OcRoomFilter.all)
-        Padding(
-          padding: const EdgeInsets.only(bottom: OcSpace.s),
-          child: OcPeopleStrip(
-            title: m.onlineTitle,
-            people: [
-              for (final id in m.online.take(30))
-                OcStripPerson(id: id, name: m.person(id).name, avatar: OcAvatar(name: m.person(id).name, gradient: m.person(id).gradient, photo: m.person(id).photo, online: true)),
-            ],
-            trailing: m.guestsLine == null ? null : Text(m.guestsLine!, style: OcType.meta.copyWith(color: p.inkSoft)),
-            onTap: m.openPerson,
-          ),
-        ),
-      if (!m.onBreak && m.requests.isNotEmpty && m.selectedTab == OcRoomFilter.all) Padding(padding: const EdgeInsets.fromLTRB(OcSpace.l, 0, OcSpace.l, OcSpace.m), child: _RequestsCard(m)),
-      Padding(
-          padding: const EdgeInsets.only(bottom: OcSpace.s),
-          child: OcFilterTabs<Object>(items: m.tabs, selected: m.selectedTab, onSelect: m.setFilter, labelOf: m.tabLabel, onLongPress: m.folderActions),
-        ),
+      comes(all && m.requests.isNotEmpty ? _RequestsCard(m) : null),
     ];
 
     /// one chat as a row: the chat list, the Groups tab and the channels of the Updates tab draw it the same way
@@ -192,16 +174,23 @@ class ChatListView extends StackedView<ChatListViewModel> {
             OcHomeTab.groups => _GroupsTab(m, roomRow: roomRow),
             OcHomeTab.calls => _CallsTab(m),
             OcHomeTab.chats || OcHomeTab.matches || OcHomeTab.watch || OcHomeTab.radio =>
-        OcBackground(
-        child: SafeArea(
-          bottom: false,
-          // (no pull-to-refresh: the list is the phone's own copy, kept up to date by the stream and the sync)
-          child: _noted(CustomScrollView(slivers: [
-              SliverList.list(children: top),
+            // (no pull-to-refresh: the list is the phone's own copy, kept up to date by the stream and the sync)
+            _HomeTab(
+              m,
+              // (the name stands for itself: the logo is the page's title)
+              title: Align(alignment: Alignment.centerLeft, child: OcLogo(size: 30, bubble: p.action, marks: p.onAction, word: m.siteName, wordColor: p.ink, wordSize: 24, label: m.siteName)),
+              // (with the header: they stay while the chats scroll)
+              under: Padding(
+                padding: const EdgeInsets.only(bottom: OcSpace.s),
+                child: OcFilterTabs<Object>(items: m.tabs, selected: m.selectedTab, onSelect: m.setFilter, labelOf: m.tabLabel, onLongPress: m.folderActions),
+              ),
+              slivers: [
+              ...top,
               // (the chats come in softly, once: after loading, and when another filter shows another list)
               TweenAnimationBuilder<double>(
                 key: ValueKey((m.selectedTab, rows.isEmpty, m.loading && rows.isEmpty)),
-                tween: Tween(begin: context.reduceMotion ? 1 : 0, end: 1),
+                // (with the page when it opens: they are there already)
+                tween: Tween(begin: context.reduceMotion || context.pageComingIn ? 1 : 0, end: 1),
                 duration: context.motion(OcMotion.colour),
                 builder: (_, t, sliver) => SliverOpacity(opacity: t, alwaysIncludeSemantics: true, sliver: sliver),
                 child: body,
@@ -216,10 +205,8 @@ class ChatListView extends StackedView<ChatListViewModel> {
                     onTap: m.openArchive,
                   ),
                 ),
-              const SliverToBoxAdapter(child: SizedBox(height: OcDock.space)),
-            ])),
-        ),
-      ),
+              ],
+            ),
           },
       ]),
       // the tab's main action (new chat, story, group, call), above the dock at the right
@@ -240,8 +227,78 @@ class ChatListView extends StackedView<ChatListViewModel> {
   ChatListViewModel viewModelBuilder(BuildContext context) => ChatListViewModel();
 }
 
-/// a tab with the page's line at its top, in sight however far the list is scrolled
-Widget _noted(Widget list) => Column(children: [const OcPageNoteSlot(), Expanded(child: list)]);
+/// One tab of the home: its header (the title or the logo, search, my picture), which stays while the list moves under it,
+/// the page's line, then the list, with room for the dock at the bottom.
+class _HomeTab extends StatefulWidget {
+  const _HomeTab(this.m, {required this.title, required this.slivers, this.under});
+  final ChatListViewModel m;
+  final Widget title;
+
+  /// under the title, and staying with it (the filter tabs of the chats)
+  final Widget? under;
+  final List<Widget> slivers;
+
+  @override
+  State<_HomeTab> createState() => _HomeTabState();
+}
+
+class _HomeTabState extends State<_HomeTab> {
+  /// something of the list is under the header: a fine line says so
+  bool _under = false;
+
+  bool _scrolled(ScrollMetricsNotification n) => _look(n.metrics, n.depth);
+  bool _look(ScrollMetrics x, int depth) {
+    // (not the rows that scroll sideways inside the list)
+    if (depth == 0 && x.axis == Axis.vertical && (x.pixels > 1) != _under) setState(() => _under = !_under);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = widget.m, p = context.oc;
+    return OcBackground(
+      child: SafeArea(
+        bottom: false,
+        child: Column(children: [
+          Padding(
+            key: const Key('home-header'),
+            padding: const EdgeInsets.fromLTRB(OcSpace.screen, OcSpace.s, OcSpace.m, OcSpace.s),
+            child: Row(children: [
+              Expanded(child: widget.title),
+              OcIconButton(icon: Icons.search_rounded, label: m.t('chat.searchRooms'), onTap: m.search),
+              const SizedBox(width: OcSpace.xs),
+              OcPressable(
+                label: m.t('auth.accountAria'),
+                onTap: m.account,
+                child: SizedBox.square(
+                  dimension: OcShapes.tap,
+                  // the button says "Your account", not the avatar's name too
+                  child: ExcludeSemantics(child: Center(child: OcAvatar(name: m.myName, gradient: m.myGradient, photo: m.myPhoto, size: 40))),
+                ),
+              ),
+            ]),
+          ),
+          ?widget.under,
+          AnimatedOpacity(
+            opacity: _under ? 1 : 0,
+            duration: context.motion(OcMotion.swap),
+            child: Container(height: 1, color: p.line),
+          ),
+          const OcPageNoteSlot(),
+          Expanded(
+            child: NotificationListener<ScrollUpdateNotification>(
+              onNotification: (n) => _look(n.metrics, n.depth),
+              child: NotificationListener<ScrollMetricsNotification>(
+                onNotification: _scrolled,
+                child: CustomScrollView(slivers: [...widget.slivers, const SliverToBoxAdapter(child: SizedBox(height: OcDock.space))]),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
 
 /// B4: "3 chat requests · Lena, Hari and 1 more want to chat"
 class _RequestsCard extends StatelessWidget {
@@ -450,8 +507,7 @@ class _StoriesRow extends StatelessWidget {
   }
 }
 
-/// One tab of the home (Updates, Groups, Calls): its title with search and my picture, then its content, with room
-/// for the dock at the bottom.
+/// Updates, Groups or Calls: the tab with its name as the title.
 class _TabPage extends StatelessWidget {
   const _TabPage(this.m, {required this.title, required this.slivers});
   final ChatListViewModel m;
@@ -459,36 +515,11 @@ class _TabPage extends StatelessWidget {
   final List<Widget> slivers;
 
   @override
-  Widget build(BuildContext context) {
-    final p = context.oc;
-    return OcBackground(
-      child: SafeArea(
-        bottom: false,
-        child: _noted(CustomScrollView(slivers: [
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(OcSpace.screen, OcSpace.s, OcSpace.m, OcSpace.m),
-              child: Row(children: [
-                Expanded(child: Semantics(header: true, child: Text(title, style: OcType.title.copyWith(color: p.ink)))),
-                OcIconButton(icon: Icons.search_rounded, label: m.t('chat.searchRooms'), onTap: m.search),
-                const SizedBox(width: OcSpace.xs),
-                OcPressable(
-                  label: m.t('auth.accountAria'),
-                  onTap: m.account,
-                  child: SizedBox.square(
-                    dimension: OcShapes.tap,
-                    child: ExcludeSemantics(child: Center(child: OcAvatar(name: m.myName, gradient: m.myGradient, photo: m.myPhoto, size: 40))),
-                  ),
-                ),
-              ]),
-            ),
-          ),
-          ...slivers,
-          const SliverToBoxAdapter(child: SizedBox(height: OcDock.space)),
-        ])),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _HomeTab(
+        m,
+        title: Semantics(header: true, child: Text(title, style: OcType.title.copyWith(color: context.oc.ink))),
+        slivers: slivers,
+      );
 }
 
 /// An action at the top of a tab ("New group", "Find channels"): a bare brand icon, the name, the chevron; on a card.

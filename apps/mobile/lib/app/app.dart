@@ -52,6 +52,7 @@ import '../ui/views/account/account_view.dart';
 import '../ui/views/edit_profile/edit_profile_view.dart';
 import '../services/app_lock_service.dart';
 import '../services/phone_lock.dart';
+import '../services/picture_service.dart';
 import '../ui/views/app_lock/app_lock_view.dart';
 import '../ui/views/last_seen/last_seen_view.dart';
 import '../ui/views/once_viewer/once_viewer_view.dart';
@@ -240,6 +241,7 @@ import '../ui/views/welcome/welcome_view.dart';
     LazySingleton(classType: E2eeService),
     LazySingleton(classType: RoomMarksService),
     InitializableSingleton(classType: WallpaperService),
+    LazySingleton(classType: PictureService),
     LazySingleton(classType: ExpiryService),
     LazySingleton(classType: DeepLinkService),
     LazySingleton(classType: SessionService),

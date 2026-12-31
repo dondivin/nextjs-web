@@ -87,11 +87,13 @@ function chatPath(locale: string, room: string, uid: string) {
 function whole(url: string | null | undefined) {
   if (!url || !url.startsWith('/')) return url || undefined
   const base = (process.env.API_PUBLIC_URL || process.env.NEXT_PUBLIC_SERVER_URL || '').replace(/\/+$/, '')
-  return base ? base + url : undefined
+  if (!base && !noBase) { noBase = true; console.error('[push] NEXT_PUBLIC_SERVER_URL is not set: message notifications show initials instead of photos') }
+  return base + url   // (without it: the app puts its own server's address before a call's picture)
 }
+let noBase = false
 /** the picture of a person (member or team) */
 async function faceOf(payload: Payload, uid: string): Promise<Face> {
-  const p = (await profilesFor(payload, [uid]).catch(() => ({}) as Awaited<ReturnType<typeof profilesFor>>))[uid]
+  const p = (await profilesFor(payload, [uid]).catch((e) => { console.error('[push] the picture of who writes or calls: ' + (e as Error).message); return {} as Awaited<ReturnType<typeof profilesFor>> }))[uid]
   return { pic: whole(p?.avatarUrl), tint: p?.gradient }
 }
 
@@ -212,10 +214,10 @@ async function run(payload: Payload, m: Msg) {
 export async function pushToMember(payload: Payload, uid: string, note0: { title: string; body: string; tag: string; data: Record<string, string>; call?: boolean; i18n?: { key: string; vars: Record<string, string> } }, device?: string) {
   try {
     const subs = await payload.find({ collection: 'push-subscriptions', where: { and: [{ kind: { equals: 'member' } }, { uid: { equals: uid } }, ...(device ? [{ or: [{ device: { equals: device } }, { device: { exists: false } }] }] : [])] }, pagination: false, depth: 0, overrideAccess: true })
-    // the ring shows who calls (a group has colours, no photo)
+    // the ring shows who calls: their photo, else their initials on their colours (a group: its colours, given by group-calls.ts)
     if (note0.call && isObjectId(note0.data.from) && subs.docs.length) {
-      const { pic } = await faceOf(payload, note0.data.from)
-      if (pic) note0 = { ...note0, data: { ...note0.data, pic } }
+      const { pic, tint } = await faceOf(payload, note0.data.from)
+      note0 = { ...note0, data: { ...note0.data, ...(pic ? { pic } : {}), ...(tint ? { tint } : {}) } }
     }
     await Promise.all(subs.docs.map(async (s) => {
       // i18n: the body in this device's language (body is the fallback)

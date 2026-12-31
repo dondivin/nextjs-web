@@ -59,7 +59,14 @@ class PersonView extends StackedView<PersonViewModel> {
           const SizedBox(height: OcSpace.m),
           Semantics(header: true, child: Text(m.name, textAlign: TextAlign.center, style: OcType.title.copyWith(color: p.ink))),
           if (m.handle != null) ...[const SizedBox(height: 2), SelectableText(m.handle!, key: const Key('person-handle'), style: OcType.body.copyWith(color: p.action))],
-          if (m.presence.isNotEmpty) ...[const SizedBox(height: 2), Text(m.presence, style: OcType.meta.copyWith(color: m.online ? p.ok : p.inkSoft))],
+          OcComing(
+            child: m.presence.isEmpty
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Center(child: OcChange(value: m.presence, child: Text(m.presence, textAlign: TextAlign.center, style: OcType.meta.copyWith(color: m.online ? p.ok : p.inkSoft)))),
+                  ),
+          ),
           // (someone I chat with needs no "You chat": the page says it)
           if ((tag != null && !m.chatting) || m.badge != null) ...[
             const SizedBox(height: OcSpace.s),

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/constants/oc_limits.dart';
 import 'package:talkbie/constants/oc_storage_keys.dart';
 import 'package:talkbie/models/chat_room.dart';
 import 'package:talkbie/services/chat_service.dart';
@@ -97,8 +98,22 @@ void main() {
     expect(pm.preview, t('chat.isTyping', {'name': 'Ben Test'}));
     expect(pm.online, isTrue);
     expect(x.chat.hereCount('lounge'), 1);   // the guest; not me
-    x.live.emit({'type': 'peersDelta', 'set': <Object>[], 'del': ['ben-phone']});
+    // his phone changes network: gone and back in a moment, he never left
+    ChatService.stays = const Duration(milliseconds: 80);
+    addTearDown(() => ChatService.stays = OcLimits.onlineStays);
+    void gone(String c) => x.live.emit({'type': 'peersDelta', 'set': <Object>[], 'del': [c]});
+    gone('ben-phone');
+    expect(x.chat.isOnline(ben), isTrue);
+    expect(x.chat.typers('pm:$ben'), isEmpty);
+    x.live.emit({'type': 'peersDelta', 'set': [{'c': 'ben-phone-2', 'by': ben, 'presence': {'room': null, 'typing': false, 'uid': ben}}], 'del': <String>[]});
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    expect(x.chat.isOnline(ben), isTrue);
+    // gone for good
+    gone('ben-phone-2');
+    final before = x.chat.version;
+    await Future<void>.delayed(const Duration(milliseconds: 150));
     expect(x.chat.isOnline(ben), isFalse);
+    expect(x.chat.version, greaterThan(before), reason: 'the screens are told');
   });
 
   test('requests: pending-in shows; answered (none) goes away; my pending request waits in the list', () async {

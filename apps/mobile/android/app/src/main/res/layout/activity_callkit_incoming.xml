@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The ringing plugin's page, replaced by ours: the app's file of the same name wins (ring_page.xml). -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <include layout="@layout/ring_page" />
+</merge>

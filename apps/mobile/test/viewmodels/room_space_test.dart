@@ -238,8 +238,8 @@ void main() {
         data: const MediaQueryData(size: Size(360, 740), textScaler: TextScaler.linear(1.5)),
         child: MaterialApp(theme: OcTheme.build(ocPalettes[ocDefaultPalette]!, style), home: RoomSpaceView(key: Key(style.id), room: pm)),
       ));
-      // (it reads the files for real)
-      for (var i = 0; i < 40 && find.text('Free up 1.9 MB').evaluate().isEmpty; i++) {
+      // (it reads the files for real: slow on a busy computer; goes on as soon as it is there)
+      for (var i = 0; i < 800 && find.text('Free up 1.9 MB').evaluate().isEmpty; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
         await tester.pump();
       }

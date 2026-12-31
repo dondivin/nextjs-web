@@ -91,6 +91,8 @@ dependencies {
     // Private and encrypted messages are translated on the phone (Translate.kt). Approved by the owner, 30 Dec 2026.
     implementation("com.google.mlkit:translate:17.0.3")
     implementation("com.google.mlkit:language-id:17.0.6")
+    // the round picture on the page of a call that rings (Rings.kt): the version the ringing plugin brings itself
+    implementation("de.hdodenhof:circleimageview:3.1.0")
 }
 
 // A bundle signed with the debug key would be rejected by Play, or worse, registered as the upload key by

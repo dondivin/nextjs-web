@@ -99,7 +99,7 @@ export async function callStart(ctx: Ctx, b: Body) {
   }
   const name = (ctx.member?.displayName || '').slice(0, 40)
   broadcast({ type: 'call', id, from: me, kind, sdp, at: Date.now() }, toUid(to))
-  void pushToMember(ctx.payload, to, { call: true, title: name, body: ctx.t(kind === 'video' ? 'calls.push.video' : 'calls.push.voice'), tag: 'call:' + id, data: { kind: 'call', id, from: me, name, video: kind === 'video' ? '1' : '0' } })
+  void pushToMember(ctx.payload, to, { call: true, title: name, body: ctx.t(kind === 'video' ? 'calls.push.video' : 'calls.push.voice'), i18n: { key: kind === 'video' ? 'calls.push.video' : 'calls.push.voice', vars: {} }, tag: 'call:' + id, data: { kind: 'call', id, from: me, name, video: kind === 'video' ? '1' : '0' } })
   timers.set(id, setTimeout(() => { void timeout(ctx.payload, id) }, RING_MS))
   return { id, status: 'ringing', iceServers: iceServers(me) }
 }

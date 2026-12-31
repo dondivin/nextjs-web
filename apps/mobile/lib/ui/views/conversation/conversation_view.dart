@@ -84,13 +84,24 @@ class ConversationView extends StackedView<ConversationViewModel> {
                               ),
                             ],
                           ),
-                          if (sub.text.isNotEmpty)
-                            Text(
-                              sub.text,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: OcType.tiny.copyWith(color: sub.accent ? p.action : p.inkSoft),
-                            ),
+                          // (it comes and goes softly: the name above it doesn't jump)
+                          OcComing(
+                            child: sub.text.isEmpty
+                                ? null
+                                : Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: OcChange(
+                                      value: sub.text,
+                                      alignment: AlignmentDirectional.centerStart,
+                                      child: Text(
+                                        sub.text,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: OcType.tiny.copyWith(color: sub.accent ? p.action : p.inkSoft),
+                                      ),
+                                    ),
+                                  ),
+                          ),
                         ],
                       ),
                     ),

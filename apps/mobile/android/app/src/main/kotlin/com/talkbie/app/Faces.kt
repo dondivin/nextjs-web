@@ -28,15 +28,19 @@ object Faces {
     /// the app's colour (lib/ui/common/theme: the default look's action)
     const val BRAND = 0xFF1F7A3D.toInt()
 
+    /// in a notification
     private const val SIZE = 128
+
+    /// on the page of a call that rings (Rings.kt)
+    const val BIG = 432
     private const val MAX_BYTES = 6_000_000
     private const val KEPT = 200
     private val worker = Executors.newCachedThreadPool()
     private val gradient = Regex("^linear-gradient\\((\\d{1,3})deg, (#[0-9a-fA-F]{6}), (#[0-9a-fA-F]{6})\\)$")
 
     /// Gets the photos that aren't on the phone yet; [done] (main thread) after a few seconds at most, also without them.
-    fun fetch(c: Context, urls: List<String?>, done: () -> Unit) {
-        val missing = urls.filterNotNull().distinct().filter { it.startsWith("https://") || it.startsWith("http://") }.filter { !file(c, it).exists() }
+    fun fetch(c: Context, urls: List<String?>, size: Int = SIZE, done: () -> Unit) {
+        val missing = urls.filterNotNull().distinct().filter { it.startsWith("https://") || it.startsWith("http://") }.filter { !file(c, it, size).exists() }
         val main = Handler(Looper.getMainLooper())
         if (missing.isEmpty()) return done()
         var said = false
@@ -48,47 +52,52 @@ object Faces {
         }
         main.postDelayed(once, 4_000)
         worker.execute {
-            for (u in missing) runCatching { load(c, u) }
+            for (u in missing) runCatching { load(c, u, size) }
             main.post(once)
         }
     }
 
     /// The picture of [name], from what the phone has.
-    fun of(c: Context, url: String?, tint: String?, name: String): Bitmap {
-        if (url != null) file(c, url).takeIf { it.exists() }?.let { f ->
+    fun of(c: Context, url: String?, tint: String?, name: String, size: Int = SIZE): Bitmap {
+        if (url != null) file(c, url, size).takeIf { it.exists() }?.let { f ->
             BitmapFactory.decodeFile(f.path)?.let { return it }
             f.delete()
         }
-        return initials(name, tint)
+        return initials(name, tint, size)
     }
 
-    private fun file(c: Context, url: String): File {
-        val hash = MessageDigest.getInstance("SHA-256").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
-        return File(File(c.cacheDir, "faces"), "$hash.png")
-    }
+    private fun hash(url: String) = MessageDigest.getInstance("SHA-256").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
 
-    private fun load(c: Context, url: String) {
-        val con = URL(url).openConnection() as HttpURLConnection
-        con.connectTimeout = 3_000
-        con.readTimeout = 3_000
-        val bytes = try {
-            if (con.responseCode != 200 || con.contentLength > MAX_BYTES) return
-            con.inputStream.use { it.readNBytesUpTo(MAX_BYTES) } ?: return
-        } finally {
-            con.disconnect()
-        }
+    private fun file(c: Context, url: String, size: Int): File = File(File(c.cacheDir, "faces"), hash(url) + (if (size == SIZE) "" else "-$size") + ".png")
+
+    /// the photo as the app itself keeps it (lib/services/picture_service.dart): no download, also without a network
+    private fun kept(c: Context, url: String): ByteArray? = File(File(c.cacheDir, "oc-faces"), hash(url)).takeIf { it.exists() }?.readBytes()?.takeIf { it.isNotEmpty() }
+
+    private fun load(c: Context, url: String, side: Int) {
+        val bytes = kept(c, url) ?: download(url) ?: return
         val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
         val o = BitmapFactory.Options()
-        while (minOf(size.outWidth, size.outHeight) / (o.inSampleSize.coerceAtLeast(1) * 2) >= SIZE) o.inSampleSize = o.inSampleSize.coerceAtLeast(1) * 2
+        while (minOf(size.outWidth, size.outHeight) / (o.inSampleSize.coerceAtLeast(1) * 2) >= side) o.inSampleSize = o.inSampleSize.coerceAtLeast(1) * 2
         val photo = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o) ?: return
-        val f = file(c, url)
+        val f = file(c, url, side)
         f.parentFile?.mkdirs()
         // (written beside, then moved: a half one is never read)
         val part = File(f.path + ".part")
-        part.outputStream().use { round(photo).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        part.outputStream().use { round(photo, side).compress(Bitmap.CompressFormat.PNG, 100, it) }
         part.renameTo(f)
         f.parentFile?.listFiles()?.sortedByDescending { it.lastModified() }?.drop(KEPT)?.forEach { it.delete() }
+    }
+
+    private fun download(url: String): ByteArray? {
+        val con = URL(url).openConnection() as HttpURLConnection
+        con.connectTimeout = 3_000
+        con.readTimeout = 3_000
+        return try {
+            if (con.responseCode != 200 || con.contentLength > MAX_BYTES) null else con.inputStream.use { it.readNBytesUpTo(MAX_BYTES) }
+        } finally {
+            con.disconnect()
+        }
     }
 
     /// the whole answer, or null when it is bigger than [most]
@@ -103,21 +112,21 @@ object Faces {
         }
     }
 
-    private fun round(photo: Bitmap): Bitmap {
-        val out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
-        val k = max(SIZE / photo.width.toFloat(), SIZE / photo.height.toFloat())
+    private fun round(photo: Bitmap, side: Int): Bitmap {
+        val out = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+        val k = max(side / photo.width.toFloat(), side / photo.height.toFloat())
         val shader = BitmapShader(photo, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
         shader.setLocalMatrix(Matrix().apply {
             setScale(k, k)
-            postTranslate((SIZE - photo.width * k) / 2, (SIZE - photo.height * k) / 2)
+            postTranslate((side - photo.width * k) / 2, (side - photo.height * k) / 2)
         })
-        Canvas(out).drawCircle(SIZE / 2f, SIZE / 2f, SIZE / 2f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { this.shader = shader })
+        Canvas(out).drawCircle(side / 2f, side / 2f, side / 2f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { this.shader = shader })
         return out
     }
 
-    private fun initials(name: String, tint: String?): Bitmap {
-        val out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
-        val half = SIZE / 2f
+    private fun initials(name: String, tint: String?, side: Int): Bitmap {
+        val out = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+        val half = side / 2f
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BRAND }
         tint?.let { gradient.find(it) }?.let { m ->
             val (deg, a, b) = m.destructured
@@ -130,7 +139,7 @@ object Faces {
         canvas.drawCircle(half, half, half, p)
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            textSize = SIZE * .36f
+            textSize = side * .36f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
