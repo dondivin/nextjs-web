@@ -11277,6 +11277,44 @@
               "s"
             ],
             "description": "not a message: a line about the chat (\"Ana turned on disappearing messages\"; `by` did it). Draw it in the middle, no bubble; it is not unread. `text` is a fallback"
+          },
+          "sys": {
+            "type": "object",
+            "properties": {
+              "k": {
+                "type": "string",
+                "enum": [
+                  "created",
+                  "name",
+                  "photo",
+                  "about",
+                  "joined",
+                  "link",
+                  "invited",
+                  "left",
+                  "accepted",
+                  "added",
+                  "removed",
+                  "admin"
+                ]
+              },
+              "uid": {
+                "type": "string",
+                "description": "the other person: who invited (`invited`), or who was accepted, added, removed or made admin"
+              },
+              "what": {
+                "type": "string",
+                "description": "name: the new one"
+              },
+              "off": {
+                "type": "boolean",
+                "description": "photo: taken away; admin: no longer"
+              }
+            },
+            "required": [
+              "k"
+            ],
+            "description": "not a message: a line a group or channel writes about itself (\"Ana joined, invited by Ben\"). `by` did it. Word it from this; `text` is for older apps. Lines about people only reach members, and only admins (and that person) where members can't see each other; `admin` only that person"
           }
         },
         "required": [
@@ -12136,6 +12174,10 @@
           "e2ee": {
             "type": "boolean",
             "description": "end-to-end encrypted: send only sealed messages (`send` with `cipher`)"
+          },
+          "since": {
+            "type": "integer",
+            "description": "encrypted group I am in: when I joined. Nobody sealed the messages from before for me: leave out those the phone can't open (milliseconds since 1970)"
           }
         },
         "required": [

@@ -2,7 +2,7 @@ import type { CollectionAfterChangeHook, CollectionAfterDeleteHook, Payload, Pay
 import type { ChatMessage } from '../payload-types'
 import { broadcast, broadcastMsg, dropUid, nobodyListening, toStaff, toUid, setPrivacy } from './hub'
 import { bothViews, pmMembers } from './pm'
-import { groupIdOf, memberUids, roomVisibility } from './groups'
+import { adminUids, groupIdOf, memberUids, roomVisibility } from './groups'
 import { mediaPolicy } from './media-policy'
 import { activeMatches, clearChatCache, imagesFor, mutedMap, myReports, profilesFor, reportCounts, toWire } from './data'
 import { logChange } from './sync'
@@ -43,14 +43,14 @@ export async function tellMessage(payload: Payload, doc: ChatMessage, operation:
     if (gid) {
       const room = await payload.findByID({ collection: 'chat-rooms', id: gid, depth: 0, overrideAccess: true, disableErrors: true, req })
       if (!room) return
-      const profiles = operation === 'create' ? await profilesFor(payload, [m.by, m.reply?.by], req) : undefined
+      const profiles = operation === 'create' ? await profilesFor(payload, [m.by, m.reply?.by, m.sys?.uid], req) : undefined
       // open rooms are readable by everyone; the others only by their members and the team
       const members = [...(await memberUids(payload, gid, req))], { vis, preview } = roomVisibility(room)
       // non-members get it live only where they may read it: "read before joining" on, and the room visible to them
       const to = { staff: true, uids: members, all: preview && vis === 'public', signedIn: preview && vis === 'members' }
       const policy = await mediaPolicy(payload)
       // every client gets the message as they may see it (media locked / no saving per the room's rule)
-      broadcastMsg({ base: { profiles }, m, policy, to, group: { id: gid, members } })
+      broadcastMsg({ base: { profiles }, m, policy, to, group: { id: gid, members, ...(m.sys ? { admins: await adminUids(payload, room, req) } : {}) } })
       return
     }
     const pair = pmMembers(m.room)

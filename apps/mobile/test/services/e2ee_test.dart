@@ -685,10 +685,10 @@ void main() {
       relay.inbox[ben] = [];
 
       final benPhone = await asUser(ben, relay: relay, db: benDb, groups: [groupJson], gMsgs: {groupId: [m1]});
-      expect(benPhone.chat.messages(groupRoom).single.text, 'Opening this message…');
+      expect(benPhone.chat.messages(groupRoom).single.text, 'Waiting for this message. This may take a while.');
       await Future<void>.delayed(const Duration(milliseconds: 20));
       await pumpEventQueue();
-      expect(benPhone.chat.messages(groupRoom).single.text, 'Opening this message…');
+      expect(benPhone.chat.messages(groupRoom).single.text, 'Waiting for this message. This may take a while.');
 
       // Now inbox box arrives
       relay.inbox[ben] = savedBenInbox;
@@ -722,6 +722,30 @@ void main() {
       await anaDb.close();
       await benDb.close();
       await camDb.close();
+    });
+
+    test('a message still waiting when I scroll up says its words once its key comes', () async {
+      final relay = FakeRelay();
+      final anaDb = OcDatabase(NativeDatabase.memory()), benDb = OcDatabase(NativeDatabase.memory());
+      await asUser(ana, relay: relay, db: anaDb);
+      await asUser(ben, relay: relay, db: benDb);
+      await asUser(cam, relay: relay, db: memoryDb());
+      final anaPhone = await asUser(ana, relay: relay, db: anaDb, groups: [secretGroup()]);
+      await anaPhone.chat.send(groupRoom, 'Group hi!');
+      await pumpEventQueue();
+      final m1 = wireMessage(id: relay.sent.single['id'] as String, by: ana, room: groupRoom, ts: 1000, sentPayload: relay.sent.single);
+      final box = List<Map<String, Object?>>.from(relay.inbox[ben]!);
+      relay.inbox[ben] = [];
+      final phone = await asUser(ben, relay: relay, db: benDb, groups: [secretGroup()], gMsgs: {groupId: [m1]}, configure: (s) => s.on('/chat-api/history', (_) => {'ok': true, 'list': const <Object?>[], 'profiles': const <String, Object?>{}, 'more': false}));
+      phone.chat.messages(groupRoom);
+      await until(() => relay.inbox[ben]!.isEmpty);
+      await phone.chat.loadOlder(groupRoom);
+      relay.inbox[ben] = box;
+      await phone.e2ee.fetchInbox();
+      await until(() => phone.e2ee.isOpen(phone.chat.messages(groupRoom).single) == true);
+      expect(phone.chat.messages(groupRoom).single.text, 'Group hi!');
+      await anaDb.close();
+      await benDb.close();
     });
 
     test('security code is identical on both phones; keyChanged resets session and marks code changed', () async {

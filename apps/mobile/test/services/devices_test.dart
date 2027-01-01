@@ -31,7 +31,7 @@ String tr(String key) => locator<ConfigService>().t(key);
 /// what [room] says, once it's opened
 /// ([stays]: a line that can't be read yet is right)
 Future<List<String>> texts(OcTestPhone p, String room, {bool stays = false}) async {
-  final opening = tr('e2ee.opening');
+  final opening = tr('e2ee.waiting');
   p.chat.messages(room);
   await until(() => p.chat.messages(room).isNotEmpty && (stays || p.chat.messages(room).every((m) => m.text != opening)));
   await soon(60);
@@ -214,7 +214,7 @@ void main() {
     test('the tablet gets a copy from the main phone', () async {
       final m = await old();
       final tab = await p.on(ana, n: 2, other: ben, pm: [m]);
-      expect(await texts(tab, 'pm:$ben', stays: true), [tr('e2ee.opening')]);
+      expect(await texts(tab, 'pm:$ben', stays: true), [tr('e2ee.waiting')]);
       await until(() => p.relay.own.contains('$ana.2>$ana'));
       expect(p.relay.own, contains('$ana.2>$ana'));
       final main = await p.on(ana, other: ben, pm: [m]);
@@ -289,7 +289,7 @@ void main() {
       expect(await texts(await p.on(ana, group: [one, two, three, four]), groupRoom), ['Hello all', 'Tablet here', 'Phone here', 'Without the tablet']);
       p.relay.keys['$ana.2'] = row;
       tab = await p.on(ana, n: 2, group: [one, two, three, four]);
-      expect((await texts(tab, groupRoom, stays: true)).last, tr('e2ee.opening'));
+      expect((await texts(tab, groupRoom, stays: true)).last, tr('e2ee.waiting'));
     });
   });
 

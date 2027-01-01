@@ -54,6 +54,10 @@ typedef OcAt = ({String uid, int n});
 /// a view-once photo, open: in memory only
 typedef OcOncePhoto = ({Uint8List bytes, String caption});
 
+/// Why a sealed message shows nothing yet: [opening] (a moment, its words aren't needed), [waiting] (for its key or
+/// another device of mine: it may take long), [never] (it can't be opened on this phone).
+enum OcUnopened { opening, waiting, never }
+
 /// End-to-end encryption on the phone (docs/CHAT-MOBILE-API.md §8.12): Signal sessions (X3DH + Double Ratchet) for
 /// private chats, Sender Keys for encrypted groups, AES-GCM for attachments. The server only ever holds public keys
 /// and sealed bytes.
@@ -185,6 +189,7 @@ class E2eeService {
     _devices.clear();
     _held.clear();
     _asked.clear();
+    _late.clear();
     _saidNo.clear();
     _toAsk.clear();
     _owed.clear();
@@ -1263,6 +1268,22 @@ class E2eeService {
     return _plain.containsKey(key) ? _plain[key] != null : null;
   }
 
+  /// tried here, and not opened at once: its key, or the device that knows it, has to come first
+  final _late = <String>{};
+
+  /// Why [m] has nothing to show on this phone (null: it is open, or was never sealed).
+  OcUnopened? unopened(ApiMessage m) {
+    if (m.cipher == null) return null;
+    if (!_loaded) return OcUnopened.opening;
+    if (_erased.contains(m.id)) return OcUnopened.never;   // (gone: its bytes open only once, so it is never tried again)
+    final key = _key(m);
+    if (_plain.containsKey(key)) return _plain[key] == null ? OcUnopened.never : null;
+    if (m.id.startsWith('local-') || _mine.containsKey(_digest(m.cipher!.b))) return null;
+    // (mine, sealed here, and I have no other device that could still know it)
+    if (_uid == null || (m.by == _uid && (m.cipher!.n ?? ocMainDevice) == _n && _others.isEmpty)) return OcUnopened.never;
+    return _late.contains(key) ? OcUnopened.waiting : OcUnopened.opening;
+  }
+
   final _shown = Expando<(int, ApiMessage)>();
 
   /// The message as the screens show it: a sealed one with what it says (or a line while it opens / when it
@@ -1279,24 +1300,18 @@ class E2eeService {
   }
 
   ApiMessage _open(ApiMessage m) {
-    if (!_loaded) {
-      unawaited(_ensureLoaded());
-      return _line(m, 'e2ee.opening');
-    }
-    // (gone: its bytes open only once, so it is never tried again)
-    if (_erased.contains(m.id)) return _line(m, 'e2ee.cantRead');
+    if (!_loaded) unawaited(_ensureLoaded());
     final key = _key(m);
-    if (_plain.containsKey(key)) {
-      final env = _plain[key];
-      return env == null ? _line(m, 'e2ee.cantRead') : _withEnvelope(m, env);
+    switch (unopened(m)) {
+      case OcUnopened.never:
+        return _line(m, 'e2ee.cantRead');
+      case null:
+        final env = _plain[key] ?? _mine[_digest(m.cipher!.b)];
+        return env == null ? m : _withEnvelope(m, env);   // (none: mine on its way, it has its words)
+      case OcUnopened.opening || OcUnopened.waiting:
+        if (_loaded && !_waiting.containsKey(key) && !_asked.containsKey(key) && !_held.containsKey(key)) _enqueue(key, m);
+        return _line(m, 'e2ee.waiting');
     }
-    if (m.id.startsWith('local-')) return m;
-    final mine = _mine[_digest(m.cipher!.b)];
-    if (mine != null) return _withEnvelope(m, mine);
-    // (mine, sealed here, and I have no other device that could still know it)
-    if (_uid == null || (m.by == _uid && (m.cipher!.n ?? ocMainDevice) == _n && _others.isEmpty)) return _line(m, 'e2ee.cantRead');
-    if (!_waiting.containsKey(key) && !_asked.containsKey(key) && !_held.containsKey(key)) _enqueue(key, m);
-    return _line(m, 'e2ee.opening');
   }
 
   ApiMessage _line(ApiMessage m, String key) => ApiMessage.fromJson({...m.toJson(), 'text': _t(key)}..remove('once')..remove('poll')..remove('loc')..remove('contact')..remove('gif'));
@@ -1385,7 +1400,10 @@ class E2eeService {
 
   void _enqueue(String key, ApiMessage m) {
     if (!_pending.add(key)) return;
-    unawaited(_serial(() => _openOne(key, m)).whenComplete(() => _pending.remove(key)));
+    unawaited(_serial(() => _openOne(key, m)).whenComplete(() {
+      _pending.remove(key);
+      if (!_plain.containsKey(key) && !_erased.contains(m.id) && _late.add(key)) _bump();
+    }));
   }
 
   Future<void> _openOne(String key, ApiMessage m) async {

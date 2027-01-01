@@ -25,6 +25,7 @@ export type GroupView = {
   contact: boolean   // members can open each other's profile and message each other from the group
   timer?: number   // disappearing messages: new ones go after this many seconds
   e2ee: boolean   // end-to-end encrypted: send only sealed messages (src/chat/e2ee.ts)
+  since?: number   // encrypted, and I am a member: when I joined (nothing from before was sealed for me)
   questions: Question[]   // asked when joining (src/chat/questions.ts)
   answered: boolean   // the viewer answered the required ones (false only for a member who still has to: can't post yet)
   myAnswers?: Answers   // the viewer's own answers (members / people who asked to join)
@@ -71,14 +72,15 @@ export async function roomsFor(payload: Payload, viewer: Viewer, req?: PayloadRe
   const rooms = await payload.find({ collection: 'chat-rooms', where: { active: { equals: true } }, sort: 'order', pagination: false, depth: 0, overrideAccess: true, req })
   if (!rooms.docs.length) return []
   const ids = rooms.docs.map((r) => String(r.id))
-  const all = await payload.find({ collection: 'chat-room-members', where: { room: { in: ids } }, pagination: false, depth: 0, overrideAccess: true, select: { room: true, member: true, status: true, admin: true, answers: true }, req })
+  const all = await payload.find({ collection: 'chat-room-members', where: { room: { in: ids } }, pagination: false, depth: 0, overrideAccess: true, select: { room: true, member: true, status: true, admin: true, answers: true, joinedAt: true, createdAt: true }, req })
+  const since: Record<string, number> = {}
   const count: Record<string, number> = {}, requests: Record<string, number> = {}, mine: Record<string, GroupStatus> = {}, adm: Record<string, boolean> = {}, myAns: Record<string, Answers> = {}
   const answersIn: Record<string, { uid: string; a: Answers }[]> = {}   // members' answers per room (for badges)
   for (const m of all.docs) {
     const r = relId(m.room)
     if (m.status === 'member') { count[r] = (count[r] || 0) + 1; if (m.answers) (answersIn[r] = answersIn[r] || []).push({ uid: relId(m.member), a: answersOf(m) }) }
     if (m.status === 'requested') requests[r] = (requests[r] || 0) + 1
-    if (viewer.uid && relId(m.member) === viewer.uid) { mine[r] = m.status as GroupStatus; adm[r] = !!m.admin; myAns[r] = answersOf(m) }
+    if (viewer.uid && relId(m.member) === viewer.uid) { mine[r] = m.status as GroupStatus; adm[r] = !!m.admin; myAns[r] = answersOf(m); if (m.status === 'member') since[r] = Date.parse(m.joinedAt || m.createdAt) || 0 }
   }
   // room pictures: one look-up for all of them
   const photoIds = rooms.docs.map((r) => relId(r.photo)).filter(Boolean)
@@ -107,6 +109,7 @@ export async function roomsFor(payload: Payload, viewer: Viewer, req?: PayloadRe
       contact: r.memberContact === true,
       ...(r.timer ? { timer: Number(r.timer) } : {}),
       e2ee: !!r.e2ee,
+      ...(r.e2ee && since[id] ? { since: since[id] } : {}),
       questions: qs, answered: status !== 'member' || !!adm[id] || answered,   // (admins never have to answer)
       ...(status === 'member' || status === 'requested' ? { myAnswers: myAns[id] || {} } : {}),
       ...(badges ? { badges } : {}),
@@ -154,6 +157,13 @@ export async function participantUids(payload: Payload, roomId: string, req?: Pa
   return creator && !uids.includes(creator) ? [...uids, creator] : uids
 }
 
+/** Who runs a room: its admins and its owner. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function adminUids(payload: Payload, room: any, req?: PayloadRequest) {
+  const res = await payload.find({ collection: 'chat-room-members', where: { and: [{ room: { equals: String(room.id) } }, { status: { equals: 'member' } }, { admin: { equals: true } }] }, pagination: false, depth: 0, overrideAccess: true, select: { member: true }, req })
+  return [...res.docs.map((d) => relId(d.member)), ...(room.owner ? [relId(room.owner)] : [])]
+}
+
 /** Member ids of a room (status member). */
 export async function memberUids(payload: Payload, roomId: string, req?: PayloadRequest) {
   const res = await payload.find({ collection: 'chat-room-members', where: { and: [{ room: { equals: roomId } }, { status: { equals: 'member' } }] }, pagination: false, depth: 0, overrideAccess: true, select: { member: true }, req })
@@ -171,19 +181,27 @@ export async function posterUids(payload: Payload, roomId: string): Promise<Set<
   return new Set(res.docs.filter((d) => rules(room, { kind: 'member', uid: relId(d.member) } as Viewer, 'member', !!d.admin, hasAnswered(questions, answersOf(d))).canPost).map((d) => relId(d.member)))
 }
 
-/** Sets (or removes, with null / 'none') a membership. `answers`: the member's answers to the room's questions, stored with it. */
-export async function setMembership(payload: Payload, roomId: string, memberId: string, status: GroupStatus | null, answers?: Answers) {
+/**
+ * Sets (or removes, with null / 'none') a membership. `answers`: the member's answers to the room's questions, stored with it.
+ * `invitedBy`: who invites them (kept, for the line when they join). Gives what they were before, and who had invited them.
+ */
+export async function setMembership(payload: Payload, roomId: string, memberId: string, status: GroupStatus | null, answers?: Answers, invitedBy?: string): Promise<{ was: GroupStatus; invitedBy: string | null }> {
   const key = `${roomId}_${memberId}`
   const found = await payload.find({ collection: 'chat-room-members', where: { key: { equals: key } }, limit: 1, depth: 0, overrideAccess: true })
-  const doc = found.docs[0]
+  const doc = found.docs[0], before = { was: (doc?.status as GroupStatus) || 'none', invitedBy: doc?.invitedBy || null }
   if (!status || status === 'none') {
     if (doc) await payload.delete({ collection: 'chat-room-members', id: doc.id, overrideAccess: true })
     await leaveAll(payload, memberId, { room: roomId })   // out of the call that is on there
-    return
+    return before
   }
-  const extra = answers ? { answers } : {}
-  if (doc) { if (doc.status !== status || answers) await payload.update({ collection: 'chat-room-members', id: doc.id, data: { status, ...extra }, overrideAccess: true }); return }
+  const extra = {
+    ...(answers ? { answers } : {}),
+    ...(invitedBy ? { invitedBy } : {}),
+    ...(status === 'member' && doc?.status !== 'member' ? { joinedAt: new Date().toISOString() } : {}),
+  }
+  if (doc) { if (doc.status !== status || answers || invitedBy) await payload.update({ collection: 'chat-room-members', id: doc.id, data: { status, ...extra }, overrideAccess: true }); return before }
   await payload.create({ collection: 'chat-room-members', data: { key, room: roomId, member: memberId, status, ...extra }, overrideAccess: true })
+  return before
 }
 
 export async function setRoomAdmin(payload: Payload, roomId: string, memberId: string, admin: boolean) {

@@ -868,7 +868,7 @@ export interface ChatMessage {
     | boolean
     | null;
   /**
-   * A line about the chat itself { k: timer or call, s: seconds }
+   * A line about the chat itself { k: timer or call, s: seconds }, or about a group (src/chat/line-rules.ts)
    */
   note?:
     | {
@@ -1351,6 +1351,8 @@ export interface ChatRoomMember {
     | number
     | boolean
     | null;
+  joinedAt?: string | null;
+  invitedBy?: string | null;
   /**
    * Room admin: manages the room from the chat (and posts in a channel)
    */
@@ -2739,6 +2741,8 @@ export interface ChatRoomMembersSelect<T extends boolean = true> {
   member?: T;
   status?: T;
   answers?: T;
+  joinedAt?: T;
+  invitedBy?: T;
   admin?: T;
   updatedAt?: T;
   createdAt?: T;

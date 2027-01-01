@@ -9,6 +9,7 @@
  */
 import type { MediaPolicy } from './media-policy'
 import { lockWire } from './media-lock'
+import { seesLine } from './line-rules'
 import type { WireMsg } from './data'
 import { seeEachOther, type Privacy, type SeenPolicy } from './seen'
 import { clusterOn, onCluster, publish, sharedGet, sharedSet, startCluster } from './cluster'
@@ -63,13 +64,15 @@ export function broadcast(event: ChatEvent, to?: Audience) {
 }
 onCluster<{ event: ChatEvent; to?: Audience }>('event', ({ event, to }) => deliver(event, to))
 
-/** A message that each client receives in the version it may see (lockWire). group: its id and members, for a group's message. */
-export type MsgJob = { base: Record<string, unknown>; m: WireMsg; policy: MediaPolicy; to?: Audience; group?: { id: string; members: string[] } }
+/** A message that each client receives in the version it may see (lockWire). group: its id, members and (for a line about the room) admins. */
+export type MsgJob = { base: Record<string, unknown>; m: WireMsg; policy: MediaPolicy; to?: Audience; group?: { id: string; members: string[]; admins?: string[] } }
 function deliverMsg({ base, m, policy, to, group }: MsgJob) {
-  const ok = matcher(to), members = new Set(group?.members || []), inGroup = new Set(group ? [group.id] : []), none = new Set<string>()
+  const ok = matcher(to), members = new Set(group?.members || []), inGroup = new Set(group ? [group.id] : []), none = new Set<string>(), admins = new Set(group?.admins || [])
   const variants = new Map<string, WireMsg>()
   for (const c of hub.clients.values()) {
     if (!ok(c)) continue
+    const me = c.viewer.uid || ''
+    if (!seesLine(m, c.viewer, policy, () => ({ member: members.has(me), admin: admins.has(me) }))) continue
     const w = lockWire(m, c.viewer, policy, c.viewer.uid && members.has(c.viewer.uid) ? inGroup : none)
     const key = JSON.stringify([w.locked, w.nosave, !!w.image, !!w.voice, !!w.video, !!w.doc, !!w.reply?.thumb])
     if (!variants.has(key)) variants.set(key, w)

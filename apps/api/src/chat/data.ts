@@ -2,6 +2,7 @@ import { onCluster, publish } from './cluster'
 import type { Payload, PayloadRequest, Where } from 'payload'
 import type { EngineMatch } from '@oddsclub/shared/engine-types'
 import { gradientColor } from '@oddsclub/shared/gradient'
+import { isRoomLine, type RoomLine } from './line-rules'
 
 /** A chat message as the browser receives it. `room` is the stored room ('lounge', a match id or 'dm:<memberId>'). */
 export type WireMsg = {
@@ -36,6 +37,7 @@ export type WireMsg = {
   call?: { id: string; kind: 'voice' | 'video'; status: string; duration?: number }   // a call in this private chat
   // a line about the chat itself. timer: disappearing messages set to s seconds (0: off); call: a group call (s: seconds talked)
   note?: { k: 'timer' | 'call'; s: number; id?: string; kind?: 'voice' | 'video'; live?: boolean; n?: number }
+  sys?: RoomLine   // a line the group or channel writes about itself: who joined, its new name… (line-rules.ts). In the document it is `note` too
   exp?: number   // disappearing message: when it goes (ms)
   once?: { by: string[]; over?: boolean }   // a view-once photo: who opened it; over: its file is gone
   poll?: WirePoll   // a poll: `text` is the question (src/chat/polls.ts)
@@ -161,7 +163,8 @@ export function toWire(doc: any, images?: Map<string, ChatImage | ChatVoiceInfo>
     file: relId(doc.file) && images ? (images.get('f:' + relId(doc.file)) as unknown as { url: string; size?: number } | undefined) : undefined,
     story: doc.story && typeof doc.story === 'object' ? doc.story : undefined,
     call: doc.call && typeof doc.call === 'object' ? doc.call : undefined,
-    note: doc.note && typeof doc.note === 'object' && doc.note.k ? doc.note : undefined,
+    // (apart on the wire: app 1.0.6 words every `note` it doesn't know as a change of the disappearing messages)
+    ...(doc.note && typeof doc.note === 'object' && doc.note.k ? (isRoomLine(doc.note.k) ? { sys: doc.note } : { note: doc.note }) : {}),
     exp: doc.expiresAt && !doc.deleted ? Date.parse(doc.expiresAt) || undefined : undefined,
     once: doc.once ? { by: Array.isArray(doc.onceBy) ? doc.onceBy.map(String) : [], ...(doc.onceUntil ? {} : { over: true }) } : undefined,
     poll: doc.deleted ? undefined : wirePoll(doc),

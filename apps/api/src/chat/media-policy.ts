@@ -17,7 +17,8 @@ export { lockWire, mediaLock, roomMedia } from './media-lock'
  */
 export type MediaView = 'everyone' | 'members' | 'team' | 'none'
 export type RoomMedia = { view: MediaView; save: boolean }
-export type MediaPolicy = { lounge: RoomMedia; groups: Record<string, RoomMedia> }
+/** open: the groups whose members can see each other (line-rules.ts) */
+export type MediaPolicy = { lounge: RoomMedia; groups: Record<string, RoomMedia>; open: string[] }
 export const MEDIA_VIEWS: MediaView[] = ['everyone', 'members', 'team', 'none']
 const asView = (v: unknown): MediaView => (MEDIA_VIEWS.includes(v as MediaView) ? (v as MediaView) : 'everyone')
 
@@ -25,11 +26,11 @@ export function mediaPolicy(payload: Payload): Promise<MediaPolicy> {
   return cached('media', 30_000, async () => {
     const [chat, rooms] = await Promise.all([
       payload.findGlobal({ slug: 'chat-settings', depth: 0 }),
-      payload.find({ collection: 'chat-rooms', pagination: false, depth: 0, overrideAccess: true, select: { mediaView: true, mediaSave: true } }),
+      payload.find({ collection: 'chat-rooms', pagination: false, depth: 0, overrideAccess: true, select: { mediaView: true, mediaSave: true, memberContact: true } }),
     ])
     const groups: Record<string, RoomMedia> = {}
     for (const r of rooms.docs) groups[String(r.id)] = { view: asView(r.mediaView), save: r.mediaSave !== false }
-    return { lounge: { view: asView(chat.lounge?.mediaView), save: chat.lounge?.mediaSave !== false }, groups }
+    return { lounge: { view: asView(chat.lounge?.mediaView), save: chat.lounge?.mediaSave !== false }, groups, open: rooms.docs.filter((r) => r.memberContact === true).map((r) => String(r.id)) }
   })
 }
 export const forgetMediaPolicy = () => clearChatCache('media')

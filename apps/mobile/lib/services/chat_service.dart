@@ -11,6 +11,7 @@ import '../constants/oc_limits.dart';
 import '../constants/oc_storage_keys.dart';
 import '../models/gif.dart';
 import '../models/chat_room.dart';
+import '../utils/chat_lines.dart';
 import '../utils/links.dart';
 import '../utils/message_rules.dart';
 import '../utils/format.dart';
@@ -199,12 +200,30 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
 
   /// the messages of a conversation (app id), oldest first
   List<ApiMessage> messages(String room) {
-    final list = _msgs[room];
-    if (list == null) return const [];
-    final to = _clearedTo(room);
+    final since = _since(room);
     // (sealed messages as they read once opened on this phone: E2eeService)
-    return [for (final m in list) if ((to == 0 || !ocCleared(m, to)) && !ocExpired(m)) _e2ee.show(m)];
+    return [for (final m in _held(room)) if (since == 0 || !_beforeMe(m, since)) _e2ee.show(m)];
   }
+
+  /// the messages of a conversation as the server gave them (still sealed): what the lists here are made of. Never keep
+  /// what [messages] gives: a message still waiting would keep the words of that line for good.
+  List<ApiMessage> _held(String room) {
+    final to = _clearedTo(room);
+    return [for (final m in _msgs[room] ?? const <ApiMessage>[]) if ((to == 0 || !ocCleared(m, to)) && !ocExpired(m)) m];
+  }
+
+  /// an encrypted group: when I joined it (0: another chat)
+  int _since(String room) {
+    final g = groupOf(room);
+    return g?.e2ee == true ? g!.since ?? 0 : 0;
+  }
+
+  /// From before I joined an encrypted group: nobody sealed it for me, so it isn't shown at all (one I did open, before I
+  /// left and came back, is). That the group was made stays: the chat begins there.
+  bool _beforeMe(ApiMessage m, int since) => m.ts < since && m.sys?.k != ApiMessageSysK.created && (m.cipher == null || _e2ee.isOpen(m) != true);
+
+  /// why [m] has nothing to show on this phone (null: it has)
+  OcUnopened? unopened(ApiMessage m) => _e2ee.unopened(m);
 
   /// I cleared this chat up to then (ms; 0: never)
   int _clearedTo(String room) => _marks.clearedTo(OcRoomIds.stored(room, uid: uid));
@@ -1126,7 +1145,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   /// messages from others after the last one I saw (match events don't count)
   int unread(String room) {
     final seen = _seen[room] ?? 0;
-    return messages(room).where((m) => m.ts > seen && m.by != uid && m.ev == null && m.note == null).length;
+    return messages(room).where((m) => m.ts > seen && m.by != uid && !ocIsLine(m)).length;
   }
 
   /// "Mark as unread": a dot on the chat until I open it (on my phones only; the other side sees nothing)
@@ -1210,8 +1229,11 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     } else if (shielded(r.id) && spoiler(last)) {
       kind = OcPreviewKind.hint;
       preview = t('app.shieldHidden');
-    } else if (last.ev != null || last.note != null) {
+    } else if (ocIsLine(last)) {
       preview = messagePreview(last);
+    } else if (unopened(last) case final why?) {
+      kind = OcPreviewKind.hint;
+      preview = why == OcUnopened.opening ? '' : messagePreview(last);   // (a moment: no words that come and go)
     } else {
       final text = messagePreview(last);
       if (last.by == uid) {
@@ -1273,7 +1295,8 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       if (had != null && !_newer(m, had)) continue;
       m.pin == null ? byId.remove(m.id) : byId[m.id] = m;
     }
-    final out = [for (final m in byId.values) if (!_deletedForMe.contains(m.id) && !ocCleared(m, to) && !ocExpired(m) && !hidesAuthor(room, m.by)) _e2ee.show(m)]
+    final since = _since(room);
+    final out = [for (final m in byId.values) if (!_deletedForMe.contains(m.id) && (since == 0 || !_beforeMe(m, since)) && !ocCleared(m, to) && !ocExpired(m) && !hidesAuthor(room, m.by)) _e2ee.show(m)]
       ..sort((a, b) => b.pin!.compareTo(a.pin!));
     return out.take(maxPinnedMessages).toList();
   }
@@ -1352,7 +1375,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   bool isSaved(String messageId) => saved.any((x) => x.message.id == messageId);
 
   /// a message that can be kept: sent, not a match event, not locked or expired, and not one that disappears
-  bool canSave(ApiMessage m) => !m.id.startsWith('local-') && m.ev == null && m.note == null && m.locked == null && m.expired == null && m.exp == null && m.once == null && !isCard(m);
+  bool canSave(ApiMessage m) => !m.id.startsWith('local-') && !ocIsLine(m) && m.locked == null && m.expired == null && m.exp == null && m.once == null && !isCard(m) && unopened(m) == null;
 
   Future<void> setSaved(String room, ApiMessage m, bool on) async {
     final x = on ? OcSaved(room: room, roomTitle: rooms.where((r) => r.id == room).firstOrNull?.title ?? '', author: nameOf(m.by), message: m, savedAt: DateTime.now().millisecondsSinceEpoch) : null;
@@ -1508,6 +1531,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   String messagePreview(ApiMessage m) {
     if (m.ev != null) return eventLine(m.ev!);
     if (m.note != null) return noteLine(m);
+    if (m.sys != null) return sysLine(m);
     if (m.once != null) return _config.t('chat.photo');
     if (m.poll != null) return '${_config.t('poll.label')}: ${m.text.replaceAll('\n', ' ')}';
     if (OcPlace.of(m) case final p?) return p.name.isEmpty ? _config.t('place.label') : '${_config.t('place.label')}: ${p.name}';
@@ -1573,8 +1597,35 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       final what = _config.t(m.note!.kind == ApiMessageCallKind.video ? 'gcall.video' : 'gcall.voice');
       return s == 0 ? _config.t('gcall.nobody', {'what': what}) : _config.t('gcall.ended', {'what': what, 'time': OcFormat.duration(s)});
     }
+    if (m.note!.k != ApiMessageNoteK.timer) return m.text;   // (a newer server's: its own words)
     if (s == 0) return mine ? _config.t('timer.youStopped') : _config.t('timer.stopped', {'name': name});
     return mine ? _config.t('timer.youOn', {'when': timerLabel(s)}) : _config.t('timer.on', {'name': name, 'when': timerLabel(s)});
+  }
+
+  /// "Ben joined, invited by Ana": a line a group or channel writes about itself, with "you" where it is me
+  String sysLine(ApiMessage m) {
+    final s = m.sys!, mine = m.by != null && m.by == uid, other = s.uid != null && s.uid == uid;
+    final kind = groupOf(OcRoomIds.app(m.room, uid: uid, staff: staff) ?? '')?.kind ?? ApiGroupKind.group;
+    String own(String key, [Map<String, Object> v = const {}]) => _config.t(mine ? 'sys.you$key' : 'sys.${key[0].toLowerCase()}${key.substring(1)}', {if (!mine) 'name': nameOf(m.by), ...v});
+    // two people: the one it is about ([who]) and the one who did it ([by])
+    String both(String key, {required String? who, required String? by}) => who == uid
+        ? _config.t('sys.you$key', {'by': nameOf(by)})
+        : _config.t('sys.${key.toLowerCase()}${by == uid ? 'ByYou' : ''}', {'name': nameOf(who), if (by != uid) 'by': nameOf(by)});
+    return switch (s.k) {
+      ApiMessageSysK.created => mine ? _config.roomText(kind, 'sys.youCreated') : _config.roomText(kind, 'sys.created', {'name': nameOf(m.by)}),
+      ApiMessageSysK.nameValue => own('Name', {'what': s.what ?? ''}),
+      ApiMessageSysK.photo => own(s.off == true ? 'PhotoOff' : 'Photo'),
+      ApiMessageSysK.about => own('About'),
+      ApiMessageSysK.joined => own('Joined'),
+      ApiMessageSysK.link => own('Link'),
+      ApiMessageSysK.left => own('Left'),
+      ApiMessageSysK.invited => both('Invited', who: m.by, by: s.uid),
+      ApiMessageSysK.accepted => both('Accepted', who: s.uid, by: m.by),
+      ApiMessageSysK.added => both('Added', who: s.uid, by: m.by),
+      ApiMessageSysK.removed => both('Removed', who: s.uid, by: m.by),
+      ApiMessageSysK.admin when other => _config.t(s.off == true ? 'sys.adminOff' : 'sys.admin'),
+      ApiMessageSysK.admin || ApiMessageSysK.unknown => m.text,   // (not for me, or a newer server's: its own words)
+    };
   }
 
   // ---- view-once photos ----
@@ -2508,7 +2559,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
 
   /// my own message, sent, not a forwarded copy or a match event, with text (or a photo caption), within an hour
   bool canChange(ApiMessage m) =>
-      m.by != null && m.by == uid && !m.id.startsWith('local-') && m.fwd != true && m.ev == null && m.note == null && m.once == null && !isCard(m) && m.gif == null && m.voice == null && m.locked == null &&
+      m.by != null && m.by == uid && !m.id.startsWith('local-') && m.fwd != true && !ocIsLine(m) && m.once == null && !isCard(m) && m.gif == null && m.voice == null && m.locked == null &&
       (m.text.isNotEmpty || m.image != null) && DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(m.ts)) < editWindow;
 
   /// change my message's text; shown at once (everyone else gets it with the `msg` event); it waits in the send
@@ -2653,7 +2704,8 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     final seen = <String>{};
     void add(String appRoom, ApiMessage raw) {
       if (room != null && appRoom != room) return;
-      if (raw.ev != null || raw.note != null || raw.once != null || raw.deleted == true || ocExpired(raw) || _deletedForMe.contains(raw.id) || !seen.add(raw.id)) return;
+      if (ocIsLine(raw) || raw.once != null || raw.deleted == true || ocExpired(raw) || _deletedForMe.contains(raw.id) || !seen.add(raw.id)) return;
+      if (unopened(raw) != null) return;   // (nothing of it is known here)
       final m = _e2ee.show(raw);
       if (!m.text.toLowerCase().contains(needle) || hidden(appRoom, m) || hidesAuthor(appRoom, m.by)) return;
       out.add((room: appRoom, m: m));
@@ -2697,31 +2749,47 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   }
 
   /// older messages exist (until `history` says there are none)
-  bool hasOlder(String room) => !_complete.contains(room) && messages(room).where((m) => !m.id.startsWith('local-')).isNotEmpty;
+  bool hasOlder(String room) => !_complete.contains(room) && _held(room).where((m) => !m.id.startsWith('local-')).isNotEmpty;
 
   /// load 40 older messages; false = none left. [phoneOnly]: only what is stored on the phone (no server)
   Future<bool> loadOlder(String room, {bool phoneOnly = false}) async {
-    final list = messages(room).where((m) => !m.id.startsWith('local-')).toList();
-    if (list.isEmpty || _complete.contains(room)) return false;
+    final since = _since(room);
+    while (true) {
+      final before = messages(room).length, got = await _olderPage(room, phoneOnly: phoneOnly);
+      // from before I joined an encrypted group nothing shows, unless I was in it then and this phone still has it: the
+      // phone is read to its end, and one page of the server with nothing to show ends it
+      if (since == 0 || !got.more || messages(room).length > before || _oldest(_held(room)) >= since) return got.more;
+      if (got.asked) {
+        _complete.add(room);
+        _changed();
+        return false;
+      }
+    }
+  }
+
+  /// one page; [asked]: it came from the server
+  Future<({bool more, bool asked})> _olderPage(String room, {required bool phoneOnly}) async {
+    final list = _held(room).where((m) => !m.id.startsWith('local-')).toList();
+    if (list.isEmpty || _complete.contains(room)) return (more: false, asked: false);
     final oldest = _oldest(list);
     // the phone's own database first: older messages kept there show at once, with no wait for the server
     if (_keeps) {
       try {
         final stored = await _sync.messages.older(list.first.room, oldest);
         if (stored.isNotEmpty) {
-          final have = {for (final m in messages(room)) m.id};
+          final have = {for (final m in _held(room)) m.id};
           final fresh = stored.where((m) => !have.contains(m.id)).toList();
           if (fresh.isNotEmpty) {
-            _msgs[room] = _inOrder([...fresh, ...messages(room)]);
+            _msgs[room] = _inOrder([...fresh, ..._held(room)]);
             _changed();
-            return true;
+            return (more: true, asked: false);
           }
         }
       } catch (e) {
         _log.warn('chat: older messages not read from the phone', e);
       }
     }
-    if (phoneOnly) return false;
+    if (phoneOnly) return (more: false, asked: false);
     final ApiHistoryResult r;
     try {
       r = await locator<ApiService>().api.history(ApiHistoryInput(room: room, before: oldest));
@@ -2730,10 +2798,10 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       if (!e.offline) rethrow;
       final kept = await _sync.messages.older(list.first.room, oldest);
       if (kept.isEmpty) rethrow;
-      final have = {for (final m in messages(room)) m.id};
-      _msgs[room] = _inOrder([...kept.where((m) => !have.contains(m.id)), ...messages(room)]);
+      final have = {for (final m in _held(room)) m.id};
+      _msgs[room] = _inOrder([...kept.where((m) => !have.contains(m.id)), ..._held(room)]);
       _changed();
-      return true;
+      return (more: true, asked: false);
     }
     _mergeProfiles(r.profiles);
     var got = r.list;
@@ -2746,12 +2814,12 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
         _log.warn('chat: older messages not kept', e);
       }
     }
-    final have = {for (final m in messages(room)) m.id};
+    final have = {for (final m in _held(room)) m.id};
     final older = got.where((m) => !have.contains(m.id) && !_deletedForMe.contains(m.id)).toList();
-    _msgs[room] = _inOrder([...older, ...messages(room)]);
+    _msgs[room] = _inOrder([...older, ..._held(room)]);
     if (!r.more || older.isEmpty) _complete.add(room);
     _changed();
-    return r.more;
+    return (more: r.more, asked: true);
   }
 
   // ---- receipts: delivered when a message reaches the phone, read when the chat is on screen ----

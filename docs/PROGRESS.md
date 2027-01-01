@@ -3928,3 +3928,17 @@ Asked by the owner ("group and channel are things that are different right??"; p
 - One way to join now, `OcJoin.go` (`ui/common/oc_join.dart`), for the chat and the group page: questions first when the group has some; also when they were added after this phone last heard of the group.
 - Answered from the chat, the questions page goes back to that chat (`OcOpenChat`); before, a second copy of it opened on top.
 - By an invite link one still joins at once, reads, and answers before writing (the server's design, `chat/questions.ts`). App only, no API change. Tests in `groups_test.dart`. Not tried on a real phone.
+
+### 2027-01-01 — who joined and who invited them; messages that can't be read yet
+- **Stuck on "Opening this message…" (bug):** scrolling up kept the copies shown on the screen, with that line as their text, so a message whose key came later
+  was opened and still showed the line until the app was restarted. `ChatService.loadOlder` now works on the messages as the server gave them (`_held`).
+- **Messages from before joining an encrypted group** were sent to new members, who can never open them, and waited for good. Memberships now keep `joinedAt`, the
+  group says `since`, and the app leaves those out (one opened before leaving and coming back stays). Older memberships: the day they were made.
+- **A message not read yet has its own look** (`OcBubble.quiet`, `OcQuietWords`): a clock and soft slanted words, "Waiting for this message. This may take a while.";
+  a lock when it can't be read on this phone. The first moment shows only the mark (`OcUnopened.opening`). It can only be deleted: no answer, copy, forward, keep, translation or reaction; not found by search; the chat list says it without a name.
+- **Lines in groups:** created, joined, with the link, invited by, accepted, added, left, removed, name, picture, description, made admin. Written by `apps/api/src/chat/room-lines.ts`
+  (also from the back office), who reads them in `line-rules.ts`, worded in `ChatService.sysLine`. **Where members can't see each other (the default of a group), the
+  lines about people reach only its admins and the person themself.** Channels: created, name, picture, description, admin only.
+- No lines for: everyone added at once by the team, rooms joined automatically by a new account, an invitation declined, a request refused, a deleted account.
+- Tests: `tests/int/room-lines.int.spec.ts` (7), `test/widgets/room_lines_test.dart` (5), one in `e2ee_test.dart`. Not tried on a real phone.
+- To release: the API first (new texts and the lines), then the app.

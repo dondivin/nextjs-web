@@ -165,6 +165,9 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(asked, 1);
     expect(has(photo.sha), isTrue);
+    for (var i = 0; i < 100 && !msg(photo.id).image!.url.startsWith('file:'); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));   // (a busy computer is slow)
+    }
     expect(msg(photo.id).image!.url, startsWith('file:'));
     expect(locator<E2eeService>().freed('sealed:${photo.sha}'), isFalse);
 

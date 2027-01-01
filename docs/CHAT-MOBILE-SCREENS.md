@@ -34,7 +34,7 @@ hard-coded. "Web:" names the matching part of the website (`/<lang>/chat`) so yo
 | B4 | Chat requests | Part of B1 / Screen | 🔒 | Incoming private-chat requests |
 | B5 | Notifications card | Part of B1 | 🔒 | Offer to turn on notifications |
 | **C** | **Conversation** | | | |
-| C1 | Conversation | Screen | 👤 | Read and write messages (all kinds of chats) |
+| C1 | Conversation | Screen | 👤 | Read and write messages (all kinds of chats); small lines in the middle say who joined, who invited them, who left, a new name… (API §8 `sys`) |
 | C2 | Message menu | Overlay | 👤 | Reactions + actions on one message |
 | C3 | Reply bar | Part of C1 | 🔒 | Shows the message you are replying to |
 | C4 | Composer | Part of C1 | 🔒 | Type, attach, record, send |

@@ -27,6 +27,9 @@ export const ChatRoomMembers: CollectionConfig = {
     },
     // answers to the room's questions { questionId: answer } (src/chat/questions.ts)
     { name: 'answers', type: 'json', admin: { readOnly: true } },
+    // when they became a member (an encrypted group: nothing from before can be read), and who invited them (a member's or a team account's id)
+    { name: 'joinedAt', type: 'date', admin: { readOnly: true } },
+    { name: 'invitedBy', type: 'text', admin: { readOnly: true } },
     { name: 'admin', type: 'checkbox', defaultValue: false, admin: { description: 'Room admin: manages the room from the chat (and posts in a channel)' } },
   ],
 }

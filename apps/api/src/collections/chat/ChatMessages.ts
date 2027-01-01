@@ -54,7 +54,7 @@ export const ChatMessages: CollectionConfig = {
     { name: 'story', type: 'json', admin: { readOnly: true, description: 'An answer to a story { id, kind, thumb? }' } },
     { name: 'call', type: 'json', admin: { readOnly: true, description: 'A call in this private chat { id, kind, status, duration }' } },
     // messages that go by themselves (src/chat/timers.ts)
-    { name: 'note', type: 'json', admin: { readOnly: true, description: 'A line about the chat itself { k: timer or call, s: seconds }' } },
+    { name: 'note', type: 'json', admin: { readOnly: true, description: 'A line about the chat itself { k: timer or call, s: seconds }, or about a group (src/chat/line-rules.ts)' } },
     { name: 'expiresAt', type: 'date', index: true, admin: { readOnly: true, description: 'Disappearing message: erased then' } },
     { name: 'erasedAt', type: 'date', admin: { readOnly: true, description: 'Its content was erased (disappearing message)' } },
     { name: 'once', type: 'checkbox', admin: { readOnly: true, description: 'A view-once photo' } },

@@ -1,6 +1,6 @@
 import { reactionKey } from './emoji'
 import { createHash, randomBytes, timingSafeEqual } from 'crypto'
-import { createLocalReq, logoutOperation, refreshOperation, type Payload } from 'payload'
+import { createLocalReq, logoutOperation, refreshOperation, type Payload, type Where } from 'payload'
 import { hasRole } from '../access'
 import { getDictionary, getLanguages } from '../i18n/data'
 import { en } from '../i18n/strings'
@@ -10,6 +10,8 @@ import { isGradient, randomGradient } from '@oddsclub/shared/gradient'
 import { findPair, pmMembers, pmRoom, relationsOf, relView, pairKey } from './pm'
 import { joinedGroups, lockWire, mediaPolicy, roomMedia } from './media-policy'
 import { groupIdOf, groupRoom, memberUids, participantUids, roomAccess, roomSize, roomsFor, setMembership, setRoomAdmin, teamCreatorOf } from './groups'
+import { linesWhere } from './line-rules'
+import { letIn, roomChanged, roomLine, takeOut } from './room-lines'
 import { AvatarError, dropMedia, prepareChatImage, prepareSticker, storeAvatar } from './avatar'
 import { shredRoom } from './crypto'
 import { answersOf, cleanAnswers, cleanQuestions, questionsOf, QuestionError } from './questions'
@@ -82,8 +84,8 @@ function isMuted(m: Member | null) {
 /** Messages per page: what a conversation gets when the chat connects, and each "older" page (scrolling up). */
 export const PAGE = 40
 /** The newest PAGE messages of one stored room (optionally before a time), newest last. */
-async function latest(payload: Payload, room: string, before?: number) {
-  const where = { and: [{ room: { equals: room } }, { deleted: { not_equals: true } }, ...(before ? [{ createdAt: { less_than: new Date(before).toISOString() } }] : [])] }
+async function latest(payload: Payload, room: string, before?: number, lines?: Where | null) {
+  const where = { and: [{ room: { equals: room } }, { deleted: { not_equals: true } }, ...(before ? [{ createdAt: { less_than: new Date(before).toISOString() } }] : []), ...(lines ? [lines] : [])] }
   const res = await payload.find({ collection: 'chat-messages', where: where as never, sort: '-createdAt', limit: PAGE + 1, depth: 0, overrideAccess: true })
   return { docs: res.docs.slice(0, PAGE).reverse(), more: res.docs.length > PAGE }
 }
@@ -126,7 +128,7 @@ export async function snapshot(ctx: Ctx, connId: string) {
   const receipts = await receiptsFor(ctx)
   const gcalls = member ? await liveGroupCalls(payload, String(member.id)) : []
   const { groups, gMsgs } = await groupsWithMessages(ctx, [])
-  const ids = [...messages, ...myDm, ...Object.values(pmMsgs).flat(), ...Object.values(gMsgs).flat()].flatMap((m) => [m.by, m.reply?.by])
+  const ids = [...messages, ...myDm, ...Object.values(pmMsgs).flat(), ...Object.values(gMsgs).flat()].flatMap((m) => [m.by, m.reply?.by, m.sys?.uid])
   ids.push(...pms.map((r) => r.uid), ...gcalls.flatMap((c) => c.people.map((p) => p.uid)))
   if (threads) ids.push(...Object.keys(threads))
   const peers = peersFor(connId)   // (only those this viewer may see online)
@@ -585,7 +587,7 @@ export async function thread(ctx: Ctx, b: Body) {
  *  rule applies. */
 async function readableRoom(ctx: Ctx, room: string) {
   const uid = ctx.viewer.uid
-  let stored: string | null = null, lock = false
+  let stored: string | null = null, lock = false, lines: Where | null = null
   const gid = groupIdOf(room)
   if (room === 'support') { if (ctx.viewer.kind === 'member' && uid) stored = 'dm:' + uid }
   else if (room.startsWith('sup:')) { if (ctx.viewer.kind === 'staff' && isObjectId(room.slice(4))) stored = 'dm:' + room.slice(4) }
@@ -593,10 +595,10 @@ async function readableRoom(ctx: Ctx, room: string) {
     const other = room.slice(3)
     if (ctx.viewer.kind === 'member' && uid && isObjectId(other)) { const pair = await findPair(ctx.payload, uid, other); if (pair && pair.status === 'accepted') stored = pmRoom(uid, other) }
   }
-  else if (gid) { const acc = await roomAccess(ctx.payload, ctx.viewer, gid); if (acc && acc.canRead) { stored = room; lock = true } }
+  else if (gid) { const acc = await roomAccess(ctx.payload, ctx.viewer, gid); if (acc && acc.canRead) { stored = room; lock = true; lines = linesWhere(ctx.viewer, { member: acc.status === 'member', admin: acc.isAdmin }, acc.room.memberContact === true) } }
   else if (room === 'lounge' || /^[a-f0-9]{24}$/i.test(room)) { stored = room; lock = true }   // the lounge, a match room
   if (!stored) throw new ChatError(ctx.t('chat.err.notAllowed'), 403)
-  return { stored, lock }
+  return { stored, lock, lines }
 }
 
 /** Messages as this viewer may see them (media rules), with the people in them. */
@@ -604,7 +606,7 @@ async function wireList(ctx: Ctx, docs: Awaited<ReturnType<typeof latest>>['docs
   const imgs = await imagesFor(ctx.payload, docs)
   let list = docs.map((d) => toWire(d, imgs))
   if (lock) { const policy = await mediaPolicy(ctx.payload), mine = await joinedGroups(ctx.payload, ctx.viewer.kind === 'member' ? ctx.viewer.uid || null : null); list = list.map((w) => lockWire(w, ctx.viewer, policy, mine)) }
-  return { list, profiles: await profilesFor(ctx.payload, list.flatMap((m) => [m.by, m.reply?.by])) }
+  return { list, profiles: await profilesFor(ctx.payload, list.flatMap((m) => [m.by, m.reply?.by, m.sys?.uid])) }
 }
 
 /**
@@ -615,8 +617,8 @@ async function wireList(ctx: Ctx, docs: Awaited<ReturnType<typeof latest>>['docs
 export async function history(ctx: Ctx, b: Body) {
   const before = Math.floor(Number(b.before) || 0)
   if (!before) throw new ChatError(ctx.t('chat.err.notAllowed'))
-  const { stored, lock } = await readableRoom(ctx, str(b.room, 60))
-  const { docs, more } = await latest(ctx.payload, stored, before)
+  const { stored, lock, lines } = await readableRoom(ctx, str(b.room, 60))
+  const { docs, more } = await latest(ctx.payload, stored, before, lines)
   return { more, ...(await wireList(ctx, docs, lock)) }
 }
 
@@ -971,7 +973,8 @@ async function groupsWithMessages(ctx: Ctx, have: string[]) {
   const policy = await mediaPolicy(ctx.payload), mine = new Set(groups.filter((g) => g.status === 'member').map((g) => g.id))
   const gMsgs: Record<string, ReturnType<typeof toWire>[]> = {}
   await Promise.all(groups.filter((g) => g.canRead && !have.includes(g.id)).slice(0, 30).map(async (g) => {
-    const res = await ctx.payload.find({ collection: 'chat-messages', where: { and: [{ room: { equals: groupRoom(g.id) } }, { deleted: { not_equals: true } }] }, sort: '-createdAt', limit: PAGE, depth: 0, overrideAccess: true })
+    const lines = linesWhere(ctx.viewer, { member: g.status === 'member', admin: g.isAdmin }, !!g.contact)
+    const res = await ctx.payload.find({ collection: 'chat-messages', where: { and: [{ room: { equals: groupRoom(g.id) } }, { deleted: { not_equals: true } }, ...(lines ? [lines] : [])] }, sort: '-createdAt', limit: PAGE, depth: 0, overrideAccess: true })
     const imgs = await imagesFor(ctx.payload, res.docs)
     gMsgs[g.id] = res.docs.map((d) => lockWire(toWire(d, imgs), ctx.viewer, policy, mine)).reverse()
   }))
@@ -982,7 +985,7 @@ async function groupsWithMessages(ctx: Ctx, have: string[]) {
 export async function groups(ctx: Ctx, b: Body) {
   const have = Array.isArray(b.have) ? (b.have as unknown[]).map(String).slice(0, 200) : []
   const r = await groupsWithMessages(ctx, have)
-  const ids = Object.values(r.gMsgs).flat().flatMap((m) => [m.by, m.reply?.by])
+  const ids = Object.values(r.gMsgs).flat().flatMap((m) => [m.by, m.reply?.by, m.sys?.uid])
   return { ...r, profiles: await profilesFor(ctx.payload, ids) }
 }
 
@@ -1009,7 +1012,8 @@ export async function groupJoin(ctx: Ctx, b: Body) {
   if (!next) throw new ChatError(ctx.t(forKind(acc.room, 'groups.err.inviteOnly')), 403)
   const answers = await checkedAnswers(ctx, acc.questions, b.answers)
   if (next === 'member' && acc.room.e2ee) await e2eeRoomFull(ctx, String(acc.room.id))
-  await setMembership(ctx.payload, String(acc.room.id), ctx.viewer.uid as string, next, answers)
+  const me = ctx.viewer.uid as string, had = await setMembership(ctx.payload, String(acc.room.id), me, next, answers)
+  if (next === 'member' && had.was !== 'member') await roomLine(ctx.payload, acc.room, { uid: me }, had.was === 'invited' && had.invitedBy ? { k: 'invited', uid: had.invitedBy } : { k: 'joined' })
   return { status: next }
 }
 
@@ -1035,7 +1039,11 @@ export async function groupLeave(ctx: Ctx, b: Body) {
   if (ctx.viewer.kind !== 'member') return {}
   const id = str(b.id, 40)
   if (!isObjectId(id)) throw new ChatError(ctx.t('chat.err.notAllowed'))
-  await setMembership(ctx.payload, id, ctx.viewer.uid as string, null)
+  const me = ctx.viewer.uid as string, had = await setMembership(ctx.payload, id, me, null)
+  if (had.was === 'member') {
+    const room = await ctx.payload.findByID({ collection: 'chat-rooms', id, depth: 0, overrideAccess: true, disableErrors: true })
+    if (room) await roomLine(ctx.payload, room, { uid: me }, { k: 'left' })
+  }
   return {}
 }
 
@@ -1049,6 +1057,8 @@ export async function autoJoin(payload: Payload, memberId: string) {
 const JOINS = ['open', 'request', 'invite']
 /** the text for a group; for a channel, its own (packages/shared/room-key.ts) */
 const forKind = (room: { kind?: string | null }, key: string) => roomKey(en, room.kind, key)
+/** who does it, for the room's lines */
+const doer = (ctx: Ctx) => (ctx.viewer.uid ? { uid: ctx.viewer.uid, staff: ctx.viewer.kind === 'staff' } : null)
 async function adminOf(ctx: Ctx, id: unknown, ownerOnly = false) {
   const acc = await roomAccess(ctx.payload, ctx.viewer, str(id, 40))
   if (!acc || !(ownerOnly ? acc.isOwner || ctx.viewer.kind === 'staff' : acc.isAdmin)) throw new ChatError(ctx.t('chat.err.notAllowed'), 403)
@@ -1092,6 +1102,7 @@ export async function roomCreate(ctx: Ctx, b: Body) {
     data: { ...data, ...(e2ee ? { e2ee: true, preview: false } : {}), autoAdd: false, active: true, order: 100, ...(owner ? { owner } : { createdBy: ctx.staff?.id }) },
   })
   if (owner) { await setMembership(ctx.payload, String(room.id), owner, 'member'); await setRoomAdmin(ctx.payload, String(room.id), owner, true) }
+  await roomLine(ctx.payload, room, doer(ctx), { k: 'created' })
   return { id: String(room.id) }
 }
 
@@ -1104,6 +1115,7 @@ export async function roomUpdate(ctx: Ctx, b: Body) {
   // an encrypted group stays a private group (it can't be opened up: its messages can't be shown to non-members)
   if (acc.room.e2ee && (data.kind !== 'group' || data.join === 'open' || data.visibility === 'public' || data.preview)) throw new ChatError(ctx.t('e2ee.err.groupKind'))
   await ctx.payload.update({ collection: 'chat-rooms', id: acc.room.id, data, overrideAccess: true })
+  await roomChanged(ctx.payload, acc.room, data, doer(ctx))
   return {}
 }
 
@@ -1167,7 +1179,7 @@ export async function roomPhoto(ctx: Ctx, form: FormData) {
   const id = String(acc.room.id), old = acc.room.photo
   if (form.get('remove')) {
     await ctx.payload.update({ collection: 'chat-rooms', id, data: { photo: null }, overrideAccess: true })
-    if (old) await dropMedia(ctx.payload, old)
+    if (old) { await dropMedia(ctx.payload, old); await roomLine(ctx.payload, acc.room, doer(ctx), { k: 'photo', off: true }) }
     return { photo: null }
   }
   const file = form.get('file')
@@ -1176,6 +1188,8 @@ export async function roomPhoto(ctx: Ctx, form: FormData) {
   catch (e) { if (e instanceof AvatarError) throw new ChatError(ctx.t(e.message === 'tooBig' ? 'auth.err.photoTooBig' : 'auth.err.photoType')); throw e }
   await ctx.payload.update({ collection: 'chat-rooms', id, data: { photo: mid }, overrideAccess: true })
   if (old) await dropMedia(ctx.payload, old)
+  // (the picture chosen while it is made comes right after it: "created" says it all)
+  if (old || Date.now() - Date.parse(acc.room.createdAt) > 60_000) await roomLine(ctx.payload, acc.room, doer(ctx), { k: 'photo' })
   const m = await ctx.payload.findByID({ collection: 'media', id: mid, depth: 0, overrideAccess: true })
   return { photo: m.url || null }
 }
@@ -1200,13 +1214,18 @@ export async function roomMember(ctx: Ctx, b: Body) {
     if (!target || target.status === 'banned') throw new ChatError(ctx.t('pm.err.unavailable'), 404)
     const cur = (await roomAccess(ctx.payload, { kind: 'member', uid }, id))?.status
     if (cur === 'requested' && acc.room.e2ee) await e2eeRoomFull(ctx, id)
-    if (cur !== 'member') await setMembership(ctx.payload, id, uid, cur === 'requested' ? 'member' : 'invited')
+    if (cur === 'requested') await letIn(ctx.payload, acc.room, uid, doer(ctx))
+    else if (cur !== 'member') await setMembership(ctx.payload, id, uid, 'invited', undefined, ctx.viewer.uid as string)
   } else if (action === 'accept') {
     if (acc.room.e2ee) await e2eeRoomFull(ctx, id)
-    await setMembership(ctx.payload, id, uid, 'member')
+    await letIn(ctx.payload, acc.room, uid, doer(ctx))
   }
-  else if (action === 'decline' || action === 'remove') await setMembership(ctx.payload, id, uid, null)
-  else if (action === 'admin' || action === 'unadmin') { if (!(await setRoomAdmin(ctx.payload, id, uid, action === 'admin'))) throw new ChatError(ctx.t(forKind(acc.room, 'rooms.err.notMember'))) }
+  else if (action === 'decline' || action === 'remove') await takeOut(ctx.payload, acc.room, uid, doer(ctx))
+  else if (action === 'admin' || action === 'unadmin') {
+    const was = (await ctx.payload.find({ collection: 'chat-room-members', where: { key: { equals: `${id}_${uid}` } }, limit: 1, depth: 0, overrideAccess: true })).docs[0]?.admin
+    if (!(await setRoomAdmin(ctx.payload, id, uid, action === 'admin'))) throw new ChatError(ctx.t(forKind(acc.room, 'rooms.err.notMember')))
+    if (!!was !== (action === 'admin')) await roomLine(ctx.payload, acc.room, doer(ctx), { k: 'admin', uid, ...(was ? { off: true } : {}) })
+  }
   else throw new ChatError(ctx.t('chat.err.notAllowed'))
   return {}
 }
@@ -1393,7 +1412,8 @@ export async function roomJoinLink(ctx: Ctx, b: Body) {
   if (ctx.viewer.kind === 'member') {
     if (ctx.member?.status === 'banned') throw new ChatError(ctx.t('chat.gate.readOnly'), 403)
     if (room.e2ee) await e2eeRoomFull(ctx, String(room.id))
-    await setMembership(ctx.payload, String(room.id), ctx.viewer.uid as string, 'member')
+    const me = ctx.viewer.uid as string
+    if ((await setMembership(ctx.payload, String(room.id), me, 'member')).was !== 'member') await roomLine(ctx.payload, room, { uid: me }, { k: 'link' })
   }
   return { id: String(room.id), name: room.name }
 }

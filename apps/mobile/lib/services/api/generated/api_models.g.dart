@@ -147,6 +147,27 @@ enum ApiMessageNoteK {
   static ApiMessageNoteK fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
 }
 
+enum ApiMessageSysK {
+  created('created'),
+  nameValue('name'),
+  photo('photo'),
+  about('about'),
+  joined('joined'),
+  link('link'),
+  invited('invited'),
+  left('left'),
+  accepted('accepted'),
+  added('added'),
+  removed('removed'),
+  admin('admin'),
+  /// A value this app doesn't know yet (sent by a newer server).
+  unknown('');
+
+  const ApiMessageSysK(this.wire);
+  final String wire;
+  static ApiMessageSysK fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
+}
+
 /// who may start a private chat with them (absent = ask first)
 enum ApiProfilePm {
   everyone('everyone'),
@@ -1322,9 +1343,36 @@ class ApiMessageNote {
       };
 }
 
+/// not a message: a line a group or channel writes about itself ("Ana joined, invited by Ben"). `by` did it. Word it from this; `text` is for older apps. Lines about people only reach members, and only admins (and that person) where members can't see each other; `admin` only that person
+class ApiMessageSys {
+  const ApiMessageSys({required this.k, this.uid, this.what, this.off});
+
+  factory ApiMessageSys.fromJson(Map<String, Object?> json) => ApiMessageSys(
+      k: ApiMessageSysK.fromJson(_req(json, 'k', 'ApiMessageSys') as String),
+      uid: json['uid'] == null ? null : json['uid'] as String,
+      what: json['what'] == null ? null : json['what'] as String,
+      off: json['off'] == null ? null : json['off'] as bool,
+      );
+
+  final ApiMessageSysK k;
+  /// the other person: who invited (`invited`), or who was accepted, added, removed or made admin
+  final String? uid;
+  /// name: the new one
+  final String? what;
+  /// photo: taken away; admin: no longer
+  final bool? off;
+
+  Map<String, Object?> toJson() => {
+        'k': k.wire,
+        if (uid != null) 'uid': uid,
+        if (what != null) 'what': what,
+        if (off != null) 'off': off,
+      };
+}
+
 /// A message as the app receives it (stream `msg` and `hello`, `history`, `groups`, `thread`).
 class ApiMessage {
-  const ApiMessage({required this.id, this.by, required this.text, required this.ts, this.sentAt, required this.room, this.reply, required this.reactions, this.image, this.voice, this.video, this.doc, this.preview, this.expired, this.locked, this.nosave, this.mod, this.deleted, this.clientId, this.fwd, this.sticker, this.pin, this.edited, this.up, this.lr, this.ev, this.cipher, this.file, this.exp, this.once, this.poll, this.loc, this.contact, this.gif, this.story, this.call, this.note});
+  const ApiMessage({required this.id, this.by, required this.text, required this.ts, this.sentAt, required this.room, this.reply, required this.reactions, this.image, this.voice, this.video, this.doc, this.preview, this.expired, this.locked, this.nosave, this.mod, this.deleted, this.clientId, this.fwd, this.sticker, this.pin, this.edited, this.up, this.lr, this.ev, this.cipher, this.file, this.exp, this.once, this.poll, this.loc, this.contact, this.gif, this.story, this.call, this.note, this.sys});
 
   factory ApiMessage.fromJson(Map<String, Object?> json) => ApiMessage(
       id: _req(json, 'id', 'ApiMessage') as String,
@@ -1364,6 +1412,7 @@ class ApiMessage {
       story: json['story'] == null ? null : ApiMessageStory.fromJson(json['story'] as Map<String, Object?>),
       call: json['call'] == null ? null : ApiMessageCall.fromJson(json['call'] as Map<String, Object?>),
       note: json['note'] == null ? null : ApiMessageNote.fromJson(json['note'] as Map<String, Object?>),
+      sys: json['sys'] == null ? null : ApiMessageSys.fromJson(json['sys'] as Map<String, Object?>),
       );
 
   /// message id (MongoDB ObjectId, 24 hex characters)
@@ -1433,6 +1482,8 @@ class ApiMessage {
   final ApiMessageCall? call;
   /// not a message: a line about the chat ("Ana turned on disappearing messages"; `by` did it). Draw it in the middle, no bubble; it is not unread. `text` is a fallback
   final ApiMessageNote? note;
+  /// not a message: a line a group or channel writes about itself ("Ana joined, invited by Ben"). `by` did it. Word it from this; `text` is for older apps. Lines about people only reach members, and only admins (and that person) where members can't see each other; `admin` only that person
+  final ApiMessageSys? sys;
 
   Map<String, Object?> toJson() => {
         'id': id,
@@ -1472,6 +1523,7 @@ class ApiMessage {
         if (story != null) 'story': story!.toJson(),
         if (call != null) 'call': call!.toJson(),
         if (note != null) 'note': note!.toJson(),
+        if (sys != null) 'sys': sys!.toJson(),
       };
 }
 
@@ -1999,7 +2051,7 @@ class ApiRoomMedia {
 
 /// A group or channel as this viewer sees it.
 class ApiGroup {
-  const ApiGroup({required this.id, required this.name, required this.description, required this.rules, required this.kind, required this.join, this.gradient, this.photo, required this.members, this.requests, required this.status, required this.canRead, required this.canPost, required this.isAdmin, required this.isOwner, required this.owned, required this.media, required this.vis, required this.preview, required this.forward, this.timer, this.contact, required this.questions, required this.answered, this.myAnswers, this.badges, this.bannedWords, this.e2ee});
+  const ApiGroup({required this.id, required this.name, required this.description, required this.rules, required this.kind, required this.join, this.gradient, this.photo, required this.members, this.requests, required this.status, required this.canRead, required this.canPost, required this.isAdmin, required this.isOwner, required this.owned, required this.media, required this.vis, required this.preview, required this.forward, this.timer, this.contact, required this.questions, required this.answered, this.myAnswers, this.badges, this.bannedWords, this.e2ee, this.since});
 
   factory ApiGroup.fromJson(Map<String, Object?> json) => ApiGroup(
       id: _req(json, 'id', 'ApiGroup') as String,
@@ -2030,6 +2082,7 @@ class ApiGroup {
       badges: json['badges'] == null ? null : (json['badges'] as Map<String, Object?>).map((k, v) => MapEntry(k, (v as List<Object?>).map((e) => e as String).toList())),
       bannedWords: json['bannedWords'] == null ? null : (json['bannedWords'] as List<Object?>).map((e) => e as String).toList(),
       e2ee: json['e2ee'] == null ? null : json['e2ee'] as bool,
+      since: json['since'] == null ? null : (json['since'] as num).toInt(),
       );
 
   /// room id (MongoDB ObjectId, 24 hex characters)
@@ -2075,6 +2128,8 @@ class ApiGroup {
   final List<String>? bannedWords;
   /// end-to-end encrypted: send only sealed messages (`send` with `cipher`)
   final bool? e2ee;
+  /// encrypted group I am in: when I joined. Nobody sealed the messages from before for me: leave out those the phone can't open (milliseconds since 1970)
+  final int? since;
 
   Map<String, Object?> toJson() => {
         'id': id,
@@ -2105,6 +2160,7 @@ class ApiGroup {
         if (badges != null) 'badges': badges,
         if (bannedWords != null) 'bannedWords': bannedWords,
         if (e2ee != null) 'e2ee': e2ee,
+        if (since != null) 'since': since,
       };
 }
 

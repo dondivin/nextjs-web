@@ -4,6 +4,7 @@ import { actionUser, payloadClient, run } from '@/backoffice/lib/server'
 import { groupSchema, loungeSchema, type GroupForm, type LoungeForm } from '@/backoffice/lib/forms'
 import { clearChatCache } from '@/chat/data'
 import { setMembership, setRoomAdmin } from '@/chat/groups'
+import { letIn, roomChanged, roomLine, takeOut } from '@/chat/room-lines'
 import { AvatarError, dropMedia, storeAvatar } from '@/chat/avatar'
 import { isGradient } from '@oddsclub/shared/gradient'
 import { shredRoom } from '@/chat/crypto'
@@ -27,9 +28,13 @@ export async function saveGroup(id: string | null, input: GroupForm) {
     catch (e) { if (e instanceof QuestionError) throw new Error(QUESTION_ERRORS[e.code].replace('{n}', String(e.n ?? ''))); throw e }
     const data = { ...rest, questions, bannedWords: cleanWords(bannedWords) }
     const payload = await payloadClient()
+    const was = id ? await payload.findByID({ collection: 'chat-rooms', id, depth: 0 }) : null
     const doc = id
       ? await payload.update({ collection: 'chat-rooms', id, data })
       : await payload.create({ collection: 'chat-rooms', data: { ...data, createdBy: me.id } })
+    const by = { uid: String(me.id), staff: true }
+    if (was) await roomChanged(payload, was, data, by)
+    else await roomLine(payload, doc, by, { k: 'created' })
     done(String(doc.id))
     return String(doc.id)
   })
@@ -63,11 +68,17 @@ export async function addAllMembers(id: string) {
 /** invite (they accept in the chat) · accept / decline a request · remove a member or cancel an invite. */
 export async function setGroupMember(roomId: string, memberId: string, action: 'invite' | 'accept' | 'decline' | 'remove' | 'add' | 'admin' | 'unadmin') {
   return run(async () => {
-    await actionUser('moderator')
+    const me = await actionUser('moderator')
     const payload = await payloadClient()
-    if (action === 'admin' || action === 'unadmin') { await setRoomAdmin(payload, roomId, memberId, action === 'admin'); done(roomId); return }
-    const status = action === 'invite' ? 'invited' : action === 'accept' || action === 'add' ? 'member' : null
-    await setMembership(payload, roomId, memberId, status)
+    const by = { uid: String(me.id), staff: true }
+    const room = await payload.findByID({ collection: 'chat-rooms', id: roomId, depth: 0 })
+    if (action === 'admin' || action === 'unadmin') {
+      if (await setRoomAdmin(payload, roomId, memberId, action === 'admin')) await roomLine(payload, room, by, { k: 'admin', uid: memberId, ...(action === 'unadmin' ? { off: true } : {}) })
+      done(roomId); return
+    }
+    if (action === 'invite') await setMembership(payload, roomId, memberId, 'invited', undefined, by.uid)
+    else if (action === 'accept' || action === 'add') await letIn(payload, room, memberId, by)
+    else await takeOut(payload, room, memberId, by)
     done(roomId)
   })
 }
@@ -118,7 +129,7 @@ export async function groupInviteLink(id: string, action: 'get' | 'reset' | 'off
 /** The room's picture: a photo (form field "file", square-cropped) or, with "remove", back to its colours. */
 export async function groupPhoto(id: string, fd: FormData) {
   return run(async () => {
-    await actionUser('moderator')
+    const me = await actionUser('moderator')
     const payload = await payloadClient()
     const room = await payload.findByID({ collection: 'chat-rooms', id, depth: 0 })
     const old = room.photo
@@ -131,6 +142,7 @@ export async function groupPhoto(id: string, fd: FormData) {
       await payload.update({ collection: 'chat-rooms', id, data: { photo: mid } })
     }
     if (old) await dropMedia(payload, old)
+    if (old || !fd.get('remove')) await roomLine(payload, room, { uid: String(me.id), staff: true }, { k: 'photo', ...(fd.get('remove') ? { off: true } : {}) })
     clearChatCache('groups'); done(id)
   })
 }

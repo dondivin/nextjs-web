@@ -50,6 +50,8 @@ class OcBubble extends StatelessWidget {
     this.onLongPress,
     this.onDoubleTap,
     this.wide = false,
+    this.quiet,
+    this.mute = false,
     this.picture = false,
     this.semanticsLabel,
     this.mentions = const [],
@@ -122,6 +124,12 @@ class OcBubble extends StatelessWidget {
 
   /// the team: "Reported by 3" (red, under the bubble)
   final String? flag;
+  /// nobody's words: a message that can't be read here (yet). This mark, then [text] soft and slanted
+  final IconData? quiet;
+
+  /// with [quiet]: only the mark for now, the words come softly if it lasts
+  final bool mute;
+
   /// [media] is a photo or a video: as wide as the bubble, whatever is written under it
   final bool wide;
 
@@ -222,7 +230,9 @@ class OcBubble extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.end,
             spacing: 8,
             children: [
-              if (hasText) _text(text!, look.message(style.text(OcType.message.copyWith(color: ink))), mine ? ink : p.action, look.message(OcType.message.copyWith(fontWeight: FontWeight.w700))),
+              if (quiet != null && hasText)
+                OcQuietWords(icon: quiet!, text: text!, color: meta, style: look.message(style.text(OcType.message)), mute: mute)
+              else if (hasText) _text(text!, look.message(style.text(OcType.message.copyWith(color: ink))), mine ? ink : p.action, look.message(OcType.message.copyWith(fontWeight: FontWeight.w700))),
               ?stamp,
             ],
           ),
@@ -327,6 +337,38 @@ class OcBubble extends StatelessWidget {
       ],
     );
   }
+}
+
+/// "Waiting for this message. This may take a while.": a mark and soft slanted words, so nobody takes them for what the
+/// other person wrote. [mute]: the place is kept, the words aren't said yet.
+class OcQuietWords extends StatelessWidget {
+  const OcQuietWords({super.key, required this.icon, required this.text, required this.color, required this.style, this.mute = false});
+
+  final IconData icon;
+  final String text;
+  final Color color;
+  final TextStyle style;
+  final bool mute;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: EdgeInsets.only(top: MediaQuery.textScalerOf(context).scale(style.fontSize ?? 15) * .12),
+            child: Icon(icon, size: 17, color: color),
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: AnimatedOpacity(
+              opacity: mute ? 0 : 1,
+              duration: context.motion(OcMotion.fade),
+              child: Text(text, style: style.copyWith(color: color, fontStyle: FontStyle.italic)),
+            ),
+          ),
+        ],
+      );
 }
 
 /// The text of a bubble with parts in another style; those with a `url` can be tapped.

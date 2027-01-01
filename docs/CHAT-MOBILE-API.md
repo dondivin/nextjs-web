@@ -700,8 +700,10 @@ plain text; it only stores public keys and sealed bytes.
   made (they can't read what comes next). A message whose key hasn't arrived waits and opens after `inbox`.
 - **Send queue**: the sealed form is kept in the queue row (`sealed`), so a retry sends the same bytes; my own sealed
   messages are kept opened on the phone by the digest of their cipher.
-- **Opening**: each message is opened once and kept (`e2ee_plain`); "Opening this message…" meanwhile, "This message
-  can't be read on this phone." when it can't be.
+- **Opening**: each message is opened once and kept (`e2ee_plain`); while its key hasn't come, "Waiting for this message. This may
+  take a while." with a clock; "This message can't be read on this phone." with a lock when it can't be (soft slanted words,
+  `OcUnopened`). Such a message can only be deleted. Nothing from before someone joined an encrypted group was sealed for them:
+  the group says since when (`since`), and the app leaves older ones out instead of waiting for them.
 - **Security code**: 60 digits (12 groups of 5, the same on both phones), from both identity keys; `keyChanged` →
   a new session and "X's security code changed" in the chat until the code is seen again.
 - **Forwarding** a sealed message: the phone sends what it shows again to each chat through the send queue (sealed
@@ -890,6 +892,12 @@ admins; channels and the other chats don't have it.
 - Every new message then has `exp` (ms). Messages already sent keep what they had. At `exp` the server erases the text,
   sealed bytes, files, reactions, pin and earlier versions, and sends the message as `deleted`. **The app must not wait
   for that**: it stops showing the message at `exp` and erases its own copy, offline too.
+- **Lines about a group or channel** come the same way, in `sys: { k, uid?, what?, off? }` (`by` = who did it): `created`, `name`
+  (`what`), `photo` (`off`: removed), `about`; `joined`, `link`, `invited` (`uid`: who invited), `left`; `accepted`, `added`,
+  `removed` (`uid`: the person); `admin` (`uid`, `off`). Who gets them (`apps/api/src/chat/line-rules.ts`): those about people
+  only the members, and only the admins and that person where members can't see each other (`contact` off); `admin` only that
+  person; the team all. Never someone reading before joining. A channel has none about people. No notification, not unread.
+  They are apart from `note` because app 1.0.6 words every `note` it doesn't know as the disappearing messages being turned off.
 - A change adds a line to the chat: a message with `note: { k: 'timer', s }` (`by` = who did it). Show it in the app's own
   words; `text` is only for older apps. It is never unread, sends no push, and can't be edited, pinned or forwarded.
 

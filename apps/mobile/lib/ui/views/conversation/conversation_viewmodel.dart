@@ -42,6 +42,7 @@ import '../../../services/deep_link_service.dart';
 import '../../../services/e2ee_service.dart';
 import '../../../services/live_service.dart';
 import '../../../services/room_service.dart';
+import '../../../utils/chat_lines.dart';
 import '../../../utils/text_edit.dart';
 import '../../../utils/format.dart';
 import '../../../utils/match_clock.dart';
@@ -123,7 +124,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
     final list = chat.messages(roomId);
     _countAtOpen = chat.unread(roomId);
     // (just before the first unread one; nothing before it: no line)
-    final theirs = [for (final m in list) if (m.by != chat.uid && m.ev == null && m.note == null) m];
+    final theirs = [for (final m in list) if (m.by != chat.uid && !ocIsLine(m)) m];
     _seenAtOpen = _countAtOpen > 0 && list.length > _countAtOpen ? theirs[theirs.length - _countAtOpen].ts - 1 : 0;
     // the team opens a member's help chat: load it the first time
     final member = OcRoomIds.supUid(roomId);
@@ -573,7 +574,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
   static const maxPicked = 30;
   final picked = <String>{};
   bool get picking => picked.isNotEmpty;
-  bool canPick(ApiMessage m) => chat.stateOf(m) == null && !m.id.startsWith('local-') && m.ev == null && m.note == null;
+  bool canPick(ApiMessage m) => chat.stateOf(m) == null && !m.id.startsWith('local-') && !ocIsLine(m);
 
   void pick(ApiMessage m) {
     if (!canPick(m)) return;
@@ -830,7 +831,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
         day = d;
         out.add(OcDayItem(OcFormat.day(d, now, today: t('time.today'), yesterday: t('time.yesterday'))));
       }
-      if (!newShown && !readingDown && _seenAtOpen > 0 && m.ts > _seenAtOpen && m.by != chat.uid && m.ev == null && m.note == null) {
+      if (!newShown && !readingDown && _seenAtOpen > 0 && m.ts > _seenAtOpen && m.by != chat.uid && !ocIsLine(m)) {
         newShown = true;
         out.add(const OcNewItem());
       }
@@ -838,11 +839,15 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
         out.add(OcEventItem(m));
         continue;
       }
+      if (m.sys != null) {
+        out.add(OcNoteItem(chat.sysLine(m)));
+        continue;
+      }
       if (m.note != null) {
         out.add(OcNoteItem(chat.noteLine(m), icon: m.note!.k == ApiMessageNoteK.call ? (m.note!.kind == ApiMessageCallKind.video ? Icons.videocam_outlined : Icons.call_outlined) : Icons.timer_outlined));
         continue;
       }
-      bool same(ApiMessage? o) => o != null && o.ev == null && o.note == null && o.by == m.by && (chat.timeOf(o) - at).abs() < 5 * 60 * 1000 && _sameDay(chat.timeOf(o), at);
+      bool same(ApiMessage? o) => o != null && !ocIsLine(o) && o.by == m.by && (chat.timeOf(o) - at).abs() < 5 * 60 * 1000 && _sameDay(chat.timeOf(o), at);
       out.add(OcMessageItem(m, first: !same(i > 0 ? list[i - 1] : null), last: !same(i + 1 < list.length ? list[i + 1] : null)));
     }
     final pm = OcRoomIds.pmUid(roomId);
@@ -1142,14 +1147,14 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
   /// words of someone else that can be translated here (a card, a poll or an emoji can't)
   bool canTranslate(ApiMessage m) =>
       !chat.guest &&
+      unopened(m) == null &&
       !mine(m) &&
       m.locked == null &&
       m.expired == null &&
       m.call == null &&
       m.gif == null &&
       m.once == null &&
-      m.note == null &&
-      m.ev == null &&
+      !ocIsLine(m) &&
       !ChatService.isCard(m) &&
       _hasWords.hasMatch(m.text.replaceAll(_links, '')) &&
       _translate.langs(roomId).isNotEmpty;
@@ -1779,21 +1784,24 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
     }
   }
 
-  bool _copies(ApiMessage m) => voiceWords(m) != null || m.text.isNotEmpty && m.call == null && m.gif == null;
+  /// sealed, and nothing of it to show on this phone: it can only go
+  OcUnopened? unopened(ApiMessage m) => chat.unopened(m);
+
+  bool _copies(ApiMessage m) => unopened(m) == null && (voiceWords(m) != null || m.text.isNotEmpty && m.call == null && m.gif == null);
   String _words(ApiMessage m) => voiceWords(m) ?? shownText(m);   // (what is on screen)
 
   /// whether [m] may leave this chat (its rule, and nothing locked or gone)
   bool canForward(ApiMessage m) {
     final g = chat.groupOf(roomId);
     return !chat.guest &&
+        unopened(m) == null &&
         (chat.canEdit || (g == null ? (OcRoomIds.pmUid(roomId) == null || _config.config?.chat.pmForward == true) : g.forward)) &&
         m.locked == null &&
         m.expired == null &&
         m.call == null &&
         m.once == null &&
         !ChatService.isCard(m) &&
-        m.note == null &&
-        m.ev == null;
+        !ocIsLine(m);
   }
 
   /// what can be done with [m] here
@@ -1803,6 +1811,12 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
     if (pending) return const [];
     // a call line: only removed from this phone (nothing to reply to, copy or forward)
     if (m.call != null) return [OcMenuAction(id: 'hide', label: t('chat.deleteForMe'), icon: Icons.delete_sweep_outlined, danger: true)];
+    if (unopened(m) != null) {
+      return [
+        OcMenuAction(id: 'hide', label: t('chat.deleteForMe'), icon: Icons.delete_sweep_outlined, danger: true),
+        if (mine(m)) OcMenuAction(id: 'delete', label: t('chat.delete'), icon: Icons.delete_outline_rounded, danger: true),
+      ];
+    }
     return [
       if (chat.gate(roomId) == null) OcMenuAction(id: 'reply', label: t('chat.reply'), icon: Icons.reply_rounded),
       if (chat.canChange(m) && chat.gate(roomId) == null) OcMenuAction(id: 'edit', label: t('app.edit'), icon: Icons.edit_outlined),

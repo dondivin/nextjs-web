@@ -12,6 +12,7 @@ import '../../../models/gif.dart';
 import '../../../models/chat_room.dart';
 import '../../../models/place.dart';
 import '../../../models/poll.dart';
+import '../../../services/e2ee_service.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/chat_service.dart';
 import '../../../utils/format.dart';
@@ -860,6 +861,7 @@ class _MessageRowState extends State<_MessageRow> {
 
   Widget _bubble(BuildContext context, {bool inMenu = false}) {
     final m = widget.m, msg = widget.item.m, mine = m.mine(msg);
+    final unopened = m.unopened(msg);
     final locked = m.lockedText(msg), poll = OcPoll.of(msg), place = OcPlace.of(msg), gif = OcGif.of(msg);
     Widget? media, foot;
     final moving = inMenu || m.picking ? null : m.moving(msg);
@@ -1015,6 +1017,8 @@ class _MessageRowState extends State<_MessageRow> {
     final bubble = OcJustShown(on: inMenu || m.picking, child: OcBubble(
       mine: mine,
       text: (foot == null || msg.voice != null) && gif == null && place == null ? m.shownText(msg) : '',   // (the card says it)
+      quiet: unopened == null ? null : unopened == OcUnopened.never ? Icons.lock_outline_rounded : Icons.schedule_rounded,
+      mute: unopened == OcUnopened.opening,
       note: tr == null ? null : OcBubbleNote(key: Key('tr-${msg.id}'), text: tr.text, action: tr.action, onAction: inMenu || m.picking ? null : tr.tap),
       mentions: m.mentionNames,
       highlight: m.searching ? m.searchQuery : null,
@@ -1069,12 +1073,15 @@ class _MessageRowState extends State<_MessageRow> {
       flag: m.reportsOf(msg) > 0 && !inMenu ? m.t('app.reportedBy', {'n': m.reportsOf(msg)}) : null,
       onRetry: inMenu ? null : () => _failedMenu(context),
       onLongPress: inMenu ? null : () => _menu(context),
-      onDoubleTap: inMenu || !m.canReact ? null : () => _reactWith('love'),
+      onDoubleTap: inMenu || !_reacts ? null : () => _reactWith('love'),
       semanticsLabel: inMenu ? null : '${mine ? m.t('chat.you') : m.author(msg)}, ${m.time(msg)}',
     ));
     // (lifted over the screen, a line needs something behind its words)
     return inMenu && _lines(context) ? OcOnWall(on: true, child: bubble) : bubble;
   }
+
+  /// (nothing to react to in a message that can't be read here)
+  bool get _reacts => widget.m.canReact && widget.m.unopened(widget.item.m) == null;
 
   /// messages are lines under each other: all on the same side, everybody with a picture and a name, me too
   bool _lines(BuildContext context) => context.ocLook.shape == OcBubbleShape.lines;
@@ -1100,10 +1107,10 @@ class _MessageRowState extends State<_MessageRow> {
   Future<void> _menu(BuildContext context) async {
     final m = widget.m, msg = widget.item.m;
     final actions = m.actions(msg);
-    if (actions.isEmpty && !m.canReact) return;
+    if (actions.isEmpty && !_reacts) return;
     final from = ocPlaceOf(_msgKey.currentContext);
     if (from != null) setState(() => _lifted = true);
-    final choices = m.canReact && !msg.id.startsWith('local-') ? m.reactionChoices(msg) : const <({String key, String emoji, bool mine})>[];
+    final choices = _reacts && !msg.id.startsWith('local-') ? m.reactionChoices(msg) : const <({String key, String emoji, bool mine})>[];
     final picked = await showOcMessageMenu(
       context,
       from: from,
@@ -1138,7 +1145,7 @@ class _MessageRowState extends State<_MessageRow> {
     final m = widget.m, msg = widget.item.m, mine = m.mine(msg);
     final lines = _lines(context), end = mine && !lines;
     final showAvatar = lines || m.showAuthor(msg);
-    final canReply = m.gate == null && !msg.id.startsWith('local-');
+    final canReply = m.gate == null && m.unopened(msg) == null && !msg.id.startsWith('local-');
     Widget row = Row(
       crossAxisAlignment: lines ? CrossAxisAlignment.start : CrossAxisAlignment.end,
       mainAxisAlignment: end ? MainAxisAlignment.end : MainAxisAlignment.start,

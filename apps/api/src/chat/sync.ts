@@ -1,6 +1,8 @@
 import type { Payload } from 'payload'
 import { activeMatches, imagesFor, isObjectId, profilesFor, toWire } from './data'
 import { joinedGroups, lockWire, mediaPolicy } from './media-policy'
+import { seesLine } from './line-rules'
+import { placesOf } from './room-lines'
 import { pmRoom, relationsOf } from './pm'
 import { ChatError, groups as groupsAction, meOf, type Ctx } from './service'
 
@@ -139,14 +141,14 @@ export async function sync(ctx: Ctx, b: Body) {
   if (msgIds.length) {
     const found = await payload.find({ collection: 'chat-messages', where: { id: { in: msgIds } }, pagination: false, depth: 0, overrideAccess: true })
     const imgs = await imagesFor(payload, found.docs)
-    const policy = await mediaPolicy(payload), mine = await joinedGroups(payload, ctx.viewer.kind === 'member' ? ctx.viewer.uid || null : null)
+    const policy = await mediaPolicy(payload), places = await placesOf(payload, ctx.viewer.kind === 'member' ? ctx.viewer.uid || null : null), mine = new Set(places.keys())
     const live = found.docs.filter((d) => !d.deleted)
-    const messages = live.map((d) => lockWire(toWire(d, imgs), ctx.viewer, policy, mine))
+    const messages = live.map((d) => lockWire(toWire(d, imgs), ctx.viewer, policy, mine)).filter((w) => seesLine(w, ctx.viewer, policy, (id) => places.get(id)))
     const gone = new Set(found.docs.filter((d) => d.deleted).map((d) => String(d.id)))
     for (const id of msgIds) if (!found.docs.some((d) => String(d.id) === id)) gone.add(id)   // removed for good
     out.messages = messages
     out.deleted = [...gone].map((id) => ({ id, room: page.find((r) => r.entity === id)?.stream ?? null }))
-    out.profiles = await profilesFor(payload, messages.flatMap((m) => [m.by, m.reply?.by]))
+    out.profiles = await profilesFor(payload, messages.flatMap((m) => [m.by, m.reply?.by, m.sys?.uid]))
   } else {
     out.messages = []
     out.deleted = []
