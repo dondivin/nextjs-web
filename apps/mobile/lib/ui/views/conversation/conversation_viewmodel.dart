@@ -55,6 +55,7 @@ import '../../widgets/common/oc_sticker.dart';
 import '../photo_editor/photo_editor_viewmodel.dart';
 import '../poll_new/poll_new_view.dart';
 import '../../common/oc_form_model.dart';
+import '../../common/oc_join.dart';
 import '../../common/oc_media_source.dart';
 import '../../common/oc_open_chat.dart';
 import '../../common/oc_room_media.dart';
@@ -1974,17 +1975,13 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
         await _nav.navigateToSignInView();
       case OcGate.join:
       case OcGate.ask:
-        if (g!.questions.isNotEmpty) {
-          await _nav.navigateToJoinQuestionsView(groupId: g.id);
-          return;
-        }
-        await runBusyFuture(_guard(() => chat.join(g.id)));
+        await runBusyFuture(_guard(() => OcJoin.go(g!.id)));
       case OcGate.invited:
         if (second) {
           await runBusyFuture(_guard(() => chat.leave(g!.id)));
           _nav.back();
         } else {
-          await runBusyFuture(_guard(() => chat.join(g!.id)));
+          await runBusyFuture(_guard(() => OcJoin.go(g!.id)));
         }
       case OcGate.requested:
         await runBusyFuture(_guard(() => chat.leave(g!.id)));

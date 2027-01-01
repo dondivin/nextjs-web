@@ -18,6 +18,7 @@ import '../../common/oc_gallery.dart';
 import '../../common/oc_media_spots.dart';
 import '../../common/oc_open_chat.dart';
 import '../../common/oc_form_model.dart';
+import '../../common/oc_join.dart';
 import '../../common/profile_photo.dart';
 
 /// E1 Group info: about a group / channel, its members, and what I can do (join, mute, answers, manage, leave).
@@ -120,12 +121,9 @@ class GroupInfoViewModel extends ReactiveViewModel with OcTexts {
 
   /// join or ask; with questions → E2 first
   Future<void> join() async {
-    if (hasQuestions) {
-      await _nav.navigateToJoinQuestionsView(groupId: groupId);
-      return;
-    }
     ApiGroupJoinResultStatus? status;
-    if (!await _guard(() async => status = await _rooms.join(groupId))) return;
+    if (!await _guard(() async => status = await OcJoin.go(groupId))) return;
+    if (status == null) return;   // (at the questions)
     if (status == ApiGroupJoinResultStatus.member) return openChat();   // (in: straight to its chat)
     unawaited(load());
   }

@@ -2831,12 +2831,6 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     return null;
   }
 
-  /// join an open group, or ask to join
-  Future<void> join(String groupId) async {
-    await locator<ApiService>().api.groupJoin(ApiGroupJoinInput(id: groupId));
-    await refreshGroups();
-  }
-
   // ---- the team (H1, H2) ----
   /// help chats waiting for an answer: the member wrote last
   List<String> get waitingThreads => [for (final e in threads.entries) if (e.value.lastBy != null && e.value.lastBy == e.key) e.key];

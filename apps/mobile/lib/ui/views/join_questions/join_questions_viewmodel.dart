@@ -1,12 +1,12 @@
 import 'package:stacked_services/stacked_services.dart';
 
 import '../../../app/app.locator.dart';
-import '../../../app/app.router.dart';
 import '../../../models/chat_room.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/room_service.dart';
 import '../../common/oc_form_model.dart';
+import '../../common/oc_open_chat.dart';
 
 /// E2 Join a group: its rules and its questions; send → `group-join` (or `group-answers` when [edit]).
 class JoinQuestionsViewModel extends OcFormModel {
@@ -83,7 +83,7 @@ class JoinQuestionsViewModel extends OcFormModel {
     if (edit) {
       locator<NavigationService>().back();
     } else if (status == ApiGroupJoinResultStatus.member) {
-      await locator<NavigationService>().replaceWithConversationView(roomId: OcRoomIds.group(groupId));
+      await OcOpenChat.go(OcRoomIds.group(groupId));   // (back to its chat when Join was pressed there, never a second one)
     } else {
       locator<NavigationService>().back();
     }

@@ -3922,3 +3922,9 @@ Asked by the owner ("group and channel are things that are different right??"; p
 - **Found on the way:** opening the folded settings did not pull the page up when the page was shorter than the screen (`ocFollowOpening` now follows frame by frame); people in a row that can't be tapped were greyed out (`OcPeopleStrip`).
 - Tests: `new_group_test.dart`, `groups_test.dart`, `texts_exist_test.dart`, `share_test.dart`, API `room-kind.int.spec.ts`. All 818 app tests pass (2 skipped). Drawn and looked at: both paths in light and dark, and in French with big text on a
   320 px phone. Sharing tried on an emulator (Android 16). **Not tried on a real phone; `integration_test/groups_test.dart` was updated but not run.**
+
+### 2027-01-01 (later, 3): Join on an invitation goes to the questions
+- Owner, with a picture: Join on "You're invited to join …" said "Answer the required questions." and stayed there. The chat's button asked the questions only of who comes by themselves, not of who was **invited**; the server refused.
+- One way to join now, `OcJoin.go` (`ui/common/oc_join.dart`), for the chat and the group page: questions first when the group has some; also when they were added after this phone last heard of the group.
+- Answered from the chat, the questions page goes back to that chat (`OcOpenChat`); before, a second copy of it opened on top.
+- By an invite link one still joins at once, reads, and answers before writing (the server's design, `chat/questions.ts`). App only, no API change. Tests in `groups_test.dart`. Not tried on a real phone.

@@ -10,6 +10,7 @@ import 'package:talkbie/services/api/generated/api_client.g.dart' show OcUpload;
 import 'package:talkbie/services/api/generated/api_models.g.dart';
 import 'package:talkbie/services/chat_service.dart';
 import 'package:talkbie/services/config_service.dart';
+import 'package:talkbie/services/live_service.dart';
 import 'package:talkbie/services/session_service.dart';
 import 'package:talkbie/ui/common/theme/oc_palettes.g.dart';
 import 'package:talkbie/ui/common/theme/oc_style.dart';
@@ -400,6 +401,55 @@ void main() {
     await m.send();
     expect(server.calls.lastWhere((c) => c.$1 == '/chat-api/group-join').$2, {'id': other, 'answers': {'q1': 'B', 'q2': 'Kofi'}});
     expect(m.badgeNote(m.questions.first), t('app.badgeEveryone'));
+  });
+
+  test('Join goes to the questions, for who was invited too, from the chat and from the group page; without questions it joins', () async {
+    final s = await member();
+    Future<void> groupIs(Map<String, Object?> g) async {
+      s.on('/chat-api/groups', (_) => {'ok': true, 'groups': [g], 'gMsgs': <String, Object?>{}, 'profiles': <String, Object?>{}});
+      await locator<ChatService>().refreshGroups();
+      s.calls.clear();
+    }
+
+    s.on('/chat-api/group-join', (_) => {'ok': true, 'status': 'member'});
+    final room = OcRoomIds.group(other);
+    for (final status in ['invited', 'none']) {
+      await groupIs(group(other, status: status, owner: false, questions: questions));
+      for (final press in [() => ConversationViewModel(roomId: room).gateAction(), () => GroupInfoViewModel(groupId: other).join()]) {
+        went().clear();
+        await press();
+        expect(went(), ['push ${Routes.joinQuestionsView}'], reason: status);
+        expect(s.paths, isNot(contains('/chat-api/group-join')), reason: 'nothing is sent before the answers ($status)');
+      }
+      await groupIs(group(other, status: status, owner: false));
+      went().clear();
+      await ConversationViewModel(roomId: room).gateAction();
+      expect(went(), isEmpty);
+      expect(s.paths, contains('/chat-api/group-join'));
+    }
+    // questions added since: the server asks for them, and the page opens instead of a refusal
+    s.on('/chat-api/group-join', (_) {
+      s.on('/chat-api/groups', (_) => {'ok': true, 'groups': [group(other, status: 'invited', owner: false, questions: questions)], 'gMsgs': <String, Object?>{}, 'profiles': <String, Object?>{}});
+      throw OcError(status: 400, message: t('rooms.err.q.required'));
+    });
+    await groupIs(group(other, status: 'invited', owner: false));
+    went().clear();
+    locator<PageNoteService>().last = null;
+    await ConversationViewModel(roomId: room).gateAction();
+    expect(went(), ['push ${Routes.joinQuestionsView}']);
+    expect(locator<PageNoteService>().last, isNull);
+  });
+
+  test('answered from its chat: back to that chat, not a second one on it', () async {
+    final s = await member();
+    s.on('/chat-api/group-join', (_) => {'ok': true, 'status': 'member'});
+    Future<void> answer() => (JoinQuestionsViewModel(groupId: other)..pick('q1', 'B')).send();
+    went().clear();
+    await answer();
+    expect(went().last, 'replace ${Routes.conversationView}', reason: 'from the group page: its chat opens');
+    await locator<LiveService>().setRoom(OcRoomIds.group(other));
+    await answer();
+    expect(went().last, 'popUntil');
   });
 
   test('an admin who has not answered the questions can still write (the server says canPost)', () async {
