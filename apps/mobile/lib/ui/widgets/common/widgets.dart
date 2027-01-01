@@ -76,3 +76,6 @@ export 'oc_sticker.dart';
 export 'oc_gif.dart';
 export 'oc_moving.dart';
 export 'oc_quick_tap.dart';
+export 'oc_picture_edit.dart';
+export 'oc_room_form_page.dart';
+export 'oc_room_questions.dart';

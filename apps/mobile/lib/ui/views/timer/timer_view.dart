@@ -53,7 +53,7 @@ class TimerView extends StackedView<TimerViewModel> {
         for (final e in ChatService.timers.entries)
           if (m.canChange || e.key == now)
             OcInset(OcChoiceCard(key: Key('timer-${e.key}'), title: m.t(e.value), selected: e.key == now, onTap: () => m.pick(e.key))),
-        if (!m.canChange) OcInset(Text(m.t('timer.adminsOnly'), key: const Key('timer-admins'), style: OcType.body.copyWith(color: soft))),
+        if (!m.canChange) OcInset(Text(m.roomText(m.chat.groupOf(room)?.kind, 'timer.adminsOnly'), key: const Key('timer-admins'), style: OcType.body.copyWith(color: soft))),
         OcInset(Text(m.t('timer.limits'), style: OcType.meta.copyWith(color: soft))),
       ],
     );

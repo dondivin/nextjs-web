@@ -29,6 +29,7 @@ class BackupPasswordView extends StackedView<BackupPasswordViewModel> {
         );
     return AutofillGroup(
       child: OcPage(
+        wrong: m.wrong,
         back: () => Navigator.of(context).maybePop(),
         backLabel: m.t('app.back'),
         title: m.t('app.backup.pwTitle'),

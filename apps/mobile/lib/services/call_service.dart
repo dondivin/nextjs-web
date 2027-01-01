@@ -8,6 +8,7 @@ import '../app/app.locator.dart';
 import '../app/app.router.dart';
 import '../models/chat_room.dart';
 import '../models/oc_error.dart';
+import '../utils/patient.dart';
 import 'api/generated/api_client.g.dart';
 import 'api/generated/api_models.g.dart';
 import 'api_service.dart';
@@ -345,12 +346,12 @@ class CallService with ListenableServiceMixin, OcCallAudio {
     }
     try {
       final got = await _api.callGet(ApiCallGetInput(id: id));
+      if (current?.id == id) return current!.phase != OcCallPhase.ended;   // the stream said it meanwhile, or it was answered
       if (got.call.status != ApiCallInfoStatus.ringing) {
         unawaited(OcRing.end(id));
         unawaited(refresh());
         return false;
       }
-      if (current?.id == id) return true;   // the stream said it meanwhile
       current = OcCall(id: id, peer: from.isEmpty ? got.call.withValue : from, video: video, out: false, phase: OcCallPhase.incoming)
         ..offer = got.sdp
         ..speaker = video
@@ -390,12 +391,27 @@ class CallService with ListenableServiceMixin, OcCallAudio {
     if (_nav.currentRoute != Routes.callView) unawaited(_nav.navigateToCallView());
   }
 
-  /// Answered on the phone's own call screen: answer here and show the call screen.
-  Future<void> acceptRung({required String id, required String from, required bool video}) async {
+  /// Call [id] still rings here, on the phone's own screen: nobody answered or declined it.
+  bool ringsHere(String id) => _group.ringsHere(id) || current?.id == id && current!.phase == OcCallPhase.incoming;
+
+  /// Answered on the phone's own call screen: answer here and show the call screen at once ("Connecting…"), before the
+  /// server is asked: a phone that was asleep needs some seconds to find its network. [justNow] false: the app found it
+  /// answered when it started; that may be an old call, so it only shows once the server says it still rings.
+  Future<void> acceptRung({required String id, required String from, required bool video, bool justNow = true}) async {
     if (OcRoomIds.isGroup(from)) return _group.acceptRung(id);
-    if (!await rungFromPush(id: id, from: from, video: video)) return;
-    showScreen();
-    await accept();
+    if (current?.id != id) {
+      if (from.isEmpty || busy || locator<E2eeService>().unapproved) {
+        if (!await rungFromPush(id: id, from: from, video: video)) return;
+      } else {
+        current = OcCall(id: id, peer: from, video: video, out: false, phase: OcCallPhase.incoming)
+          ..speaker = video
+          ..system = true;
+      }
+    }
+    final c = current;
+    if (c == null || c.id != id || c.phase == OcCallPhase.ended) return;
+    if (justNow) showScreen();
+    await accept(shown: justNow);
   }
 
   /// Declined on the phone's own call screen.
@@ -417,29 +433,59 @@ class CallService with ListenableServiceMixin, OcCallAudio {
     await hangUp();
   }
 
-  /// Answer the call ringing here.
-  Future<void> accept() async {
+  /// Answer the call ringing here. [shown]: its screen is open (false: it opens once the server says the call still rings).
+  Future<void> accept({bool shown = true}) async {
     final c = current;
-    if (c == null || c.phase != OcCallPhase.incoming || c.id == null) return;
-    if (!await allowed(c.video)) return decline();
-    if (!c.system) unawaited(OcRing.end(c.id!));   // answered here: the phone's own ring (if any) stops
-    c.phase = OcCallPhase.connecting;
+    final id = c?.id;
+    if (c == null || c.phase != OcCallPhase.incoming || id == null) return;
+    bool on() => current == c && c.phase == OcCallPhase.connecting;
+    c.phase = OcCallPhase.connecting;   // (first of all: a second Accept for it does nothing)
     _changed();
+    if (!await allowed(c.video)) return on() ? decline() : null;
+    if (!on()) return;
+    if (!c.system) unawaited(OcRing.end(id));   // answered here: the phone's own ring (if any) stops
     try {
-      final got = await _api.callGet(ApiCallGetInput(id: c.id!));
+      final got = await ocPatient(() => _api.callGet(ApiCallGetInput(id: id)), whileTrue: on);
+      if (!on()) return;
+      if (got.call.status != ApiCallInfoStatus.ringing) {   // (they gave up, or it was answered elsewhere)
+        unawaited(refresh());
+        return shown ? _finish('missed') : _forget(c);
+      }
+      if (!shown) showScreen();
       final e = _engine();
       await e.open(ice: got.iceServers, video: c.video);
+      if (!on()) return e.close();   // (hung up meanwhile)
       unawaited(readOutputs());
       final answer = await e.answer(got.sdp ?? c.offer!);
       await e.addCandidates(got.candidates ?? const []);
-      await _api.callAnswer(ApiCallAnswerInput(id: c.id!, sdp: answer));
-      _sendCandidates();
+      await _sendAnswer(id, answer, on);
+      if (on() || current == c && c.phase == OcCallPhase.active) _sendCandidates();
     } on OcError catch (err) {
-      await _finish('failed', say: err.message);
+      if (current != c) return;
+      await (shown || !err.offline ? _finish('failed', say: err.message) : _forget(c));
     } catch (err, s) {
       _log.error('calls: the call could not be answered', err, s);
-      await _finish('failed');
+      if (current == c) await _finish('failed');
     }
+  }
+
+  /// My answer to the server, again when the network drops it. (It may have arrived and only the reply got lost: then the
+  /// call is answered already.)
+  Future<void> _sendAnswer(String id, String sdp, bool Function() on) async {
+    var tried = false;
+    await ocPatient(() async {
+      if (tried && (await _api.callGet(ApiCallGetInput(id: id))).call.status == ApiCallInfoStatus.accepted) return;
+      tried = true;
+      await _api.callAnswer(ApiCallAnswerInput(id: id, sdp: sdp));
+    }, whileTrue: on);
+  }
+
+  /// An old call the phone still had: gone without a word.
+  Future<void> _forget(OcCall c) async {
+    unawaited(OcRing.end(c.id!));
+    c.phase = OcCallPhase.ended;
+    current = null;
+    _changed();
   }
 
   /// Don't answer the call ringing here.

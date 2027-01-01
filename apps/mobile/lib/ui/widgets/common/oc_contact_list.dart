@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../services/chat_service.dart';
 import '../../common/oc_contacts.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
@@ -61,6 +62,39 @@ class OcContactRow extends StatelessWidget {
     return Semantics(
       checked: picked,
       child: OcListRow(leading: OcAvatar(name: contacts.chat.avatarName(uid), gradient: pic.gradient, photo: pic.photo, online: pic.online, size: 48), title: title ?? pic.name, trailing: trailing, onTap: onTap),
+    );
+  }
+}
+
+/// Who was chosen, in a row (a new group): with [onTakeOut] a tap takes someone out again.
+class OcChosenPeople extends StatelessWidget {
+  const OcChosenPeople({super.key, required this.chat, required this.people, this.title, this.onTakeOut, this.takeOutLabel});
+
+  final ChatService chat;
+  final List<String> people;
+  final String? title;
+  final ValueChanged<String>? onTakeOut;
+
+  /// "Take Ben out", for screen readers
+  final String Function(String name)? takeOutLabel;
+
+  @override
+  Widget build(BuildContext context) => OcPeopleStrip(title: title, onTap: onTakeOut, people: [for (final uid in people) _one(context, uid)]);
+
+  OcStripPerson _one(BuildContext context, String uid) {
+    final pic = chat.personPicture(uid), p = context.oc;
+    final avatar = OcAvatar(name: chat.avatarName(uid), gradient: pic.gradient, photo: pic.photo, size: 52);
+    return OcStripPerson(
+      id: uid,
+      name: pic.name,
+      label: takeOutLabel?.call(pic.name),
+      avatar: onTakeOut == null
+          ? avatar
+          : Stack(clipBehavior: Clip.none, children: [
+              avatar,
+              // (the cross is cut out of the mark: what is under it shows it)
+              PositionedDirectional(end: -4, bottom: -2, child: Icon(Icons.cancel_rounded, size: 22, color: p.ink)),
+            ]),
     );
   }
 }

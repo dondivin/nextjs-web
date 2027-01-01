@@ -105,6 +105,10 @@ class ConfigService with ListenableServiceMixin {
   /// itself (easy to spot). Markup (**bold**, __em__) is removed: use [rich] for styled text.
   String t(String key, [Map<String, Object> vars = const {}]) => _fill(plain(config?.strings[key] ?? key), vars, (v) => v);
 
+  /// A text about a group or a channel. They have their own words (members join a group, a channel has followers): the
+  /// twin `key.channel` is what a channel says, where there is one. (the server and the website: packages/shared/room-key.ts)
+  String roomText(ApiGroupKind? kind, String key, [Map<String, Object> vars = const {}]) => t(kind == ApiGroupKind.channel && has('$key.channel') ? '$key.channel' : key, vars);
+
   /// the text with its markup kept
   String raw(String key, [Map<String, Object> vars = const {}]) {
     // (`**` in a name isn't bold: something that isn't seen goes between the two)

@@ -55,6 +55,7 @@ class ShareService with WidgetsBindingObserver {
     if (!_watching) {
       _watching = true;
       WidgetsBinding.instance.addObserver(this);
+      locator<BreakService>().addListener(() => unawaited(check()));   // (shared during a break: when it ends)
       if (enabled) channel.setMethodCallHandler((c) async => c.method == 'shared' ? unawaited(check()) : null);
     }
     final t = locator<ConfigService>().t;
@@ -69,7 +70,7 @@ class ShareService with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) unawaited(check());
   }
 
-  /// Something was shared: the page to choose the chats. Signed out: it waits until someone is signed in.
+  /// Something was shared: the page to choose the chats. Signed out, or on a break (the chat list says so): it waits.
   Future<void> check() async {
     if (!_home || !locator<SessionService>().signedIn || locator<BreakService>().on) return;
     final r = await tell('take');

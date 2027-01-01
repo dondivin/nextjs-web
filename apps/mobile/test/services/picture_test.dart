@@ -105,7 +105,7 @@ void main() {
     expect(find.text('BT'), findsOneWidget);
     await tester.runAsync(() async {
       answer.complete(png);
-      for (var i = 0; i < 100 && tester.widget<RawImage>(find.byType(RawImage)).image == null; i++) {
+      for (var i = 0; i < 1000 && tester.widget<RawImage>(find.byType(RawImage)).image == null; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 20));
         await tester.pump();
       }

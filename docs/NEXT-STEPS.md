@@ -192,7 +192,7 @@ See `docs/PROGRESS.md` (2026-12-15 entries) for detail.
       "Ben's security code changed" while `codeChanged(uid)`; the person card / chat info gets **"Security code"**
       → new page showing `securityCode()` in 12 groups of 5, "Mark as verified" (`setVerified`), and
       `seenCode()` when opened. Lock icon in the chat list row of sealed chats.
-- [x] **A8. Encrypted groups.** Room form (`ui/views/room_form/`): an "End-to-end encrypted" switch shown only
+- [x] **A8. Encrypted groups.** Group form (`ui/views/group_form/`): an "End-to-end encrypted" switch shown only
       when creating a **group** with join = request / invite and visibility ≠ public (forces preview off; can't be
       changed later); `RoomService` passes `e2ee: true` to `room-create`. Group info shows "Encrypted group". Join
       / leave / remove refreshes `E2eeService._members` (call a new `E2eeService.membersChanged(room)` from

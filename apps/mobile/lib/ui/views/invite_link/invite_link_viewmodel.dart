@@ -25,7 +25,9 @@ class InviteLinkViewModel extends BaseViewModel with OcTexts {
   String? token;
   bool loaded = false;
 
-  String get name => locator<ChatService>().groupOf(OcRoomIds.group(groupId))?.name ?? '';
+  ApiGroup? get _group => locator<ChatService>().groupOf(OcRoomIds.group(groupId));
+  String get name => _group?.name ?? '';
+  ApiGroupKind? get kind => _group?.kind;
   String? get url => token == null ? null : _rooms.inviteUrl(token!);
 
   Future<void> _run(ApiRoomInviteInputAction a) async {

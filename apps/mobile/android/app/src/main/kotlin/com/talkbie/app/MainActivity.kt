@@ -37,7 +37,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         val keep = CallService.on
         fragment()?.arguments?.putBoolean(DESTROY_ENGINE, !keep)
-        AppEngine.screenClosed(keep)
+        AppEngine.screenClosed(flutterEngine, keep)
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

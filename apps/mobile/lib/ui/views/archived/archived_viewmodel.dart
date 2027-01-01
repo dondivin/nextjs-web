@@ -26,10 +26,11 @@ class ArchivedViewModel extends ReactiveViewModel with OcTexts {
 
   void open(OcRoom r) => locator<NavigationService>().navigateToConversationView(roomId: r.id);
 
-  Future<void> actions(OcRoomRow row, {Widget? preview}) async {
+  Future<void> actions(OcRoomRow row, {Rect? from, Widget? preview}) async {
     final res = await locator<MenuService>().show(
       title: preview == null ? row.room.title : null,
       preview: preview,
+      from: from,
       closeLabel: t('md.close'),
       actions: [
         OcMenuAction(id: 'unarchive', label: t('app.unarchive'), icon: Icons.unarchive_outlined),

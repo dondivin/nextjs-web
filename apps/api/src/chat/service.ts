@@ -3,6 +3,8 @@ import { createHash, randomBytes, timingSafeEqual } from 'crypto'
 import { createLocalReq, logoutOperation, refreshOperation, type Payload } from 'payload'
 import { hasRole } from '../access'
 import { getDictionary, getLanguages } from '../i18n/data'
+import { en } from '../i18n/strings'
+import { roomKey } from '@oddsclub/shared/room-key'
 import type { Member, User } from '../payload-types'
 import { isGradient, randomGradient } from '@oddsclub/shared/gradient'
 import { findPair, pmMembers, pmRoom, relationsOf, relView, pairKey } from './pm'
@@ -239,9 +241,9 @@ export async function prepareSend(ctx: Ctx, b: Body, text: string, opts: { batch
     const gid = groupIdOf(str(b.room, 40)) as string
     const acc = await roomAccess(ctx.payload, ctx.viewer, gid)
     if (!acc) throw new ChatError(ctx.t('chat.err.notAllowed'), 404)
-    if (!acc.canPost) throw new ChatError(acc.room.kind === 'channel' && acc.status === 'member' ? ctx.t(acc.room.owner ? 'groups.err.channelOwned' : 'groups.err.channel') : ctx.t('groups.err.join'), 403)
+    if (!acc.canPost) throw new ChatError(acc.room.kind === 'channel' && acc.status === 'member' ? ctx.t(acc.room.owner ? 'groups.err.channelOwned' : 'groups.err.channel') : ctx.t(forKind(acc.room, 'groups.err.join')), 403)
     // the room's own blocked words (set by its owner / admins; the team isn't held to them, as with the site's list)
-    if (ctx.viewer.kind !== 'staff' && [text, ...(opts.also ?? [])].some((x) => x && hitsWord(x, roomWords(acc.room)))) throw new ChatError(ctx.t('rooms.err.blockedWord'))
+    if (ctx.viewer.kind !== 'staff' && [text, ...(opts.also ?? [])].some((x) => x && hitsWord(x, roomWords(acc.room)))) throw new ChatError(ctx.t(forKind(acc.room, 'rooms.err.blockedWord')))
     // an encrypted group takes only sealed messages (src/chat/e2ee.ts)
     if (acc.room.e2ee && !opts.sealed) throw new ChatError(ctx.t('e2ee.err.sealedOnly'), 400)
     room = groupRoom(gid)
@@ -471,7 +473,7 @@ export async function edit(ctx: Ctx, b: Body) {
     if (gid && ctx.viewer.kind !== 'staff') {
       const acc = await roomAccess(ctx.payload, ctx.viewer, gid)
       if (!acc?.canPost) throw new ChatError(ctx.t('chat.err.notAllowed'), 403)
-      if (hitsWord(text, roomWords(acc.room))) throw new ChatError(ctx.t('rooms.err.blockedWord'))
+      if (hitsWord(text, roomWords(acc.room))) throw new ChatError(ctx.t(forKind(acc.room, 'rooms.err.blockedWord')))
     }
   }
   const editedAt = new Date().toISOString()
@@ -1004,7 +1006,7 @@ export async function groupJoin(ctx: Ctx, b: Body) {
   if (!acc) throw new ChatError(ctx.t('chat.err.notAllowed'), 404)
   if (acc.status === 'member') return { status: 'member' }
   const next = acc.room.join === 'open' || acc.status === 'invited' ? 'member' : acc.room.join === 'request' ? 'requested' : null
-  if (!next) throw new ChatError(ctx.t('groups.err.inviteOnly'), 403)
+  if (!next) throw new ChatError(ctx.t(forKind(acc.room, 'groups.err.inviteOnly')), 403)
   const answers = await checkedAnswers(ctx, acc.questions, b.answers)
   if (next === 'member' && acc.room.e2ee) await e2eeRoomFull(ctx, String(acc.room.id))
   await setMembership(ctx.payload, String(acc.room.id), ctx.viewer.uid as string, next, answers)
@@ -1045,6 +1047,8 @@ export async function autoJoin(payload: Payload, memberId: string) {
 
 /* ---------- rooms made by members (rights come from their role) ---------- */
 const JOINS = ['open', 'request', 'invite']
+/** the text for a group; for a channel, its own (packages/shared/room-key.ts) */
+const forKind = (room: { kind?: string | null }, key: string) => roomKey(en, room.kind, key)
 async function adminOf(ctx: Ctx, id: unknown, ownerOnly = false) {
   const acc = await roomAccess(ctx.payload, ctx.viewer, str(id, 40))
   if (!acc || !(ownerOnly ? acc.isOwner || ctx.viewer.kind === 'staff' : acc.isAdmin)) throw new ChatError(ctx.t('chat.err.notAllowed'), 403)
@@ -1052,11 +1056,11 @@ async function adminOf(ctx: Ctx, id: unknown, ownerOnly = false) {
 }
 async function roomFields(ctx: Ctx, b: Body, kindAllowed: (k: string) => boolean) {
   const cfg = await chatConfig(ctx.payload)
-  const name = str(b.name, 100).trim().replace(/\s+/g, ' ')
-  if (name.length < 2 || name.length > 60) throw new ChatError(ctx.t('rooms.err.name'))
-  for (const t of [name, str(b.description, 300), str(b.rules, 1000)]) { const bad = t && checkText(ctx, cfg, t); if (bad) throw new ChatError(bad) }
   const kind = b.kind === 'channel' ? 'channel' : 'group'
-  if (!kindAllowed(kind)) throw new ChatError(ctx.t('rooms.err.kind'), 403)
+  const name = str(b.name, 100).trim().replace(/\s+/g, ' ')
+  if (name.length < 2 || name.length > 60) throw new ChatError(ctx.t(forKind({ kind }, 'rooms.err.name')))
+  for (const t of [name, str(b.description, 300), str(b.rules, 1000)]) { const bad = t && checkText(ctx, cfg, t); if (bad) throw new ChatError(bad) }
+  if (!kindAllowed(kind)) throw new ChatError(ctx.t(forKind({ kind }, 'rooms.err.kind')), 403)
   const join = JOINS.includes(String(b.join)) ? String(b.join) : 'open'
   const visibility = b.visibility === 'members' || b.visibility === 'hidden' ? b.visibility : 'public'
   const gradient = isGradient(b.gradient) ? { gradient: b.gradient } : {}
@@ -1093,9 +1097,10 @@ export async function roomCreate(ctx: Ctx, b: Body) {
 
 export async function roomUpdate(ctx: Ctx, b: Body) {
   const acc = await adminOf(ctx, b.id)
-  const p = ctx.perms, staff = ctx.viewer.kind === 'staff'
-  // changing group ↔ channel needs the right for the new kind
-  const data = await roomFields(ctx, b, (k) => staff || k === acc.room.kind || (k === 'channel' ? p.createChannels : p.createGroups))
+  // a group stays a group and a channel a channel: they work differently (who posts, what its people were told when they joined)
+  const kind = acc.room.kind || 'group'
+  if (b.kind !== undefined && b.kind !== null && b.kind !== kind) throw new ChatError(ctx.t('rooms.err.kindFixed'))
+  const data = await roomFields(ctx, { ...b, kind }, () => true)
   // an encrypted group stays a private group (it can't be opened up: its messages can't be shown to non-members)
   if (acc.room.e2ee && (data.kind !== 'group' || data.join === 'open' || data.visibility === 'public' || data.preview)) throw new ChatError(ctx.t('e2ee.err.groupKind'))
   await ctx.payload.update({ collection: 'chat-rooms', id: acc.room.id, data, overrideAccess: true })
@@ -1201,7 +1206,7 @@ export async function roomMember(ctx: Ctx, b: Body) {
     await setMembership(ctx.payload, id, uid, 'member')
   }
   else if (action === 'decline' || action === 'remove') await setMembership(ctx.payload, id, uid, null)
-  else if (action === 'admin' || action === 'unadmin') { if (!(await setRoomAdmin(ctx.payload, id, uid, action === 'admin'))) throw new ChatError(ctx.t('rooms.err.notMember')) }
+  else if (action === 'admin' || action === 'unadmin') { if (!(await setRoomAdmin(ctx.payload, id, uid, action === 'admin'))) throw new ChatError(ctx.t(forKind(acc.room, 'rooms.err.notMember'))) }
   else throw new ChatError(ctx.t('chat.err.notAllowed'))
   return {}
 }

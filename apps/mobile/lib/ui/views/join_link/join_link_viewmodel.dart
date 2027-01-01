@@ -39,17 +39,17 @@ class JoinLinkViewModel extends BaseViewModel with OcTexts {
   bool get _channel => room?.kind == ApiGroupKind.channel;
 
   String? get photo => room?.photo == null || room!.photo!.isEmpty ? null : locator<ApiService>().fileUrl(room!.photo!);
-  String get over => t(!joined ? 'app.joinByLink' : _channel ? 'app.invited.inChannel' : 'app.invited.inGroup');
+  String get over => joined ? t(_channel ? 'app.invited.follows' : 'app.invited.inGroup') : roomText(room?.kind, 'app.joinByLink');
   String get size => groupSize(room!.kind, room!.members);
 
   /// what the button does
   String? get what => joined
       ? null
       : !signedIn
-          ? t('app.invited.signIn', {'name': room!.name})
-          : t(_channel ? 'app.invited.channel' : 'app.invited.group');
+          ? roomText(room!.kind, 'app.invited.signIn', {'name': room!.name})
+          : t(_channel ? 'app.invited.follow' : 'app.invited.group');
 
-  String get button => t(joined ? 'pm.openChat' : signedIn ? 'groups.join' : 'auth.submitSignIn');
+  String get button => joined ? t('pm.openChat') : signedIn ? roomText(room?.kind, 'groups.join') : t('auth.submitSignIn');
 
   Future<void> load() async {
     problem = null;

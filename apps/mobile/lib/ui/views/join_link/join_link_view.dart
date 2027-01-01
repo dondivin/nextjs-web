@@ -41,7 +41,7 @@ class JoinLinkView extends StackedView<JoinLinkViewModel> {
         line: m.size,
         encrypted: g.e2ee ? m.t('e2ee.encryptedGroup') : null,
       ),
-      if (g.description.isNotEmpty || g.rules.isNotEmpty) OcGroupWords(description: g.description, rules: g.rules, rulesTitle: m.t('groups.rulesTitle')),
+      if (g.description.isNotEmpty || g.rules.isNotEmpty) OcGroupWords(description: g.description, rules: g.rules, rulesTitle: m.roomText(g.kind, 'groups.rulesTitle')),
       if (m.what case final what?) OcInset(Text(what, key: const Key('invite-what'), textAlign: TextAlign.center, style: OcType.body.copyWith(height: 1.45, color: context.oc.inkSoft))),
     ];
   }

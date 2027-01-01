@@ -16,6 +16,7 @@ import '../../services/start_service.dart';
 import '../../services/transfer_service.dart';
 import '../../utils/format.dart';
 import '../../utils/web.dart';
+import 'oc_wrong.dart';
 
 /// Texts of the server for view models: `t('auth.email')` (docs/MOBILE-APP-DESIGN.md: every text comes from the server).
 mixin OcTexts {
@@ -23,15 +24,18 @@ mixin OcTexts {
   String t(String key, [Map<String, Object> vars = const {}]) => _texts.t(key, vars);
   String raw(String key, [Map<String, Object> vars = const {}]) => _texts.raw(key, vars);
 
+  /// a text about a group or a channel, in its own words (`ConfigService.roomText`)
+  String roomText(ApiGroupKind? kind, String key, [Map<String, Object> vars = const {}]) => _texts.roomText(kind, key, vars);
+
   Future<void> privacyPolicy() async {
     if (!await OcWeb.open(_texts.privacyUrl)) locator<PageNoteService>().say(t('app.linkFailed'));
   }
 
-  /// "Group · 24 members", "Channel · 1 member"
-  String groupSize(ApiGroupKind kind, int n) => t(n == 1 ? 'groups.sub1' : 'groups.sub', {'kind': t('groups.kind.${kind.wire}'), 'n': OcFormat.count(n)});
+  /// "Group · 24 members", "Channel · 1 follower"
+  String groupSize(ApiGroupKind kind, int n) => roomText(kind, n == 1 ? 'groups.sub1' : 'groups.sub', {'kind': t('groups.kind.${kind.wire}'), 'n': OcFormat.count(n)});
 
-  /// "Join" (open, or I am invited) or "Request to join"
-  String groupJoin(ApiGroup? g) => t(g?.status == ApiGroupStatus.invited || g?.join == ApiGroupJoin.open ? 'groups.join' : 'groups.requestJoin');
+  /// "Join" (open, or I am invited) or "Request to join"; a channel: "Follow" or "Ask to follow"
+  String groupJoin(ApiGroup? g) => roomText(g?.kind, g?.status == ApiGroupStatus.invited || g?.join == ApiGroupJoin.open ? 'groups.join' : 'groups.requestJoin');
 
   /// a file on its way: "Preparing 40%", "2.1 MB of 3.4 MB"; null: it waits its turn
   String transferText(OcTransfer? now) => switch (now) {
@@ -52,6 +56,9 @@ abstract class OcFormModel extends BaseViewModel with OcTexts {
 
   /// errors under the fields (already translated), by field name
   final errors = <String, String>{};
+
+  /// tells the page to go to the first field with an error (`OcPage(wrong: m.wrong)`)
+  final wrong = OcWrong();
 
   /// an error that isn't about one field (A4e: "can't reach the server", "wrong code"). A screen whose only field the
   /// error is about ([noticeField]: the email, the code, the password) shows it under that field, with the red ring;
@@ -81,7 +88,17 @@ abstract class OcFormModel extends BaseViewModel with OcTexts {
   bool placeError(OcError e) => false;
 
   /// the text field [name] (made once, disposed with the model)
-  TextEditingController field(String name) => _controllers.putIfAbsent(name, () => TextEditingController()..addListener(() => _edited(name)));
+  TextEditingController field(String name) => _controllers.putIfAbsent(name, () {
+        final c = TextEditingController();
+        var last = '';
+        // (a controller also speaks when only the cursor moves: an error stays until something is typed)
+        return c
+          ..addListener(() {
+            if (c.text == last) return;
+            last = c.text;
+            _edited(name);
+          });
+      });
 
   String value(String name) => field(name).text;
 
@@ -100,6 +117,7 @@ abstract class OcFormModel extends BaseViewModel with OcTexts {
     errors.clear();
     if (checks && !check()) {
       rebuildUi();
+      if (errors.isNotEmpty) wrong.show();
       return false;
     }
     setBusy(true);
@@ -116,6 +134,7 @@ abstract class OcFormModel extends BaseViewModel with OcTexts {
       return false;
     } finally {
       setBusy(false);
+      if (errors.isNotEmpty && !disposed) wrong.show();
     }
   }
 
@@ -155,6 +174,7 @@ abstract class OcFormModel extends BaseViewModel with OcTexts {
     for (final c in _controllers.values) {
       c.dispose();
     }
+    wrong.dispose();
     super.dispose();
   }
 }

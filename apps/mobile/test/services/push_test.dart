@@ -1,13 +1,16 @@
 // Calls that ring when the app is closed: an iPhone registers with Apple's own token (no Firebase), a server that starts
 // to send phone pushes is noticed, and Decline reaches the server when only the ring runs.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_callkit_incoming/entities/entities.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talkbie/app/app.locator.dart';
 import 'package:talkbie/constants/oc_storage_keys.dart';
+import 'package:talkbie/services/call_service.dart';
 import 'package:talkbie/services/config_service.dart';
 import 'package:talkbie/services/notice_service.dart';
 import 'package:talkbie/constants/oc_env.dart';
@@ -16,6 +19,7 @@ import 'package:talkbie/services/push_service.dart';
 import 'package:talkbie/services/session_service.dart';
 
 import '../helpers/oc_test_services.dart';
+import 'calls_test.dart' show FakeEngine;
 
 const ben = '64b7f0c2a1d3e4f5a6b7c8d9', apple = 'ab12cd34ab12cd34ab12cd34ab12cd34ab12cd34ab12cd34ab12cd34ab12cd34';
 
@@ -80,6 +84,92 @@ void main() {
     await pumpEventQueue();
     expect(told(s), isEmpty);
     await locator<PushService>().off();
+  });
+
+  group('what the phone says about its ring', () {
+    const ring = {'callId': 'p1', 'from': ben, 'name': 'Ben', 'video': false};
+    /// the ringing plugin, as it is: asked to end a ring, it says so as if the person had done it
+    Future<(FakeServer, CallService, Future<void> Function(String), Future<void> Function(AppLifecycleState))> ringing() async {
+      final s = await iphone([]);
+      locator.unregister<CallService>();
+      final calls = CallService(engine: FakeEngine.new)..attach();
+      locator.registerSingleton<CallService>(calls);
+      s
+        ..on('/chat-api/calls', (_) => {'calls': [], 'more': false, 'profiles': <String, Object?>{}})
+        ..on('/chat-api/call-ring', (_) => {})
+        ..on('/chat-api/call-ice', (_) => {})
+        ..on('/chat-api/call-end', (_) => {'status': 'ended', 'duration': 0})
+        ..on('/chat-api/call-answer', (_) => {'iceServers': []})
+        ..on('/chat-api/call-get', (_) => {
+              'call': {'id': 'p1', 'with': ben, 'out': false, 'kind': 'voice', 'status': 'ringing', 'at': 1, 'duration': 0},
+              'sdp': 'v=0 their offer', 'candidates': <Object?>[], 'iceServers': <Object?>[], 'profiles': <String, Object?>{},
+            });
+      final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      var accepted = false;
+      Future<void> says(String what) async {
+        if (what == 'ACCEPT') accepted = true;
+        await m.handlePlatformMessage('flutter_callkit_incoming_events',
+            const StandardMethodCodec().encodeSuccessEnvelope({'event': 'com.hiennv.flutter_callkit_incoming.ACTION_CALL_$what', 'body': {'id': OcRing.uuidOf('p1'), 'extra': ring}}), (_) {});
+      }
+
+      m.setMockMethodCallHandler(const MethodChannel('flutter_callkit_incoming'), (c) async {
+        if (c.method == 'endCall') unawaited(Future(() => says(accepted ? 'ENDED' : 'DECLINE')));
+        return c.method == 'activeCalls' ? [] : null;
+      });
+      await locator<PushService>().attach();
+      await pumpEventQueue();
+      addTearDown(() async {
+        await calls.hangUp();
+        await locator<PushService>().off();
+      });
+      return (s, calls, says, (AppLifecycleState st) async => locator<PushService>().didChangeAppLifecycleState(st));
+    }
+
+    test('Accept while the app was in the background: the call goes on when the app comes to the front', () async {
+      final (s, calls, says, state) = await ringing();
+      await state(AppLifecycleState.paused);
+      // (the ring, Accept, and the app in front, all before the server has answered the first question)
+      final net = Completer<void>();
+      s.slow = net.future;
+      await says('INCOMING');
+      await pumpEventQueue();
+      await says('ACCEPT');
+      await state(AppLifecycleState.resumed);
+      await pumpEventQueue();
+      net.complete();
+      await pumpEventQueue();
+      expect(calls.current?.phase, OcCallPhase.connecting);
+      expect(s.paths.where((p) => p == '/chat-api/call-answer'), hasLength(1));
+      expect(s.paths, isNot(contains('/chat-api/call-end')));
+    });
+
+    test('the app is in front: its own page rings instead, and the phone taking its ring away declines nothing', () async {
+      final (s, calls, says, _) = await ringing();
+      await says('INCOMING');
+      await pumpEventQueue();
+      expect(calls.current?.phase, OcCallPhase.incoming);
+      expect(calls.current!.system, isFalse);
+      expect(s.paths, isNot(contains('/chat-api/call-end')));
+    });
+
+    test('Decline and Hang up by the person still count', () async {
+      final (s, calls, says, state) = await ringing();
+      await state(AppLifecycleState.paused);
+      await OcRing.end('p1');   // (its last ring was taken away; now it rings again)
+      await pumpEventQueue();
+      await says('INCOMING');
+      await pumpEventQueue();
+      await says('DECLINE');
+      await pumpEventQueue();
+      expect(calls.current!.phase, OcCallPhase.ended);
+      expect(s.calls.lastWhere((c) => c.$1 == '/chat-api/call-end').$2['reason'], 'decline');
+    });
+  });
+
+  test('there is only ever one TalkBie: a second screen would be a second app, and both would answer the call', () {
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    final main = RegExp(r'<activity\s+android:name="\.MainActivity"[^>]*>').firstMatch(manifest)![0]!;
+    expect(main, contains('android:launchMode="singleTask"'));
   });
 
   test('a call push rings with who calls and their picture (Google keeps the name `from` for itself: `caller`)', () async {

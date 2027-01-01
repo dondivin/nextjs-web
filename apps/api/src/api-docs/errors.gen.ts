@@ -1282,6 +1282,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     },
     {
       "status": 400,
+      "key": "rooms.err.kindFixed",
+      "text": "A group can’t become a channel, and a channel can’t become a group. Create a new one instead."
+    },
+    {
+      "status": 400,
       "key": "rooms.err.name",
       "text": "Give the group a name of 2 to 60 characters."
     },

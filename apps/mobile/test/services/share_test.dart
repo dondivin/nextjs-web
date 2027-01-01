@@ -12,6 +12,7 @@ import 'package:talkbie/constants/oc_storage_keys.dart';
 import 'package:talkbie/models/chat_room.dart';
 import 'package:talkbie/models/oc_error.dart';
 import 'package:talkbie/services/api/generated/api_client.g.dart' show OcUpload;
+import 'package:talkbie/services/break_service.dart';
 import 'package:talkbie/services/chat_service.dart';
 import 'package:talkbie/services/config_service.dart';
 import 'package:talkbie/services/media_service.dart';
@@ -113,6 +114,35 @@ void main() {
       await x.share.home();
       expect(opened(x.nav), 0);
       expect(x.share.waiting, isNotNull);
+    });
+
+    test('on a break it waits (the chat list says so), and opens when the break ends', () async {
+      final x = await phone();
+      final breaks = locator<BreakService>();
+      await breaks.start(OcBreakLength.day);
+      x.share.waiting = {'id': 's1', 'text': '', 'files': 1};
+      await x.share.home();
+      expect(opened(x.nav), 0);
+      expect(x.share.waiting, isNotNull);
+      await breaks.stop();
+      await settled();
+      expect(opened(x.nav), 1);
+    });
+
+    // File managers call the same PDF by different types, and send several files together as "*/*": a list of types here
+    // left TalkBie out of their menu, or opened it with nothing (owner, 2027-01-01).
+    test('Android: offered for every file, one or several, and every form of a share is read', () {
+      final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+      final share = manifest.substring(manifest.indexOf('android:name=".ShareActivity"'));
+      final filters = share.substring(0, share.indexOf('</activity>')).split('<intent-filter>').skip(1).toList();
+      expect(filters, hasLength(2));
+      for (final f in filters) {
+        expect(RegExp('mimeType="([^"]+)"').allMatches(f).map((m) => m[1]), ['*/*']);
+      }
+      final kotlin = File('android/app/src/main/kotlin/com/talkbie/app/Shares.kt').readAsStringSync();
+      for (final form in ['is Iterable<*>', 'is Array<*>', 'i.clipData', 'uri(i.data)', 'putExtra(Shares.LOST, 1)']) {
+        expect(kotlin, contains(form));
+      }
     });
 
     test('nothing in it: no page', () async {

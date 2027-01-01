@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../common/oc_wrong.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
@@ -21,7 +22,7 @@ class OcCheckbox extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.oc;
     final d = context.reduceMotion ? Duration.zero : OcMotion.colour;
-    return Semantics(
+    return OcWrongSpot(wrong: error != null, child: Semantics(
       checked: value,
       label: error == null ? label : '$label. $error',
       enabled: onChanged != null,
@@ -65,7 +66,7 @@ class OcCheckbox extends StatelessWidget {
           ]),
         ),
       ),
-    );
+    ));
   }
 }
 

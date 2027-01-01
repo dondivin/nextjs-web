@@ -19,7 +19,7 @@ import {
 import { groupSchema, type GroupForm } from '@/backoffice/lib/forms'
 import { addAllMembers, deleteGroup, findMembers, groupColor, groupInviteLink, groupPhoto, saveGroup, setGroupMember } from '@/backoffice/actions/groups'
 import { ROOM_COLORS } from '@oddsclub/shared/gradient'
-import { GroupAvatar, GroupFields } from './group-fields'
+import { GroupAvatar, GroupFields, KIND } from './group-fields'
 import { QuestionsEditor } from './group-questions'
 
 export type GroupMemberRow = { id: string; name: string; gradient: string | null; status: 'member' | 'requested' | 'invited'; since: string; lastSeen: string | null; admin?: boolean; owner?: boolean; answers?: { q: string; a: string }[] }
@@ -40,6 +40,7 @@ export function GroupEditor({ id, initial, members, gradient, photo = null, upda
   const [confirmDelete, setConfirmDelete] = useState(false)
   const { control, register, handleSubmit, formState, reset } = useForm<GroupForm>({ resolver: zodResolver(groupSchema), defaultValues: initial })
   const v = useWatch({ control }) as GroupForm
+  const channel = initial.kind === 'channel'
 
   function act(fn: () => Promise<{ ok: boolean; error?: string }>, done: string) {
     start(async () => { const r = await fn(); if (r.ok) { toast.success(done); router.refresh() } else toast.error(r.error) })
@@ -57,7 +58,7 @@ export function GroupEditor({ id, initial, members, gradient, photo = null, upda
           <Button variant="ghost" size="icon" asChild><Link href="/admin/groups" aria-label="Back to groups"><ArrowLeft /></Link></Button>
           <GroupAvatar gradient={gradient} photo={photo} kind={v.kind} size={40} />
           <div className="min-w-0">
-            <h1 className="truncate text-2xl font-semibold tracking-tight">{v.name || 'Room'}</h1>
+            <h1 className="truncate text-2xl font-semibold tracking-tight">{v.name || (channel ? 'Channel' : 'Group')}</h1>
             <p className="text-sm text-muted-foreground">{owner ? `Made by ${owner} · ` : 'Team room · '}{formState.isDirty ? 'Unsaved changes' : `Saved ${formatDistanceToNowStrict(new Date(updatedAt), { addSuffix: true })}`}</p>
           </div>
         </div>
@@ -71,22 +72,23 @@ export function GroupEditor({ id, initial, members, gradient, photo = null, upda
         <div className="flex min-w-0 flex-col gap-6">
           <RoomPicture id={id} kind={v.kind} gradient={gradient} photo={photo} />
           <Card>
-            <CardHeader><CardTitle>Settings</CardTitle><CardDescription>How the room works in the chat.</CardDescription></CardHeader>
-            <CardContent><GroupFields control={control} register={register} errors={formState.errors} /></CardContent>
+            <CardHeader><CardTitle>{channel ? 'Channel settings' : 'Group settings'}</CardTitle><CardDescription>{KIND[initial.kind].hint}.</CardDescription></CardHeader>
+            <CardContent><GroupFields kind={initial.kind} control={control} register={register} errors={formState.errors} /></CardContent>
           </Card>
-          <Card>
-            <CardHeader><CardTitle>Questions to join</CardTitle><CardDescription>Asked when someone joins. An answer can become a badge next to the member’s name.</CardDescription></CardHeader>
+          {/* (a channel is followed with one tap: only one that already asks something keeps its questions) */}
+          {(!channel || initial.questions.length > 0) && <Card>
+            <CardHeader><CardTitle>{channel ? 'Questions before following' : 'Questions to join'}</CardTitle><CardDescription>Asked when someone joins. An answer can become a badge next to the member’s name.</CardDescription></CardHeader>
             <CardContent>
               <Controller control={control} name="questions" render={({ field }) => <QuestionsEditor value={field.value} onChange={field.onChange} />} />
               {formState.errors.questions && <p className="mt-2 text-sm text-destructive">{formState.errors.questions.message || formState.errors.questions.root?.message || 'Check the questions: each needs 2 to 120 characters.'}</p>}
             </CardContent>
-          </Card>
+          </Card>}
         </div>
 
         <Card className="xl:sticky xl:top-20">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Users className="size-4" />Members</CardTitle>
-            <CardDescription>{list.member.length} member{list.member.length === 1 ? '' : 's'}. The team (moderators) can read and post in every room without joining.</CardDescription>
+            <CardTitle className="flex items-center gap-2"><Users className="size-4" />{channel ? 'Followers' : 'Members'}</CardTitle>
+            <CardDescription>{list.member.length} {channel ? 'follower' : 'member'}{list.member.length === 1 ? '' : 's'}. The team (moderators) can read and post in every room without joining.</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
             <InviteLink roomId={id} base={inviteBase} token={inviteToken} onDone={() => router.refresh()} />
@@ -97,14 +99,14 @@ export function GroupEditor({ id, initial, members, gradient, photo = null, upda
             </Button>
             <Tabs defaultValue={list.requested.length ? 'requested' : 'member'}>
               <TabsList>
-                <TabsTrigger value="member">Members</TabsTrigger>
+                <TabsTrigger value="member">{channel ? 'Followers' : 'Members'}</TabsTrigger>
                 <TabsTrigger value="requested">Waiting{list.requested.length ? <Badge className="ml-1.5 bg-warning/20 text-foreground">{list.requested.length}</Badge> : null}</TabsTrigger>
                 <TabsTrigger value="invited">Invited{list.invited.length ? <Badge variant="secondary" className="ml-1.5">{list.invited.length}</Badge> : null}</TabsTrigger>
               </TabsList>
               {(['member', 'requested', 'invited'] as const).map((tab) => (
                 <TabsContent key={tab} value={tab} className="mt-3">
                   {list[tab].length === 0 ? (
-                    <p className="py-6 text-center text-sm text-muted-foreground">{tab === 'member' ? 'No members yet.' : tab === 'requested' ? 'Nobody is waiting to join.' : 'No open invites.'}</p>
+                    <p className="py-6 text-center text-sm text-muted-foreground">{tab === 'member' ? channel ? 'Nobody follows it yet.' : 'No members yet.' : tab === 'requested' ? 'Nobody is waiting to join.' : 'No open invites.'}</p>
                   ) : (
                     <ul className="flex max-h-[420px] flex-col divide-y overflow-y-auto">
                       {list[tab].map((m) => (

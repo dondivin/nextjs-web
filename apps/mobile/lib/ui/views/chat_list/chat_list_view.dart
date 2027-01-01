@@ -72,7 +72,7 @@ class ChatListView extends StackedView<ChatListViewModel> {
           child: OcChatRow(key: ValueKey(r.id), avatar: avatar(r), title: r.title, preview: m.t('app.paused'), semanticsLabel: '${r.title}, ${m.t('app.paused')}', onTap: () => m.open(r)),
         );
       }
-      OcChatRow chatRow({bool lifted = false}) => OcChatRow(
+      OcChatRow chatRow({BuildContext? at, bool lifted = false}) => OcChatRow(
             key: lifted ? null : ValueKey(r.id),
             avatar: avatar(r),
             title: r.title,
@@ -89,9 +89,9 @@ class ChatListView extends StackedView<ChatListViewModel> {
             locked: m.isLocked(r),
             semanticsLabel: m.rowLabel(row),
             onTap: lifted ? null : () => m.open(r),
-            onLongPress: lifted ? null : () => m.rowActions(row, preview: OcSurface(kind: OcSurfaceKind.sheet, radius: 24, child: chatRow(lifted: true))),
+            onLongPress: lifted ? null : () => m.rowActions(row, from: ocPlaceOf(at), preview: OcSurface(kind: OcSurfaceKind.sheet, radius: 24, child: chatRow(lifted: true))),
           );
-      return chatRow();
+      return Builder(key: ValueKey('place-${r.id}'), builder: (at) => chatRow(at: at));
     }
 
     Widget body;

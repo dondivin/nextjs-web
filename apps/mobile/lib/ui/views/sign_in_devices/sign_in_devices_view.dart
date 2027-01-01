@@ -30,6 +30,7 @@ class SignInDevicesView extends StackedView<SignInDevicesViewModel> {
           ]),
         );
     return OcPage(
+      wrong: m.wrong,
       back: () => Navigator.of(context).maybePop(),
       backLabel: m.t('app.back'),
       top: OcSpace.l,

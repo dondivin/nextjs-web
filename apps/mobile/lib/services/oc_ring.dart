@@ -11,6 +11,7 @@ import '../constants/oc_brand.dart';
 import '../constants/oc_env.dart';
 import '../constants/oc_storage_keys.dart';
 import '../models/chat_room.dart';
+import '../utils/patient.dart';
 import 'api/generated/api_client.g.dart';
 import 'api/generated/api_models.g.dart';
 import 'api/http_transport.dart';
@@ -39,8 +40,9 @@ class OcRing {
   /// Ring for a call. [texts]: the button words in the phone's language (the push brings them).
   /// [photo]: their picture's address, [tint]: the colours behind their initials without one, [said]: "Incoming voice call"
   /// (Rings.kt draws them on Android; an iPhone's call screen shows the name only).
-  static Future<void> show({required String id, required String from, required String name, required bool video, String? photo, String? tint, String? said, Map<String, String> texts = const {}}) =>
-      FlutterCallkitIncoming.showCallkitIncoming(CallKitParams(
+  static Future<void> show({required String id, required String from, required String name, required bool video, String? photo, String? tint, String? said, Map<String, String> texts = const {}}) {
+    rings(id);
+    return FlutterCallkitIncoming.showCallkitIncoming(CallKitParams(
         id: uuidOf(id),
         nameCaller: name,
         avatar: photo,
@@ -65,9 +67,21 @@ class OcRing {
         ),
         ios: IOSParams(handleType: 'generic', supportsVideo: true, supportsDTMF: false, supportsHolding: false, supportsGrouping: false, supportsUngrouping: false, maximumCallGroups: 1, maximumCallsPerCallGroup: 1, includesCallsInRecents: true, ringtonePath: 'system_ringtone_default'),
       ));
+  }
+
+  /// the calls whose ring this app took away itself
+  static final _byUs = <String>{};
+
+  /// The phone tells every end of a ring as if the person had pressed Decline or Hang up, also the ones asked for by
+  /// [end]: those are not a wish to end the call.
+  static bool endedByUs(String callId) => _byUs.contains(callId);
+
+  /// It rings (again): from now on Decline and Hang up are the person's.
+  static void rings(String callId) => _byUs.remove(callId);
 
   /// The ring (or the system's call) for this call goes away.
   static Future<void> end(String callId) async {
+    _byUs.add(callId);
     try {
       await FlutterCallkitIncoming.endCall(uuidOf(callId));
     } catch (_) {}
@@ -135,7 +149,8 @@ Future<void> _whileClosed(String what, Future<String?> Function()? token, OcTran
   try {
     final t = await (token ?? () => const FlutterSecureStorage().read(key: OcStorageKeys.token))();
     if (t == null) return;
-    await tell(OcApi(transport ?? OcHttpTransport(baseUrl: OcEnv.apiBase, token: () => t, locale: () => 'en')));
+    final api = OcApi(transport ?? OcHttpTransport(baseUrl: OcEnv.apiBase, token: () => t, locale: () => 'en'));
+    await ocPatient(() => tell(api), whileTrue: () => true);   // (a phone just woken by the push has no network yet)
   } catch (e) {
     debugPrint('push: $what did not reach the server ($e)');
   }

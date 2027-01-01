@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/widgets.dart' show Animation, BuildContext, Color, GlobalKey, NavigatorState, RoutePredicate, RouteSettings, RouteTransitionsBuilder, Widget;
+import 'package:flutter/widgets.dart' show Animation, BuildContext, Color, GlobalKey, NavigatorState, Rect, RoutePredicate, RouteSettings, RouteTransitionsBuilder, Widget;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -71,6 +71,9 @@ class FakeServer implements OcTransport {
   final handlers = <String, Map<String, Object?> Function(Map<String, Object?> body)>{};
   final calls = <(String, Map<String, Object?>)>[];
 
+  /// a slow network: nothing is answered before this is done
+  Future<void>? slow;
+
   void on(String path, Map<String, Object?> Function(Map<String, Object?> body) answer) => handlers[path] = answer;
 
   /// an `{ error }` answer, as the server sends it
@@ -86,7 +89,10 @@ class FakeServer implements OcTransport {
   }
 
   @override
-  Future<Map<String, Object?>> postJson(String path, Map<String, Object?> body, {bool app = false}) async => _answer(path, body);
+  Future<Map<String, Object?>> postJson(String path, Map<String, Object?> body, {bool app = false}) async {
+    if (slow case final s?) await s;
+    return _answer(path, body);
+  }
 
   @override
   Future<Map<String, Object?>> get(String path, Map<String, String> query) async => _answer(path, query);
@@ -110,7 +116,7 @@ class FakeMenus extends MenuService {
   String? next;
 
   @override
-  Future<String?> show({String? title, String? description, Widget? preview, OcMenuAlign align = OcMenuAlign.center, required List<OcMenuAction> actions, String closeLabel = 'Close', bool grid = false}) async {
+  Future<String?> show({String? title, String? description, Widget? preview, OcMenuAlign align = OcMenuAlign.center, required List<OcMenuAction> actions, String closeLabel = 'Close', bool grid = false, Rect? from}) async {
     shown.add((title: title, actions: actions));
     grids.add(grid);
     final n = next;
@@ -379,6 +385,12 @@ class FakeNavigation extends NavigationService {
   @override
   Future<T?>? clearStackAndShow<T>(String routeName, {dynamic arguments, int? id, Map<String, String>? parameters}) {
     _go('clear', routeName, arguments);
+    return Future.value();
+  }
+
+  @override
+  Future<T?>? pushNamedAndRemoveUntil<T>(String routeName, {RoutePredicate? predicate, dynamic arguments, int? id}) {
+    _go('over', routeName, arguments);
     return Future.value();
   }
 

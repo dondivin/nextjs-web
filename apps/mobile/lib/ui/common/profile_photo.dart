@@ -15,12 +15,12 @@ import '../../services/permission_service.dart';
 import '../widgets/common/oc_message_menu.dart';
 import '../widgets/common/oc_edit_picture.dart';
 
-/// A profile photo (Edit profile, the new-account step): library or camera, cropped to a square, made small.
-/// Null when cancelled at any step.
-Future<OcUpload?> pickProfilePhoto() async {
+/// The picture of a person (Edit profile, the new-account step), or of a group or channel ([title]: what the menu is called):
+/// library or camera, cropped to a square, made small. Null when cancelled at any step.
+Future<OcUpload?> pickProfilePhoto({String? title}) async {
   String t(String k) => locator<ConfigService>().t(k);
   final from = await locator<MenuService>().show(
-    title: t('profile.photoTitle'),
+    title: title ?? t('profile.photoTitle'),
     closeLabel: t('md.close'),
     grid: true,
     actions: [

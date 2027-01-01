@@ -295,6 +295,7 @@ void main() {
     expect(find.text(t('app.lock.after15')), findsNothing);
     phone.next = OcUnlock.yes;
     await tap(use);
+    await tester.pumpAndSettle();   // (the times open softly)
     await tap(t('app.lock.after15'));
     expect(lock.after, OcLockAfter.quarter);
     expect(tester.takeException(), isNull);

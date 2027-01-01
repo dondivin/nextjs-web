@@ -18,6 +18,7 @@ import '../../common/oc_gallery.dart';
 import '../../common/oc_media_spots.dart';
 import '../../common/oc_open_chat.dart';
 import '../../common/oc_form_model.dart';
+import '../../common/profile_photo.dart';
 
 /// E1 Group info: about a group / channel, its members, and what I can do (join, mute, answers, manage, leave).
 class GroupInfoViewModel extends ReactiveViewModel with OcTexts {
@@ -63,9 +64,12 @@ class GroupInfoViewModel extends ReactiveViewModel with OcTexts {
   String? get gradient => group?.gradient;
   ApiGroupKind get kind => group?.kind ?? info?.kind ?? ApiGroupKind.group;
 
+  /// a text in the words of a group or of a channel
+  String word(String key, [Map<String, Object> vars = const {}]) => roomText(kind, key, vars);
+
   String get subtitle => groupSize(kind, group?.members ?? info?.count ?? info?.members.length ?? 0);
 
-  String get howToJoin => switch (group?.join ?? info?.join) { ApiGroupJoin.request => t('gi.join.request'), ApiGroupJoin.invite => t('gi.join.invite'), _ => t('gi.join.open') };
+  String get howToJoin => switch (group?.join ?? info?.join) { ApiGroupJoin.request => word('gi.join.request'), ApiGroupJoin.invite => t('gi.join.invite'), _ => word('gi.join.open') };
 
   bool get member => group?.status == ApiGroupStatus.member;
   bool get admin => (group?.isAdmin ?? false) || chat.canEdit;
@@ -134,9 +138,9 @@ class GroupInfoViewModel extends ReactiveViewModel with OcTexts {
   Future<void> leave() async {
     final ok = await locator<DialogService>().showCustomDialog(
       variant: DialogType.confirm,
-      title: t('groups.leaveConfirm', {'name': name}),
-      description: t('groups.leaveText'),
-      mainButtonTitle: t('groups.leave'),
+      title: word('groups.leaveConfirm', {'name': name}),
+      description: word('groups.leaveText'),
+      mainButtonTitle: word('groups.leave'),
       secondaryButtonTitle: t('search.cancel'),
       data: true,
     );
@@ -155,7 +159,7 @@ class GroupInfoViewModel extends ReactiveViewModel with OcTexts {
   Future<void> openWallpaper() async => _nav.navigateToWallpaperView(room: OcRoomIds.group(groupId));
   void answers() => _nav.navigateToJoinQuestionsView(groupId: groupId, edit: true);
   Future<void> manage() async {
-    await _nav.navigateToRoomFormView(groupId: groupId);
+    await (kind == ApiGroupKind.channel ? _nav.navigateToChannelFormView(groupId: groupId) : _nav.navigateToGroupFormView(groupId: groupId));
     unawaited(load());
   }
 
@@ -169,6 +173,23 @@ class GroupInfoViewModel extends ReactiveViewModel with OcTexts {
   final spots = OcMediaSpots();
   void openPhoto() {
     if (photo != null) _nav.navigateToMediaViewerView(gallery: OcOnePhoto(url: photo!, title: name, closeLabel: t('md.close'), spots: spots), start: OcOnePhoto.id);
+  }
+
+  /// an admin adds or changes the picture right here (taking it away: in the settings)
+  bool photoBusy = false;
+  Future<void> changePhoto() async {
+    final file = await pickProfilePhoto(title: t(photo == null ? 'rooms.photoAdd' : 'rooms.photoChange'));
+    if (file == null) return;
+    photoBusy = true;
+    rebuildUi();
+    try {
+      await _rooms.photo(groupId, file);
+    } on OcError catch (e) {
+      _notes.say(e.offline ? t('chat.offline') : e.message ?? t('auth.err.generic'));
+    } finally {
+      photoBusy = false;
+      rebuildUi();
+    }
   }
 
   void openPerson(String uid) => _nav.navigateToPersonView(uid: uid);

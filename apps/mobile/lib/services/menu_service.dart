@@ -16,9 +16,12 @@ class MenuService {
 
     /// tiles instead of rows (see [showOcMenu])
     bool grid = false,
+
+    /// where the row the [preview] shows is (see [showOcMenu]): it lifts out of it
+    Rect? from,
   }) async {
     final context = StackedService.navigatorKey?.currentContext;
     if (context == null || actions.isEmpty) return null;
-    return showOcMenu(context, title: title, description: description, preview: preview, align: align, actions: actions, closeLabel: closeLabel, grid: grid);
+    return showOcMenu(context, title: title, description: description, preview: preview, align: align, actions: actions, closeLabel: closeLabel, grid: grid, from: from, stays: true);
   }
 }

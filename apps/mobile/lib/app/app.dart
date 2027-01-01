@@ -72,7 +72,9 @@ import '../ui/views/chat_unavailable/chat_unavailable_view.dart';
 import '../ui/views/conversation/conversation_view.dart';
 import '../ui/views/group_info/group_info_view.dart';
 import '../ui/views/join_questions/join_questions_view.dart';
-import '../ui/views/room_form/room_form_view.dart';
+import '../ui/views/channel_form/channel_form_view.dart';
+import '../ui/views/group_form/group_form_view.dart';
+import '../ui/views/new_group/new_group_view.dart';
 import '../ui/views/room_members/room_members_view.dart';
 import '../ui/views/invite_people/invite_people_view.dart';
 import '../ui/views/invite_link/invite_link_view.dart';
@@ -200,7 +202,9 @@ import '../ui/views/welcome/welcome_view.dart';
     // E. Groups & channels
     MaterialRoute(page: GroupInfoView),
     MaterialRoute(page: JoinQuestionsView),
-    MaterialRoute(page: RoomFormView),
+    MaterialRoute(page: NewGroupView),
+    MaterialRoute(page: GroupFormView),
+    MaterialRoute(page: ChannelFormView),
     MaterialRoute(page: RoomMembersView),
     MaterialRoute(page: InvitePeopleView),
     MaterialRoute(page: InviteLinkView),

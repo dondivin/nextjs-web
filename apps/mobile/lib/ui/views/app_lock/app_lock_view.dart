@@ -38,19 +38,27 @@ class AppLockView extends StackedView<AppLockViewModel> {
       title: m.t('app.lock.title'),
       gap: OcSpace.s,
       children: [
-        OcInset(
-          OcSurface(
-            kind: OcSurfaceKind.card,
-            radius: 22,
-            child: OcSwitchRow(title: m.t('app.lock.use', {'name': brand.OcBrand.name}), hint: m.t('app.lock.useHint', {'name': brand.OcBrand.name}), value: m.lock.on, onChanged: m.toggle),
+        Column(children: [
+          OcInset(
+            OcSurface(
+              kind: OcSurfaceKind.card,
+              radius: 22,
+              child: OcSwitchRow(title: m.t('app.lock.use', {'name': brand.OcBrand.name}), hint: m.t('app.lock.useHint', {'name': brand.OcBrand.name}), value: m.lock.on, onChanged: m.toggle),
+            ),
           ),
-        ),
-        if (m.lock.on) ...[
-          const SizedBox(height: OcSpace.s),
-          OcInset(Text(m.t('app.lock.when'), style: OcType.body.copyWith(color: p.inkSoft))),
-          for (final a in OcLockAfter.values)
-            OcInset(OcChoiceCard(title: m.t('app.lock.after${a.minutes}'), selected: m.lock.after == a, onTap: () => m.lock.setAfter(a))),
-        ],
+          OcComing(
+            child: !m.lock.on
+                ? null
+                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    const SizedBox(height: OcSpace.l + OcSpace.s),
+                    OcInset(Text(m.t('app.lock.when'), style: OcType.body.copyWith(color: p.inkSoft))),
+                    for (final a in OcLockAfter.values) ...[
+                      const SizedBox(height: OcSpace.s),
+                      OcInset(OcChoiceCard(title: m.t('app.lock.after${a.minutes}'), selected: m.lock.after == a, onTap: () => m.lock.setAfter(a))),
+                    ],
+                  ]),
+          ),
+        ]),
         OcInset(Text(m.t('app.lock.note'), style: OcType.meta.copyWith(color: p.inkSoft))),
       ],
     );

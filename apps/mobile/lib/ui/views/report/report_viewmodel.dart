@@ -27,6 +27,9 @@ class ReportViewModel extends ReactiveViewModel with OcTexts {
   ApiReportInputReason? reason;
   bool sent = false;
 
+  /// a group's or a channel's message
+  ApiGroupKind? get kind => chat.groupOf(roomId)?.kind;
+
   ApiMessage? get message => chat.messages(roomId).where((m) => m.id == messageId).firstOrNull;
   String? get author => message?.by;
   String get name => chat.nameOf(author);

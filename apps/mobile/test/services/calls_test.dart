@@ -27,6 +27,7 @@ import 'package:talkbie/ui/views/new_call/new_call_view.dart';
 import 'package:talkbie/ui/views/new_call/new_call_viewmodel.dart';
 import 'package:talkbie/app/app.router.dart';
 
+import 'package:talkbie/utils/patient.dart';
 import '../helpers/oc_test_services.dart';
 
 const ben = '6b1e9be452f3730f6bbe9bf2', cleo = '6b1e9be452f3730f6bbe9c00';
@@ -582,7 +583,7 @@ void rungOnThePhone() {
     expect(calls.current!.system, isTrue);
     expect(calls.current!.video, isTrue);
     expect(e.answeredOffer, 'v=0 their offer');
-    expect(s.server.paths, containsAll(['/chat-api/call-ring', '/chat-api/call-answer']));
+    expect(s.server.paths, contains('/chat-api/call-answer'));
     expect(s.nav.log.last, contains('/call-view'));
 
     // the stream later says the same call: still one call, not a second ring
@@ -626,6 +627,87 @@ void rungOnThePhone() {
     await Future<void>.delayed(const Duration(milliseconds: 4300));
     expect(calls.current!.phase, OcCallPhase.ended);
     expect(calls.current!.end, 'missed');
+  });
+
+  group('Accept on a phone that was asleep', () {
+    setUp(() => OcPatience.every = const Duration(milliseconds: 20));
+    tearDown(() {
+      OcPatience.every = const Duration(milliseconds: 800);
+      OcPatience.until = const Duration(seconds: 25);
+    });
+    Never offline(String path) => throw OcError(status: 0, message: 'offline', path: path);
+
+    test('no network for the first seconds: "Connecting…" shows at once, and the call is answered when it is there', () async {
+      final s = await signedIn();
+      var tries = 0, answers = 0;
+      s.server
+        ..on('/chat-api/call-get', (_) => ++tries < 4 ? offline('/chat-api/call-get') : got('ringing'))
+        ..on('/chat-api/call-answer', (_) => ++answers < 2 ? offline('/chat-api/call-answer') : {'iceServers': []});
+      late FakeEngine e;
+      final calls = CallService(engine: () => e = FakeEngine())..attach();
+      final done = calls.acceptRung(id: 'p1', from: cleo, video: false);
+      await pumpEventQueue();
+      expect(calls.current!.phase, OcCallPhase.connecting);
+      expect(s.nav.log.last, contains('/call-view'));
+      await done;
+      expect(answers, 2);
+      e.onLink!(OcCallLink.connected);
+      expect(calls.current!.phase, OcCallPhase.active);
+      await calls.hangUp();
+    });
+
+    test('my answer arrived and only the reply got lost: the call goes on, not answered twice', () async {
+      final s = await signedIn();
+      var status = 'ringing';
+      s.server
+        ..on('/chat-api/call-get', (_) => got(status))
+        ..on('/chat-api/call-answer', (_) {
+          status = 'accepted';
+          offline('/chat-api/call-answer');
+        });
+      final calls = CallService(engine: FakeEngine.new)..attach();
+      await calls.acceptRung(id: 'p1', from: cleo, video: false);
+      expect(s.server.paths.where((p) => p == '/chat-api/call-answer'), hasLength(1));
+      expect(calls.current!.phase, OcCallPhase.connecting);
+      await calls.hangUp();
+    });
+
+    test('no network at all, or hung up while waiting: it ends, the microphone stays off', () async {
+      final s = await signedIn();
+      OcPatience.until = const Duration(milliseconds: 60);
+      s.server.on('/chat-api/call-get', (_) => offline('/chat-api/call-get'));
+      final made = <FakeEngine>[];
+      final calls = CallService(engine: () => (made..add(FakeEngine())).last)..attach();
+      await calls.acceptRung(id: 'p1', from: cleo, video: false);
+      expect((calls.current!.phase, calls.current!.end), (OcCallPhase.ended, 'failed'));
+      await Future<void>.delayed(const Duration(milliseconds: 1300));
+
+      OcPatience.until = const Duration(seconds: 5);
+      final done = calls.acceptRung(id: 'p3', from: cleo, video: false);
+      await pumpEventQueue();
+      await calls.hangUp();
+      await done;
+      expect(calls.current!.phase, OcCallPhase.ended);
+      expect(made, isEmpty);
+    });
+
+    test('an old answered call the phone still had when the app starts: nothing shows', () async {
+      final s = await signedIn();
+      s.server.on('/chat-api/call-get', (_) => got('ended'));
+      final calls = CallService(engine: FakeEngine.new)..attach();
+      final pages = s.nav.log.length;
+      await calls.acceptRung(id: 'p1', from: cleo, video: false, justNow: false);
+      expect(calls.current, isNull);
+      expect(s.nav.log, hasLength(pages));
+      // ...and one that still rings is answered
+      s.server
+        ..on('/chat-api/call-get', (_) => got('ringing'))
+        ..on('/chat-api/call-answer', (_) => {'iceServers': []});
+      await calls.acceptRung(id: 'p2', from: cleo, video: false, justNow: false);
+      expect(s.nav.log.last, contains('/call-view'));
+      expect(s.server.paths, contains('/chat-api/call-answer'));
+      await calls.hangUp();
+    });
   });
 
   test('hung up on the phone\'s call screen during the call: the call ends here and on the server', () async {

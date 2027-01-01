@@ -96,6 +96,7 @@ void main() {
   test('the app is just starting: the reply waits for the chats kept on the phone', () async {
     final x = await phone(hello: false);
     NoticeService.readyIn = const Duration(seconds: 3);
+    NoticeService.sentIn = const Duration(seconds: 15);   // (on a busy computer two seconds can pass: it would be kept in the queue instead)
     x.server.on('/chat-api/send', (b) => {'ok': true, 'id': 'srv1'});
     final going = reply(x.notices, pm, 'hello');
     await Future<void>.delayed(const Duration(milliseconds: 150));

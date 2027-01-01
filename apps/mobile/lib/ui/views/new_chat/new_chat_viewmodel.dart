@@ -5,6 +5,7 @@ import 'package:stacked_services/stacked_services.dart';
 import '../../../app/app.locator.dart';
 import '../../../app/app.router.dart';
 import '../../../models/chat_room.dart';
+import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/chat_service.dart';
 import '../../common/oc_form_model.dart';
 
@@ -22,8 +23,8 @@ class NewChatViewModel extends ReactiveViewModel with OcTexts {
   List<String> get people => chat.contactsMatching(query.text);
   bool get typing => query.text.trim().isNotEmpty;
 
-  /// my role may create groups or channels (the team always)
-  bool get canCreate => chat.canEdit || (chat.perms?.createGroups ?? false) || (chat.perms?.createChannels ?? false);
+  /// my role may create groups (the team always); channels start in Updates
+  bool get canCreate => chat.canCreate(ApiGroupKind.group);
   bool get canFindPeople => chat.perms?.privateChats ?? false;
 
   void changed(String _) => rebuildUi();
@@ -41,7 +42,7 @@ class NewChatViewModel extends ReactiveViewModel with OcTexts {
   /// our chat, in place of this page (back goes to the list)
   void open(String uid) => _nav.replaceWithConversationView(roomId: OcRoomIds.pm(uid));
 
-  void newGroup() => _nav.replaceWithRoomFormView();
+  void newGroup() => _nav.replaceWithNewGroupView();
 
   /// everyone, by name or @username (the search page, on People)
   void findPeople() => _nav.replaceWithSearchView(people: true, text: query.text);

@@ -9,10 +9,16 @@ import 'oc_inset.dart';
 /// Which group or channel a page is about: its [picture], its name, a [line] under it ("Group · 24 members") and, when it is end-to-end
 /// encrypted, a line that says so. Its own page and the page of an invite link show it the same way.
 class OcGroupHead extends StatelessWidget {
-  const OcGroupHead({super.key, required this.picture, required this.name, required this.line, this.over, this.encrypted, this.role});
+  const OcGroupHead({super.key, required this.picture, required this.name, required this.line, this.over, this.encrypted, this.role, this.under, this.busy = false});
 
   final Widget picture;
   final String name, line;
+
+  /// right under the picture ("Change photo", for its admins)
+  final Widget? under;
+
+  /// a new picture is on its way
+  final bool busy;
 
   /// a few words over the name ("You're invited to join")
   final String? over;
@@ -27,8 +33,9 @@ class OcGroupHead extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.oc, quiet = OcType.meta.copyWith(color: p.inkSoft);
     return Column(children: [
-      picture,
-      const SizedBox(height: OcSpace.l),
+      Stack(children: [picture, if (busy) const Positioned.fill(child: Center(child: CircularProgressIndicator.adaptive()))]),
+      ?under,
+      SizedBox(height: under == null ? OcSpace.l : OcSpace.s),
       if (over != null) ...[
         OcInset(Text(over!, textAlign: TextAlign.center, style: OcType.body.copyWith(color: p.inkSoft))),
         const SizedBox(height: 4),

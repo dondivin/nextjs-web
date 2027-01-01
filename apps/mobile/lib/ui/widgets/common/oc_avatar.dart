@@ -12,12 +12,15 @@ import '../../common/theme/oc_tokens.dart';
 /// [online] adds the green dot; [story] draws the ring: unseen, a colour sweep that turns slowly (design V2
 /// "Story rings": once every 6 s, still with reduce motion); seen, a hairline.
 class OcAvatar extends StatelessWidget {
-  const OcAvatar({super.key, required this.name, this.photo, this.gradient, this.size = 52, this.online = false, this.story});
+  const OcAvatar({super.key, required this.name, this.photo, this.fresh, this.gradient, this.size = 52, this.online = false, this.story});
 
   final String name;
 
   /// a full image URL (use ApiService.fileUrl for the API's relative ones)
   final String? photo;
+
+  /// a picture chosen just now, not on the server yet (shown instead of [photo])
+  final ImageProvider? fresh;
   final String? gradient;
   final double size;
   final bool online;
@@ -39,7 +42,9 @@ class OcAvatar extends StatelessWidget {
         style: TextStyle(color: g == null ? p.onAction : Colors.white, fontSize: size * .33, fontWeight: FontWeight.w700, height: 1),
       ),
     );
-    if (photo != null) {
+    if (fresh != null) {
+      face = ClipOval(child: Image(image: fresh!, width: size, height: size, fit: BoxFit.cover, gaplessPlayback: true));
+    } else if (photo != null) {
       final initials = face;
       face = ClipOval(
         child: Image(

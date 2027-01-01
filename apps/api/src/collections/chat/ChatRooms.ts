@@ -1,6 +1,7 @@
-import type { CollectionConfig } from 'payload'
+import { APIError, type CollectionConfig } from 'payload'
 import { hasRole } from '../../access'
 import { onRoomChange } from '../../chat/hooks'
+import { en } from '../../i18n/strings'
 import { isGradient, randomGradient } from '@oddsclub/shared/gradient'
 
 /**
@@ -15,7 +16,9 @@ export const ChatRooms: CollectionConfig = {
   admin: { useAsTitle: 'name', group: 'Chat', defaultColumns: ['name', 'kind', 'join', 'active', 'order'] },
   defaultSort: 'order',
   hooks: {
-    beforeChange: [({ data, originalDoc }) => {
+    beforeChange: [({ data, originalDoc, operation }) => {
+      // (from anywhere: the app, the back office, a script)
+      if (operation === 'update' && data.kind && data.kind !== (originalDoc?.kind || 'group')) throw new APIError(en['rooms.err.kindFixed'], 400)
       if (data.gradient !== undefined && !isGradient(data.gradient)) data.gradient = null
       if (!data.gradient && !originalDoc?.gradient) data.gradient = randomGradient()
       return data

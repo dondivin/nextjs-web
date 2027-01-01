@@ -70,6 +70,9 @@ Future<String?> showOcMenu(
 
   /// where [preview] is on the screen now: it lifts from there to its place in the menu (and goes back on close)
   Rect? from,
+
+  /// the list goes on showing what was pressed (a row of chats): the lifted one comes out of it and melts back into it
+  bool stays = false,
 }) {
   final still = context.reduceMotion;
   if (preview == null && reactions.isEmpty) {
@@ -95,14 +98,15 @@ Future<String?> showOcMenu(
       barrierDismissible: true,
       barrierLabel: closeLabel,
       barrierColor: Colors.transparent,
-      transitionDuration: still ? Duration.zero : Duration(milliseconds: lifts ? 320 : 220),
-      reverseTransitionDuration: still ? Duration.zero : Duration(milliseconds: lifts ? 260 : 160),
+      transitionDuration: still ? Duration.zero : OcMotion.lift,
+      reverseTransitionDuration: still ? Duration.zero : OcMotion.drop,
       // (a Material base: text styles of the app, no debug underline)
       pageBuilder: (context, anim, _) => themes.wrap(Material(
         type: MaterialType.transparency,
         child: _Menu(
           animation: anim,
           from: lifts ? from : null,
+          stays: stays,
           preview: preview,
           title: title,
           description: description,
@@ -113,18 +117,17 @@ Future<String?> showOcMenu(
           closeLabel: closeLabel,
         ),
       )),
-      transitionsBuilder: (context, a, _, child) {
-        // (a lifting message moves by itself; the page only fades its own parts)
-        if (lifts) return child;
-        final c = CurvedAnimation(parent: a, curve: OcMotion.curve);
-        return FadeTransition(
-          opacity: c,
-          child: ScaleTransition(scale: Tween(begin: .96, end: 1.0).animate(c), child: child),
-        );
-      },
+      // (every part moves by itself. Never a fade around it all: a blur in a fade is not there until the fade is over)
+      transitionsBuilder: (_, _, _, child) => child,
   );
   // (the answer comes once the message is back in its place, so the list shows it again exactly when it lands)
   return Navigator.of(context).push<String>(route).then((picked) => route.completed.then((_) => picked, onError: (_) => picked));
+}
+
+/// where [context]'s widget is on the screen now (null: it isn't)
+Rect? ocPlaceOf(BuildContext? context) {
+  final box = context?.findRenderObject();
+  return box is RenderBox && box.hasSize && box.attached ? box.localToGlobal(Offset.zero) & box.size : null;
 }
 
 /// C2 Message menu: the message lifts, reactions above, actions below.
@@ -328,6 +331,7 @@ class _Menu extends StatelessWidget {
   const _Menu({
     required this.animation,
     required this.from,
+    required this.stays,
     required this.preview,
     required this.title,
     required this.description,
@@ -340,6 +344,7 @@ class _Menu extends StatelessWidget {
 
   final Animation<double> animation;
   final Rect? from;
+  final bool stays;
   final Widget? preview;
   final String? title, description;
   final OcMenuAlign align;
@@ -357,6 +362,13 @@ class _Menu extends StatelessWidget {
     return (reactions.isEmpty ? 0 : 60) + (preview == null ? 0 : _leastPreview + OcSpace.s) + (title == null ? 0 : 200) + rows + 12 + OcSpace.s;
   }
 
+  /// what was pressed: from its place ([stays]: coming out of the row that is still there), or growing in when that isn't known
+  Widget _lifted(Widget w, {required Widget Function(Widget) around}) => from == null
+      ? around(w)
+      : stays
+          ? FadeTransition(opacity: CurvedAnimation(parent: animation, curve: const Interval(0, .3), reverseCurve: const Interval(0, .3)), child: w)
+          : w;
+
   @override
   Widget build(BuildContext context) {
     final p = context.oc;
@@ -365,12 +377,12 @@ class _Menu extends StatelessWidget {
       OcMenuAlign.end => CrossAxisAlignment.end,
       OcMenuAlign.center => CrossAxisAlignment.center,
     };
-    final lifts = from != null;
-    final ease = CurvedAnimation(parent: animation, curve: OcMotion.curve);
+    final ease = CurvedAnimation(parent: animation, curve: OcMotion.ease, reverseCurve: OcMotion.easeBack);
     // (the reactions and the actions come in after the message has started to move)
     final late = CurvedAnimation(
       parent: animation,
-      curve: const Interval(.35, 1, curve: Curves.easeOut),
+      curve: const Interval(.25, 1, curve: Curves.easeOutCubic),
+      reverseCurve: const Interval(.25, 1, curve: Curves.easeInCubic),
     );
     // (one after another, left to right, once the row is in)
     Animation<double> popAt(int i) => CurvedAnimation(
@@ -378,13 +390,10 @@ class _Menu extends StatelessWidget {
           curve: Interval(math.min(.2 + i * .05, .55), math.min(.65 + i * .05, 1), curve: OcMotion.springy),
           reverseCurve: Curves.easeIn,
         );
-    Widget around(Widget w, Animation<double> a) => lifts
-        ? FadeTransition(
-            opacity: a,
-            child: ScaleTransition(scale: Tween(begin: .94, end: 1.0).animate(a), alignment: Alignment.topCenter, child: w),
-          )
-        : w;
-    Widget back(Widget w) => lifts ? FadeTransition(opacity: ease, child: w) : w;
+    Widget around(Widget w, Animation<double> a) => FadeTransition(
+          opacity: a,
+          child: ScaleTransition(scale: Tween(begin: .9, end: 1.0).animate(a), alignment: Alignment.topCenter, child: w),
+        );
     // (a tap on a card's own padding or title does nothing; anywhere else, the message included, closes)
     Widget keep(Widget w) => GestureDetector(onTap: () {}, child: w);
     void close() => Navigator.of(context).pop();
@@ -407,10 +416,13 @@ class _Menu extends StatelessWidget {
             label: closeLabel,
             child: GestureDetector(
               onTap: () => Navigator.of(context).pop(),
-              child: back(
-                BackdropFilter(
-                  filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                  child: ColoredBox(color: Colors.black.withValues(alpha: .28)),
+              // (the screen behind goes out of focus little by little, and comes back the same way)
+              child: AnimatedBuilder(
+                animation: ease,
+                builder: (_, _) => BackdropFilter(
+                  key: const Key('oc-menu-behind'),
+                  filter: ui.ImageFilter.blur(sigmaX: 14 * ease.value, sigmaY: 14 * ease.value),
+                  child: ColoredBox(color: Colors.black.withValues(alpha: .28 * ease.value)),
                 ),
               ),
             ),
@@ -478,11 +490,11 @@ class _Menu extends StatelessWidget {
                   if (preview != null) ...[
                     const SizedBox(height: OcSpace.s),
                     Flexible(
-                      child: _Lift(
+                      child: _lifted(_Lift(
                         from: from,
                         animation: from == null ? kAlwaysCompleteAnimation : ease,
                         child: IgnorePointer(child: OcJustShown(child: preview!)),
-                      ),
+                      ), around: (w) => around(w, ease)),
                     ),
                   ],
                   if (actions.isNotEmpty) ...[

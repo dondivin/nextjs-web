@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { iconVersion } from '@oddsclub/shared/brand'
 import { isGradient } from '@oddsclub/shared/gradient'
+import { roomKey } from '@oddsclub/shared/room-key'
 import type { RoomCard } from '@oddsclub/shared/site-types'
 import { getInvite, getSite } from '@/web/api'
 import { siteMetadata } from '@/lib/site-metadata'
@@ -19,7 +20,7 @@ type Strings = Record<string, string>
 
 /** "Group · 24 members" */
 const sizeLine = (s: Strings, g: RoomCard) =>
-  (s[g.members === 1 ? 'groups.sub1' : 'groups.sub'] || '').replace('{kind}', s['groups.kind.' + g.kind] || '').replace('{n}', String(g.members))
+  (s[roomKey(s, g.kind, g.members === 1 ? 'groups.sub1' : 'groups.sub')] || '').replace('{kind}', s['groups.kind.' + g.kind] || '').replace('{n}', String(g.members))
 
 /** "Ana Ruiz" → "AR", "ana" → "AN": the same as in the app (OcFormat.initials) */
 function initials(name: string) {
@@ -55,19 +56,19 @@ export async function InvitePage({ locale, token }: { locale: string; token: str
             {/* over the initials, which stay when it can't be loaded */}
             {group.image ? <div style={{ backgroundImage: `url("${group.image.url}")` }} /> : null}
           </div>
-          <p className="invite-over">{s['app.joinByLink']}</p>
+          <p className="invite-over">{s[roomKey(s, group.kind, 'app.joinByLink')]}</p>
           <h1>{group.name}</h1>
           <p className="invite-line">{sizeLine(s, group)}</p>
           {group.e2ee ? <p className="invite-line">{s['e2ee.encryptedGroup']}</p> : null}
           {group.description || group.rules ? (
             <section className="invite-words">
               {group.description ? <p>{group.description}</p> : null}
-              {group.rules ? <><h2>{s['groups.rulesTitle']}</h2><p>{group.rules}</p></> : null}
+              {group.rules ? <><h2>{s[roomKey(s, group.kind, 'groups.rulesTitle')]}</h2><p>{group.rules}</p></> : null}
             </section>
           ) : null}
           <p className="invite-how">{tf('invite.how')}</p>
           <StoreBadges apps={storeLinks()} tf={tf} />
-          <p className="invite-line">{s['app.invited.' + group.kind]}</p>
+          <p className="invite-line">{s[group.kind === 'channel' ? 'app.invited.follow' : 'app.invited.group']}</p>
         </main>
       ) : (
         <main>

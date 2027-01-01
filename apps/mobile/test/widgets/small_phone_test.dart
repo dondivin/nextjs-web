@@ -45,7 +45,9 @@ import 'package:talkbie/ui/views/poll_new/poll_new_view.dart';
 import 'package:talkbie/ui/views/remove_room/remove_room_view.dart';
 import 'package:talkbie/ui/views/requests/requests_view.dart';
 import 'package:talkbie/ui/views/restore_backup/restore_backup_view.dart';
-import 'package:talkbie/ui/views/room_form/room_form_view.dart';
+import 'package:talkbie/ui/views/channel_form/channel_form_view.dart';
+import 'package:talkbie/ui/views/group_form/group_form_view.dart';
+import 'package:talkbie/ui/views/new_group/new_group_view.dart';
 import 'package:talkbie/ui/views/room_members/room_members_view.dart';
 import 'package:talkbie/ui/views/room_space/room_space_view.dart';
 import 'package:talkbie/ui/views/saved/saved_view.dart';
@@ -77,7 +79,7 @@ import 'package:talkbie/services/media_service.dart';
 import 'package:talkbie/ui/views/photo_editor/photo_editor_view.dart';
 import '../helpers/oc_test_services.dart' show fixture;
 import '../viewmodels/photo_editor_test.dart' show png;
-import '../viewmodels/groups_test.dart' show member, gid, other;
+import '../viewmodels/groups_test.dart' show member, gid, other, channelId;
 import '../tool/render_store_test.dart' show loadFonts;
 import 'dart:ui' as ui;
 
@@ -127,8 +129,11 @@ final pages = <String, Widget Function()>{
   'groupinfo': () => const GroupInfoView(groupId: gid),
   'groupother': () => const GroupInfoView(groupId: other),
   'joinq': () => const JoinQuestionsView(groupId: other),
-  'roomnew': () => const RoomFormView(),
-  'roomedit': () => const RoomFormView(groupId: gid),
+  'grouppeople': () => const NewGroupView(),
+  'groupnew': () => const GroupFormView(people: [ben]),
+  'groupedit': () => const GroupFormView(groupId: gid),
+  'channelnew': () => const ChannelFormView(),
+  'channeledit': () => const ChannelFormView(groupId: channelId),
   'members': () => const RoomMembersView(groupId: gid),
   'invitepeople': () => const InvitePeopleView(groupId: gid),
   'invitelink': () => const InviteLinkView(groupId: gid),

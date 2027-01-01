@@ -401,17 +401,29 @@ Deep links: /<lang>/chat/<room> ─► C1 · /<lang>/chat/join-<token> ─► E8
 - **Notes:** some answers become **badges** next to the member's name (for everyone or for admins only) — say so under
   the question. Web: `#answerSheet`.
 
-### E3 · Create group / channel
-- **What it does:** a member whose role allows it (or the team) creates a room → `room-create`.
-- **On screen:** intro ("You can own up to 3 rooms"), **Group / Channel** choice (only allowed kinds), name,
-  description, rules, then the same settings as E4. **Create** → opens the new room.
+### E3 · New group, and New channel: two things, two paths
+A group has **members** who join; a channel has **followers**. They start in different places, have their own page and words, and one
+never becomes the other (the server refuses: `rooms.err.kindFixed`).
 
-### E4 · Room settings (tab "Settings")
+| | New group | New channel |
+|---|---|---|
+| Starts from | Groups tab, New chat, Find groups | Updates tab under Channels, Find channels |
+| Step 1 | `NewGroupView`: who is in it, from my contacts (can be skipped) | `ChannelFormView`: picture, name, description |
+| Step 2 | `GroupFormView`: picture and name | – |
+| After Create | `room-create`, `room-photo`, `room-member {invite}` for each chosen person; its chat opens | `room-create`, `room-photo`, `room-invite {get}`; the channel opens with E7 (its link) on top |
+| Ready settings (`ocReadyRooms`) | private: only its members see it, by invitation or link, no reading before joining | everyone finds it, follows directly, reads before following |
+| Only there | encryption (can't be undone), members messaging each other, join questions, rules, blocked words | – (a channel that has rules, questions or blocked words from before keeps them and can change them) |
+
+- Each needs its own right (`perms.createGroups`, `perms.createChannels`; the team: both). Without it the button isn't there.
+- **Ready as it is:** a name is enough. One card **Settings** says what it will be; a tap opens everything of E4.
+- It is made once: a picture or an invitation that fails makes no second one. Its chat opens and says what is missing (who could not be invited, by name).
+- **Something missing:** the page glides to the first wrong field (opening Settings when it is in there) and the keyboard is ready.
+
+### E4 · Group settings, Channel settings (tab "Settings"; `GroupFormView`, `ChannelFormView` with a `groupId`)
 - **What it does:** owner / admins / team edit the room → `room-update` (send **all** fields), `room-photo`, `room-color`.
 - **Sections:**
   - Picture: photo (upload / remove) or one of 10 colour gradients
   - Name, description, rules
-  - Type: group / channel
   - How to join: open · ask to join · invite only
   - Who sees it: everyone · signed-in members · hidden
   - Read before joining (on/off)

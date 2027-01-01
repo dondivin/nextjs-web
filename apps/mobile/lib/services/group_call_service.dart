@@ -6,6 +6,7 @@ import 'package:stacked_services/stacked_services.dart';
 import '../app/app.locator.dart';
 import '../app/app.router.dart';
 import '../models/oc_error.dart';
+import '../utils/patient.dart';
 import 'api/generated/api_client.g.dart';
 import 'api/generated/api_models.g.dart';
 import 'api_service.dart';
@@ -267,8 +268,9 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
     _changed();
   }
 
-  /// The phone's own call screen rings for it (a push). False: it is over, or I'm in another call.
-  Future<bool> rungFromPush(String id) async {
+  /// The phone's own call screen rings for it (a push). False: it is over, I'm in another call, or the server can't be
+  /// reached. [answered]: Accept was pressed, so the server is asked until the phone has its network.
+  Future<bool> rungFromPush(String id, {bool answered = false}) async {
     if (has(id)) {
       if (current!.phase != OcGroupPhase.ringing) return false;
       current!.system = true;
@@ -277,7 +279,8 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
     }
     if (!_calls.busy) {
       try {
-        final got = await _api.gcallGet(ApiGcallGetInput(id: id));
+        Future<ApiGcallGetResult> ask() => _api.gcallGet(ApiGcallGetInput(id: id));
+        final got = answered ? await ocPatient(ask, whileTrue: () => !_calls.busy || has(id)) : await ask();
         _chat.profiles.addAll(got.profiles);
         if (has(id)) return current!.phase == OcGroupPhase.ringing;   // (the stream said it meanwhile)
         if (got.call.status == ApiGroupCallStatus.live && !_calls.busy) {
@@ -287,6 +290,7 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
         }
       } catch (err, s) {
         _log.error('group calls: the rung call could not be read', err, s);
+        if (!answered && err is OcError && err.offline) return false;   // (no network yet: it goes on ringing)
       }
     }
     unawaited(OcRing.end(id));
@@ -302,8 +306,10 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
     showScreen();
   }
 
+  bool ringsHere(String id) => has(id) && current!.phase == OcGroupPhase.ringing;
+
   Future<void> acceptRung(String id) async {
-    if (!await rungFromPush(id)) return;
+    if (!await rungFromPush(id, answered: true)) return;
     showScreen();
     await accept();
   }
@@ -330,7 +336,7 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
     if (!await _calls.allowed(cam)) return decline();
     if (current != c || c.phase != OcGroupPhase.ringing) return;
     if (!c.system) unawaited(OcRing.end(c.info.id));
-    await _enter(c, cam: cam, ask: () => _join(c.info.id, cam));
+    await _enter(c, cam: cam, ask: () => ocPatient(() => _join(c.info.id, cam), whileTrue: () => current == c && c.phase == OcGroupPhase.joining));
   }
 
   /// Not now: only this phone stops ringing, the call goes on.

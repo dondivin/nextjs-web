@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../common/oc_wrong.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
@@ -69,7 +70,7 @@ class OcTextField extends StatefulWidget {
   State<OcTextField> createState() => _OcTextFieldState();
 }
 
-class _OcTextFieldState extends State<OcTextField> with SingleTickerProviderStateMixin {
+class _OcTextFieldState extends State<OcTextField> with SingleTickerProviderStateMixin, OcWrongPart {
   late bool _hidden = widget.secret;
   final _focus = FocusNode();
 
@@ -86,6 +87,16 @@ class _OcTextFieldState extends State<OcTextField> with SingleTickerProviderStat
   void didUpdateWidget(OcTextField old) {
     super.didUpdateWidget(old);
     if (widget.error != null && widget.error != old.error && !context.reduceMotion) _shake.forward(from: 0);
+  }
+
+  @override
+  bool get wrong => widget.error != null;
+
+  // (also when the same error is still there after another try)
+  @override
+  void pointOut() {
+    if (!context.reduceMotion) _shake.forward(from: 0);
+    if (widget.enabled) _focus.requestFocus();
   }
 
   @override

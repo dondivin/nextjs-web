@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../common/oc_wrong.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_tokens.dart';
 import 'oc_back_button.dart';
@@ -30,6 +31,7 @@ class OcPage extends StatelessWidget {
     this.header = true,
     this.middle = false,
     this.art,
+    this.wrong,
   });
 
   final List<Widget> children;
@@ -62,6 +64,9 @@ class OcPage extends StatelessWidget {
   /// with [middle]: a picture (the logo) centred in the free space above the content
   final Widget? art;
 
+  /// a form's page (`m.wrong` of its `OcFormModel`): after a try that failed because of a field, it goes to that field
+  final OcWrong? wrong;
+
   @override
   Widget build(BuildContext context) {
     final head = !header
@@ -76,7 +81,7 @@ class OcPage extends StatelessWidget {
                   ...headerActions,
                 ]),
               );
-    return OcPageNotes(child: Scaffold(
+    final page = OcPageNotes(child: Scaffold(
       backgroundColor: Colors.transparent,
       body: OcBackground(
         child: SafeArea(
@@ -92,6 +97,7 @@ class OcPage extends StatelessWidget {
                     builder: (context, pieces) => middle ? _middle(_spaced(pieces, gap, children)) : ListView(
                       padding: EdgeInsets.only(top: top, bottom: OcSpace.xxl + (actions.isEmpty ? MediaQuery.paddingOf(context).bottom : 0)),
                       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                      cacheExtent: wrong == null ? null : 100000,   // (a form is there from top to bottom: a field far up can be found)
                       children: _spaced(pieces, gap, children),
                     ),
                     children: children,
@@ -114,6 +120,7 @@ class OcPage extends StatelessWidget {
         ),
       ),
     ));
+    return wrong == null ? page : OcGoToWrong(wrong: wrong!, child: page);
   }
 
   /// [of]: what the pieces are, before they were made to arrive. A section's title keeps its own small space to what it is the title of.

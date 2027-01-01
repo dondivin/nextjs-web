@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import '../app/app.locator.dart';
+import 'api/generated/api_client.g.dart' show OcUpload;
 import 'api/generated/api_models.g.dart';
 import 'db/oc_repositories.dart';
 import 'logger_service.dart';
@@ -100,6 +101,12 @@ class RoomService {
     await _chat.refreshGroups();
   }
 
+  /// E1, E3, E4: the room's picture (already cropped); null takes it away
+  Future<void> photo(String id, OcUpload? file) async {
+    await _api.api.roomPhoto(id: id, file: file, remove: file == null ? '1' : null);
+    await _chat.refreshGroups();
+  }
+
   /// E5: members, requests and invites with their answers (admins)
   Future<ApiRoomMembersResult> members(String id) async {
     final r = await _api.api.roomMembers(ApiRoomMembersInput(id: id));
@@ -112,6 +119,22 @@ class RoomService {
   Future<void> member(String id, String uid, ApiRoomMemberInputAction action) async {
     await _api.api.roomMember(ApiRoomMemberInput(id: id, uid: uid, action: action));
     await _chat.refreshGroups();
+  }
+
+  /// E3: invite everyone chosen for a new group, a few at a time; who could not be invited
+  Future<List<String>> inviteAll(String id, List<String> uids) async {
+    final left = <String>{};
+    for (var i = 0; i < uids.length; i += 4) {
+      await Future.wait([
+        for (final uid in uids.skip(i).take(4))
+          _api.api.roomMember(ApiRoomMemberInput(id: id, uid: uid, action: ApiRoomMemberInputAction.invite)).then<void>((_) {}, onError: (Object e) {
+            locator<LoggerService>().warn('rooms: someone not invited', e);
+            left.add(uid);
+          }),
+      ]);
+    }
+    await _chat.refreshGroups();
+    return [for (final uid in uids) if (left.contains(uid)) uid];
   }
 
   /// E6: members to invite, by username

@@ -50,7 +50,7 @@ class ReportView extends StackedView<ReportViewModel> {
     return OcPage(
       back: () => Navigator.of(context).maybePop(),
       backLabel: m.t('app.back'),
-      actions: [OcButton(key: const Key('report-done'), label: m.t('app.backToRoom'), expand: true, onTap: () => Navigator.of(context).maybePop())],
+      actions: [OcButton(key: const Key('report-done'), label: m.roomText(m.kind, 'app.backToRoom'), expand: true, onTap: () => Navigator.of(context).maybePop())],
       children: [
         const SizedBox(height: OcSpace.xl),
         const Center(child: OcStatusIcon(icon: Icons.check_rounded)),
@@ -67,7 +67,7 @@ class ReportView extends StackedView<ReportViewModel> {
               OcSwitchRow(title: m.t('app.alsoBlock', {'name': m.name}), hint: m.t('app.alsoBlockHint'), value: m.blocked, onChanged: m.setBlocked),
               Divider(height: 1, color: p.line),
             ],
-            OcSwitchRow(title: m.t('app.hideTheirs'), value: m.hidden, onChanged: m.setHidden),
+            OcSwitchRow(title: m.roomText(m.kind, 'app.hideTheirs'), value: m.hidden, onChanged: m.setHidden),
           ]),
         )),
       ],

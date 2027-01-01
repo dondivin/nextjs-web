@@ -12,6 +12,7 @@ class SignInCodeView extends StackedView<SignInCodeViewModel> {
   @override
   Widget builder(BuildContext context, SignInCodeViewModel m, Widget? child) => AutofillGroup(
         child: OcPage(
+          wrong: m.wrong,
           middle: true,
           art: OcBrandHeader(name: m.siteName),
           gap: OcSpace.l + 4,

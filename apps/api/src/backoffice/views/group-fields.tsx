@@ -10,7 +10,7 @@ import type { GroupForm } from '@/backoffice/lib/forms'
 /** Labels shared by the list and the editor. */
 export const KIND = {
   group: { label: 'Group', hint: 'Every member can post', icon: MessagesSquare },
-  channel: { label: 'Channel', hint: 'Only the team posts; members read and react', icon: Megaphone },
+  channel: { label: 'Channel', hint: 'Only its admins post; followers read and react', icon: Megaphone },
 } as const
 export const JOIN = {
   open: { label: 'Join directly', hint: 'One tap and they’re in', icon: Hash },
@@ -72,40 +72,43 @@ function Choice<T extends string>({ value, onChange, options }: { value: T; onCh
   )
 }
 
-/** The room settings, used by the "new room" sheet and the room page. */
-export function GroupFields({ control, register, errors }: { control: Control<GroupForm>; register: UseFormRegister<GroupForm>; errors: FieldErrors<GroupForm> }) {
+/** What a group and a channel say differently: a group has members who join, a channel has followers. */
+const WORDS = {
+  group: { name: 'e.g. VIP bonus group', about: 'What this group is about', see: 'Who can see it', preview: 'Can read before joining', previewHint: 'People who see the group can read the messages without joining. Off: they see its name, description and members, and must join to read.', join: 'How people join', rules: 'Group rules (optional)' },
+  channel: { name: 'e.g. Announcements', about: 'What this channel is about', see: 'Who can find it', preview: 'Can read before following', previewHint: 'People who find the channel can read it without following. Off: they see its name and description, and must follow to read.', join: 'How people follow it', rules: 'Channel rules (optional)' },
+} as const
+
+/** The settings of a group or of a channel (chosen when it is made, never changed), used by the "new" sheet and its page. */
+export function GroupFields({ kind, control, register, errors }: { kind: 'group' | 'channel'; control: Control<GroupForm>; register: UseFormRegister<GroupForm>; errors: FieldErrors<GroupForm> }) {
+  const w = WORDS[kind]
   return (
     <div className="grid gap-5">
       <div className="grid gap-2">
         <Label htmlFor="g-name">Name</Label>
-        <Input id="g-name" placeholder="e.g. VIP bonus group" aria-invalid={!!errors.name} {...register('name')} />
+        <Input id="g-name" placeholder={w.name} aria-invalid={!!errors.name} {...register('name')} />
         {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
       </div>
       <div className="grid gap-2">
         <Label htmlFor="g-desc">Description</Label>
-        <Textarea id="g-desc" rows={2} placeholder="What this room is about" {...register('description')} />
+        <Textarea id="g-desc" rows={2} placeholder={w.about} {...register('description')} />
       </div>
       <div className="grid gap-2">
-        <Label>Kind</Label>
-        <Controller control={control} name="kind" render={({ field }) => <Choice value={field.value} onChange={field.onChange} options={KIND} />} />
-      </div>
-      <div className="grid gap-2">
-        <Label>Who can see it</Label>
+        <Label>{w.see}</Label>
         <Controller control={control} name="visibility" render={({ field }) => <Choice value={field.value} onChange={field.onChange} options={VISIBILITY} />} />
       </div>
       <Controller control={control} name="visibility" render={({ field: vis }) => (
         <Controller control={control} name="preview" render={({ field }) => (
           <label className={'flex items-start gap-3 rounded-lg border p-3 text-sm ' + (vis.value === 'hidden' ? 'opacity-60' : '')}>
             <Switch checked={field.value} onCheckedChange={field.onChange} className="mt-0.5" />
-            <span className="leading-tight"><b className="font-medium">Can read before joining</b>
+            <span className="leading-tight"><b className="font-medium">{w.preview}</b>
               <span className="mt-0.5 block text-xs text-muted-foreground">
-                {vis.value === 'hidden' ? 'Only people who were invited or asked to join would read it before accepting.' : 'People who see the room can read the messages without joining. Off: they see its name, description and members, and must join to read.'}
+                {vis.value === 'hidden' ? 'Only people who were invited or asked to join would read it before accepting.' : w.previewHint}
               </span></span>
           </label>
         )} />
       )} />
       <div className="grid gap-2">
-        <Label>How people join</Label>
+        <Label>{w.join}</Label>
         <Controller control={control} name="join" render={({ field }) => <Choice value={field.value} onChange={field.onChange} options={JOIN} />} />
         <p className="text-xs text-muted-foreground">Whatever you choose, people you invite by name or with the invite link can always join. The team can read and post everywhere.</p>
       </div>
@@ -130,7 +133,7 @@ export function GroupFields({ control, register, errors }: { control: Control<Gr
         </label>
       )} />
       <div className="grid gap-2">
-        <Label htmlFor="g-rules">Room rules (optional)</Label>
+        <Label htmlFor="g-rules">{w.rules}</Label>
         <Textarea id="g-rules" rows={3} placeholder="Shown at the top of the room, on top of the site’s house rules" {...register('rules')} />
       </div>
       <div className="grid gap-2">

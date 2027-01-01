@@ -31,7 +31,7 @@ class OcFab extends StatelessWidget {
         child: AnimatedSwitcher(
           duration: still ? Duration.zero : OcMotion.pop,
           transitionBuilder: (child, a) => ScaleTransition(
-            scale: Tween(begin: .6, end: 1.0).animate(CurvedAnimation(parent: a, curve: OcMotion.curve)),
+            scale: Tween(begin: .6, end: 1.0).animate(CurvedAnimation(parent: a, curve: OcMotion.curve, reverseCurve: OcMotion.curve.flipped)),
             child: RotationTransition(turns: Tween(begin: -.12, end: 0.0).animate(a), child: child),
           ),
           child: Icon(icon, key: ValueKey(icon), color: p.onAction, size: 26),

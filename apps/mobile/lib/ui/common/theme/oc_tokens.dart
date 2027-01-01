@@ -16,6 +16,13 @@ abstract final class OcMotion {
   static const page = Duration(milliseconds: 400);
   static const pageBack = Duration(milliseconds: 340);
   static const pageCurve = Curves.fastEaseInToSlowEaseOut;
+
+  /// the long-press menu: what was pressed lifts to its place, and goes back. It starts softly and lands softly, both ways:
+  /// a curve alone runs backwards on the way back (it waits, then is gone), so the way back has its own.
+  static const lift = Duration(milliseconds: 360);
+  static const drop = Duration(milliseconds: 300);
+  static const ease = Curves.fastOutSlowIn;
+  static const easeBack = FlippedCurve(Curves.fastOutSlowIn);
   static const press = Duration(milliseconds: 180);
   static const pressScale = .93;
 

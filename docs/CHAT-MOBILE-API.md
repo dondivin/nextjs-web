@@ -211,7 +211,7 @@ When a member's role (or a role's rights) changes the stream sends `rolesChanged
 
 | Setting | Values | Effect |
 |---|---|---|
-| `kind` | `group` · `channel` | channel: only the owner, co-admins and the team post; members read & react |
+| `kind` | `group` · `channel` | channel: only the owner, co-admins and the team post; members ("followers") read & react. Set when it is made, never changed. **Words:** a text with a twin `<key>.channel` is said with the twin for a channel (`packages/shared/room-key.ts`; in the app `roomText(kind, key)`) |
 | `join` | `open` · `request` · `invite` | open: one tap · request: an admin accepts · invite: only invited people (or invite link) |
 | `vis` | `public` · `members` · `hidden` | who sees it in the list: everyone / signed-in / only members & invited |
 | `preview` | bool | non-members who can see it can read it before joining |
@@ -467,7 +467,7 @@ Accept: text/event-stream
 | Action | Body | → | Who |
 |---|---|---|---|
 | `room-create` | `{ name, description, rules, kind, join, visibility, preview, forward, gradient?, questions?, bannedWords? }` | `{ id }` | Role rights (§5.2); creator becomes owner + admin |
-| `room-update` | `{ id, ...same fields }` | `{}` | Owner / admins / team. **Full replace: send every field** (missing description/rules become empty, `kind` group, `join` open, `visibility` public, `preview` false, `forward` on). `questions` / `bannedWords` are kept when not sent. Changing group ↔ channel needs the right for the new kind. |
+| `room-update` | `{ id, ...same fields }` | `{}` | Owner / admins / team. **Full replace: send every field** (missing description/rules become empty, `join` open, `visibility` public, `preview` false, `forward` on). `questions` / `bannedWords` are kept when not sent. **`kind` never changes:** another one than it has is refused (`rooms.err.kindFixed`); not sent = kept. |
 | `room-remove` | `{ id, mode: 'delete' \| 'archive' }` | `{}` | Owner / team. delete = room, memberships, messages and its encryption key erased for good; anything else = archive (hidden, kept) |
 | `room-members` | `{ id }` | `{ list: [{ uid, status, admin, owner, team?, answers }], owner, profiles, questions }` | Admins: members, requests, invites + answers |
 | `room-member` | `{ id, uid, action }` | `{}` | `invite` · `accept` · `decline` · `remove` (admins) · `admin` / `unadmin` (owner / team; the person must already be a member). Inviting someone who asked to join accepts them. The owner can't be removed. |

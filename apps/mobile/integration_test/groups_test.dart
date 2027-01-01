@@ -8,7 +8,8 @@ import 'package:talkbie/main.dart' as app;
 import 'package:talkbie/services/chat_service.dart';
 import 'package:talkbie/services/session_service.dart';
 import 'package:talkbie/ui/views/group_info/group_info_view.dart';
-import 'package:talkbie/ui/views/room_form/room_form_view.dart';
+import 'package:talkbie/ui/views/group_form/group_form_view.dart';
+import 'package:talkbie/ui/views/new_group/new_group_view.dart';
 import 'package:talkbie/ui/views/room_members/room_members_view.dart';
 import 'package:talkbie/ui/widgets/common/widgets.dart';
 
@@ -29,10 +30,15 @@ void main() {
     final name = 'Watch Party ${DateTime.now().millisecondsSinceEpoch % 100000}';
 
     // E3: create (ask to join, one required choice question)
-    await tester.tap(find.bySemanticsLabel(t('rooms.newAria')));
-    await until(tester, find.byType(RoomFormView));
+    await tapText(tester, t('app.dock.groups'));
+    await tester.tap(find.byKey(const Key('groups-new')));
+    await until(tester, find.byType(NewGroupView));
+    await tester.tap(find.byKey(const Key('group-next')));   // (nobody yet: Ben asks to join below)
+    await until(tester, find.byType(GroupFormView));
     Finder input(String key) => find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(TextField));
     await tester.enterText(input('room.name'), name);
+    await tester.tap(find.byKey(const ValueKey('room.settings')));
+    await tester.pumpAndSettle();
     await tester.enterText(input('room.description'), 'Every Stars game, together.');
     await tester.pump();
     await tapText(tester, t('rooms.join.request'));
@@ -89,7 +95,7 @@ void main() {
     // E4 → E9: delete with the name typed
     await tester.scrollUntilVisible(find.text(t('app.settingsTitle')), -250, scrollable: mainScroll());
     await tapText(tester, t('app.settingsTitle'));
-    await until(tester, find.byType(RoomFormView));
+    await until(tester, find.byType(GroupFormView));
     await tester.scrollUntilVisible(find.text(t('app.dangerZone')), 400, scrollable: mainScroll(), maxScrolls: 60);
     await shot(tester, 'E4-settings-end');
     await tapText(tester, t('app.dangerZone'));

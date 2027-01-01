@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:stacked/stacked.dart';
 
 import '../../../services/api/generated/api_models.g.dart';
+import '../../common/oc_wrong.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
@@ -20,9 +21,10 @@ class JoinQuestionsView extends StackedView<JoinQuestionsViewModel> {
   Widget builder(BuildContext context, JoinQuestionsViewModel m, Widget? child) {
     final p = context.oc;
     return OcPage(
+      wrong: m.wrong,
       back: () => Navigator.of(context).maybePop(),
       backLabel: m.t('app.back'),
-      title: edit ? m.t('app.answersTitle') : m.t('app.joinTitle', {'name': m.name}),
+      title: edit ? m.t('app.answersTitle') : m.roomText(m.group?.kind, 'app.joinTitle', {'name': m.name}),
       about: edit ? m.name : null,
       actions: [OcButton(label: edit ? m.t('rooms.save') : m.joinLabel, busy: m.isBusy, onTap: m.send, expand: true)],
       children: [
@@ -33,13 +35,13 @@ class JoinQuestionsView extends StackedView<JoinQuestionsViewModel> {
             radius: 22,
             padding: const EdgeInsets.all(OcSpace.l),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(m.t('groups.rulesTitle'), style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: p.ink)),
+              Text(m.roomText(m.group?.kind, 'groups.rulesTitle'), style: OcType.body.copyWith(fontWeight: FontWeight.w700, color: p.ink)),
               const SizedBox(height: 6),
               Text(m.rules, style: OcType.body.copyWith(height: 1.45, color: p.ink)),
             ]),
           )),
         for (final q in m.questions)
-          OcInset(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          OcInset(OcWrongSpot(wrong: q.kind == ApiQuestionKind.choice && m.errors[q.id] != null, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (q.kind == ApiQuestionKind.choice) ...[
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -56,7 +58,7 @@ class JoinQuestionsView extends StackedView<JoinQuestionsViewModel> {
                 maxLength: JoinQuestionsViewModel.answerMax,
               ),
             if (m.badgeNote(q) != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(m.badgeNote(q)!, style: OcType.meta.copyWith(color: p.inkSoft))),
-          ])),
+          ]))),
       ],
     );
   }

@@ -14,6 +14,7 @@ class RemoveRoomView extends StackedView<RemoveRoomViewModel> {
 
   @override
   Widget builder(BuildContext context, RemoveRoomViewModel m, Widget? child) => OcPage(
+        wrong: m.wrong,
         back: () => Navigator.of(context).maybePop(),
         backLabel: m.t('app.back'),
         title: m.t('app.dangerZone'),
@@ -30,8 +31,10 @@ class RemoveRoomView extends StackedView<RemoveRoomViewModel> {
         ],
         children: [
           OcInset(OcChoiceCard(title: m.t('rooms.archive'), hint: m.t('app.archiveWhat'), selected: !m.deleting, onTap: () => m.pick(ApiRoomRemoveInputMode.archive))),
-          OcInset(OcChoiceCard(title: m.t('rooms.delete'), hint: m.t('app.deleteHint'), selected: m.deleting, danger: true, onTap: () => m.pick(ApiRoomRemoveInputMode.delete))),
-          if (m.deleting) OcInset(OcTextField(controller: m.field('name'), label: m.t('app.typeName'), hint: m.name)),
+          Column(children: [
+            OcInset(OcChoiceCard(title: m.t('rooms.delete'), hint: m.roomText(m.kind, 'app.deleteHint'), selected: m.deleting, danger: true, onTap: () => m.pick(ApiRoomRemoveInputMode.delete))),
+            OcComing(child: !m.deleting ? null : Padding(padding: const EdgeInsets.only(top: OcSpace.m), child: OcInset(OcTextField(controller: m.field('name'), label: m.roomText(m.kind, 'app.typeName'), hint: m.name)))),
+          ]),
         ],
       );
 

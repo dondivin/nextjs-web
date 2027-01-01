@@ -24,7 +24,7 @@ class InvitePeopleView extends StackedView<InvitePeopleViewModel> {
       about: m.chat.titleOf(OcRoomIds.group(groupId)),
       children: [
         OcInset(OcSearchField(controller: m.query, hint: m.t('rooms.invitePh'), onChanged: m.changed, clearLabel: m.t('app.search.clear'))),
-        OcInset(Text(m.t('app.inviteHow'), style: OcType.meta.copyWith(color: p.inkSoft))),
+        OcInset(Text(m.roomText(m.chat.groupOf(OcRoomIds.group(groupId))?.kind, 'app.inviteHow'), style: OcType.meta.copyWith(color: p.inkSoft))),
         if (m.finding && m.searching)
           const OcSkeleton(child: Column(children: [OcSkeletonRow(), OcSkeletonRow()]))
         else if (list.isEmpty && m.finding)

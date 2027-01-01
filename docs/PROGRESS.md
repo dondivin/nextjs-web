@@ -3872,3 +3872,53 @@ Copied from the way the sister project does it (`bazame-mobile/tool`), adapted t
 - **Navy, Sunset and Azure too** (owner: "yes, give Navy, Sunset and Azure a tail too"): Navy Classic, Sunset and Azure Curl, in `design/mobile/tokens.json` (then `gen_tokens.dart`). Every chat theme but Lines has a tail now.
   Navy's default is also in `apps/api/src/chat/theme.ts`, which the app follows: **deploy the API too**, else Navy stays without. A shape the team saved in the back office is kept (Rounded was the default, so it was never saved: it becomes Classic).
 - The back office's preview of the chat theme draws the app's present shapes and tails (`chat-theme-preview.tsx`; change it together with `oc_bubble_style.dart`).
+
+### 2026-12-31 (last, part 11): Accept on a locked phone ended the call
+- Owner: "when the phone is locked or in background and accept the call it is just ending". Read in the log of the owner's phone (Galaxy S21 Ultra, Android 15, app 1.0.6): three calls, two faults.
+- **Two copies of TalkBie.** `MainActivity` was `singleTop` with no task affinity, and the ringing plugin opens the app from a task of its own: Accept started a second screen with a second Flutter engine beside the one in the
+  background. Both answered; the slower one was refused or found the call answered, took the ring away, and the plugin told the other copy "Ended": it hung up. Now **`singleTask`**: one copy, whatever opens it. Don't change it back.
+  Side effect: with the phone's photo or file picker open over TalkBie, a tap on TalkBie's icon closes the picker.
+- **One try without a network.** A phone that was asleep had no network for about 10 s; the app asked the server once and dropped the Accept in silence. Now "Connecting…" shows at once and the server is asked for up to 25 s
+  (`lib/utils/patient.dart`, `ocPatient`), for groups too, and for "it rings" and Decline told while the app is closed. An offline group ring is no longer taken away.
+- **Our own end of a ring is not the person's.** The plugin says Decline / Ended also when the app itself ends the ring: ignored now (`OcRing.endedByUs`). An iPhone ringing with the app in front would have declined itself.
+- Tests: `push_test.dart` (the plugin's events in the order of the failed calls; `singleTask` guarded), `calls_test.dart`, `group_calls_test.dart`. On an emulator (Android 16): Accept with the app in the background gave 2 copies before,
+  1 now; also 1 with the app closed, from the icon, an invite link, a share. **Not tried: a real call on a real phone with this build.** Only a new app build is needed, no API change.
+
+### 2027-01-01: a picture for groups and channels, forms go to the wrong field, a name is enough to create
+Asked by the owner. App, plus texts on the server.
+- **Picture.** The server could keep one (`room-photo`) but the app had no way to set it. Now: on the create page (sent right after `room-create`; if it fails the room stays and its chat says so, no second room), in the settings (sent with
+  Save, can be removed), and for admins under the picture on the group page (sent at once). `RoomService.photo`, shared block `OcPictureEdit` (Edit profile uses it too), `OcAvatar(fresh:)`.
+- **Create seemed to do nothing.** The error was under a field out of sight. Every form page now has `OcPage(wrong: m.wrong)` (`ui/common/oc_wrong.dart`): after a failed try it glides to the first wrong field, shakes it and gives it the
+  keyboard; also for errors the server sends, tick boxes and choices. Form pages are built whole (`cacheExtent`), so a field far up is found. A guard test fails for a form page without it.
+- **Found on the way:** an error was wiped as soon as the cursor came into its field (a controller also speaks when only the selection moves). Now only typing wipes it, in all forms.
+- **Ready settings** (`ocReadyRooms`): channel = everyone sees it, joins directly, reads first (as before). **Group = private: only members see it, by invitation or link, no reading before joining (it was open and public).** Like WhatsApp.
+  Encryption stays off (can't be undone), "Members can message each other" stays off. All settings are folded behind one card. "New channel" has no Group / Channel choice any more. Groups that exist are not changed.
+- Texts: new `rooms.ready`, `rooms.photoLater`; `rooms.err.name`, `rooms.descriptionPh`, `rooms.rules`, `rooms.rulesPh` no longer say "group". **API before the app build.**
+- Tests: `test/widgets/go_to_wrong_test.dart`, `groups_test.dart`. Not tried on a real phone.
+
+### 2027-01-01 (later): the chat menu and the folded settings open and close softly
+Asked by the owner, with two pictures (the long-press menu of a chat; the Settings card of a new group).
+- **Menu.** Three faults in `oc_message_menu.dart`: the chat list never said where the row is, so nothing lifted; one curve was used both ways (backwards it waits, then is gone); the blur was inside a fade, where it isn't drawn until the
+  fade is over. Now the row lifts out of its place and goes back (chat list, Groups, channels, Archived: `MenuService.show(from:)`, `ocPlaceOf`), the blur grows and shrinks with it, the actions grow in and out. Same for messages.
+  Tokens `OcMotion.lift / drop / ease / easeBack`. **Don't put a `BackdropFilter` in a fade, and give a closing movement its own `reverseCurve`.**
+- **Parts that fold** go through `OcComing`: the settings of a new room, a question added / removed, its choices, the rows that come with Group / Channel; also the name to type in Delete group and the times of App lock, which jumped too.
+  `OcComing` now opens a part taller than the screen only as far as the screen (`_Room`), else it was all there in the first moment. `ocFollowOpening`: the page goes up with what opens. Going to a wrong field waits for its part to be open.
+- `rooms.ready` on the owner's phone: the live API doesn't have the new texts yet (checked: 2046 texts, not this one). **API before the app build.**
+- Tests: `test/widgets/soft_open_close_test.dart` films both, both ways: no jump, a soft start, seen on its way. Not tried on a real phone.
+
+### 2027-01-01 (later, 2): groups and channels are two things; sharing from a file manager reaches "Send to"
+Asked by the owner ("group and channel are things that are different right??"; plan approved), and "we cannot share anything from file manager".
+- **Two paths.** New group: who is in it (my contacts, can be skipped), then picture and name; the chosen people are invited as soon as it is made. New channel: one page (picture, name, description); it opens with its link ready to share.
+  The Group / Channel switch is gone, in the app and in the back office (two buttons, two forms). Table: `CHAT-MOBILE-SCREENS.md` E3.
+- **Two settings pages**, each with only what fits. Rules, join questions and blocked words are for groups; a channel that has some keeps them.
+- **The kind never changes.** Removed from the app; `room-update` refuses it, and so does the collection itself (back office too). Existing ones keep everything.
+- **One base** (`OcRoomForm`, `OcRoomFormPage` + parts, `OcQuestionList`); `lib/ui/views/room_form/` is gone. Who may only make channels no longer sees "New group".
+- **Words.** A channel has followers, people follow it. A text that differs has a twin `<key>.channel`, English and French: `roomKey` (`packages/shared/room-key.ts`, server and website), `roomText` / `word` (app). Used on the info, people,
+  invite, link, join, settings, delete, report and timer pages, the chat's gates and menus, and in the server's errors. `texts_exist_test.dart` fails when the app asks for such a text without saying which of the two it is.
+  `rooms.err.name`, `rooms.descriptionPh`, `rooms.rules`, `rooms.rulesPh` say "group" again (their twins say "channel").
+- **The seed never changes a text that is in the live database**, so changed wording got new keys. **API (with its seed) first, then the website, then the app build.**
+- **Sharing.** Some file managers hand the file over in another form (only as the intent's address, a list, a clip): the app opened and said nothing. `Shares.kt` (`Given`) reads them all, the manifest takes any mix of files, and a share with
+  nothing readable says "Couldn't read that file.". A share made during a break opens when the break ends. Zip, audio and other types are still refused (in words): the server takes PDF, Office, text and CSV.
+- **Found on the way:** opening the folded settings did not pull the page up when the page was shorter than the screen (`ocFollowOpening` now follows frame by frame); people in a row that can't be tapped were greyed out (`OcPeopleStrip`).
+- Tests: `new_group_test.dart`, `groups_test.dart`, `texts_exist_test.dart`, `share_test.dart`, API `room-kind.int.spec.ts`. All 818 app tests pass (2 skipped). Drawn and looked at: both paths in light and dark, and in French with big text on a
+  320 px phone. Sharing tried on an emulator (Android 16). **Not tried on a real phone; `integration_test/groups_test.dart` was updated but not run.**

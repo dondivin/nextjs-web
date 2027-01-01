@@ -719,7 +719,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
     if (shield) return (text: t('app.shieldOn'), accent: false);
     final g = r.group;
     if (g != null) {
-      return (text: t(g.members == 1 ? 'groups.sub1' : 'groups.sub', {'kind': t('groups.kind.${g.kind.wire}'), 'n': OcFormat.count(g.members)}), accent: false);
+      return (text: groupSize(g.kind, g.members), accent: false);
     }
     if (r.isPerson) {
       if (chat.isOnline(r.uid)) return (text: t('chat.online'), accent: true);
@@ -1832,7 +1832,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
             ? OcMenuAction(id: 'unmute', label: t('chat.unmute', {'name': author(m)}), icon: Icons.volume_up_outlined)
             : OcMenuAction(id: 'mute', label: t('chat.mute', {'name': author(m)}), icon: Icons.volume_off_outlined, danger: true),
       if (g != null && (g.isAdmin || chat.canEdit) && m.by != null && !mine(m) && chat.profiles[m.by]?.staff != true)
-        OcMenuAction(id: 'kick', label: t('app.removeFromRoom'), icon: Icons.person_remove_outlined, danger: true),
+        OcMenuAction(id: 'kick', label: roomText(g.kind, 'app.removeFromRoom'), icon: Icons.person_remove_outlined, danger: true),
       // delete for me: this phone only, at once; for everyone: mine (or the team), once the server confirms
       if (!chat.guest && !m.id.startsWith('local-')) OcMenuAction(id: 'hide', label: t('chat.deleteForMe'), icon: Icons.delete_sweep_outlined, danger: true),
       if (mine(m) || chat.canEdit) OcMenuAction(id: 'delete', label: t('chat.delete'), icon: Icons.delete_outline_rounded, danger: true),
@@ -1879,7 +1879,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
         final g = chat.groupOf(roomId)!;
         final sure = await _dialogs.showCustomDialog(
           variant: DialogType.confirm,
-          title: t('rooms.removeConfirm', {'name': author(m)}),
+          title: roomText(room?.group?.kind, 'rooms.removeConfirm', {'name': author(m)}),
           mainButtonTitle: t('rooms.remove'),
           secondaryButtonTitle: t('search.cancel'),
           data: true,
@@ -1939,7 +1939,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
 
   /// the gate's words and buttons
   ({IconData icon, String text, String? action, String? second}) get gateView {
-    final name = room?.title ?? '';
+    final name = room?.title ?? '', kind = room?.group?.kind;
     return switch (gate!) {
       OcGate.signIn => (icon: Icons.login_rounded, text: t('chat.gate.signIn'), action: t('chat.signIn'), second: null),
       OcGate.muted => (icon: Icons.volume_off_outlined, text: t('chat.gate.muted'), action: null, second: null),
@@ -1951,16 +1951,16 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
         action: null,
         second: null,
       ),
-      OcGate.join => (icon: Icons.group_add_outlined, text: t('groups.gate.open', {'name': name}), action: t('groups.join'), second: null),
-      OcGate.ask => (icon: Icons.group_add_outlined, text: t('groups.gate.request', {'name': name}), action: t('groups.requestJoin'), second: null),
-      OcGate.requested => (icon: Icons.schedule_rounded, text: t('groups.gate.requested'), action: null, second: t('groups.cancelRequest')),
+      OcGate.join => (icon: Icons.group_add_outlined, text: roomText(kind, 'groups.gate.open', {'name': name}), action: roomText(kind, 'groups.join'), second: null),
+      OcGate.ask => (icon: Icons.group_add_outlined, text: roomText(kind, 'groups.gate.request', {'name': name}), action: roomText(kind, 'groups.requestJoin'), second: null),
+      OcGate.requested => (icon: Icons.schedule_rounded, text: roomText(kind, 'groups.gate.requested'), action: null, second: t('groups.cancelRequest')),
       OcGate.invited => (
         icon: Icons.mail_outline_rounded,
-        text: t('groups.gate.invited', {'name': name}),
-        action: t('groups.join'),
+        text: roomText(kind, 'groups.gate.invited', {'name': name}),
+        action: roomText(kind, 'groups.join'),
         second: t('groups.decline'),
       ),
-      OcGate.answer => (icon: Icons.list_alt_rounded, text: t('groups.gate.answer', {'name': name}), action: t('groups.answer'), second: null),
+      OcGate.answer => (icon: Icons.list_alt_rounded, text: roomText(kind, 'groups.gate.answer', {'name': name}), action: t('groups.answer'), second: null),
       OcGate.waiting => (icon: Icons.schedule_rounded, text: t('pm.waiting', {'name': name}), action: null, second: t('pm.cancel')),
       OcGate.blocked => (icon: Icons.block_rounded, text: t('pm.blockedGate'), action: null, second: null),
       OcGate.closed => (icon: Icons.block_rounded, text: t('pm.closedHint', {'name': name}), action: null, second: null),

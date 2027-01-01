@@ -22,7 +22,7 @@ export type GroupRow = {
 }
 
 export function GroupsView({ rows, lounge }: { rows: GroupRow[]; lounge?: { name: string; teamOnly: boolean; messages: number } }) {
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState<'group' | 'channel' | null>(null)
   const cols: Col<GroupRow>[] = useMemo(() => [
     {
       id: 'name', header: 'Room', accessorFn: (g) => g.name + ' ' + g.description,
@@ -70,7 +70,10 @@ export function GroupsView({ rows, lounge }: { rows: GroupRow[]; lounge?: { name
   return (
     <>
       <PageHeader title="Groups & channels" description="Rooms in the site chat: the built-in community lounge, plus your own groups and channels next to the match rooms. Groups: everyone talks. Channels: only the team posts. Each room has its own joining rule.">
-        <Button onClick={() => setCreating(true)}><Plus />New group or channel</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => setCreating('group')}><Plus />New group</Button>
+          <Button variant="outline" onClick={() => setCreating('channel')}><Megaphone />New channel</Button>
+        </div>
       </PageHeader>
       {lounge && (
         // the built-in main room: always there, not a chat-rooms document
@@ -84,17 +87,17 @@ export function GroupsView({ rows, lounge }: { rows: GroupRow[]; lounge?: { name
         </Link>
       )}
       <DataTable columns={cols} data={rows} searchPlaceholder="Search rooms" empty={<EmptyState icon={MessagesSquare} title="No groups or channels yet">Create the first one: an announcements channel, a group per league, a VIP group…</EmptyState>} />
-      {creating && <NewGroup onClose={() => setCreating(false)} />}
+      {creating && <NewGroup kind={creating} onClose={() => setCreating(null)} />}
     </>
   )
 }
 
-function NewGroup({ onClose }: { onClose: () => void }) {
+function NewGroup({ kind, onClose }: { kind: 'group' | 'channel'; onClose: () => void }) {
   const router = useRouter()
   const [pending, start] = useTransition()
   const { control, register, handleSubmit, formState } = useForm<GroupForm>({
     resolver: zodResolver(groupSchema),
-    defaultValues: { name: '', description: '', rules: '', kind: 'group', join: 'open', visibility: 'public', preview: true, autoAdd: false, active: true, order: 0, mediaView: 'everyone', mediaSave: true, allowForward: true, questions: [], bannedWords: '' },
+    defaultValues: { name: '', description: '', rules: '', kind, join: 'open', visibility: 'public', preview: true, autoAdd: false, active: true, order: 0, mediaView: 'everyone', mediaSave: true, allowForward: true, questions: [], bannedWords: '' },
   })
   function onSubmit(d: GroupForm) {
     start(async () => {
@@ -109,10 +112,10 @@ function NewGroup({ onClose }: { onClose: () => void }) {
       <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
         <form onSubmit={handleSubmit(onSubmit, () => toast.error('Some fields need fixing'))} className="flex min-h-full flex-col" noValidate>
           <SheetHeader>
-            <SheetTitle>New group or channel</SheetTitle>
-            <SheetDescription>You can change everything later and manage members on the room’s page.</SheetDescription>
+            <SheetTitle>{kind === 'channel' ? 'New channel' : 'New group'}</SheetTitle>
+            <SheetDescription>{KIND[kind].hint}. Its settings can change later, on its page.</SheetDescription>
           </SheetHeader>
-          <div className="px-4 pb-4"><GroupFields control={control} register={register} errors={formState.errors} /></div>
+          <div className="px-4 pb-4"><GroupFields kind={kind} control={control} register={register} errors={formState.errors} /></div>
           <SheetFooter className="mt-auto border-t">
             <Button type="submit" disabled={pending}>{pending && <Loader2 className="animate-spin" />}Create</Button>
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>

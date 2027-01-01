@@ -191,6 +191,9 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   bool get canPost => _canPost;
   bool get guest => uid == null;
   ApiPerms? get perms => _hello?.perms;
+
+  /// my role may create groups, or channels (the team: both)
+  bool canCreate(ApiGroupKind kind) => canEdit || (kind == ApiGroupKind.channel ? perms?.createChannels : perms?.createGroups) == true;
   ApiMe? get me => _hello?.me;
   List<ApiMatch> get matches => _matches ?? _config.config?.matches ?? const [];
 
@@ -1176,7 +1179,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     final g = r.group;
     if (g != null && (!g.canRead || g.status == ApiGroupStatus.invited)) {
       final invited = g.status == ApiGroupStatus.invited;
-      final text = invited ? t('groups.invitedShort') : g.status == ApiGroupStatus.requested ? t('groups.requestedShort') : (g.description.isNotEmpty ? g.description : t('groups.membersOnly'));
+      final text = invited ? t('groups.invitedShort') : g.status == ApiGroupStatus.requested ? t('groups.requestedShort') : (g.description.isNotEmpty ? g.description : locator<ConfigService>().roomText(g.kind, 'groups.membersOnly'));
       return OcRoomRow(room: r, preview: text, previewKind: invited ? OcPreviewKind.invite : OcPreviewKind.hint, ts: ts, muted: muted, here: here);
     }
     if (typing.isNotEmpty) {
@@ -1198,7 +1201,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     } else if (last == null) {
       kind = OcPreviewKind.hint;
       preview = switch (r.kind) {
-        OcRoomKind.group => g!.description.isNotEmpty ? g.description : t(g.members == 1 ? 'groups.sub1' : 'groups.sub', {'kind': t('groups.kind.${g.kind.wire}'), 'n': g.members}),
+        OcRoomKind.group => g!.description.isNotEmpty ? g.description : locator<ConfigService>().roomText(g.kind, g.members == 1 ? 'groups.sub1' : 'groups.sub', {'kind': t('groups.kind.${g.kind.wire}'), 'n': g.members}),
         OcRoomKind.support => t('chat.agentHint'),
         OcRoomKind.pm || OcRoomKind.sup => t('chat.noMessages'),
         OcRoomKind.lounge => t('chat.loungeHint'),

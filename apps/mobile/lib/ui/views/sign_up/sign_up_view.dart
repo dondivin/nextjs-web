@@ -15,6 +15,7 @@ class SignUpView extends StackedView<SignUpViewModel> {
   @override
   Widget builder(BuildContext context, SignUpViewModel m, Widget? child) => AutofillGroup(
         child: OcPage(
+          wrong: m.wrong,
           middle: true,
           art: OcBrandHeader(name: m.siteName),
           gap: OcSpace.l + 4,

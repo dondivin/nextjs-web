@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../common/theme/oc_theme.dart';
@@ -24,6 +27,21 @@ class OcComing extends StatefulWidget {
   final bool quick;
   final VoidCallback? onGone;
 
+  /// done once every [OcComing] around [context] has stopped moving (who wants to scroll to something in it waits for its room)
+  static Future<void> still(BuildContext context) async {
+    final moving = <Future<void>>[];
+    context.visitAncestorElements((e) {
+      if (e is StatefulElement && e.state is _OcComingState) {
+        final run = (e.state as _OcComingState)._run;
+        if (run != null && (e.state as _OcComingState)._c.isAnimating) moving.add(run.orCancel.catchError((_) {}));
+      }
+      return true;
+    });
+    if (moving.isEmpty) return;
+    await Future.wait(moving);
+    await WidgetsBinding.instance.endOfFrame;   // (its last step is laid out)
+  }
+
   @override
   State<OcComing> createState() => _OcComingState();
 }
@@ -35,6 +53,9 @@ class _OcComingState extends State<OcComing> with SingleTickerProviderStateMixin
   late final Animation<double> _seen = CurvedAnimation(parent: _c, curve: const Interval(.3, 1, curve: Curves.easeOut));
   late Widget? _last = widget.child;
   bool _started = false;
+
+  /// on its way
+  TickerFuture? _run;
 
   @override
   void initState() {
@@ -54,7 +75,11 @@ class _OcComingState extends State<OcComing> with SingleTickerProviderStateMixin
     if (_started) return;
     _started = true;
     if (widget.child == null) return;
-    widget.arrives && !context.reduceMotion ? _c.forward() : _c.value = 1;
+    if (widget.arrives && !context.reduceMotion) {
+      _run = _c.forward();
+    } else {
+      _c.value = 1;
+    }
   }
 
   @override
@@ -72,7 +97,7 @@ class _OcComingState extends State<OcComing> with SingleTickerProviderStateMixin
       }
       _c.value = widget.child == null ? 0 : 1;
     } else {
-      widget.child == null ? _c.reverse() : _c.forward();
+      _run = widget.child == null ? _c.reverse() : _c.forward();
     }
   }
 
@@ -94,18 +119,92 @@ class _OcComingState extends State<OcComing> with SingleTickerProviderStateMixin
       child: IgnorePointer(ignoring: going, child: ExcludeSemantics(excluding: going, child: down ? SizedBox(width: double.infinity, child: _last) : _last)),
       builder: (_, child) => ClipRect(
         clipBehavior: _c.isCompleted ? Clip.none : Clip.hardEdge,
-        child: Align(
-          alignment: down ? Alignment.topCenter : Alignment.center,
-          heightFactor: down ? _room.value : null,
-          widthFactor: down ? null : _room.value,
-          child: FadeTransition(
-            opacity: _seen,
-            // (a person of a row grows in; a wide piece only fades: it would visibly leave the page's edges)
-            child: down ? child : Transform.scale(scale: .6 + .4 * _room.value, child: child),
-          ),
-        ),
+        child: down
+            // (a wide piece only fades: growing, it would visibly leave the page's edges)
+            ? _Room(part: _room.value, most: MediaQuery.sizeOf(context).height, child: FadeTransition(opacity: _seen, child: child))
+            : Align(widthFactor: _room.value, child: FadeTransition(opacity: _seen, child: Transform.scale(scale: .6 + .4 * _room.value, child: child))),
       ),
     );
+  }
+}
+
+/// [head] was pressed and what is under it opens now ([OcComing]): the page goes up with it, in the same time, until [head] is at
+/// its top, so what opens is seen. At once with reduce motion.
+void ocFollowOpening(BuildContext head) => WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!head.mounted) return;
+      final list = Scrollable.maybeOf(head)?.position, box = head.findRenderObject();
+      if (list == null || box == null) return;
+      final to = RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset - OcSpace.xl;
+      if (to <= list.pixels) return;
+      if (head.reduceMotion) return list.jumpTo(to.clamp(list.minScrollExtent, list.maxScrollExtent));
+      // (the page gets longer while this runs, and a short one doesn't scroll at all at first: it goes as far as there is page)
+      final from = list.pixels;
+      Duration? start;
+      void step(Duration now) {
+        // (gone, or a finger took over)
+        if (!head.mounted || list.isScrollingNotifier.value) return;
+        final x = math.min((now - (start ??= now)).inMicroseconds / OcMotion.come.inMicroseconds, 1.0);
+        void go() => list.jumpTo(math.min(from + (to - from) * Curves.easeInOutCubic.transform(x), list.maxScrollExtent));
+        go();
+        if (x < 1) {
+          SchedulerBinding.instance.scheduleFrameCallback(step);
+        } else {
+          WidgetsBinding.instance.addPostFrameCallback((_) => head.mounted && !list.isScrollingNotifier.value ? go() : null);   // (its last bit of room)
+        }
+      }
+
+      SchedulerBinding.instance.scheduleFrameCallback(step);
+    });
+
+/// The room of a piece that comes or goes: [part] of its height. Of one taller than the screen ([most]) only what can be seen
+/// counts, else it would be there in the first moment, and the rest of the time nothing would move.
+class _Room extends SingleChildRenderObjectWidget {
+  const _Room({required this.part, required this.most, super.child});
+
+  final double part, most;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderRoom(part, most);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderRoom o) => o.set(part, most);
+}
+
+class _RenderRoom extends RenderProxyBox {
+  _RenderRoom(this._part, this._most);
+
+  double _part, _most;
+  void set(double part, double most) {
+    if (part == _part && most == _most) return;
+    _part = part;
+    _most = most;
+    markNeedsLayout();
+  }
+
+  double _of(double height) => _part >= 1 ? height : (height < _most ? height : _most) * _part.clamp(0.0, 1.0);
+
+  @override
+  double computeMinIntrinsicHeight(double width) => _of(super.computeMinIntrinsicHeight(width));
+  @override
+  double computeMaxIntrinsicHeight(double width) => _of(super.computeMaxIntrinsicHeight(width));
+
+  BoxConstraints _free(BoxConstraints c) => BoxConstraints(minWidth: c.minWidth, maxWidth: c.maxWidth);
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final s = child?.getDryLayout(_free(constraints)) ?? Size.zero;
+    return constraints.constrain(Size(s.width, _of(s.height)));
+  }
+
+  @override
+  void performLayout() {
+    final c = child;
+    if (c == null) {
+      size = constraints.smallest;
+      return;
+    }
+    c.layout(_free(constraints), parentUsesSize: true);
+    size = constraints.constrain(Size(c.size.width, _of(c.size.height)));
   }
 }
 

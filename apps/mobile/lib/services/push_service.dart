@@ -159,9 +159,12 @@ class PushService with WidgetsBindingObserver {
       case CallEventActionCallIncoming(:final callKitParams):
         final call = OcRing.callOf(callKitParams.extra);
         if (call == null) return;
+        OcRing.rings(call.id);
+        // (asked now: once the server has answered, the app may be in front because Accept was pressed)
+        final front = _state == AppLifecycleState.resumed;
         final ok = await _calls.rungFromPush(id: call.id, from: call.from, video: call.video);
         // the app is in front: ring on its own call screen instead (iPhones get a VoIP ring even then)
-        if (ok && _state == AppLifecycleState.resumed) {
+        if (ok && front && _calls.ringsHere(call.id)) {
           await OcRing.end(call.id);
           _calls.ringHere();
         }
@@ -170,10 +173,10 @@ class PushService with WidgetsBindingObserver {
         if (call != null) await _calls.acceptRung(id: call.id, from: call.from, video: call.video);
       case CallEventActionCallDecline(:final callKitParams):
         final call = OcRing.callOf(callKitParams.extra);
-        if (call != null) await _calls.declineRung(call.id, from: call.from);
+        if (call != null && !OcRing.endedByUs(call.id)) await _calls.declineRung(call.id, from: call.from);
       case CallEventActionCallEnded(:final callKitParams):
         final call = OcRing.callOf(callKitParams.extra);
-        if (call != null) await _calls.endedOnPhone(call.id);
+        if (call != null && !OcRing.endedByUs(call.id)) await _calls.endedOnPhone(call.id);
       case CallEventActionDidUpdateDevicePushTokenVoip():
         await _send();
       default:
@@ -187,7 +190,7 @@ class PushService with WidgetsBindingObserver {
         final call = OcRing.callOf(p.extra);
         if (call == null) continue;
         if (p.isAccepted) {
-          await _calls.acceptRung(id: call.id, from: call.from, video: call.video);
+          await _calls.acceptRung(id: call.id, from: call.from, video: call.video, justNow: false);
         } else {
           await _calls.rungFromPush(id: call.id, from: call.from, video: call.video);
         }

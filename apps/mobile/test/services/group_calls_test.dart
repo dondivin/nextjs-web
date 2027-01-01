@@ -23,6 +23,8 @@ import 'package:talkbie/ui/views/chat_list/chat_list_viewmodel.dart';
 import 'package:talkbie/ui/views/conversation/conversation_viewmodel.dart';
 import 'package:talkbie/ui/views/group_call/group_call_view.dart';
 
+import 'package:talkbie/services/oc_ring.dart';
+import 'package:talkbie/utils/patient.dart';
 import '../helpers/oc_test_services.dart';
 
 const ana = '6b1e9be452f3730f6bbe9be4', ben = '6b1e9be452f3730f6bbe9bf2', cleo = '6b1e9be452f3730f6bbe9c00';
@@ -299,6 +301,26 @@ void main() {
     x.server.on('/chat-api/gcall-get', (_) => {'call': state([], status: 'ended'), 'profiles': <String, Object?>{}});
     expect(await calls.rungFromPush(id: call, from: room, video: false), isFalse);
     expect(x.calls.current, isNull);
+  });
+
+  test('a phone just woken up, no network yet: it goes on ringing; Accept goes in once the network is there', () async {
+    final x = await phone();
+    OcPatience.every = const Duration(milliseconds: 20);
+    addTearDown(() => OcPatience.every = const Duration(milliseconds: 800));
+    var tries = 0;
+    Never offline(String path) => throw OcError(status: 0, message: 'offline', path: path);
+    final join = x.server.handlers['/chat-api/gcall-join']!;
+    var joins = 0;
+    x.server
+      ..on('/chat-api/gcall-get', (_) => ++tries < 4 ? offline('/chat-api/gcall-get') : {'call': state([person(ben)]), 'profiles': <String, Object?>{}})
+      ..on('/chat-api/gcall-join', (b) => ++joins < 2 ? offline('/chat-api/gcall-join') : join(b));
+    final calls = locator<CallService>();
+    OcRing.rings(call);   // (as its ring says; earlier tests ended this call)
+    expect(await calls.rungFromPush(id: call, from: room, video: false), isFalse);
+    expect(OcRing.endedByUs(call), isFalse, reason: 'the ring stays');
+    await calls.acceptRung(id: call, from: room, video: false);
+    expect(x.calls.current!.phase, OcGroupPhase.active);
+    expect(joins, 2);
   });
 
   test('checking in: taken out by the server → in again with a new visit; no connection for long → out, and said', () async {

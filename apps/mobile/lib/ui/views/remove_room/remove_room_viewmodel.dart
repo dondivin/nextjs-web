@@ -18,7 +18,9 @@ class RemoveRoomViewModel extends OcFormModel {
   final String groupId;
   ApiRoomRemoveInputMode mode = ApiRoomRemoveInputMode.archive;
 
-  String get name => locator<ChatService>().groupOf(OcRoomIds.group(groupId))?.name ?? '';
+  ApiGroup? get _group => locator<ChatService>().groupOf(OcRoomIds.group(groupId));
+  String get name => _group?.name ?? '';
+  ApiGroupKind? get kind => _group?.kind;
   bool get deleting => mode == ApiRoomRemoveInputMode.delete;
   bool get nameMatches => value('name').trim() == name.trim();
 

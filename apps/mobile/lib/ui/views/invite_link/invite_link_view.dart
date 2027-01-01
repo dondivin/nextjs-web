@@ -28,11 +28,11 @@ class InviteLinkView extends StackedView<InviteLinkViewModel> {
       ],
       children: [
         // (without a link, the page says what one does instead)
-        if (m.token != null) OcInset(Text(m.t('rooms.inviteLinkHint'), style: OcType.body.copyWith(height: 1.45, color: p.inkSoft))),
+        if (m.token != null) OcInset(Text(m.roomText(m.kind, 'rooms.inviteLinkHint'), style: OcType.body.copyWith(height: 1.45, color: p.inkSoft))),
         if (!m.loaded)
           const SizedBox.shrink()   // (first time only, a moment: no skeleton)
         else if (m.token == null)
-          OcInset(Text(m.t('rooms.inviteLinkNone'), style: OcType.body.copyWith(color: p.inkSoft)))
+          OcInset(Text(m.roomText(m.kind, 'rooms.inviteLinkNone'), style: OcType.body.copyWith(color: p.inkSoft)))
         else ...[
           if (m.url == null)
             OcInset(OcNotice(m.t('app.noLink')))

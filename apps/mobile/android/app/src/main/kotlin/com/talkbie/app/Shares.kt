@@ -38,9 +38,12 @@ class ShareActivity : Activity() {
         val app = packageManager.getLaunchIntentForPackage(packageName) ?: return
         app.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         app.putExtra(Shares.SHARED, true)
-        app.putExtra(Shares.TEXT, from.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.take(10_000))
+        val files = Given.files(from)
+        val text = Given.text(from, files)
+        app.putExtra(Shares.TEXT, text)
         app.putExtra(Shares.TYPE, from.type)
-        val files = streams(from)
+        // (nothing we can find in it: the page says it couldn't be read, never just the chat list)
+        if (files.isEmpty() && text.isBlank()) app.putExtra(Shares.LOST, 1)
         if (files.isNotEmpty()) {
             val clip = ClipData.newRawUri("", files.first())
             files.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
@@ -57,17 +60,39 @@ class ShareActivity : Activity() {
             startActivity(app)
         }
     }
+}
 
+/// What another app gives. File managers don't agree on how: one address, a list of them (also for one file), the address
+/// written as text, only the clip, or only the intent's own address. All of them are read.
+object Given {
     @Suppress("DEPRECATION")
-    private fun streams(i: Intent): List<Uri> = try {
-        when (i.action) {
-            Intent.ACTION_SEND -> listOfNotNull(i.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
-            Intent.ACTION_SEND_MULTIPLE -> i.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)?.filterNotNull() ?: emptyList()
-            else -> emptyList()
+    fun files(i: Intent): List<Uri> {
+        val stream = try {
+            i.extras?.get(Intent.EXTRA_STREAM)
+        } catch (e: RuntimeException) {
+            null   // (something of theirs that we don't know)
         }
-    } catch (e: RuntimeException) {
-        emptyList()   // (something else under that name)
+        val named = when (stream) {
+            is Iterable<*> -> stream.mapNotNull(::uri)
+            is Array<*> -> stream.mapNotNull(::uri)
+            else -> listOfNotNull(uri(stream))
+        }
+        if (named.isNotEmpty()) return named.distinct()
+        val clip = i.clipData
+        val clipped = if (clip == null) emptyList() else (0 until clip.itemCount).mapNotNull { uri(clip.getItemAt(it).uri) }
+        return clipped.ifEmpty { listOfNotNull(uri(i.data)) }.distinct()
     }
+
+    fun text(i: Intent, files: List<Uri>): String {
+        val said = i.getCharSequenceExtra(Intent.EXTRA_TEXT) ?: if (files.isEmpty()) i.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text else null
+        return said?.toString()?.take(10_000) ?: ""
+    }
+
+    private fun uri(x: Any?): Uri? = when (x) {
+        is Uri -> x
+        is String -> Uri.parse(x)
+        else -> null
+    }?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT || it.scheme == ContentResolver.SCHEME_FILE }
 }
 
 /// What was shared, until the app takes it (lib/services/share_service.dart).
@@ -153,7 +178,7 @@ object Shares {
         val owner = uri.authority?.substringAfterLast('@')?.let { c.packageManager.resolveContentProvider(it, 0) }
         require(owner?.packageName != c.packageName)
         dir.mkdirs()
-        val type = c.contentResolver.getType(uri) ?: sharedType ?: ""
+        val type = typeOf(c, uri, sharedType)
         if (type.startsWith("image/")) {
             val out = File(dir, "photo.jpg")
             val b = photo(c, uri, dir)
@@ -166,6 +191,22 @@ object Shares {
         val out = File(dir, name)
         copy(c, uri, out, if (video) 500 * MB else 51 * MB)   // (a video is squeezed after; a document over 50 MB is refused by the page)
         return mapOf("kind" to if (video) "video" else "doc", "path" to out.path, "name" to name)
+    }
+
+    /// its type; some file managers only say "a file" (application/octet-stream, or */* for several): then by its name's ending
+    private fun typeOf(c: Context, uri: Uri, sharedType: String?): String {
+        val said = listOfNotNull(c.contentResolver.getType(uri), sharedType).firstOrNull { !it.contains('*') && it !in VAGUE }
+        if (said != null) return said
+        val end = (shownName(c, uri) ?: uri.lastPathSegment ?: "").substringAfterLast('.', "").lowercase()
+        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(end) ?: sharedType ?: ""
+    }
+
+    private val VAGUE = setOf("application/octet-stream", "binary/octet-stream", "application/unknown", "application/x-unknown")
+
+    private fun shownName(c: Context, uri: Uri): String? = try {
+        c.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+    } catch (e: RuntimeException) {
+        null   // (it has no names to give)
     }
 
     private fun copy(c: Context, uri: Uri, out: File, max: Long) {
@@ -185,8 +226,7 @@ object Shares {
 
     /// "Invoice.pdf": as the other app names it, without any folder; with the ending of its type when it has none
     private fun nameOf(c: Context, uri: Uri, type: String): String {
-        val given = c.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
-        val name = (given ?: uri.lastPathSegment ?: "").substringAfterLast('/').replace(Regex("[\\\\/:\\u0000-\\u001f]"), "_").trim('.', ' ').takeLast(120).ifEmpty { "file" }
+        val name = (shownName(c, uri) ?: uri.lastPathSegment ?: "").substringAfterLast('/').replace(Regex("[\\\\/:\\u0000-\\u001f]"), "_").trim('.', ' ').takeLast(120).ifEmpty { "file" }
         if (name.contains('.')) return name
         return MimeTypeMap.getSingleton().getExtensionFromMimeType(type)?.let { "$name.$it" } ?: name
     }

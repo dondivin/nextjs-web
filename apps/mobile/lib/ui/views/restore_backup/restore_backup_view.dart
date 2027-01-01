@@ -25,6 +25,7 @@ class RestoreBackupView extends StackedView<RestoreBackupViewModel> {
     return PopScope(
       canPop: !m.isBusy,
       child: OcPage(
+        wrong: m.wrong,
         back: start || m.isBusy ? null : () => Navigator.of(context).maybePop(),
         backLabel: m.t('app.back'),
         children: done

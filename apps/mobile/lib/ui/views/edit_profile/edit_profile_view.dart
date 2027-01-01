@@ -3,7 +3,6 @@ import 'package:stacked/stacked.dart';
 
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_type.dart';
-import '../../common/theme/oc_tokens.dart';
 import '../../widgets/common/widgets.dart';
 import 'edit_profile_viewmodel.dart';
 
@@ -13,29 +12,22 @@ class EditProfileView extends StackedView<EditProfileViewModel> {
 
   @override
   Widget builder(BuildContext context, EditProfileViewModel m, Widget? child) => OcPage(
+        wrong: m.wrong,
         back: () => Navigator.of(context).maybePop(),
         backLabel: m.t('app.back'),
         title: m.t('auth.profileTitle'),
         actions: [OcButton(label: m.t('auth.saveProfile'), busy: m.isBusy, onTap: m.save, expand: true)],
         children: [
-          Center(
-            child: Stack(clipBehavior: Clip.none, children: [
-              ListenableBuilder(listenable: m.field('name'), builder: (_, _) => OcAvatar(name: m.name, gradient: m.gradient, photo: m.photo, size: 96)),
-              if (m.photoBusy) const Positioned.fill(child: Center(child: CircularProgressIndicator.adaptive())),
-            ]),
-          ),
-          Center(
-            child: Wrap(spacing: OcSpace.s, runSpacing: OcSpace.s, alignment: WrapAlignment.center, children: [
-              OcButton(
-                key: const Key('profile-photo'),
-                label: m.t(m.photo == null ? 'profile.addPhoto' : 'profile.changePhoto'),
-                icon: Icons.photo_camera_outlined,
-                kind: OcButtonKind.soft,
-                onTap: m.photoBusy ? null : m.pickPhoto,
-              ),
-              if (m.photo == null) OcButton(label: m.t('auth.avatar.shuffle'), icon: Icons.shuffle_rounded, kind: OcButtonKind.plain, onTap: m.shuffle),
-              if (m.photo != null) OcButton(label: m.t('app.removePhoto'), kind: OcButtonKind.plain, onTap: m.dropPhoto),
-            ]),
+          OcPictureEdit(
+            picture: ListenableBuilder(listenable: m.field('name'), builder: (_, _) => OcAvatar(name: m.name, gradient: m.gradient, photo: m.photo, size: 96)),
+            has: m.photo != null,
+            busy: m.photoBusy,
+            add: m.t('profile.addPhoto'),
+            change: m.t('profile.changePhoto'),
+            remove: m.t('app.removePhoto'),
+            onPick: m.pickPhoto,
+            onRemove: m.dropPhoto,
+            more: [OcButton(label: m.t('auth.avatar.shuffle'), icon: Icons.shuffle_rounded, kind: OcButtonKind.plain, onTap: m.shuffle)],
           ),
           OcInset(Text(m.t('auth.profileIntro'), textAlign: TextAlign.center, style: OcType.body.copyWith(color: context.oc.inkSoft))),
           OcInset(OcTextField(controller: m.field('name'), label: m.t('auth.username'), error: m.errors['name'], maxLength: 24)),

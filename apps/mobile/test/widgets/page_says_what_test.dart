@@ -24,7 +24,8 @@ import 'package:talkbie/ui/views/photo_editor/photo_editor_view.dart';
 import 'package:talkbie/ui/views/place_send/place_send_view.dart';
 import 'package:talkbie/ui/views/poll_new/poll_new_view.dart';
 import 'package:talkbie/ui/views/remove_room/remove_room_view.dart';
-import 'package:talkbie/ui/views/room_form/room_form_view.dart';
+import 'package:talkbie/ui/views/channel_form/channel_form_view.dart';
+import 'package:talkbie/ui/views/group_form/group_form_view.dart';
 import 'package:talkbie/ui/views/room_members/room_members_view.dart';
 import 'package:talkbie/ui/views/room_space/room_space_view.dart';
 import 'package:talkbie/ui/views/security_code/security_code_view.dart';
@@ -51,7 +52,8 @@ final named = <String, (String, Widget)>{
   'PlaceSendView': (group, const PlaceSendView(room: room)),
   'PollNewView': (group, const PollNewView(room: room)),
   'RemoveRoomView': (group, const RemoveRoomView(groupId: gid)),
-  'RoomFormView': (group, const RoomFormView(groupId: gid)),
+  'GroupFormView': (group, const GroupFormView(groupId: gid)),
+  'ChannelFormView': (group, const ChannelFormView(groupId: gid)),
   'RoomMembersView': (group, const RoomMembersView(groupId: gid)),
   'RoomSpaceView': (group, const RoomSpaceView(room: room)),
   'SecurityCodeView': ('Ben Test', const SecurityCodeView(uid: ben)),
@@ -122,8 +124,10 @@ void main() {
 
     server.on('/chat-api/join-look', (_) => {'ok': true, 'room': invited(kind: 'channel', e2ee: true, description: '', rules: '')});
     await show(tester, const JoinLinkView(token: 'tok12345'));
-    expect(find.text('Channel · 24 members'), findsOneWidget);
-    expect(find.text(t('app.invited.channel')), findsOneWidget);
+    expect(find.text('Channel · 24 followers'), findsOneWidget);
+    expect(find.text(t('app.joinByLink.channel')), findsOneWidget);
+    expect(find.text(t('app.invited.follow')), findsOneWidget);
+    expect(find.text(t('groups.join.channel')), findsOneWidget);
     expect(find.text(t('e2ee.encryptedGroup')), findsOneWidget);
     expect(find.text(t('groups.rulesTitle')), findsNothing);
 
@@ -176,8 +180,8 @@ void main() {
     await show(tester, const SecurityCodeView(uid: ben));
     expect(find.byKey(const Key('code-what')), findsOneWidget);
     await show(tester, const FindGroupsView());
-    expect(find.text(t('groups.noChannelsHow')), findsOneWidget);
-    expect(locator<ConfigService>().t('groups.noChannelsHow'), isNot('groups.noChannelsHow'));
+    expect(find.text(t('groups.noGroupsHow.channel')), findsOneWidget);
+    expect(locator<ConfigService>().t('groups.noGroupsHow.channel'), isNot('groups.noGroupsHow.channel'));
     await end(tester);
   });
 }

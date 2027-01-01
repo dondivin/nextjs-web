@@ -24,7 +24,7 @@ class FindGroupsView extends StackedView<FindGroupsViewModel> {
         if (!m.hasAny)
           Padding(
             padding: const EdgeInsets.only(top: OcSpace.xl),
-            child: OcEmptyState(icon: channels ? Icons.campaign_outlined : Icons.groups_outlined, title: m.t(channels ? 'groups.noChannels' : 'groups.noGroups'), text: m.t(channels ? 'groups.noChannelsHow' : 'groups.noGroupsHow'), action: m.canCreate ? m.t(channels ? 'groups.newChannel' : 'groups.new') : null, onAction: m.create),
+            child: OcEmptyState(icon: channels ? Icons.campaign_outlined : Icons.groups_outlined, title: m.roomText(m.kind, 'groups.noGroups'), text: m.roomText(m.kind, 'groups.noGroupsHow'), action: m.canCreate ? m.t(channels ? 'groups.newChannel' : 'groups.new') : null, onAction: m.create),
           )
         else ...[
           OcInset(OcSearchField(key: const Key('find-groups-search'), controller: m.query, hint: m.t('groups.findSearch'), onChanged: m.changed, clearLabel: m.t('app.search.clear'))),

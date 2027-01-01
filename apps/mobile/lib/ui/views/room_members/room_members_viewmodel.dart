@@ -120,7 +120,7 @@ class RoomMembersViewModel extends BaseViewModel with OcTexts {
       case 'remove':
         final ok = await locator<DialogService>().showCustomDialog(
           variant: DialogType.confirm,
-          title: t('rooms.removeConfirm', {'name': name(r.uid)}),
+          title: roomText(group?.kind, 'rooms.removeConfirm', {'name': name(r.uid)}),
           mainButtonTitle: t('rooms.remove'),
           secondaryButtonTitle: t('search.cancel'),
           data: true,

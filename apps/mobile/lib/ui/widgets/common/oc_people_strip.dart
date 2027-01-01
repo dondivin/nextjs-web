@@ -9,11 +9,14 @@ import 'oc_pressable.dart';
 
 /// One person in an [OcPeopleStrip].
 class OcStripPerson {
-  const OcStripPerson({required this.id, required this.name, required this.avatar});
+  const OcStripPerson({required this.id, required this.name, required this.avatar, this.label});
 
   final String id;
   final String name;
   final Widget avatar;
+
+  /// what a tap does, for screen readers (default: the name)
+  final String? label;
 }
 
 /// A sideways row of people with their names under them (B3 Online now; B2 suggested people). [title] above,
@@ -90,19 +93,19 @@ class _OcPeopleStripState extends State<OcPeopleStrip> {
     ]);
   }
 
-  Widget _person(BuildContext context, OcStripPerson x) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: OcSpace.m / 2),
-        child: OcPressable(
-          onTap: widget.onTap == null ? null : () => widget.onTap!(x.id),
-          label: x.name,
-          child: SizedBox(
-            width: 64,
-            child: Column(children: [
-              x.avatar,
-              const SizedBox(height: 6),
-              ExcludeSemantics(child: Text(x.name.split(' ').first, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.tiny.copyWith(color: context.oc.ink))),
-            ]),
-          ),
-        ),
-      );
+  Widget _person(BuildContext context, OcStripPerson x) {
+    final face = SizedBox(
+      width: 64,
+      child: Column(children: [
+        x.avatar,
+        const SizedBox(height: 6),
+        ExcludeSemantics(child: Text(x.name.split(' ').first, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.tiny.copyWith(color: context.oc.ink))),
+      ]),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: OcSpace.m / 2),
+      // (only shown, not to tap: no button, so it is not faded like one that is off)
+      child: widget.onTap == null ? Semantics(label: x.label ?? x.name, child: face) : OcPressable(onTap: () => widget.onTap!(x.id), label: x.label ?? x.name, child: face),
+    );
+  }
 }

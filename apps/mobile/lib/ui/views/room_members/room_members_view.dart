@@ -35,13 +35,13 @@ class RoomMembersView extends StackedView<RoomMembersViewModel> {
     return OcPage(
       back: () => Navigator.of(context).maybePop(),
       backLabel: m.t('app.back'),
-      title: m.t('rooms.members'),
+      title: m.roomText(m.group?.kind, 'rooms.members'),
       about: m.chat.titleOf(OcRoomIds.group(groupId)),
       headerActions: [OcIconButton(icon: Icons.person_add_outlined, label: m.t('rooms.inviteLabel'), onTap: m.invite)],
       children: [
         OcInset(OcSegmented(
           items: [
-            '${m.t('rooms.members')} ${m.members.length}',
+            '${m.roomText(m.group?.kind, 'rooms.members')} ${m.members.length}',
             m.requests.isEmpty ? m.t('app.requestsTab') : '${m.t('app.requestsTab')} ${m.requests.length}',
             m.invited.isEmpty ? m.t('app.invitedTab') : '${m.t('app.invitedTab')} ${m.invited.length}',
           ],
@@ -51,7 +51,7 @@ class RoomMembersView extends StackedView<RoomMembersViewModel> {
         if (m.data == null)
           const SizedBox.shrink()   // (first time only, a moment: no skeleton)
         else if (list.isEmpty)
-          Padding(padding: const EdgeInsets.only(top: OcSpace.xl), child: OcEmptyState(icon: Icons.group_outlined, title: m.t(const ['rooms.noMembers', 'app.noRequestsHere', 'app.noInvited'][m.tab])))
+          Padding(padding: const EdgeInsets.only(top: OcSpace.xl), child: OcEmptyState(icon: Icons.group_outlined, title: m.roomText(m.group?.kind, const ['rooms.noMembers', 'app.noRequestsHere', 'app.noInvited'][m.tab])))
         else
           OcInset(
             OcSurface(

@@ -12,6 +12,7 @@ class SignInPasswordView extends StackedView<SignInPasswordViewModel> {
   @override
   Widget builder(BuildContext context, SignInPasswordViewModel m, Widget? child) => AutofillGroup(
         child: OcPage(
+          wrong: m.wrong,
           middle: true,
           art: OcBrandHeader(name: m.siteName),
           gap: OcSpace.l + 4,

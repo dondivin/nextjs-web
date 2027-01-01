@@ -54,7 +54,8 @@ object AppEngine {
 
     /// The screen is gone for good, and Flutter destroys the copy it showed (also one that was started here). [keep]: not
     /// this time, a call is on (MainActivity tells Flutter): it runs on for the next screen.
-    fun screenClosed(keep: Boolean) {
+    fun screenClosed(e: FlutterEngine, keep: Boolean) {
+        if (engine !== e) return   // (an older screen, and a newer one is already up: that one goes on)
         onScreen = false
         held = keep
         if (keep) return

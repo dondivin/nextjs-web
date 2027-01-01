@@ -109,9 +109,9 @@ class NotificationSettingsView extends StackedView<NotificationSettingsViewModel
             child: OcSwitchRow(title: m.t('app.lockText'), hint: m.t('app.lockTextHint'), value: m.chat.lockText, onChanged: m.isBusy ? null : m.setLockText),
           )),
         ]),
-        OcSectionTitle(m.t('app.mutedGroups')),
+        OcSectionTitle(m.t('app.mutedRooms')),
         if (m.muted.isEmpty)
-          OcInset(Text(m.t('app.noMuted'), style: OcType.meta.copyWith(color: p.inkSoft)))
+          OcInset(Text(m.t('app.noMutedRooms'), style: OcType.meta.copyWith(color: p.inkSoft)))
         else
           OcInset(OcSurface(
             kind: OcSurfaceKind.card,

@@ -159,7 +159,7 @@ class ConversationView extends StackedView<ConversationViewModel> {
     } else if (r.group != null && !r.group!.canRead) {
       body = Center(
         // (little room: the keyboard, a poll, big text)
-        child: SingleChildScrollView(child: _onCard(OcEmptyState(icon: Icons.lock_outline_rounded, title: m.t('groups.lockedTitle'), text: r.group!.description.isNotEmpty ? r.group!.description : m.t('groups.lockedBody')))),
+        child: SingleChildScrollView(child: _onCard(OcEmptyState(icon: Icons.lock_outline_rounded, title: m.roomText(r.group!.kind, 'groups.lockedTitle'), text: r.group!.description.isNotEmpty ? r.group!.description : m.roomText(r.group!.kind, 'groups.lockedBody')))),
       );
     } else if (m.empty) {
       body = Center(
@@ -521,7 +521,7 @@ class ConversationView extends StackedView<ConversationViewModel> {
                 reactions: m.canReact ? m.goalReactions : const [],
                 onReact: m.reactToGoal,
                 onClose: m.closeGoal,
-                closeLabel: m.t('app.backToRoom'),
+                closeLabel: m.roomText(m.room?.group?.kind, 'app.backToRoom'),
               ),
             ),
         ],
@@ -1082,8 +1082,7 @@ class _MessageRowState extends State<_MessageRow> {
   /// "Didn't send · Tap to retry": Retry / Delete in the same menu as a long-press, next to the message
   Future<void> _failedMenu(BuildContext context) async {
     final m = widget.m, msg = widget.item.m;
-    final box = _msgKey.currentContext?.findRenderObject();
-    final from = box is RenderBox && box.hasSize && box.attached ? box.localToGlobal(Offset.zero) & box.size : null;
+    final from = ocPlaceOf(_msgKey.currentContext);
     if (from != null) setState(() => _lifted = true);
     final picked = await showOcMessageMenu(
       context,
@@ -1102,8 +1101,7 @@ class _MessageRowState extends State<_MessageRow> {
     final m = widget.m, msg = widget.item.m;
     final actions = m.actions(msg);
     if (actions.isEmpty && !m.canReact) return;
-    final box = _msgKey.currentContext?.findRenderObject();
-    final from = box is RenderBox && box.hasSize && box.attached ? box.localToGlobal(Offset.zero) & box.size : null;
+    final from = ocPlaceOf(_msgKey.currentContext);
     if (from != null) setState(() => _lifted = true);
     final choices = m.canReact && !msg.id.startsWith('local-') ? m.reactionChoices(msg) : const <({String key, String emoji, bool mine})>[];
     final picked = await showOcMessageMenu(

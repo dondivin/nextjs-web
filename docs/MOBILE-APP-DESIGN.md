@@ -580,13 +580,12 @@ if it ever must react to a specific error, add an `code` field on the server fir
    score" (no such data) and the live "Now" row of the design —, people (D) — **D done 2026-12-14**: D1 person card in every relation (team,
    chatting, ask first, anyone, closed, request sent, wants to chat, blocked, me, signed out, role without private
    chats), D2 send request with a note, D3 requests (Received · Sent), D3b blocked people; opened from search, the
-   online strip, chat headers and avatars, the account menu —, groups (E) — **E done 2026-12-14**: E1 group info, E2 join questions (and "My answers"), E3/E4 one form to
-   create and to change a room (kind, name, about, rules, colours, how to join, who sees it, read before joining,
+   online strip, chat headers and avatars, the account menu —, groups (E) — **E done 2026-12-14**: E1 group info, E2 join questions (and "My answers"), E3/E4 a page for groups and one for channels
+   (since 2027-01-01, on one base: `ui/common/oc_room_form.dart` + `OcRoomFormPage` and its parts), to create and to change (name, about, rules, colours, how to join, who sees it, read before joining,
    forwarding, join questions editor, blocked words), E5 members · requests (with answers) · invited, co-admin, remove,
    E6 invite people, E7 invite link (copy, new, off; needs the server's SITE_URL), E8 join by link (screen ready; opening
    links from outside the app needs deep-link setup + a package), E9 archive / delete (name typed). Not in the API, so
-   not built: per-group slow mode, polls, calls, spoiler shield, link expiry, room photo upload (needs the image
-   picker), QR code and the system share sheet (packages) —, settings (F, appearance uses the theme layer from step 0) — **F done 2026-12-14**, from the V2 designs: F1
+   not built: per-group slow mode, polls, calls, spoiler shield, link expiry, QR code and the system share sheet (packages). Room pictures: done 2027-01-01 (new room, settings, group page) —, settings (F, appearance uses the theme layer from step 0) — **F done 2026-12-14**, from the V2 designs: F1
    account (replaces the account sheet), F2 edit profile (name, colours, remove photo), F3 who can message me, F4
    notifications (lock-screen text, muted groups), F5–F8 appearance in 4 steps (day themes + style + night; 4 bubble
    shapes + text size; 6 drawn wallpapers + dim at night; 4 fonts), F9 language. V2 differs from the older spec

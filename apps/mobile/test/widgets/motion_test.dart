@@ -93,7 +93,7 @@ void main() {
   // The rule (29 December 2026): every page has motion. A page gets it from OcPage; one that draws its own frame has to
   // use a shared motion piece. A new page that has neither fails here.
   test('every page has motion', () {
-    final moves = RegExp(r'\b(OcPage|OcLangPage|OcMapPage|OcSections|OcArrive|OcSwap|OcPlop|OcPop|OcChange|AnimatedSwitcher|AnimatedOpacity|AnimatedContainer|TweenAnimationBuilder|AnimationController)\b');
+    final moves = RegExp(r'\b(OcPage|OcLangPage|OcMapPage|OcRoomFormPage|OcSections|OcArrive|OcSwap|OcPlop|OcPop|OcChange|AnimatedSwitcher|AnimatedOpacity|AnimatedContainer|TweenAnimationBuilder|AnimationController)\b');
     final still = <String>[];
     var pages = 0;
     for (final d in Directory('lib/ui/views').listSync().whereType<Directory>()) {
@@ -106,6 +106,7 @@ void main() {
     }
     expect(File('lib/ui/widgets/common/oc_lang_list.dart').readAsStringSync(), contains('OcPage('));   // (what OcLangPage moves with)
     expect(File('lib/ui/widgets/common/oc_map.dart').readAsStringSync(), contains('OcSections('));   // (and OcMapPage)
+    expect(File('lib/ui/widgets/common/oc_room_form_page.dart').readAsStringSync(), contains('OcPage('));   // (and OcRoomFormPage)
     expect(pages, greaterThan(40));
     expect(still, isEmpty);
   });

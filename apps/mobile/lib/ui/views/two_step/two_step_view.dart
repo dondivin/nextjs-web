@@ -25,6 +25,7 @@ class TwoStepView extends StackedView<TwoStepViewModel> {
         );
     return AutofillGroup(
       child: OcPage(
+        wrong: m.wrong,
         back: () => Navigator.of(context).maybePop(),
         backLabel: m.t('app.back'),
         children: [

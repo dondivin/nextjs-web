@@ -41,16 +41,18 @@ class GroupInfoView extends StackedView<GroupInfoViewModel> {
       children: [
         OcGroupHead(
           // (a tap opens the photo; without one the picture is not a button, so it is not faded like one)
+          under: !m.admin ? null : OcTextLink(key: const Key('group-photo'), label: m.t(m.photo == null ? 'rooms.photoAdd' : 'rooms.photoChange'), onTap: m.photoBusy ? null : m.changePhoto),
+          busy: m.photoBusy,
           picture: m.photo == null
               ? OcAvatar(name: m.name, gradient: m.gradient, size: 100)
               : OcPressable(onTap: m.openPhoto, label: m.t('rooms.photoView'), child: OcMediaSpot(spots: m.spots, id: OcOnePhoto.id, corners: BorderRadius.circular(50), child: OcAvatar(name: m.name, gradient: m.gradient, photo: m.photo, size: 100))),
           name: m.name,
           line: '${m.subtitle} · ${m.howToJoin}',
           encrypted: m.encrypted ? m.t('e2ee.encryptedGroup') : null,
-          role: m.owner ? m.t('rooms.youOwn') : m.admin ? m.t('rooms.youAdmin') : null,
+          role: m.owner ? m.word('rooms.youOwn') : m.admin ? m.word('rooms.youAdmin') : null,
         ),
         if (actions.isNotEmpty) OcInset(OcPageActions(actions)),
-        if (m.description.isNotEmpty || m.rules.isNotEmpty) OcGroupWords(description: m.description, rules: m.rules, rulesTitle: m.t('groups.rulesTitle')),
+        if (m.description.isNotEmpty || m.rules.isNotEmpty) OcGroupWords(description: m.description, rules: m.rules, rulesTitle: m.word('groups.rulesTitle')),
         if (m.member)
           card(Column(children: [
             OcListRow(
@@ -73,7 +75,7 @@ class GroupInfoView extends StackedView<GroupInfoViewModel> {
             if (m.hasQuestions) ...[Divider(height: 1, indent: 56, color: p.line), OcListRow(leading: Icon(Icons.list_alt_rounded, color: p.action), title: m.t('app.answersTitle'), trailing: Icon(Icons.chevron_right_rounded, color: p.inkSoft), onTap: m.answers)],
           ])),
         if (m.members.isNotEmpty) ...[
-          OcSectionTitle(m.t('rooms.members'), action: m.admin ? OcTextLink(label: m.t('gi.manage'), onTap: m.manageMembers) : null),
+          OcSectionTitle(m.word('rooms.members'), action: m.admin ? OcTextLink(label: m.t('gi.manage'), onTap: m.manageMembers) : null),
           card(Column(children: [
             for (var i = 0; i < m.members.length && i < 50; i++) ...[
               if (i > 0) Divider(height: 1, indent: 72, color: p.line),
@@ -86,10 +88,10 @@ class GroupInfoView extends StackedView<GroupInfoViewModel> {
             ],
           ])),
           if (m.membersHidden)
-            OcInset(Text(m.t('groups.membersHidden'), key: const Key('members-hidden'), style: OcType.meta.copyWith(color: p.inkSoft))),
+            OcInset(Text(m.word('groups.membersHidden'), key: const Key('members-hidden'), style: OcType.meta.copyWith(color: p.inkSoft))),
         ],
         if (m.member && !m.owner && !m.chat.canEdit)
-          card(OcListRow(leading: Icon(Icons.logout_rounded, color: p.bad), title: m.t('groups.leave'), danger: true, onTap: m.isBusy ? null : m.leave)),
+          card(OcListRow(leading: Icon(Icons.logout_rounded, color: p.bad), title: m.word('groups.leave'), danger: true, onTap: m.isBusy ? null : m.leave)),
       ],
     );
   }

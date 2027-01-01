@@ -16,6 +16,7 @@ class FindGroupsViewModel extends ReactiveViewModel with OcTexts {
   FindGroupsViewModel({required this.channels});
 
   final bool channels;
+  ApiGroupKind get kind => channels ? ApiGroupKind.channel : ApiGroupKind.group;
   final chat = locator<ChatService>();
   final query = TextEditingController();
 
@@ -50,8 +51,8 @@ class FindGroupsViewModel extends ReactiveViewModel with OcTexts {
   String? photo(ApiGroup g) => g.photo == null || g.photo!.isEmpty ? null : locator<ApiService>().fileUrl(g.photo!);
 
   /// none to join: start one, when my role may
-  bool get canCreate => chat.canEdit || (channels ? chat.perms?.createChannels : chat.perms?.createGroups) == true;
-  void create() => locator<NavigationService>().navigateToRoomFormView(channel: channels);
+  bool get canCreate => chat.canCreate(kind);
+  void create() => channels ? locator<NavigationService>().navigateToChannelFormView() : locator<NavigationService>().navigateToNewGroupView();
 
   void open(ApiGroup g) => locator<NavigationService>().navigateToGroupInfoView(groupId: g.id);
 

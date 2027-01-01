@@ -251,9 +251,9 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
 
   void search() => _nav.navigateToSearchView();
 
-  /// my role may create groups or channels (the team always)
-  bool get canCreate => (chat.canEdit || (chat.perms?.createGroups ?? false) || (chat.perms?.createChannels ?? false));
-  void newRoom() => _nav.navigateToRoomFormView();
+  /// my role may create groups (the team always); first who is in it, then its name
+  bool get canCreate => chat.canCreate(ApiGroupKind.group);
+  void newRoom() => _nav.navigateToNewGroupView();
 
   /// Chats: new chat (my contacts, new group, find people)
   void newChat() => _nav.navigateToNewChatView();
@@ -268,9 +268,9 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
         _ => null,
       };
 
-  /// "New channel" in Updates: the same form, starting as a channel
-  bool get canCreateChannel => chat.canEdit || (chat.perms?.createChannels ?? false);
-  void newChannel() => _nav.navigateToRoomFormView(channel: true);
+  /// "New channel" in Updates
+  bool get canCreateChannel => chat.canCreate(ApiGroupKind.channel);
+  void newChannel() => _nav.navigateToChannelFormView();
 
   /// the bottom menu, left to right (WhatsApp's way): Chats, Updates, Groups, what is switched on in `OcFeatures`,
   /// Calls. Settings are behind my picture at the top.
@@ -310,7 +310,7 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
 
   /// B6: what can be done with a row (long-press)
   /// B6: the row lifts with its actions (no sheet); [preview] is the row as drawn
-  Future<void> rowActions(OcRoomRow row, {Widget? preview}) async {
+  Future<void> rowActions(OcRoomRow row, {Widget? preview, Rect? from}) async {
     final r = row.room, g = r.group;
     final options = <OcMenuAction>[
       if (chat.canFile(r))
@@ -333,10 +333,10 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
       if (_translate.can(r.id)) OcMenuAction(id: 'translate', label: t('tr.chat'), hint: _translate.auto(r.id) ? t('tr.autoOn') : null, icon: Icons.translate_rounded),
       if (chat.canFile(r)) OcMenuAction(id: 'folder', label: t('app.moveToFolder'), hint: chat.folderOf(r.id)?.name, icon: Icons.folder_outlined),
       if (!r.isMatch && chat.canClear(r.id)) OcMenuAction(id: 'clear', label: t('app.clearChat'), icon: Icons.cleaning_services_outlined, danger: true),
-      if (g != null && g.status == ApiGroupStatus.member && !g.isOwner && !chat.canEdit) OcMenuAction(id: 'leave', label: t('groups.leave'), icon: Icons.logout_rounded, danger: true),
+      if (g != null && g.status == ApiGroupStatus.member && !g.isOwner && !chat.canEdit) OcMenuAction(id: 'leave', label: roomText(g.kind, 'groups.leave'), icon: Icons.logout_rounded, danger: true),
     ];
     if (options.isEmpty) return;
-    final res = await _menus.show(title: preview == null ? r.title : null, preview: preview, actions: options, closeLabel: t('md.close'));
+    final res = await _menus.show(title: preview == null ? r.title : null, preview: preview, from: from, actions: options, closeLabel: t('md.close'));
     switch (res) {
       case 'pin':
       case 'unpin':
@@ -371,9 +371,9 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
       case 'leave':
         final ok = await _dialogs.showCustomDialog(
           variant: DialogType.confirm,
-          title: t('groups.leaveConfirm', {'name': r.title}),
-          description: t('groups.leaveText'),
-          mainButtonTitle: t('groups.leave'),
+          title: roomText(g?.kind, 'groups.leaveConfirm', {'name': r.title}),
+          description: roomText(g?.kind, 'groups.leaveText'),
+          mainButtonTitle: roomText(g?.kind, 'groups.leave'),
           secondaryButtonTitle: t('search.cancel'),
           data: true,
         );

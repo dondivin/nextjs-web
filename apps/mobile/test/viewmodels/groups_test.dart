@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stacked_services/stacked_services.dart';
 import 'package:talkbie/app/app.locator.dart';
+import 'package:talkbie/app/app.router.dart';
+import 'package:talkbie/models/oc_error.dart';
+import 'package:talkbie/ui/views/new_chat/new_chat_viewmodel.dart';
 import 'package:talkbie/constants/oc_storage_keys.dart';
+import 'package:talkbie/services/api/generated/api_client.g.dart' show OcUpload;
 import 'package:talkbie/services/api/generated/api_models.g.dart';
 import 'package:talkbie/services/chat_service.dart';
 import 'package:talkbie/services/config_service.dart';
@@ -25,14 +30,17 @@ import 'package:talkbie/ui/views/join_questions/join_questions_view.dart';
 import 'package:talkbie/ui/views/join_questions/join_questions_viewmodel.dart';
 import 'package:talkbie/ui/views/remove_room/remove_room_view.dart';
 import 'package:talkbie/ui/views/remove_room/remove_room_viewmodel.dart';
-import 'package:talkbie/ui/views/room_form/room_form_view.dart';
-import 'package:talkbie/ui/views/room_form/room_form_viewmodel.dart';
+import 'package:talkbie/ui/views/channel_form/channel_form_view.dart';
+import 'package:talkbie/ui/views/channel_form/channel_form_viewmodel.dart';
+import 'package:talkbie/ui/views/group_form/group_form_view.dart';
+import 'package:talkbie/ui/views/group_form/group_form_viewmodel.dart';
+import 'package:talkbie/ui/views/new_group/new_group_view.dart';
 import 'package:talkbie/ui/views/room_members/room_members_view.dart';
 
 import '../helpers/oc_test_services.dart';
 
 const ana = '6b1e9be452f3730f6bbe9be4', ben = '6b1e9be452f3730f6bbe9bf2';
-const gid = 'abcabcabcabcabcabcabcabc', other = 'defdefdefdefdefdefdefdef', apartId = 'aaaabbbbccccddddeeeeffff';
+const gid = 'abcabcabcabcabcabcabcabc', other = 'defdefdefdefdefdefdefdef', apartId = 'aaaabbbbccccddddeeeeffff', channelId = 'cafecafecafecafecafecafe';
 String t(String k, [Map<String, Object> v = const {}]) => locator<ConfigService>().t(k, v);
 
 Map<String, Object?> group(String id, {String status = 'member', bool owner = true, List<Map<String, Object?>> questions = const []}) => {
@@ -56,7 +64,7 @@ Future<FakeServer> member() async {
   await locator<ConfigService>().load();
   await locator<SessionService>().restore();
   locator<ChatService>().attach();
-  final hello = fixture('hello_member.json')..['groups'] = [group(gid), group(other, status: 'none', owner: false, questions: questions), group(apartId, owner: false)];
+  final hello = fixture('hello_member.json')..['groups'] = [group(gid), group(other, status: 'none', owner: false, questions: questions), group(apartId, owner: false), group(channelId)..addAll({'kind': 'channel', 'name': 'Bakery News'})];
   s.live.emit(hello);
   s.server.on('/chat-api/groups', (_) => {'ok': true, 'groups': hello['groups'], 'gMsgs': <String, Object?>{}, 'profiles': <String, Object?>{}});
   s.server.on('/chat-api/room-info', (_) => {'ok': true, 'id': gid, 'name': 'Away Days', 'description': 'Coach trips', 'rules': 'Be on time', 'kind': 'group', 'join': 'request', 'createdAt': '2026-12-01T00:00:00Z',
@@ -105,7 +113,7 @@ void main() {
   test('create: checks name and questions, then sends every field', () async {
     final server = await member();
     server.on('/chat-api/room-create', (_) => {'ok': true, 'id': 'newroom123newroom123new1'});
-    final m = RoomFormViewModel()..field('name').text = 'A';
+    final m = GroupFormViewModel()..field('name').text = 'A';
     m.addQuestion();
     await m.save();
     expect(m.errors['name'], t('rooms.err.name'));
@@ -163,15 +171,15 @@ void main() {
   test('members can message each other: off unless the creator turns it on; not sent for a channel', () async {
     final server = await member();
     server.on('/chat-api/room-create', (_) => {'ok': true, 'id': 'newroom123newroom123new1'});
-    final m = RoomFormViewModel()..field('name').text = 'Kigoma Stars Watch Party';
+    final m = GroupFormViewModel()..field('name').text = 'Kigoma Stars Watch Party';
     expect(m.contact, isFalse);
     await m.save();
     expect(server.calls.lastWhere((c) => c.$1 == '/chat-api/room-create').$2['contact'], isFalse);
-    final on = RoomFormViewModel()..field('name').text = 'Kigoma Stars Friends';
+    final on = GroupFormViewModel()..field('name').text = 'Kigoma Stars Friends';
     on.set(() => on.contact = true);
     await on.save();
     expect(server.calls.lastWhere((c) => c.$1 == '/chat-api/room-create').$2['contact'], isTrue);
-    final channel = RoomFormViewModel(channel: true)..field('name').text = 'Kigoma Stars News';
+    final channel = ChannelFormViewModel()..field('name').text = 'Kigoma Stars News';
     await channel.save();
     expect(server.calls.lastWhere((c) => c.$1 == '/chat-api/room-create').$2.containsKey('contact'), isFalse);
   });
@@ -179,8 +187,9 @@ void main() {
   test('create an encrypted group: only by request / invite and not public; preview off; sent as e2ee', () async {
     final server = await member();
     server.on('/chat-api/room-create', (_) => {'ok': true, 'id': 'newroom123newroom123new1'});
-    final m = RoomFormViewModel()..field('name').text = 'Inner Circle';
-    expect(m.e2eeAllowed, isFalse, reason: 'open and public by default');
+    final m = GroupFormViewModel()..field('name').text = 'Inner Circle';
+    m.set(() => m.join = ApiGroupJoin.open);
+    expect(m.e2eeAllowed, isFalse, reason: 'anyone can walk in');
     m.set(() => m.e2ee = true);
     expect(m.e2ee, isFalse);
     m.set(() {
@@ -202,11 +211,175 @@ void main() {
     expect(body['join'], 'invite');
   });
 
+  test('a name is enough: a channel starts open to everyone, a group private', () async {
+    final server = await member();
+    server.on('/chat-api/room-create', (_) => {'ok': true, 'id': 'newroom123newroom123new1'});
+    Map<String, Object?> sent() => server.calls.lastWhere((c) => c.$1 == '/chat-api/room-create').$2;
+    final channel = ChannelFormViewModel()..field('name').text = 'Book Club News';
+    expect(channel.settingsOpen, isFalse);
+    await channel.save();
+    expect((sent()['kind'], sent()['join'], sent()['visibility'], sent()['preview'], sent()['forward']), ('channel', 'open', 'public', true, true));
+    final group = GroupFormViewModel()..field('name').text = 'Family';
+    await group.save();
+    expect((sent()['kind'], sent()['join'], sent()['visibility'], sent()['preview']), ('group', 'invite', 'hidden', false));
+    // no name: each says it in its own words
+    final a = GroupFormViewModel(), b = ChannelFormViewModel();
+    await a.save();
+    await b.save();
+    expect((a.errors['name'], b.errors['name']), (t('rooms.err.name'), t('rooms.err.name.channel')));
+    expect(t('rooms.err.name'), isNot(t('rooms.err.name.channel')));
+  });
+
+  /// what the last page got
+  Object? lastArgs() => (locator<NavigationService>() as FakeNavigation).args.last;
+  List<String> went() => (locator<NavigationService>() as FakeNavigation).log;
+
+  test('new group: who is in it is chosen first (or skipped), then invited as soon as it is made; its chat opens over the home', () async {
+    final server = await member();
+    server.on('/chat-api/room-create', (_) => {'ok': true, 'id': other});
+    server.on('/chat-api/room-member', (_) => {'ok': true});
+    final pick = NewGroupViewModel();
+    pick.next();
+    expect(went().last, 'push ${Routes.groupFormView}');
+    expect((lastArgs()! as GroupFormViewArguments).people, isEmpty, reason: 'skipped');
+    pick
+      ..toggle(ben)
+      ..toggle(ana)
+      ..toggle(ana);
+    expect(pick.chosen, [ben]);
+    pick.next();
+    expect((lastArgs()! as GroupFormViewArguments).people, [ben]);
+    expect(pick.chosen, [ben], reason: 'going back finds them chosen');
+    final m = GroupFormViewModel(people: const [ben])..field('name').text = 'Family';
+    await m.save();
+    expect(server.paths.where((p) => p.startsWith('/chat-api/room-')).toList(), ['/chat-api/room-create', '/chat-api/room-member']);
+    expect(server.calls.lastWhere((c) => c.$1 == '/chat-api/room-member').$2, {'id': other, 'uid': ben, 'action': 'invite'});
+    expect(went().last, 'over ${Routes.conversationView}');
+    expect((lastArgs()! as ConversationViewArguments).roomId, OcRoomIds.group(other));
+    expect(locator<PageNoteService>().last, isNull);
+  });
+
+  test('new group: someone who can not be invited is named, the others are invited, and no second group is made', () async {
+    final server = await member();
+    server.on('/chat-api/room-create', (_) => {'ok': true, 'id': other});
+    final asked = <Object?>[];
+    server.on('/chat-api/room-member', (b) {
+      asked.add(b['uid']);
+      if (b['uid'] == ben) throw const OcError(status: 404, message: 'This person can’t be reached.');
+      return {'ok': true};
+    });
+    final many = [ben, for (var i = 0; i < 9; i++) 'aaaaaaaaaaaaaaaaaaaaaaa$i'];
+    final m = GroupFormViewModel(people: many)..field('name').text = 'Family';
+    await m.save();
+    expect(asked, unorderedEquals(many));
+    expect(server.paths.where((p) => p == '/chat-api/room-create'), hasLength(1));
+    expect(locator<PageNoteService>().last, t('rooms.peopleLater', {'names': locator<ChatService>().nameOf(ben)}));
+    expect(went().last, 'over ${Routes.conversationView}');
+  });
+
+  test('new channel: it opens with its link on top; without a link the page that shows it offers to make one', () async {
+    final server = await member();
+    server.on('/chat-api/room-create', (_) => {'ok': true, 'id': other});
+    await (ChannelFormViewModel()..field('name').text = 'Bakery News').save();
+    expect(server.calls.lastWhere((c) => c.$1 == '/chat-api/room-invite').$2, {'id': other, 'action': 'get'});
+    expect(went().sublist(went().length - 2), ['over ${Routes.conversationView}', 'push ${Routes.inviteLinkView}']);
+    server.fail('/chat-api/room-invite', 400, 'No.');
+    final again = ChannelFormViewModel()..field('name').text = 'Bakery News';
+    await again.save();
+    expect(again.notice, isNull);
+    expect(went().last, 'push ${Routes.inviteLinkView}');
+  });
+
+  test('each settings page keeps its own kind, and a channel the questions, rules and blocked words it has', () async {
+    final server = await member();
+    server.on('/chat-api/room-update', (_) => {'ok': true});
+    final channel = ChannelFormViewModel(groupId: channelId);
+    expect((channel.hasRules, channel.hasQuestions, channel.hasWords), (true, false, true));
+    await channel.save();
+    final sent = server.calls.lastWhere((c) => c.$1 == '/chat-api/room-update').$2;
+    expect((sent['kind'], sent['rules'], sent['bannedWords'].toString(), sent.containsKey('contact')), ('channel', 'Be on time', '[spoiler]', false));
+    final fresh = ChannelFormViewModel();
+    expect((fresh.hasRules, fresh.hasQuestions, fresh.hasWords), (false, false, false));
+    await GroupInfoViewModel(groupId: channelId).manage();
+    expect(went().last, 'push ${Routes.channelFormView}');
+    await GroupInfoViewModel(groupId: gid).manage();
+    expect(went().last, 'push ${Routes.groupFormView}');
+  });
+
+  test('who may only make channels finds New channel, not New group', () async {
+    final s = await setUpServices(secrets: {OcStorageKeys.token: 't', OcStorageKeys.name: 'Ana Test'});
+    await locator<ConfigService>().load();
+    await locator<SessionService>().restore();
+    locator<ChatService>().attach();
+    final hello = fixture('hello_member.json');
+    hello['perms'] = {...(hello['perms']! as Map).cast<String, Object?>(), 'createGroups': false, 'createChannels': true};
+    s.live.emit(hello);
+    final list = ChatListViewModel();
+    expect((list.canCreate, list.canCreateChannel, NewChatViewModel().canCreate), (false, true, false));
+    expect((FindGroupsViewModel(channels: true).canCreate, FindGroupsViewModel(channels: false).canCreate), (true, false));
+    FindGroupsViewModel(channels: true).create();
+    expect(went().last, 'push ${Routes.channelFormView}');
+    list.newChannel();
+    expect(went().last, 'push ${Routes.channelFormView}');
+    FindGroupsViewModel(channels: false).create();
+    expect(went().last, 'push ${Routes.newGroupView}');
+  });
+
+  test('a picture: goes up right after the room is made; one that fails makes no second room and is said', () async {
+    final server = await member();
+    server.on('/chat-api/room-create', (_) => {'ok': true, 'id': 'newroom123newroom123new1'});
+    server.on('/chat-api/room-photo', (_) => {'ok': true, 'photo': '/p.png'});
+    final m = GroupFormViewModel()..field('name').text = 'Family';
+    expect(m.hasPhoto, isFalse);
+    m.takePhoto(const OcUpload(bytes: [1, 2, 3], filename: 'a.png', contentType: 'image/png'));
+    expect(m.hasPhoto, isTrue);
+    await m.save();
+    expect(server.paths.where((p) => p.startsWith('/chat-api/room-')).toList(), ['/chat-api/room-create', '/chat-api/room-photo']);
+    expect(server.calls.lastWhere((c) => c.$1 == '/chat-api/room-photo').$2, {'id': 'newroom123newroom123new1'});
+    expect(server.uploads.last.$2['file']!.bytes, [1, 2, 3]);
+    // it fails: the room is there all the same
+    server.calls.clear();
+    server.fail('/chat-api/room-photo', 400, 'Too big.');
+    final bad = GroupFormViewModel()..field('name').text = 'Friends'..takePhoto(const OcUpload(bytes: [1], filename: 'a.png'));
+    await bad.save();
+    expect(server.paths.where((p) => p == '/chat-api/room-create'), hasLength(1));
+    expect(bad.notice, isNull);
+    expect(locator<PageNoteService>().last, '${t('rooms.photoLater')} Too big.');
+    // chosen, then taken back: nothing is sent
+    server.calls.clear();
+    final none = GroupFormViewModel()..field('name').text = 'Neighbours'..takePhoto(const OcUpload(bytes: [1], filename: 'a.png'))..dropPhoto();
+    await none.save();
+    expect(server.paths, isNot(contains('/chat-api/room-photo')));
+  });
+
+  test('settings: the picture is changed or taken away with Save, and only then', () async {
+    final s = await member();
+    final chat = locator<ChatService>();
+    s.on('/chat-api/room-update', (_) => {'ok': true});
+    s.on('/chat-api/room-photo', (_) => {'ok': true, 'photo': null});
+    final same = GroupFormViewModel(groupId: gid);
+    await same.save();
+    expect(s.paths, isNot(contains('/chat-api/room-photo')));
+    final change = GroupFormViewModel(groupId: gid)..takePhoto(const OcUpload(bytes: [9], filename: 'a.png'));
+    await change.save();
+    expect(s.uploads.last.$2['file']!.bytes, [9]);
+    s.on('/chat-api/groups', (_) => {'ok': true, 'groups': [group(gid)..['photo'] = '/old.png'], 'gMsgs': <String, Object?>{}, 'profiles': <String, Object?>{}});
+    await chat.refreshGroups();
+    s.calls.clear();
+    final away = GroupFormViewModel(groupId: gid);
+    expect(away.photo, endsWith('/old.png'));
+    away.dropPhoto();
+    expect(away.hasPhoto, isFalse);
+    expect(s.paths, isNot(contains('/chat-api/room-photo')));
+    await away.save();
+    expect(s.calls.firstWhere((c) => c.$1 == '/chat-api/room-photo').$2, {'id': gid, 'remove': '1'});
+  });
+
   test('settings: start from the room; save sends all fields and the new colours', () async {
     final server = await member();
     server.on('/chat-api/room-update', (_) => {'ok': true});
     server.on('/chat-api/room-color', (_) => {'ok': true});
-    final m = RoomFormViewModel(groupId: gid);
+    final m = GroupFormViewModel(groupId: gid);
     expect(m.value('name'), 'Away Days');
     expect(m.value('words'), 'spoiler');
     m.set(() => m.gradient = 'linear-gradient(135deg, #12a594, #0091ff)');
@@ -259,8 +432,11 @@ void main() {
       const GroupInfoView(groupId: gid),
       const GroupInfoView(groupId: other),
       const JoinQuestionsView(groupId: other),
-      const RoomFormView(),
-      const RoomFormView(groupId: gid),
+      const NewGroupView(),
+      const GroupFormView(people: [ben]),
+      const GroupFormView(groupId: gid),
+      const ChannelFormView(),
+      const ChannelFormView(groupId: channelId),
       const RoomMembersView(groupId: gid),
       const InvitePeopleView(groupId: gid),
       const InviteLinkView(groupId: gid),

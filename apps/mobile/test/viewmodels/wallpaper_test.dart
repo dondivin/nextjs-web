@@ -144,6 +144,12 @@ void main() {
       await tester.runAsync(() async {
         await tester.tap(find.byKey(Key(key)));
         await Future<void>.delayed(const Duration(milliseconds: 60));
+        // (a picture is being kept: until it is, however busy the computer)
+        for (var i = 0; i < 500; i++) {
+          await tester.pump();
+          if (find.byType(CircularProgressIndicator).evaluate().isEmpty) break;
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
       });
       await tester.pumpAndSettle();
     }
