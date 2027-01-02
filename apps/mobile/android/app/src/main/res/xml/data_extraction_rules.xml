@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and newer: what stays out of Google's backup of the phone, and of a copy from an old phone to a new one:
+     the files of chats; the chat database and the secrets
+     (the sign-in, the keys), which only this install can open: brought back elsewhere they kept the app on its first page; and this
+     phone's address for notifications.
+     Everything else goes in. Older phones read backup_rules.xml: change both together (the names are in
+     lib/services/oc_no_backup.dart). -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="message-files" />
+        <exclude domain="file" path="e2ee-media" />
+        <exclude domain="file" path="talkbie-chat.sqlite" />
+        <exclude domain="file" path="talkbie-chat.sqlite-wal" />
+        <exclude domain="file" path="talkbie-chat.sqlite-shm" />
+        <exclude domain="file" path="talkbie-chat.sqlite-journal" />
+        <exclude domain="file" path="talkbie-chat.sqlite.enc" />
+        <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
+        <exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml" />
+        <exclude domain="sharedpref" path="com.google.android.gms.appid.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="message-files" />
+        <exclude domain="file" path="e2ee-media" />
+        <exclude domain="file" path="talkbie-chat.sqlite" />
+        <exclude domain="file" path="talkbie-chat.sqlite-wal" />
+        <exclude domain="file" path="talkbie-chat.sqlite-shm" />
+        <exclude domain="file" path="talkbie-chat.sqlite-journal" />
+        <exclude domain="file" path="talkbie-chat.sqlite.enc" />
+        <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
+        <exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml" />
+        <exclude domain="sharedpref" path="com.google.android.gms.appid.xml" />
+    </device-transfer>
+</data-extraction-rules>

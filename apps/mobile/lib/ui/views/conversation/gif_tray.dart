@@ -6,6 +6,7 @@ import 'package:stacked/stacked.dart';
 import '../../../app/app.locator.dart';
 import '../../../models/gif.dart';
 import '../../../models/oc_error.dart';
+import '../../../models/space.dart';
 import '../../../services/data_service.dart';
 import '../../../services/gif_service.dart';
 import '../../common/oc_form_model.dart' show OcTexts;
@@ -34,7 +35,7 @@ class GifTrayModel extends BaseViewModel with OcTexts {
   String? problem;
   bool _more = false, _loadingMore = false;
 
-  bool get light => !_data.onWifi || !_data.autoLoadPhotos;
+  bool get light => !_data.onWifi || !_data.loads(OcFileKind.photo);
 
   void ready() {
     focus.addListener(() => onSearching(_searching = focus.hasFocus));

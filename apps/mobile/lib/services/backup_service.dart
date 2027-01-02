@@ -175,7 +175,7 @@ class BackupService with ListenableServiceMixin {
       'at': now().millisecondsSinceEpoch,
       'plains': [for (final p in plains) [p.key, p.id, p.json, p.at]],
       'hidden': [for (final h in hidden) [h.id, h.room, h.at]],
-      'phone': _chat.phoneOnly(),
+      'phone': await _chat.phoneOnly(),
     };
   }
 

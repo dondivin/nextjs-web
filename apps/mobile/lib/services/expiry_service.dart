@@ -10,21 +10,43 @@ import 'db/oc_database.dart' show OcErased;
 import 'db/oc_repositories.dart';
 import 'e2ee_service.dart';
 import 'logger_service.dart';
+import 'message_files_service.dart';
+import 'oc_no_backup.dart';
 import 'sync_service.dart';
 
 /// Disappearing messages, on the phone: erases each one when its time comes (`exp`), offline too, without waiting for
 /// the server. Runs when the app starts, when it comes back, and at the next message's time. The database takes the
-/// message out with what it said; ChatService and E2eeService hear of it (OcDatabase.erased); copies made to open a
-/// file in another app go here.
+/// message out with what it said; ChatService and E2eeService hear of it (OcDatabase.erased); their files
+/// (MessageFilesService) are deleted here.
 class ExpiryService with WidgetsBindingObserver {
   final _log = locator<LoggerService>();
   MessageRepository get _messages => locator<SyncService>().messages;
 
-  /// copies of files opened in another app: `<message id>/<its name>` (tests: a temporary folder)
-  static Future<Directory> Function() openDir = () async => Directory('${(await getTemporaryDirectory()).path}/oc-open');
+  /// the files of messages (MessageFilesService): `<message id>/<its name>` (tests: a temporary folder)
+  static Future<Directory> Function() openDir = _ownDir;
 
-  /// Where the file [name] of message [id] is copied to. The other app shows this name: it is the one the file was sent with.
-  static Future<File> copyOf(String id, String name) async => File('${(await openDir()).path}/${id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_')}/${safeName(name)}');
+  /// (the phone may empty its temporary folder by itself: they were there until 2 January 2027, and are taken along)
+  static Future<Directory> _ownDir() async {
+    final dir = Directory('${(await getApplicationSupportDirectory()).path}/${OcNoBackup.messageFiles}');
+    if (!dir.existsSync()) {
+      await dir.parent.create(recursive: true);
+      final old = Directory('${(await getTemporaryDirectory()).path}/oc-open');
+      try {
+        if (old.existsSync()) await old.rename(dir.path);
+      } on FileSystemException {
+        // (they are downloaded again)
+      }
+    }
+    return OcNoBackup.keepOut(dir);
+  }
+
+  /// in the folder of a message whose file was removed to free space
+  static const freedMark = '.freed';
+
+  static File fileIn(Directory dir, String id, String name, {bool safe = true}) => File('${dir.path}/${id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_')}/${safe ? safeName(name) : name}');
+
+  /// Where the file [name] of message [id] is. Another app that opens it shows this name: it is the one the file was sent with.
+  static Future<File> copyOf(String id, String name) async => fileIn(await openDir(), id, name);
 
   /// [name] as a file can be called: no folder in it, not hidden, not too long (its ending stays: it says what opens it)
   static String safeName(String name) {
@@ -38,10 +60,31 @@ class ExpiryService with WidgetsBindingObserver {
   static String messageOf(File f, Directory open) =>
       f.parent.path == open.path ? f.uri.pathSegments.last.split('-').first : f.parent.uri.pathSegments.lastWhere((x) => x.isNotEmpty);
 
-  static Future<File> keepCopy(String id, String name, List<int> bytes) async {
-    final f = await copyOf(id, name);
+  static Future<File> keepCopy(String id, String name, List<int> bytes) => _keep(id, name, (half) => half.writeAsBytes(bytes, flush: true));
+  static Future<File> keepFile(String id, String name, File from) => _keep(id, name, (half) => from.copy(half.path));
+
+  static Future<File> _keep(String id, String name, Future<File> Function(File half) write) async {
+    final dir = await openDir(), f = fileIn(dir, id, name), freed = fileIn(dir, id, freedMark, safe: false);
     await f.parent.create(recursive: true);
-    return f.writeAsBytes(bytes, flush: true);
+    // (written aside first: a half one is never shown)
+    final kept = await (await write(File('${f.path}.half'))).rename(f.path);
+    if (freed.existsSync()) await freed.delete();
+    return kept;
+  }
+
+  /// take the files of these messages off the phone; [mark]: and remember that it was to free space
+  static Future<void> dropCopies(Set<String> ids, {bool mark = false}) async {
+    final dir = await openDir();
+    if (!dir.existsSync()) return;
+    for (final f in dir.listSync(recursive: true, followLinks: false).whereType<File>()) {
+      if (!ids.contains(messageOf(f, dir))) continue;
+      await f.delete();
+      if (!mark && f.parent.path != dir.path && f.parent.listSync().isEmpty) await f.parent.delete();
+    }
+    if (!mark) return;
+    for (final id in ids) {
+      await (await fileIn(dir, id, freedMark, safe: false).create(recursive: true)).writeAsString('');
+    }
   }
 
   /// a phone may sleep through a long timer: looked at again at least this often
@@ -92,15 +135,10 @@ class ExpiryService with WidgetsBindingObserver {
 
   Future<void> _deleteCopies(OcErased e) async {
     try {
-      final dir = await openDir();
-      if (!dir.existsSync()) return;
-      for (final f in dir.listSync(recursive: true, followLinks: false).whereType<File>()) {
-        if (!e.ids.contains(messageOf(f, dir))) continue;
-        await f.delete();
-        if (f.parent.path != dir.path && f.parent.listSync().isEmpty) await f.parent.delete();
-      }
+      locator<MessageFilesService>().forget(e.ids);
+      await dropCopies(e.ids);
     } catch (err) {
-      _log.warn('expiry: opened copies not deleted', err);
+      _log.warn('expiry: files of messages not deleted', err);
     }
   }
 

@@ -5,13 +5,16 @@ import 'dart:math';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
-import 'package:path_provider/path_provider.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:sqlcipher_flutter_libs/sqlcipher_flutter_libs.dart';
 import 'package:sqlite3/open.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 import '../../constants/oc_storage_keys.dart';
+import '../oc_no_backup.dart';
+import '../oc_secrets.dart';
+import 'oc_late_database.dart';
 
 part 'oc_database.g.dart';
 
@@ -85,6 +88,19 @@ class Profiles extends Table {
 
   @override
   Set<Column> get primaryKey => {id};
+}
+
+/// The messages I saved (I5), as they read: [json] is OcSaved. By account ([uid]): they stay when I sign out, and another account here
+/// doesn't see them.
+@DataClassName('OcSavedRow')
+class SavedMessages extends Table {
+  TextColumn get uid => text()();
+  TextColumn get id => text()();
+  IntColumn get at => integer()();
+  TextColumn get json => text()();
+
+  @override
+  Set<Column> get primaryKey => {uid, id};
 }
 
 /// Small values: the sync position (`cursor`), whose data this is (`owner`).
@@ -165,7 +181,7 @@ class MessageTranslations extends Table {
 
 /// The chat kept on the phone (sqlite): what the server sent, the send queue and the sync position. Only the
 /// repositories (lib/services/db/) read and write it. Tests open it in memory: `OcDatabase(NativeDatabase.memory())`.
-@DriftDatabase(tables: [Messages, Outbox, Profiles, KeyValues, HiddenMessages, E2eeStore, E2eePlain, VoiceTexts, MessageTranslations])
+@DriftDatabase(tables: [Messages, Outbox, Profiles, KeyValues, HiddenMessages, E2eeStore, E2eePlain, VoiceTexts, MessageTranslations, SavedMessages])
 class OcDatabase extends _$OcDatabase {
   OcDatabase([QueryExecutor? executor]) : super(executor ?? _open());
 
@@ -182,7 +198,7 @@ class OcDatabase extends _$OcDatabase {
 
   /// Raise it with every change of the tables, and add the step to [migration].
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -207,6 +223,8 @@ class OcDatabase extends _$OcDatabase {
           if (from < 4) await m.createTable(voiceTexts);
           // 5: messages in another language
           if (from < 5) await m.createTable(messageTranslations);
+          // 6: saved messages (they were in the preferences: SavedService brings them)
+          if (from < 6) await m.createTable(savedMessages);
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
@@ -216,7 +234,7 @@ class OcDatabase extends _$OcDatabase {
       );
 
   /// Empty every table (signed out, or another account's data). [all] false: only what the server sent (its
-  /// `reset`), keeping the send queue and whose data it is.
+  /// `reset`), keeping the send queue and whose data it is. Saved messages always stay ([savedMessages]).
   Future<void> wipe({bool all = true}) => transaction(() async {
         await delete(messages).go();
         await delete(voiceTexts).go();
@@ -240,8 +258,10 @@ class OcDatabase extends _$OcDatabase {
 /// - A file from an older build (plain) is encrypted once (`sqlcipher_export`). A file that opens neither way (the
 ///   key was lost, or it is damaged) is deleted: everything in it comes back from the server (`hello`, `sync`);
 ///   only messages still waiting to be sent are lost.
+/// - The key or the file can't be had **now** (the phone is locked, its disk is full, the file is in use): nothing is made or
+///   deleted, what asked fails, and the next one tries again (OcLateDatabase).
 /// - No SQLCipher in this build: nothing is written to disk (a database in memory), never a plain file.
-LazyDatabase _open() => LazyDatabase(() async {
+QueryExecutor _open() => OcLateDatabase(() async {
       final dir = await getApplicationSupportDirectory();
       final file = ocChatFile(dir);
       if (Platform.isAndroid) await applyWorkaroundToOpenSqlCipherOnOldAndroidVersions();
@@ -251,12 +271,7 @@ LazyDatabase _open() => LazyDatabase(() async {
         return NativeDatabase.memory();
       }
       final key = await _dbKey();
-      if (file.existsSync() && !_opens(file, key: key)) {
-        if (!(_opens(file) && _encryptPlain(file, key))) {
-          debugPrint('[OcDatabase] the chat file can\'t be opened: starting again from the server');
-          _deleteFiles(file);
-        }
-      }
+      ocReadyFile(file, key);
       return NativeDatabase.createInBackground(file, isolateSetup: _useCipher, setup: (db) => db.execute(_keyPragma(key)));
     });
 
@@ -264,7 +279,7 @@ LazyDatabase _open() => LazyDatabase(() async {
 /// cut short goes on at the next start. If it can't be moved, it is used where it is: no chat is lost for a name.
 @visibleForTesting
 File ocChatFile(Directory dir) {
-  final file = File('${dir.path}/talkbie-chat.sqlite'), old = File('${dir.path}/oddsclub-chat.sqlite');
+  final file = File('${dir.path}/${OcNoBackup.database}'), old = File('${dir.path}/oddsclub-chat.sqlite');
   if (file.existsSync() || !old.existsSync()) return file;
   void move(File from, File to) {
     for (final part in ['-wal', '-shm', '-journal', '']) {
@@ -284,6 +299,18 @@ File ocChatFile(Directory dir) {
     return old;
   }
 }
+
+/// Make sure [file] opens with [key], or is gone. Throws, and touches nothing, when that can't be known now.
+@visibleForTesting
+void ocReadyFile(File file, String key) {
+  if (!file.existsSync() || _opens(file, key: key)) return;
+  if (_opens(file) && _encryptPlain(file, key)) return;
+  debugPrint('[OcDatabase] the chat file can\'t be opened: starting again from the server');
+  _deleteFiles(file);
+}
+
+/// Is it what the file holds (another key, or damaged), not something that passes (in use, disk full, not allowed now)?
+bool _unreadable(Object e) => e is sqlite.SqliteException && const {sqlite.SqlError.SQLITE_NOTADB, sqlite.SqlError.SQLITE_CORRUPT}.contains(e.resultCode);
 
 /// SQLCipher instead of SQLite (in each isolate that opens a database)
 void _useCipher() {
@@ -308,7 +335,7 @@ bool _cipherAvailable() {
 
 Future<String> _dbKey() async {
   const storage = FlutterSecureStorage();
-  final have = await storage.read(key: OcStorageKeys.dbKey);
+  final have = await OcSecrets.read(OcStorageKeys.dbKey);   // (throws when it can't be read now: no new key then)
   if (have != null && RegExp(r'^[0-9a-f]{64}$').hasMatch(have)) return have;
   final r = Random.secure();
   final key = List<int>.generate(32, (_) => r.nextInt(256)).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
@@ -316,7 +343,7 @@ Future<String> _dbKey() async {
   return key;
 }
 
-/// does [file] open (with [key], or plain when null)?
+/// does [file] open (with [key], or plain when null)? Throws when that can't be known now.
 bool _opens(File file, {String? key}) {
   sqlite.Database? db;
   try {
@@ -324,14 +351,15 @@ bool _opens(File file, {String? key}) {
     if (key != null) db.execute(_keyPragma(key));
     db.select('SELECT count(*) FROM sqlite_master');
     return true;
-  } catch (_) {
+  } catch (e) {
+    if (!_unreadable(e)) rethrow;
     return false;
   } finally {
     db?.dispose();
   }
 }
 
-/// a plain file of an older build, encrypted in place (true: done)
+/// a plain file of an older build, encrypted in place (true: done; false: it is damaged). Throws, and keeps it, when it can't be done now.
 bool _encryptPlain(File file, String key) {
   final enc = File('${file.path}.enc');
   if (enc.existsSync()) enc.deleteSync();
@@ -354,6 +382,7 @@ bool _encryptPlain(File file, String key) {
   } catch (e) {
     debugPrint('[OcDatabase] the chat file was not encrypted: $e');
     if (enc.existsSync()) enc.deleteSync();
+    if (!_unreadable(e)) rethrow;
     return false;
   }
 }

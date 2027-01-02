@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../../app/app.locator.dart';
+import '../../models/chat_room.dart';
 import '../../models/space.dart';
 import '../../models/translation.dart';
 import '../../models/voice_text.dart';
@@ -360,6 +361,28 @@ class RoomMarkRepository {
   }
 }
 
+/// The messages I saved, by account (SavedService).
+class SavedRepository {
+  SavedRepository([OcDatabase? db]) : _db = db ?? locator<OcDatabase>();
+  final OcDatabase _db;
+
+  /// the last ones first
+  Future<List<Map<String, Object?>>> all(String uid) async => [
+        for (final r in await (_db.select(_db.savedMessages)..where((t) => t.uid.equals(uid))..orderBy([(t) => OrderingTerm.desc(t.at)])).get())
+          (jsonDecode(r.json) as Map).cast<String, Object?>(),
+      ];
+
+  /// all or nothing; [onlyNew]: what is here already stays as it is
+  Future<void> put(String uid, List<OcSaved> list, {bool onlyNew = false}) => _db.batch((b) => b.insertAll(
+        _db.savedMessages,
+        [for (final x in list) SavedMessagesCompanion.insert(uid: uid, id: x.message.id, at: x.savedAt, json: jsonEncode(x.toJson()))],
+        mode: onlyNew ? InsertMode.insertOrIgnore : InsertMode.insertOrReplace,
+      ));
+
+  Future<void> remove(String uid, String id) => (_db.delete(_db.savedMessages)..where((t) => t.uid.equals(uid) & t.id.equals(id))).go();
+  Future<void> clear(String uid) => (_db.delete(_db.savedMessages)..where((t) => t.uid.equals(uid))).go();
+}
+
 /// The chats with a wallpaper or a chat theme of their own, by the app's room id (WallpaperService): the rows `mark:walls`
 /// and `mark:themes` of KeyValues (wiped at sign-out).
 class ChatLookRepository {
@@ -385,7 +408,7 @@ class SpaceRepository {
   SpaceRepository([OcDatabase? db]) : _db = db ?? locator<OcDatabase>();
   final OcDatabase _db;
 
-  static const _kinds = {'image': OcFileKind.photo, 'video': OcFileKind.video, 'doc': OcFileKind.doc, 'voice': OcFileKind.voice};
+  static const _kinds = {'image': OcFileKind.photo, 'gif': OcFileKind.photo, 'video': OcFileKind.video, 'doc': OcFileKind.doc, 'voice': OcFileKind.voice};
 
   /// the attachments of the encrypted messages kept here
   Future<List<OcKeptFile>> files() async => [
@@ -398,13 +421,13 @@ class SpaceRepository {
             (id: r.read<String>('id'), room: r.read<String>('room'), kind: _kinds[r.read<String>('kind')]!, sha: sha, gone: r.read<bool>('gone')),
       ];
 
-  /// the chat of each message of [ids] that is here, and whether it is a video
-  Future<Map<String, ({String room, bool video, bool gone})>> rooms(Set<String> ids) async {
-    final out = <String, ({String room, bool video, bool gone})>{}, list = ids.toList();
+  /// the chat of each message of [ids] that is here, and what its file is ([kind] null: encrypted, [files] knows)
+  Future<Map<String, ({String room, OcFileKind? kind, bool gone})>> rooms(Set<String> ids) async {
+    final out = <String, ({String room, OcFileKind? kind, bool gone})>{}, list = ids.toList();
     for (var i = 0; i < list.length; i += 500) {
       for (final r in await (_db.select(_db.messages)..where((t) => t.id.isIn(list.skip(i).take(500)))).get()) {
         final j = jsonDecode(r.json) as Map;
-        out[r.id] = (room: r.room, video: j['video'] != null, gone: j['expired'] != null);
+        out[r.id] = (room: r.room, kind: [for (final k in _kinds.entries) if (j[k.key] != null) k.value].firstOrNull, gone: j['expired'] != null);
       }
     }
     return out;

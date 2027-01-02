@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+import 'package:talkbie/services/api_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talkbie/app/app.locator.dart';
@@ -105,13 +107,14 @@ void main() {
     expect(x.server.calls.last.$2, containsPair('peaks', '[10,80,40]'));
     expect(m.recording, isFalse);
 
+    locator<ApiService>().download = (url, {watch}) async => Uint8List.fromList([1, 2, 3]);
     x.live.emit({'type': 'msg', 'm': {'id': 'v9', 'by': ben, 'text': '', 'ts': DateTime.now().millisecondsSinceEpoch, 'room': 'lounge', 'reply': null, 'reactions': <String, Object?>{},
       'voice': {'url': '/v.m4a', 'dur': 4.0, 'peaks': [10, 50]}}});
     await settled();
     final v = locator<ChatService>().messages('lounge').firstWhere((e) => e.id == 'v9');
     await m.playVoice(v);
     expect(m.isPlaying(v), isTrue);
-    expect(media.played.single, endsWith('/v.m4a'));
+    expect(media.played.single, allOf(startsWith('file:'), endsWith('.m4a')), reason: 'downloaded first, then played from the phone');
     m.dispose();
   });
 

@@ -10,15 +10,12 @@ import '../../app/app.router.dart';
 import '../../models/chat_room.dart';
 import '../../models/gif.dart';
 import '../../models/oc_error.dart';
-import '../../services/api/oc_watch.dart';
 import '../../services/api/generated/api_models.g.dart';
 import '../../services/api_service.dart';
 import '../../services/chat_service.dart';
-import '../../services/data_service.dart';
-import '../../services/e2ee/oc_sealed.dart';
-import '../../services/e2ee_service.dart';
 import '../../services/expiry_service.dart';
 import '../../services/media_service.dart';
+import '../../services/message_files_service.dart';
 import '../../services/transfer_service.dart';
 import '../../utils/format.dart';
 import '../widgets/common/oc_moving.dart';
@@ -26,8 +23,8 @@ import 'oc_form_model.dart';
 import 'oc_gallery.dart';
 import 'oc_media_spots.dart';
 
-/// The photos, videos and files of one chat, for the pages that show them (the chat, a person's page): which ones load by
-/// themselves, bringing an encrypted one or a video to the phone, and the viewer that slides through them all.
+/// The photos, videos and files of one chat, for the pages that show them (the chat, a person's page): which ones are on
+/// this phone, downloading the others, and the viewer that slides through them all.
 mixin OcRoomMedia on ReactiveViewModel, OcTexts {
   ChatService get chat;
   String get roomId;
@@ -35,7 +32,6 @@ mixin OcRoomMedia on ReactiveViewModel, OcTexts {
   /// a problem, said on the page
   void say(String text);
 
-  final _e2ee = locator<E2eeService>();
   bool mine(ApiMessage m) => m.by != null && m.by == chat.uid;
 
   String author(ApiMessage m) => chat.nameOf(m.by);
@@ -44,49 +40,35 @@ mixin OcRoomMedia on ReactiveViewModel, OcTexts {
 
   String fileUrl(String url) => locator<ApiService>().fileUrl(url);
 
-  // ---- J11 photos load by themselves, or on a tap (on mobile data / never) ----
-  final _data = locator<DataService>();
-  final _loaded = <String>{};
-  /// (one removed to free space waits for a tap, mine too)
-  bool photoLoads(ApiMessage m) => _loaded.contains(m.id) || (!_e2ee.freed(m.image?.url ?? '') && (_data.autoLoadPhotos || mine(m)));
+  // ---- their files: shown from this phone only, downloaded first (MessageFilesService, J11) ----
+  final files = locator<MessageFilesService>();
 
-  /// encrypted photos being downloaded, and the ones whose download failed (a tap tries again)
-  final _fetchingPhoto = <String>{}, _failedPhoto = <String>{};
-  /// the photo is on screen in full (not a preview waiting for a tap or a download)
-  bool photoReady(ApiMessage m) => photoLoads(m) && !m.image!.url.startsWith('sealed:');
+  /// this phone has it (mine still going too)
+  bool here(ApiMessage m) => m.id.startsWith('local-') || chat.ownPhoto(m) != null || files.at(m) != null;
 
-  /// The photo's address. An encrypted one not on the phone yet (`sealed:`) starts downloading here when photos load
-  /// by themselves (or after a tap); it shows once it is decrypted.
-  String photoUrl(ApiMessage m) {
-    final u = m.image!.url;
-    if (!u.startsWith('sealed:')) return fileUrl(u);
-    if (photoLoads(m) && !_fetchingPhoto.contains(m.id) && !_failedPhoto.contains(m.id)) {
-      _fetchingPhoto.add(m.id);
-      // (asked while the bubble is drawn: it starts right after)
-      scheduleMicrotask(() => unawaited(_openPhoto(m, u)));
-    }
-    return u;
+  /// [m] is on the screen: where its file is (`file:`), asked for when its kind downloads by itself; null: not here
+  String? shown(ApiMessage m) {
+    files.want(m, mine: mine(m));
+    return files.at(m);
   }
 
-  Future<void> _openPhoto(ApiMessage m, String sealed) async {
-    String? at;
-    var stopped = false;
-    final watch = _transfers.begin(m.id, step: OcStep.moving);
+  /// not here and not on its way: a button downloads it
+  bool waits(ApiMessage m) => files.known && MessageFilesService.has(m) && !here(m) && !files.coming(m);
+
+  /// how big it is, next to that button
+  String waitsText(ApiMessage m) {
+    final size = m.image?.size ?? m.video?.size ?? m.doc?.size ?? m.voice?.size;
+    return size == null ? t('app.data.tapToLoad') : OcFormat.size(size);
+  }
+
+  /// A tap: download it now. Where it is then; null: stopped, or it couldn't be had (said on the page).
+  Future<String?> download(ApiMessage m) async {
     try {
-      at = await _e2ee.openSealed(sealed, watch: watch);
-    } on OcStopped {
-      stopped = true;
+      return await files.bring(m);
     } catch (_) {
-      at = null;
-    } finally {
-      _transfers.end(m.id, watch);
+      if (!disposed) say(t('media.err.download'));
+      return null;
     }
-    _fetchingPhoto.remove(m.id);
-    if (at == null) {
-      _failedPhoto.add(m.id);
-      if (!stopped && _loaded.contains(m.id)) say(t('media.err.download'));
-    }
-    rebuildUi();
   }
 
   // ---- files on their way: the ring on a photo, a video, a document, a voice message ----
@@ -129,22 +111,10 @@ mixin OcRoomMedia on ReactiveViewModel, OcTexts {
   /// The viewer is at this message: the page behind goes there ([follow] of each page).
   @mustCallSuper
   void follow(String id) {
-    // (seen in the viewer: its bubble shows it too)
-    if (messageAt(id) case final m? when m.image != null || m.gif != null) _loaded.add(m.id);
     rebuildUi();
   }
 
   ApiMessage? messageAt(String id) => chat.messages(roomId).where((m) => spotOf(m) == id).firstOrNull;
-
-  /// an encrypted photo for the viewer: the message has its address once it is here
-  Future<void> bringPhoto(ApiMessage m) async {
-    _loaded.add(m.id);
-    if (!m.image!.url.startsWith('sealed:') || !_fetchingPhoto.add(m.id)) return;
-    _failedPhoto.remove(m.id);
-    await _openPhoto(m, m.image!.url);
-  }
-
-  bool photoFailed(ApiMessage m) => _failedPhoto.contains(m.id);
 
   /// "Today, 14:20"
   String when(ApiMessage m) => '${OcFormat.day(DateTime.fromMillisecondsSinceEpoch(chat.timeOf(m)), DateTime.now(), today: t('time.today'), yesterday: t('time.yesterday'))}, ${time(m)}';
@@ -154,66 +124,16 @@ mixin OcRoomMedia on ReactiveViewModel, OcTexts {
     await locator<NavigationService>().navigateToMediaViewerView(gallery: gallery, start: spotOf(m));
   }
 
-  /// "↓ 1.2 MB" on a photo waiting for a tap or its download
-  String photoPill(ApiMessage m) => m.image!.size == null ? t('app.data.tapToLoad') : OcFormat.size(m.image!.size!);
-
-  /// a tap on a photo waiting: load it (again, after a failed download)
-  void loadPhoto(ApiMessage m) {
-    _loaded.add(m.id);
-    _failedPhoto.remove(m.id);
-    rebuildUi();
-  }
-
-  /// a GIF waits for a tap on mobile data, as photos do (the same setting); mine is on its way from here anyway
-  bool gifLoads(ApiMessage m) => _loaded.contains(m.id) || _data.autoLoadPhotos || mine(m);
-
-  // ---- opening a video or a document: it is brought to the phone (checked), then shown ----
-  final _bringing = <String, Future<String?>>{};
-
-  /// The file of a video or a document, on the phone under its real name (the viewers need the extension); null when I stopped
-  /// it. Throws when it can't be had. Asked twice: the same answer.
-  Future<String?> bring(ApiMessage m) => _bringing[m.id] ??= _bring(m).whenComplete(() {
-        _bringing.remove(m.id);   // (not returned: it would wait for itself)
-        if (m.video != null && _frames[m.id] == null) _frames.remove(m.id);   // (it is here now)
-      });
-
-  Future<String?> _bring(ApiMessage m) async {
-    final v = m.video, d = m.doc;
-    var u = v?.url ?? d?.url ?? '';
-    if (u.isEmpty) return null; // (still sending)
-    final name = v != null ? 'video.mp4' : d!.name;
-    final out = await ExpiryService.copyOf(m.id, name);
-    if (out.existsSync()) return out.path;
-    final watch = _transfers.begin(m.id, step: OcStep.moving);
-    try {
-      if (u.startsWith('sealed:')) {
-        u = await _e2ee.openSealed(u, watch: watch) ?? '';
-        if (u.isEmpty) throw const FormatException('not here');
-      }
-      if (u.startsWith('file:')) {
-        await out.parent.create(recursive: true);
-        await File.fromUri(Uri.parse(u)).copy(out.path);
-      } else {
-        await ExpiryService.keepCopy(m.id, name, await OcFileCrypto.openAway(await locator<ApiService>().download(fileUrl(u), watch: watch), sha: v?.sha256 ?? d?.sha256));
-      }
-      return out.path;
-    } on OcStopped {
-      return null;
-    } finally {
-      _transfers.end(m.id, watch);
-    }
-  }
-
-  bool isBringing(ApiMessage m) => _bringing.containsKey(m.id);
-
   // ---- a video that is on the phone (mine, or one I opened) shows a sharp picture of itself, not the tiny one of the message ----
   final _frames = <String, String?>{};
 
   /// its address; null: not here (yet)
   String? videoFrame(ApiMessage m) {
     if (_frames.containsKey(m.id)) return _frames[m.id];
+    // (one on its way shows the frame it was picked with)
+    if (m.id.startsWith('local-') || files.at(m) == null) return null;
     _frames[m.id] = null;
-    if (!m.id.startsWith('local-')) unawaited(_makeFrame(m));   // (one on its way shows the frame it was picked with)
+    unawaited(_makeFrame(m));
     return null;
   }
 
@@ -222,13 +142,10 @@ mixin OcRoomMedia on ReactiveViewModel, OcTexts {
       // (kept with the opened files: erased with its message)
       final frame = await ExpiryService.copyOf(m.id, 'frame.jpg');
       if (!frame.existsSync()) {
-        final u = m.video!.url, copy = await ExpiryService.copyOf(m.id, 'video.mp4');
-        final from = copy.existsSync() ? copy : (u.startsWith('file:') ? File.fromUri(Uri.parse(u)) : null);
-        if (from == null || !from.existsSync()) return;
-        final bytes = await locator<MediaService>().frameOf(from.path);
+        final at = files.at(m);
+        final bytes = at == null ? null : await locator<MediaService>().frameOf(File.fromUri(Uri.parse(at)).path);
         if (bytes == null) return;
-        await frame.parent.create(recursive: true);
-        await frame.writeAsBytes(bytes, flush: true);
+        await ExpiryService.keepCopy(m.id, 'frame.jpg', bytes);
       }
       _frames[m.id] = frame.uri.toString();
       if (!disposed) rebuildUi();
@@ -272,7 +189,7 @@ class OcRoomGallery extends OcGallery {
     return OcShot(
       id: OcRoomMedia.spotOf(x),
       video: v != null,
-      url: gif != null ? gif.url : i == null || i.url.isEmpty || i.url.startsWith('sealed:') ? null : m.fileUrl(i.url),
+      url: v != null ? null : m.files.at(x),
       thumb: own ?? i?.thumb ?? v?.thumb,
       frame: v == null ? null : m.videoFrame(x),
       sharp: own != null || (i != null && i.url.isEmpty),
@@ -313,11 +230,8 @@ class OcRoomGallery extends OcGallery {
   Future<String?> bring(OcShot s) async {
     final x = _of(s);
     if (x == null) return null;
-    if (s.video) return m.bring(x);
-    await m.bringPhoto(x);
-    if (m.photoFailed(x)) throw const FormatException('not here');
-    final now = _of(s)?.image?.url ?? '';
-    return now.isEmpty || now.startsWith('sealed:') ? null : m.fileUrl(now);
+    // (a player goes by the ending of a file)
+    return s.video ? m.files.open(x) : m.files.bring(x);
   }
 
   @override

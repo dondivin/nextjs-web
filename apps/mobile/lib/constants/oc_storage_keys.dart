@@ -24,7 +24,7 @@ abstract final class OcStorageKeys {
   static const shield = 'oc.chat.shield';   // rooms with the spoiler shield on (J3), a JSON list of ids
   static const breakUntil = 'oc.break.until';
   static const awayAt = 'oc.chat.away';
-  static const saved = 'oc.chat.saved';
+  static const saved = 'oc.chat.saved';   // (an older version: saved messages in plain text; SavedService takes them into the database)
   static const voiceSpeed = 'oc.chat.voiceSpeed';   // C5: 1.0 · 1.5 · 2.0
   static const recentStickers = 'oc.chat.recentStickers';   // C8: the last 16 stickers I sent
   static const recentEmoji = 'oc.emoji.recent';   // the last 32 emoji I picked in the tray
@@ -32,5 +32,6 @@ abstract final class OcStorageKeys {
   static const translateChats = 'oc.translate.chats';   // the chats translated by themselves (JSON list of room ids)
   static const translateTo = 'oc.translate.to';   // J9: the language messages were last translated into
   static const voiceTextLang = 'oc.voiceText.lang';   // the language of the last voice message written down
-  static const autoPhotos = 'oc.data.photos';   // J11: always / wifi / never   // I5: saved messages, on this phone only (texts are encrypted on the server)   // J2: when the app last went to the background (ISO)   // the end of a break (I7), ISO time
+  static const autoVideos = 'oc.data.videos', autoDocs = 'oc.data.docs';
+  static const autoPhotos = 'oc.data.photos';   // J11: always / wifi / never   // J2: when the app last went to the background (ISO)   // the end of a break (I7), ISO time
 }

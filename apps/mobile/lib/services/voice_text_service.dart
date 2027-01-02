@@ -9,11 +9,10 @@ import '../app/app.locator.dart';
 import '../constants/oc_storage_keys.dart';
 import '../models/voice_text.dart';
 import 'api/generated/api_models.g.dart';
-import 'api_service.dart';
 import 'config_service.dart';
 import 'db/oc_repositories.dart';
-import 'e2ee_service.dart';
 import 'logger_service.dart';
+import 'message_files_service.dart';
 import 'storage_service.dart';
 
 /// Voice messages as text. **The phone writes it itself** (VoiceText.swift, VoiceText.kt: on-device recognition only): no
@@ -165,11 +164,8 @@ class VoiceTextService with ListenableServiceMixin {
 
   /// its recording as a file with the right ending (the phones go by it), only while it is read
   Future<File?> _copy(ApiMessage m) async {
-    var url = m.voice!.url;
-    if (url.startsWith('sealed:')) url = await locator<E2eeService>().openSealed(url) ?? '';
-    if (url.isEmpty) return null;
-    final api = locator<ApiService>();
-    final Uint8List? bytes = url.startsWith('file:') ? await locator<E2eeService>().fileBytes(url) : await api.download(api.fileUrl(url));
+    final at = await locator<MessageFilesService>().bring(m);
+    final Uint8List? bytes = at == null ? null : await File.fromUri(Uri.parse(at)).readAsBytes();
     if (bytes == null || bytes.length < 12) return null;
     final f = File('${(await tempDir()).path}/voice-text-${DateTime.now().microsecondsSinceEpoch}.${_ending(bytes)}');
     return f.writeAsBytes(bytes, flush: true);

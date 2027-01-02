@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talkbie/app/app.locator.dart';
 import 'package:talkbie/constants/oc_storage_keys.dart';
+import 'package:talkbie/models/space.dart';
 import 'package:talkbie/services/chat_service.dart';
 import 'package:talkbie/services/config_service.dart';
 import 'package:talkbie/services/data_service.dart';
@@ -14,7 +15,6 @@ import 'package:talkbie/services/storage_service.dart';
 import 'package:talkbie/ui/common/theme/oc_palettes.g.dart';
 import 'package:talkbie/ui/common/theme/oc_style.dart';
 import 'package:talkbie/ui/common/theme/oc_theme.dart';
-import 'package:talkbie/ui/views/conversation/conversation_viewmodel.dart';
 import 'package:talkbie/ui/views/data_storage/data_storage_view.dart';
 import 'package:talkbie/ui/views/data_storage/data_storage_viewmodel.dart';
 
@@ -35,8 +35,8 @@ Future<FakeLive> member() async {
 }
 
 void main() {
-  test('J11 the size and Clear; photos "Wi-Fi only" wait for a tap on mobile data', () async {
-    final live = await member();
+  test('J11 the size and Clear; what downloads by itself is chosen for photos, videos and documents', () async {
+    await member();
     final m = DataStorageViewModel();
     await m.load();
     expect((m.size, m.tempSize), ('5.0 MB', '5.0 MB'));
@@ -45,25 +45,21 @@ void main() {
     expect(m.space!.bytes, m.space!.text, reason: 'the messages stay');
 
     (locator<MenuService>() as FakeMenus).next = 'wifi';
-    await m.pickPhotos();
-    expect(locator<DataService>().photos, OcAutoLoad.wifi);
+    await m.pick(OcFileKind.photo);
+    expect(locator<DataService>().autoOf(OcFileKind.photo), OcAutoLoad.wifi);
     expect(locator<StorageService>().read(OcStorageKeys.autoPhotos), 'wifi');
 
-    live.emit({'type': 'msg', 'm': {'id': 'p9', 'by': ben, 'text': '', 'ts': DateTime.now().millisecondsSinceEpoch, 'room': 'lounge', 'reply': null, 'reactions': <String, Object?>{},
-      'image': {'url': '/x.webp', 'w': 1600, 'h': 1200, 'thumb': 'data:image/png;base64,iVBORw0KGgo='}}});
-    await settled();
-    final c = ConversationViewModel(roomId: 'lounge');
-    final pic = locator<ChatService>().messages('lounge').firstWhere((x) => x.id == 'p9');
+    // (who chose nothing: as WhatsApp does it)
+    expect([for (final k in OcFileKind.values) locator<DataService>().autoOf(k)], [OcAutoLoad.wifi, OcAutoLoad.wifi, OcAutoLoad.wifi, OcAutoLoad.always]);
+    (locator<MenuService>() as FakeMenus).next = 'always';
+    await m.pick(OcFileKind.video);
+    expect([for (final k in OcFileKind.values) DataService().autoOf(k).name], ['wifi', 'always', 'wifi', 'always'], reason: 'kept on the phone');
     locator<DataService>().onWifi = false;
-    expect(c.photoLoads(pic), isFalse);
-    c.loadPhoto(pic);
-    expect(c.photoLoads(pic), isTrue);
-    locator<DataService>().onWifi = true;
-    expect(ConversationViewModel(roomId: 'lounge').photoLoads(pic), isTrue);
-    c.dispose();
+    expect([for (final k in OcFileKind.values) locator<DataService>().loads(k)], [false, true, false, true]);
+    m.dispose();
   });
 
-  test('Clear empties the temporary folder but for the files that belong to a chat', () async {
+  test('Clear empties the temporary folder (the files of chats are not in it)', () async {
     await member();
     final tmp = Directory.systemTemp.createTempSync('oc-tmp');
     const channel = MethodChannel('plugins.flutter.io/path_provider');
@@ -72,12 +68,11 @@ void main() {
     File file(String path) => File('${tmp.path}/$path')
       ..createSync(recursive: true)
       ..writeAsBytesSync(List.filled(10, 1));
-    final keep = file('oc-open/m1-video.mp4'), all = [file('oc-open/m2-x.pdf'), file('voice-1.m4a'), file('picked/a/b.jpg')];
+    for (final f in ['oc-faces/a', 'voice-1.m4a', 'picked/a/b.jpg']) {
+      file(f);
+    }
     final data = DataService();
-    expect(await data.cacheSize(), 40);
-    expect(await data.cacheSize(except: {keep.path}), 30);
-    await data.clearCache(keep: {keep.path});
-    expect((keep.existsSync(), all.any((f) => f.existsSync())), (true, false));
+    expect(await data.cacheSize(), 30);
     await data.clearCache();
     expect(tmp.listSync(), isEmpty);
   });

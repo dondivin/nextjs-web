@@ -5,8 +5,8 @@ import '../../../app/app.locator.dart';
 import '../../../app/app.router.dart';
 import '../../../models/chat_room.dart';
 import '../../../models/gif.dart';
-import '../../../services/api_service.dart';
 import '../../../services/chat_service.dart';
+import '../../../services/message_files_service.dart';
 import '../../../utils/format.dart';
 import '../../common/oc_form_model.dart';
 
@@ -17,7 +17,8 @@ class SavedViewModel extends ReactiveViewModel with OcTexts {
   final chat = locator<ChatService>();
 
   @override
-  List<ListenableServiceMixin> get listenableServices => [chat];
+  List<ListenableServiceMixin> get listenableServices => [chat, _files];
+  final _files = locator<MessageFilesService>();
 
   SavedFilter filter = SavedFilter.all;
 
@@ -44,12 +45,15 @@ class SavedViewModel extends ReactiveViewModel with OcTexts {
   String where(OcSaved x) => t('app.savedIn', {'room': x.roomTitle});
   String time(OcSaved x) => OcFormat.timeMs(chat.timeOf(x.message));
   String text(OcSaved x) => x.message.text.isNotEmpty ? x.message.text : chat.messagePreview(x.message);
-  /// (an encrypted photo not downloaded yet has no picture to show here: its text, or nothing)
-  String? photo(OcSaved x) {
-    if (OcGif.of(x.message) case final gif?) return gif.url;
-    final u = x.message.image?.url;
-    return u == null || u.isEmpty || u.startsWith('sealed:') ? null : locator<ApiService>().fileUrl(u);
+
+  /// its photo or GIF: from this phone, downloaded first ([at]), its small copy until then
+  ({String? at, String? thumb})? photo(OcSaved x) {
+    final m = x.message;
+    if (m.image == null && OcGif.of(m) == null) return null;
+    _files.want(m);
+    return (at: _files.at(m), thumb: m.image?.thumb);
   }
+
   OcRoomPicture who(OcSaved x) => x.message.by == null ? (name: x.author, gradient: null, photo: null, online: false) : chat.personPicture(x.message.by!);
 
   /// the chat is still mine (a group I left, a match no longer on the board: just the copy)

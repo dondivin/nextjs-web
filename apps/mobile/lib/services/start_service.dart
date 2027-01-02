@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:stacked_services/stacked_services.dart';
 
@@ -42,9 +43,26 @@ class StartService {
 
   /// A1: sign-in from the phone, configuration, stream, then the first screen.
   /// Without the server and without a kept configuration: A2n (offline) or A2 (server problem).
+  /// Whatever goes wrong, the app never stays on its first page: A2 then, with Try again. Above all when the phone can't give the
+  /// sign-in now (OcSecretsBusy): nobody is signed out for that, and it goes on by itself when the app is opened again.
   Future<void> start() async {
+    _again?.dispose();
+    _again = null;
+    try {
+      await _start();
+    } catch (e, s) {
+      _log.error('start: stopped', e, s);
+      _again = AppLifecycleListener(onResume: () => unawaited(start()));
+      await _nav.clearStackAndShow(Routes.chatUnavailableView, arguments: const ChatUnavailableViewArguments(offline: false));
+    }
+  }
+
+  AppLifecycleListener? _again;
+
+  Future<void> _start() async {
     _session.onEndedByServer = _endedByServer;
     final haveKept = _config.useKept();
+    await locator<AppLockService>().known();
     await _session.restore();
     if (haveKept) {
       // the configuration is already on the phone: open at once, refresh it in the background (no waiting for the server)

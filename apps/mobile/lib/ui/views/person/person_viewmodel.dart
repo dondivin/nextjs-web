@@ -7,7 +7,6 @@ import '../../../app/app.locator.dart';
 import '../../../app/app.router.dart';
 import '../../../constants/oc_features.dart';
 import '../../../models/chat_room.dart';
-import '../../../models/gif.dart';
 import '../../../models/oc_error.dart';
 import '../../../services/translate_service.dart';
 import '../../../services/api/generated/api_models.g.dart';
@@ -36,7 +35,7 @@ class PersonViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia {
   final _notes = locator<PageNoteService>();
 
   @override
-  List<ListenableServiceMixin> get listenableServices => [chat, _translate];
+  List<ListenableServiceMixin> get listenableServices => [chat, _translate, files];
 
   bool get showSecurityCode => relation == OcRelation.chatting && _e2ee.sealedChat(OcRoomIds.pm(uid));
   bool get verified => _e2ee.verified(uid);
@@ -186,9 +185,9 @@ class PersonViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia {
   @override
   void say(String text) => _notes.say(text);
 
-  /// Its preview: the photo itself once it is here (an encrypted one comes by itself, when photos may), a video's or a waiting
-  /// one's small copy until then.
-  String? previewOf(ApiMessage m) => m.image != null && m.image!.url.isNotEmpty && photoLoads(m) ? photoUrl(m) : m.video != null ? videoFrame(m) : OcGif.of(m)?.url;
+  /// Its preview: the photo itself once it is here (it comes by itself, when photos may), a sharp picture of a video that is here;
+  /// null: its small copy.
+  String? previewOf(ApiMessage m) => m.video != null ? videoFrame(m) : shown(m);
 
   /// the viewer is at this one: the strip goes there behind it
   final strip = ScrollController();

@@ -1,12 +1,16 @@
 // The viewer inside a real conversation: it slides through every photo and video of the chat, and the chat goes along, so that
 // closing is at the one on screen (owner, 30 December 2026).
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talkbie/app/app.locator.dart';
 import 'package:talkbie/app/app.router.dart';
 import 'package:talkbie/constants/oc_storage_keys.dart';
+import 'package:talkbie/services/api_service.dart';
 import 'package:talkbie/services/chat_service.dart';
 import 'package:talkbie/services/config_service.dart';
+import 'package:talkbie/services/message_files_service.dart';
 import 'package:talkbie/services/session_service.dart';
 import 'package:talkbie/services/theme_service.dart';
 import 'package:talkbie/ui/common/oc_media_spots.dart';
@@ -28,7 +32,7 @@ Map<String, Object?> message(int n, {int of = 60}) => {
       'ts': DateTime.now().millisecondsSinceEpoch - (of - n) * 60000 - 20000,
       'room': room,
       'reactions': <String, Object?>{},
-      if (n == 35) 'gif': {'url': 'https://static.klipy.com/g.webp', 'w': 400, 'h': 300} else if (n % 21 == 0) 'video': {'url': '/v$n.mp4', 'dur': 12, 'w': 400, 'h': 300, 'size': 3000000, 'thumb': dot} else if (n % 7 == 0) 'image': {'url': 'file:///p$n.jpg', 'w': 400, 'h': 300, 'thumb': dot},
+      if (n == 35) 'gif': {'url': 'https://static.klipy.com/g.webp', 'w': 400, 'h': 300} else if (n % 21 == 0) 'video': {'url': '/v$n.mp4', 'dur': 12, 'w': 400, 'h': 300, 'size': 3000000, 'thumb': dot} else if (n % 7 == 0) 'image': {'url': '/p$n.jpg', 'w': 400, 'h': 300, 'thumb': dot},
     };
 
 void main() {
@@ -45,11 +49,19 @@ void main() {
       await locator<ConfigService>().load();
       await locator<SessionService>().restore();
       locator<ChatService>().attach();
+      locator<ApiService>().download = (url, {watch}) async => base64Decode(dot.split(',').last);
       s.live.emit(fixture('hello_member.json'));
       for (var n = 20; n < 60; n++) {
         s.live.emit({'type': 'msg', 'm': message(n)});
       }
       await settled();
+      final files = locator<MessageFilesService>();
+      for (var i = 0; i < 200 && locator<ChatService>().messages('pm:$ben').any((m) => MessageFilesService.has(m) && files.at(m) == null); i++) {
+        for (final m in locator<ChatService>().messages('pm:$ben')) {
+          files.want(m);
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
       for (final p in ['receipt', 'presence', 'typing']) {
         server.on('/chat-api/$p', (_) => {'ok': true});
       }
@@ -84,7 +96,7 @@ void main() {
     expect(a.gallery.shots.map((s) => s.id).take(6), [for (final n in [56, 49, 42, 35, 28, 21]) id(n)]);
     expect(a.gallery.shots[2].video, isTrue);
     final gif = a.gallery.shots[3];
-    expect([gif.url, gif.canSave, gif.caption], ['https://static.klipy.com/g.webp', false, null]);
+    expect([gif.url, gif.canSave, gif.caption], [startsWith('file:'), false, null]);
 
     Future<void> slide(double dx) async {
       await t.fling(find.byKey(const Key('viewer-page')), Offset(dx, 0), 1500);

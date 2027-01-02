@@ -70,14 +70,28 @@ class AppLockService with ListenableServiceMixin, WidgetsBindingObserver {
   /// Before the first frame: a new start is always locked. Watching starts here, ahead of the app's own back button.
   Future<void> restore() async {
     WidgetsBinding.instance.addObserver(this);
+    await _read();
+  }
+
+  bool _unread = false;
+
+  /// The setting couldn't be read when the app started: again, before anything of the account shows. Throws when it still can't.
+  Future<void> known() async {
+    if (_unread) await _read(must: true);
+  }
+
+  Future<void> _read({bool must = false}) async {
     try {
       final kept = int.tryParse(await _storage.readSecret(OcStorageKeys.appLock) ?? '');
+      _unread = false;
       if (kept == null) return;
       _after.value = OcLockAfter.values.firstWhere((a) => a.minutes == kept, orElse: () => OcLockAfter.now);
       _lock();
       unawaited(_phone.hideInRecents(true));
     } catch (e, s) {
+      _unread = true;
       locator<LoggerService>().error('app lock: the setting could not be read', e, s);
+      if (must) rethrow;
     }
   }
 

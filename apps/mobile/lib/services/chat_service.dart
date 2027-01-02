@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
@@ -26,12 +27,13 @@ import 'e2ee_service.dart';
 import 'expiry_service.dart';
 import 'db/oc_database.dart' show OcErased;
 import 'db/oc_repositories.dart';
-import 'e2ee/oc_sealed.dart';
 import 'media_service.dart';
+import 'message_files_service.dart';
 import 'live_service.dart';
 import 'notice_service.dart';
 import 'logger_service.dart';
 import 'room_marks_service.dart';
+import 'saved_service.dart';
 import 'session_service.dart';
 import 'storage_service.dart';
 import 'sync_service.dart';
@@ -40,6 +42,7 @@ import 'api/generated/api_client.g.dart' show OcUpload;
 import '../models/oc_error.dart';
 import '../models/place.dart';
 import '../models/poll.dart';
+import '../models/space.dart';
 import '../models/video_cut.dart';
 
 /// A view-once photo, for me: I can open it · I sent it · I opened it (or this phone can't) · nobody opened it in time.
@@ -120,6 +123,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   final _log = locator<LoggerService>();
   final _sync = locator<SyncService>();
   final _marks = locator<RoomMarksService>();
+  final _saved = locator<SavedService>();
 
   final _version = ReactiveValue<int>(0);
   StreamSubscription<ApiStreamEvent>? _sub;
@@ -241,8 +245,12 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       final data = locator<DataService>();
       data.backOnline.listen((_) => unawaited(_sync.run()));
       data.watch();
-      _e2ee.opened.listen((_) => _changed());
+      _e2ee.opened.listen((_) {
+        _changed();
+        _wantArrived();
+      });
       _marks.addListener(_changed);
+      _saved.addListener(_changed);
       // what the phone keeps is what shows: a stored change reads those rooms again (database first, then screen)
       _sync.messages.changes.listen(_storedChanged);
       _sync.messages.erased.listen(_erased);
@@ -264,6 +272,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
           final room = OcRoomIds.app(e.m.room, uid: uid, staff: staff);
           final fresh = room != null && !messages(room).any((x) => x.id == e.m.id);
           // kept on the phone first; the screen shows it once the database has it (_storedChanged)
+          if (fresh && e.m.by != uid && e.m.deleted != true && _arrived.length < 200) _arrived.add(e.m.id);
           _keeps ? _store([e.m], changes: true) : _putMessage(e.m);
           _notePinned(e.m);
           _delivered(e.m);
@@ -321,6 +330,23 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     }
     if (e is ApiMsgEvent && _keeps) return;   // (shown once stored)
     _changed();
+    _wantArrived();
+  }
+
+  /// messages that came while the app is open: their files are downloaded then, before the chat is opened (those whose kind
+  /// comes by itself)
+  final _arrived = <String>{};
+
+  void _wantArrived() {
+    if (_arrived.isEmpty) return;
+    for (final e in _msgs.entries) {
+      for (final raw in e.value.reversed.take(30)) {
+        if (!_arrived.contains(raw.id) || unopened(raw) != null) continue;   // (an encrypted one: once it is opened)
+        _arrived.remove(raw.id);
+        final m = _e2ee.show(raw);
+        if (!hidden(e.key, m) && !hidesAuthor(e.key, m.by)) locator<MessageFilesService>().want(m);
+      }
+    }
   }
 
   Timer? _rememberTimer;
@@ -474,6 +500,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       unawaited(_e2ee.start(uid: me, staff: h.staff));
       if (!identical(_hello, h)) return;   // (a newer hello came meanwhile: it does this)
       await _marks.load();
+      await _saved.open(me).onError((Object e, _) => _log.warn('chat: saved messages not read', e));
       await locator<WallpaperService>().load();
       await _mergeLocal();
     } catch (e, s) {
@@ -691,6 +718,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
           if (q.kind != OcOutboxKind.setting) _applyChange(q, notify: false);
         }
         _changed();
+        _wantArrived();
       }
     } catch (e) {
       _log.warn('chat: messages not read from the phone', e);
@@ -1300,6 +1328,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   }
 
   Future<void> _clearTo(String room, int to) async {
+    await savedReady;
     await _marks.clear(OcRoomIds.stored(room, uid: uid), to, keepFiles: savedFiles);
     _msgs[room]?.removeWhere((m) => ocCleared(m, to));
     _changed();
@@ -1402,10 +1431,11 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   Stream<({String room, ApiMessage message})> get goals => _goals.stream;
 
   // ---- I5 saved messages (this phone: the server keeps texts encrypted, so it can't hold a copy) ----
-  List<OcSaved>? _saved;
-  List<OcSaved> get saved => _saved ??= [
-        for (final x in (jsonDecode(_storage.read(OcStorageKeys.saved) ?? '[]') as List).cast<Map<String, Object?>>()) OcSaved.fromJson(x),
-      ];
+  /// kept in the phone's encrypted database (SavedService)
+  List<OcSaved> get saved => _saved.all;
+
+  /// they are read from the phone: before anything that depends on what is not saved
+  Future<void> get savedReady => uid == null ? _saved.ready : _saved.open(uid!);
 
   /// the files of encrypted chats that saved messages show, by their digest: they stay on the phone
   Set<String> get savedFiles => {
@@ -1422,16 +1452,8 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   Future<void> setSaved(String room, ApiMessage m, bool on) async {
     final x = on ? OcSaved(room: room, roomTitle: rooms.where((r) => r.id == room).firstOrNull?.title ?? '', author: nameOf(m.by), message: m, savedAt: DateTime.now().millisecondsSinceEpoch) : null;
     _mine.note('saved', m.id, x?.toJson());
-    await _keepSaved(m.id, x);
-  }
-
-  /// [x] null: no longer saved
-  Future<void> _keepSaved(String messageId, OcSaved? x) async {
-    final list = saved.where((s) => s.message.id != messageId).toList();
-    if (x != null) list.insert(0, x);
-    _saved = list..sort((a, b) => b.savedAt.compareTo(a.savedAt));
-    _changed();
-    await _storage.write(OcStorageKeys.saved, jsonEncode([for (final x in list) x.toJson()]));
+    await savedReady;
+    await _saved.set(m.id, x);
   }
 
   // ---- J4 hide someone's messages in one room (on my phones only, after a report) ----
@@ -1456,23 +1478,21 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
 
   // ---- for the backup (BackupService): what only this phone keeps, beside its database ----
   /// saved messages, people I hid in a room, rooms with the spoiler shield, what I have read
-  Map<String, Object?> phoneOnly() => {
-        'saved': [for (final x in saved) x.toJson()],
-        'hiddenBy': {for (final e in _hidden.entries) if (e.value.isNotEmpty) e.key: e.value.toList()},
-        'shield': _shieldRooms.toList(),
-        'seen': _seen,
-        'marks': _marks.toBackup(),
-      };
+  Future<Map<String, Object?>> phoneOnly() async {
+    await savedReady;   // (never a backup without them because they weren't read yet)
+    return {
+      'saved': [for (final x in saved) x.toJson()],
+      'hiddenBy': {for (final e in _hidden.entries) if (e.value.isNotEmpty) e.key: e.value.toList()},
+      'shield': _shieldRooms.toList(),
+      'seen': _seen,
+      'marks': _marks.toBackup(),
+    };
+  }
 
   /// Add what a backup holds to what this phone has, and leave out the messages deleted for me it brought back.
   Future<void> addPhoneOnly(Map<String, Object?> from) async {
-    final list = [...saved], have = {for (final x in list) x.message.id};
-    for (final j in (from['saved'] as List? ?? const []).cast<Map<String, Object?>>()) {
-      final x = OcSaved.fromJson(j);
-      if (have.add(x.message.id)) list.add(x);
-    }
-    _saved = list..sort((a, b) => b.savedAt.compareTo(a.savedAt));
-    await _storage.write(OcStorageKeys.saved, jsonEncode([for (final x in list) x.toJson()]));
+    await savedReady;
+    await _saved.add(from['saved'] as List? ?? const []);
 
     for (final e in (from['hiddenBy'] as Map? ?? const {}).entries) {
       _hidden.putIfAbsent(e.key as String, () => <String>{}).addAll((e.value as List).cast<String>());
@@ -2396,10 +2416,10 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   void _keepMine(OcSent e) {
     final q = e.item, file = q?.file;
     if (q == null || file == null) return;
-    // (an encrypted one is kept by E2eeService)
-    if (q.payload['sealed'] != null || (q.kind != OcOutboxKind.video && q.kind != OcOutboxKind.doc)) return;
-    final kept = ExpiryService.keepCopy(e.id, q.kind == OcOutboxKind.video ? 'video.mp4' : q.payload['name'] as String? ?? 'file', file);
-    unawaited(kept.then((_) {}, onError: (Object err) => _log.warn('chat: my file not kept', err)));
+    // (an encrypted one is kept by E2eeService; nothing keeps a view-once photo)
+    if (q.payload['sealed'] != null || q.payload['once'] == true) return;
+    final kind = switch (q.kind) { OcOutboxKind.photo => OcFileKind.photo, OcOutboxKind.video => OcFileKind.video, OcOutboxKind.voice => OcFileKind.voice, OcOutboxKind.doc => OcFileKind.doc, _ => null };
+    if (kind != null) locator<MessageFilesService>().keepMine(e.id, MessageFilesService.mineName(kind, q.payload['name'] as String?), file);
   }
 
   /// Send the video at [path], or the part [cut] of it ([look]: what that looks like): it is in the chat at once, is made smaller there, then goes like any
@@ -2584,7 +2604,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       case 'del' when value is String:
         await _hideForMe(id, value);
       case 'saved':
-        await _keepSaved(id, value is Map ? OcSaved.fromJson(value.cast<String, Object?>()) : null);
+        await _saved.set(id, value is Map ? OcSaved.fromJson(value.cast<String, Object?>()) : null);
       case 'by' when id.contains('|'):
         final at = id.lastIndexOf('|');
         await _hideAuthor(id.substring(0, at), id.substring(at + 1), value == true);
@@ -2662,14 +2682,15 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     return ApiForwardResult(sent: sent, failed: failed);
   }
 
-  /// the bytes of a video or a document: from the phone when they are here, else brought (and checked) now
-  Future<Uint8List?> _fileOf(String url, {String? sha}) async {
-    var u = url;
-    if (u.startsWith('sealed:')) u = await _e2ee.openSealed(u) ?? '';
-    if (u.isEmpty) return null;
-    if (u.startsWith('file:')) return _e2ee.fileBytes(u);
-    final api = locator<ApiService>();
-    return OcFileCrypto.openAway(await api.download(api.fileUrl(u)), sha: sha);
+  /// the bytes of the file of [m]: from the phone, downloaded (and checked) first when it isn't here
+  Future<Uint8List> _bytesOf(ApiMessage m) async {
+    try {
+      final at = await locator<MessageFilesService>().bring(m);
+      if (at != null) return await File.fromUri(Uri.parse(at)).readAsBytes();
+    } catch (e) {
+      _log.warn('chat: the file of ${m.id} is not here', e);
+    }
+    throw OcError(status: 403, message: _config.t('fwd.err.media'));
   }
 
   /// A9: the server can't copy a sealed message (it can't read it): this phone sends what it shows again to each
@@ -2685,13 +2706,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     OcPickedDoc? doc;
     final vid = m.video, document = m.doc;
     if (vid != null || document != null) {
-      final Uint8List? bytes;
-      try {
-        bytes = await _fileOf((vid?.url ?? document?.url)!, sha: vid?.sha256 ?? document?.sha256);
-      } catch (_) {
-        throw OcError(status: 403, message: _config.t('fwd.err.media'));
-      }
-      if (bytes == null) throw OcError(status: 403, message: _config.t('fwd.err.media'));
+      final bytes = await _bytesOf(m);
       if (vid != null) {
         final t = vid.thumb, i = t?.indexOf('base64,') ?? -1;
         video = OcPickedVideo(
@@ -2706,11 +2721,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     }
     final img = m.image, v = m.voice;
     if (img != null || v != null) {
-      // (a photo not downloaded yet is downloaded now; an attachment that can't be opened here can't be sent on)
-      var at = (img?.url ?? v?.url)!;
-      if (at.startsWith('sealed:')) at = await _e2ee.openSealed(at) ?? '';
-      final bytes = at.isEmpty ? null : await _e2ee.fileBytes(at);
-      if (bytes == null) throw OcError(status: 403, message: _config.t('fwd.err.media'));
+      final bytes = await _bytesOf(m);
       if (img != null) photo = OcPickedPhoto(upload: OcUpload(bytes: bytes, filename: 'photo.jpg', contentType: 'image/jpeg'), width: img.w, height: img.h);
       if (v != null) voice = OcRecording(upload: OcUpload(bytes: bytes, filename: 'voice.m4a', contentType: 'audio/mp4'), seconds: v.dur.toDouble(), peaks: v.peaks);
     }
@@ -2983,6 +2994,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     _pendingChanges.clear();
     _deletedForMe = {};
     _marks.reset();
+    _saved.reset();
     try {
       await _sync.forget();
     } catch (e) {

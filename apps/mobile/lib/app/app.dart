@@ -32,10 +32,12 @@ import '../ui/views/place_view/place_view_view.dart';
 import '../services/story_service.dart';
 import '../services/deep_link_service.dart';
 import '../services/room_marks_service.dart';
+import '../services/saved_service.dart';
 import '../services/device_key_service.dart';
 import '../services/device_service.dart';
 import '../services/e2ee_service.dart';
 import '../services/expiry_service.dart';
+import '../services/message_files_service.dart';
 import '../services/security_service.dart';
 import '../services/db/oc_database.dart';
 import '../services/sync_service.dart';
@@ -250,9 +252,11 @@ import '../ui/views/welcome/welcome_view.dart';
     LazySingleton(classType: SecurityService),
     LazySingleton(classType: E2eeService),
     LazySingleton(classType: RoomMarksService),
+    LazySingleton(classType: SavedService),
     InitializableSingleton(classType: WallpaperService),
     LazySingleton(classType: PictureService),
     LazySingleton(classType: ExpiryService),
+    LazySingleton(classType: MessageFilesService),
     LazySingleton(classType: DeepLinkService),
     LazySingleton(classType: SessionService),
     LazySingleton(classType: ConfigService),

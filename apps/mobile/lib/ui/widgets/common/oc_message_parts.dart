@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -13,6 +12,7 @@ import '../../common/theme/oc_type.dart';
 import 'oc_emoji.dart';
 import 'oc_pressable.dart';
 import 'oc_edit_motion.dart';
+import 'oc_change.dart';
 import 'oc_moving.dart';
 import 'oc_quick_tap.dart';
 import 'oc_skeleton.dart';
@@ -585,9 +585,8 @@ class _OcReactionBurstState extends State<OcReactionBurst> with SingleTickerProv
   );
 }
 
-/// A photo in a bubble: the tiny blurred preview first, then the picture; a padlock / "expired" card instead when
 /// A photo of a message, small, filling its box (the media of a person): its tiny preview, and over it the photo itself as soon
-/// as it is there. [url]: its address, or one that can't be shown yet (`sealed:`).
+/// as it is there. [url]: its file on this phone; null: not here (yet).
 class OcSmallPhoto extends StatelessWidget {
   const OcSmallPhoto({super.key, this.url, this.thumb, this.pixels = 320, this.bare = false});
   final String? url, thumb;
@@ -603,7 +602,7 @@ class OcSmallPhoto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.oc, blur = OcPhotoView.thumbImage(thumb), u = url;
-    final there = u != null && (u.startsWith('file:') || u.startsWith('http'));
+    final there = u != null && OcMediaSource.isFile(u);
     return Stack(fit: StackFit.expand, children: [
       if (blur != null) Image(image: blur, fit: BoxFit.cover, gaplessPlayback: true) else ColoredBox(color: p.soft, child: there || bare ? null : Icon(Icons.photo_outlined, color: p.inkSoft)),
       if (there)
@@ -618,13 +617,12 @@ class OcSmallPhoto extends StatelessWidget {
   }
 }
 
-/// it can't be seen.
+/// A photo in a bubble: the tiny blurred preview first, then the picture from its file on this phone.
 class OcPhotoView extends StatelessWidget {
   const OcPhotoView({
     super.key,
-    required this.url,
+    required this.at,
     this.thumb,
-    this.sharp = false,
     required this.width,
     required this.height,
     this.onTap,
@@ -633,19 +631,17 @@ class OcPhotoView extends StatelessWidget {
     this.moving,
   });
 
-  /// J11: not loaded yet: "1.2 MB" (or "Tap to load") on the blurred preview, and an arrow
+  /// J11: not downloaded yet: "1.2 MB" (or "Tap to load") on the blurred preview, and an arrow
   final String? tapToLoad;
 
   /// its file is on its way (mine going, or one coming)
   final OcMoving? moving;
 
-  final String url;
+  /// its file (`file:`); null: not on this phone (yet)
+  final String? at;
 
-  /// `data:image/...;base64,…` (from the server)
+  /// `data:image/...;base64,…` (from the server; mine: the photo itself, as I sent it)
   final String? thumb;
-
-  /// [thumb] is the photo itself (mine, as I sent it): nothing to wait for
-  final bool sharp;
   final int width, height;
   final VoidCallback? onTap;
   final String? label;
@@ -679,27 +675,11 @@ class OcPhotoView extends StatelessWidget {
     final p = context.oc;
     final size = sizeOf(context, width, height);
     final blur = thumbImage(thumb);
-    // (a photo still on its way has no address yet: its thumb is the phone's own copy, shown sharp)
-    final isFile = url.startsWith('file:');
-    final here = tapToLoad == null && (isFile || url.startsWith('http'));
-    // it comes in softly over the preview; until then a ring says how much of it is there
+    // it comes in softly over the preview
     Widget soft(BuildContext context, Widget child, int? frame, bool sync) => sync ? child : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: context.motion(OcMotion.swap), child: child);
     Widget broken(BuildContext context, Object _, StackTrace? _) => blur != null ? const SizedBox.shrink() : Center(child: Icon(Icons.broken_image_outlined, color: p.inkSoft));
-    final Widget? img = !here
-        ? null
-        : isFile
-        ? Image.file(File.fromUri(Uri.parse(url)), fit: BoxFit.cover, gaplessPlayback: true, frameBuilder: soft, errorBuilder: broken)
-        : Image.network(
-            url,
-            headers: OcMediaSource.headers(url),
-            fit: BoxFit.cover,
-            gaplessPlayback: true,
-            frameBuilder: soft,
-            loadingBuilder: (context, child, now) => now == null || sharp
-                ? child
-                : Stack(fit: StackFit.expand, children: [child, Center(child: OcRing(part: now.expectedTotalBytes == null ? null : now.cumulativeBytesLoaded / now.expectedTotalBytes!))]),
-            errorBuilder: broken,
-          );
+    final file = at;
+    final img = file == null ? null : Image(image: OcMediaSource.image(file), fit: BoxFit.cover, gaplessPlayback: true, frameBuilder: soft, errorBuilder: broken);
     return Semantics(
       image: true,
       button: onTap != null,
@@ -811,7 +791,13 @@ class OcVoiceView extends StatefulWidget {
     this.moving,
     this.playLabel,
     this.pauseLabel,
+    this.waits = false,
+    this.downloadLabel,
   });
+
+  /// not on this phone: an arrow in place of the play button
+  final bool waits;
+  final String? downloadLabel;
 
   /// its file is on its way: a ring in place of the play button
   final OcMoving? moving;
@@ -907,12 +893,12 @@ class _OcVoiceViewState extends State<OcVoiceView> {
           back: widget.mine ? p.myText.withValues(alpha: .18) : p.action,
           idle: OcPressable(
             onTap: widget.onPlay,
-            label: widget.playing ? widget.pauseLabel : widget.playLabel,
+            label: widget.waits ? widget.downloadLabel : widget.playing ? widget.pauseLabel : widget.playLabel,
             child: Container(
               width: 38,
               height: 38,
               decoration: BoxDecoration(color: widget.mine ? p.myText.withValues(alpha: .18) : p.action, shape: BoxShape.circle),
-              child: Icon(widget.playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: widget.mine ? fg : p.onAction),
+              child: Icon(widget.waits ? Icons.arrow_downward_rounded : widget.playing ? Icons.pause_rounded : Icons.play_arrow_rounded, size: widget.waits ? 20 : null, color: widget.mine ? fg : p.onAction),
             ),
           ),
         ),
@@ -1059,12 +1045,15 @@ class OcLinkCard extends StatelessWidget {
   }
 }
 
-/// A video in a bubble: its blurred first frame, a play button and the length. [onTap] null: opening isn't available.
+/// A video in a bubble: its blurred first frame, a play button (an arrow to download it, while it isn't here) and the length. [onTap] null: opening isn't available.
 class OcVideoView extends StatelessWidget {
   /// how wide its sharp picture is read
   static const pixels = 720;
 
-  const OcVideoView({super.key, this.frame, required this.thumb, required this.width, required this.height, required this.length, this.size, this.onTap, this.label, this.moving});
+  const OcVideoView({super.key, this.frame, required this.thumb, required this.width, required this.height, required this.length, this.size, this.onTap, this.label, this.moving, this.waits = false});
+
+  /// not on this phone: a tap downloads it
+  final bool waits;
 
   /// its file is on its way (mine going, or it is being brought to the phone)
   final OcMoving? moving;
@@ -1099,7 +1088,7 @@ class OcVideoView extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               OcSmallPhoto(url: frame, thumb: thumb, pixels: pixels, bare: true),
-              Center(child: OcMovingMark(moving: moving, idle: const OcRing.still(child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: 32)))),
+              Center(child: OcMovingMark(moving: moving, idle: OcChange.pop(value: waits, child: OcRing.still(child: Icon(waits ? Icons.arrow_downward_rounded : Icons.play_arrow_rounded, color: Colors.white, size: waits ? 26 : 32))))),
               OcMediaPill(moving: moving, idle: size == null ? length : '$length · $size'),
             ],
           ),
@@ -1111,7 +1100,10 @@ class OcVideoView extends StatelessWidget {
 
 /// A document in a bubble: a file card with its type, name and size. [onTap] null: opening isn't available.
 class OcDocView extends StatelessWidget {
-  const OcDocView({super.key, required this.name, required this.detail, required this.mime, this.mine = false, this.onTap, this.label, this.moving});
+  const OcDocView({super.key, required this.name, required this.detail, required this.mime, this.mine = false, this.onTap, this.label, this.moving, this.waits = false});
+
+  /// not on this phone: an arrow at its end, a tap downloads it
+  final bool waits;
 
   /// its file is on its way: a ring in place of its icon, and how far it is
   final OcMoving? moving;
@@ -1159,6 +1151,7 @@ class OcDocView extends StatelessWidget {
                   ],
                 ),
               ),
+              if (waits) Padding(padding: const EdgeInsetsDirectional.only(start: 8), child: Icon(Icons.file_download_outlined, key: const Key('doc-download'), size: 24, color: mine ? fg : p.action)),
             ],
           ),
         );

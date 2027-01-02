@@ -3,6 +3,7 @@ import 'package:stacked/stacked.dart';
 
 import '../../../models/space.dart';
 import '../../../utils/format.dart';
+import '../../common/oc_space_labels.dart';
 import '../../common/theme/oc_surfaces.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
@@ -11,7 +12,7 @@ import '../../widgets/common/widgets.dart';
 import 'data_storage_viewmodel.dart';
 
 /// J11 Data and storage: the size used and what makes it up, the chats by size, temporary files with Clear, then
-/// "Download automatically · Photos".
+/// "Download automatically": photos, videos, documents.
 class DataStorageView extends StackedView<DataStorageViewModel> {
   const DataStorageView({super.key});
 
@@ -58,14 +59,19 @@ class DataStorageView extends StackedView<DataStorageViewModel> {
         ]),
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           OcSectionTitle(m.t('app.data.auto')),
-          card(OcListRow(
-            key: const Key('data-photos'),
-            leading: Icon(Icons.photo_outlined, color: p.action),
-            title: m.t('app.data.photos'),
-            value: m.label(m.data.photos),
-            trailing: Icon(Icons.chevron_right_rounded, color: p.inkSoft),
-            onTap: m.pickPhotos,
-          )),
+          card(Column(children: [
+            for (final k in DataStorageViewModel.kinds) ...[
+              if (k != DataStorageViewModel.kinds.first) Divider(height: 1, indent: 56, color: p.line),
+              OcListRow(
+                key: Key('data-${k.name}'),
+                leading: Icon(OcSpaceLabels.icons[k], color: p.action),
+                title: m.kindLabel(k),
+                value: m.label(m.data.autoOf(k)),
+                trailing: Icon(Icons.chevron_right_rounded, color: p.inkSoft),
+                onTap: () => m.pick(k),
+              ),
+            ],
+          ])),
         ]),
       ],
     );

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../../services/api/generated/api_models.g.dart';
+import '../../../services/picture_service.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
@@ -33,7 +34,7 @@ class OcStickerTile extends StatelessWidget {
         height: size,
         padding: EdgeInsets.all(size * .1),
         decoration: BoxDecoration(color: dark ? Colors.white10 : p.soft, borderRadius: OcShapes.r(16)),
-        child: Image.network(url, fit: BoxFit.contain, errorBuilder: (_, _, _) => Icon(Icons.image_not_supported_outlined, color: dark ? Colors.white38 : p.inkSoft)),
+        child: Image(image: OcKeptPicture(url), fit: BoxFit.contain, errorBuilder: (_, _, _) => Icon(Icons.image_not_supported_outlined, color: dark ? Colors.white38 : p.inkSoft)),
       ),
     );
   }
@@ -166,7 +167,7 @@ class OcStickerMessage extends StatelessWidget {
         child: GestureDetector(
           onLongPress: onLongPress,
           child: Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            url.isEmpty ? const SizedBox.square(dimension: 140) : Image.network(url, width: 140, height: 140, fit: BoxFit.contain, errorBuilder: (_, _, _) => SizedBox.square(dimension: 140, child: Icon(Icons.image_not_supported_outlined, color: p.inkSoft))),
+            url.isEmpty ? const SizedBox.square(dimension: 140) : Image(image: OcKeptPicture(url, side: 512), width: 140, height: 140, fit: BoxFit.contain, errorBuilder: (_, _, _) => SizedBox.square(dimension: 140, child: Icon(Icons.image_not_supported_outlined, color: p.inkSoft))),
             OcOnWall.plate(context, Row(mainAxisSize: MainAxisSize.min, children: [
               if (time != null) Text(time!, style: OcType.tiny.copyWith(color: p.inkSoft)),
               if (meta != null) ...[const SizedBox(width: 3), meta!],

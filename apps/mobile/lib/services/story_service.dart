@@ -245,7 +245,49 @@ class StoryService with ListenableServiceMixin {
     });
   }
 
-  /// where an opened story's part is kept on the phone (removed when the story ends)
+  // ---- their files: shown from this phone only ----
+  /// the file of a story on its way, in TransferService
+  static String fileKey(String id) => 'story:$id';
+
+  final _coming = <String, Future<({String? url, String? thumb, String? overlay})>>{};
+
+  /// The files of [i] on this phone (`file:`), downloaded first when they aren't here (an encrypted one has them already, [_openOne]);
+  /// kept until it ends. Throws when it can't be had.
+  Future<({String? url, String? thumb, String? overlay})> bring(ApiStoryItem i) => _coming[i.id] ??= _bring(i).whenComplete(() {
+        _coming.remove(i.id);   // (not returned: it would wait for itself)
+      });
+
+  Future<({String? url, String? thumb, String? overlay})> _bring(ApiStoryItem i) async {
+    final api = locator<ApiService>(), transfers = locator<TransferService>();
+    Future<String?> file(String? url, String part, [OcWatch? watch]) async {
+      if (url == null || url.isEmpty || url.startsWith('file:')) return url == '' ? null : url;
+      final f = await _localFile(i.id, part);
+      if (!await f.exists()) {
+        final half = await File('${f.path}.half').writeAsBytes(await api.download(api.fileUrl(url), watch: watch), flush: true);
+        await half.rename(f.path);
+      }
+      return f.uri.toString();
+    }
+
+    // (small ones, and the story is there without them)
+    Future<String?> small(String? url, String part) => file(url, part).catchError((Object e) {
+          _log.warn('stories: $part of ${i.id} not loaded', e);
+          return null;
+        });
+    final watch = transfers.begin(fileKey(i.id), step: OcStep.moving);
+    try {
+      final (url, thumb, overlay) = await (
+        file(i.url, i.kind == ApiMessageStoryKind.video ? 'f.mp4' : 'f.img', watch),
+        small(i.thumb, 't.img'),
+        small(i.overlay, 'o.png'),
+      ).wait;
+      return (url: url, thumb: thumb, overlay: overlay);
+    } finally {
+      transfers.end(fileKey(i.id), watch);
+    }
+  }
+
+  /// where a story's part is kept on the phone (removed when the story ends)
   Future<File> _localFile(String id, String part) async {
     final dir = Directory('${(await E2eeService.mediaDir()).path}/stories');
     if (!await dir.exists()) await dir.create(recursive: true);
@@ -340,8 +382,6 @@ class StoryService with ListenableServiceMixin {
     final i = items.indexWhere((x) => !x.seen && !_unsent.containsKey(x.id));
     return i < 0 ? 0 : i;
   }
-
-  String? fileUrl(String? u) => u == null || u.isEmpty ? null : locator<ApiService>().fileUrl(u);
 
   // ---- watching ----
   /// I watched [id] (shown at once, told to the server behind)

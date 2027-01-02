@@ -14,7 +14,7 @@ import '../../common/oc_space_labels.dart';
 import '../../widgets/common/oc_message_menu.dart';
 
 /// J11 Data and storage: the space the app takes and what makes it up, the chats by size (a tap: free space there),
-/// temporary files (Clear), and when chat photos load by themselves.
+/// temporary files (Clear), and which files of chats download by themselves.
 class DataStorageViewModel extends ReactiveViewModel with OcTexts, OcSpaceLabels {
   final data = locator<DataService>();
   final _space = locator<SpaceService>();
@@ -79,16 +79,19 @@ class DataStorageViewModel extends ReactiveViewModel with OcTexts, OcSpaceLabels
     await load();
   }
 
-  // ---- photos ----
+  // ---- what downloads by itself ----
   String label(OcAutoLoad v) => t('app.data.${v.name}');
 
-  Future<void> pickPhotos() async {
+  /// voice messages always come: nothing to choose
+  static const kinds = [OcFileKind.photo, OcFileKind.video, OcFileKind.doc];
+
+  Future<void> pick(OcFileKind k) async {
     final pick = await locator<MenuService>().show(
-      title: t('app.data.photos'),
+      title: kindLabel(k),
       closeLabel: t('md.close'),
-      actions: [for (final v in OcAutoLoad.values) OcMenuAction(id: v.name, label: label(v), icon: v == data.photos ? Icons.check_rounded : null)],
+      actions: [for (final v in OcAutoLoad.values) OcMenuAction(id: v.name, label: label(v), icon: v == data.autoOf(k) ? Icons.check_rounded : null)],
     );
     final v = OcAutoLoad.values.where((x) => x.name == pick).firstOrNull;
-    if (v != null) await data.setPhotos(v);
+    if (v != null) await data.setAuto(k, v);
   }
 }

@@ -282,6 +282,9 @@ Looked at on the live server on 2026-12-30: deployed, texts and the 16 terms see
 
 ## 6. Known gaps to keep in mind
 
+- **The phone's own backup (Google, iCloud), found 2027-01-02:** the stuck start on Android after a restore and the saved messages in plain text are fixed (PROGRESS 2027-01-02 (7), (8)). Left, the owner decides:
+  - **iPhone:** the keys in the keychain are not marked "this device only", so an encrypted computer backup can take them to another iPhone. And they can't be read while
+    the phone is locked: the app now waits instead of taking them for lost, but the plugin may delete one it *writes* then. To do: "after first unlock, this device only". Not tried.
 - A sealed message forwarded into a **plain** chat (a public group) is sent as plain text and isn't marked
   "Forwarded" for the others (the server's `send` has no such flag; only the envelope carries `fwd`).
 - A sealed attachment not yet downloaded on this phone can't be forwarded ("fwd.err.media").

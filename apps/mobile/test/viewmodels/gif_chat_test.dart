@@ -1,4 +1,7 @@
 // GIFs in a chat: picking one in the tray, how it goes and shows, and what can be done with it.
+import 'dart:typed_data';
+import 'package:talkbie/models/space.dart';
+import 'package:talkbie/services/api_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talkbie/app/app.locator.dart';
@@ -103,11 +106,21 @@ void main() {
     final x = await phone();
     arrives(x);
     await settled();
-    await locator<DataService>().setPhotos(OcAutoLoad.never);
+    await locator<DataService>().setAuto(OcFileKind.photo, OcAutoLoad.never);
+    final asked = <String>[];
+    locator<ApiService>().download = (url, {watch}) async {
+      asked.add(url);
+      return Uint8List.fromList([1, 2, 3]);
+    };
     final m = ConversationViewModel(roomId: pm), got = x.chat.messages(pm).firstWhere((m) => m.id == id);
-    expect([m.gifLoads(got), m.gifLoads(ApiMessage.fromJson({...got.toJson(), 'by': me}))], [false, true]);
-    m.loadPhoto(got);
-    expect(m.gifLoads(got), isTrue);
+    expect([m.shown(got), m.waits(got)], [null, true]);
+    await pumpEventQueue();
+    expect(asked, isEmpty);
+    final own = ApiMessage.fromJson({...got.toJson(), 'id': '6e0000000000000000000099', 'by': me});
+    expect([m.shown(own), m.waits(own)], [null, false], reason: 'on its way at once');
+    await m.download(got);
+    expect([m.shown(got), m.waits(got)], [startsWith('file:'), false]);
+    expect(asked, [goal.url, goal.url]);
     m.dispose();
   });
 
@@ -194,7 +207,7 @@ void main() {
       var opened = 0;
       Widget view(bool still) => MediaQuery(
             data: MediaQueryData(size: const Size(390, 844), disableAnimations: still),
-            child: MaterialApp(theme: _theme, home: Scaffold(body: Center(child: OcGifView(key: ValueKey(still), gif: goal, label: 'GIF', onTap: () => opened++)))),
+            child: MaterialApp(theme: _theme, home: Scaffold(body: Center(child: OcGifView(key: ValueKey(still), gif: goal, at: 'file:///none.webp', label: 'GIF', onTap: () => opened++)))),
           );
       await tester.pumpWidget(view(false));
       expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);

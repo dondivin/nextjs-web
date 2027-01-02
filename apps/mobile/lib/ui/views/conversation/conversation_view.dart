@@ -931,11 +931,13 @@ class _MessageRowState extends State<_MessageRow> {
       media = OcGifView(
         key: Key('gif-${msg.id}'),
         gif: gif,
+        at: m.shown(msg),
         label: m.t('gif.label'),
         openLabel: m.t('chat.viewImage'),
         onTap: inMenu || m.picking ? null : () => m.openMedia(msg),
-        load: m.gifLoads(msg) ? null : () => m.loadPhoto(msg),
+        load: m.waits(msg) ? () => m.download(msg) : null,
         loadLabel: m.t('app.data.tapToLoad'),
+        moving: moving,
       );
       if (!inMenu) media = spot(media);
     } else if (msg.contact != null) {
@@ -954,21 +956,23 @@ class _MessageRowState extends State<_MessageRow> {
         child: OcOnceLine(key: Key('once-${msg.id}'), text: m.onceText(msg), ready: m.onceReady(msg), done: m.onceDone(msg), mine: mine, moving: moving, onTap: inMenu || m.picking || !m.onceReady(msg) ? null : () => m.openOnce(msg)),
       );
     } else if (msg.image != null) {
-      final url = m.photoUrl(msg), loads = m.photoReady(msg);
+      final at = m.shown(msg), here = m.here(msg), own = m.chat.ownPhoto(msg);
       media = OcPhotoView(
-        url: loads ? url : '',
-        tapToLoad: loads ? null : m.photoPill(msg),
+        at: at,
+        tapToLoad: m.waits(msg) ? m.waitsText(msg) : null,
         moving: moving,
-        thumb: m.chat.ownPhoto(msg) ?? msg.image!.thumb,
-        sharp: url.isEmpty || m.chat.ownPhoto(msg) != null,
+        thumb: own ?? msg.image!.thumb,
         width: msg.image!.w,
         height: msg.image!.h,
         label: m.t('chat.viewImage'),
-        onTap: inMenu ? null : () => loads ? m.openMedia(msg) : m.loadPhoto(msg),
+        onTap: inMenu ? null : () => here ? m.openMedia(msg) : m.download(msg),
       );
       if (!inMenu) media = spot(media);
     } else if (msg.video != null) {
+      m.shown(msg);
+      final here = m.here(msg);
       media = OcVideoView(
+        waits: m.waits(msg),
         frame: m.videoFrame(msg),
         thumb: msg.video!.thumb,
         width: msg.video!.w,
@@ -977,10 +981,11 @@ class _MessageRowState extends State<_MessageRow> {
         size: msg.video!.size == null ? null : OcFormat.size(msg.video!.size!),
         label: '${m.t('chat.video')} ${OcFormat.duration(msg.video!.dur)}',
         moving: moving,
-        onTap: inMenu || msg.video!.url.isEmpty ? null : () => m.openMedia(msg),
+        onTap: inMenu || msg.video!.url.isEmpty ? null : () => here ? m.openMedia(msg) : m.download(msg),
       );
       if (!inMenu) media = spot(media);
     } else if (msg.doc != null) {
+      m.shown(msg);
       final ext = msg.doc!.name.contains('.') ? msg.doc!.name.split('.').last.toUpperCase() : m.t('chat.document');
       media = Padding(
         padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
@@ -989,12 +994,14 @@ class _MessageRowState extends State<_MessageRow> {
           detail: msg.doc!.size == null ? ext : '$ext · ${OcFormat.size(msg.doc!.size!)}',
           mime: msg.doc!.mime,
           mine: mine,
+          waits: m.waits(msg),
           label: '${m.t('chat.document')} ${msg.doc!.name}',
           moving: moving,
           onTap: inMenu || msg.doc!.url.isEmpty ? null : () => m.openDocument(msg),
         ),
       );
     } else if (msg.voice != null) {
+      m.shown(msg);
       final words = m.voiceWords(msg), act = m.voiceAction(msg);
       media = Padding(
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
@@ -1010,6 +1017,8 @@ class _MessageRowState extends State<_MessageRow> {
           length: OcFormat.duration(msg.voice!.dur),
           mine: mine,
           onPlay: () => m.playVoice(msg),
+          waits: m.waits(msg),
+          downloadLabel: m.t('app.data.tapToLoad'),
           playing: m.isPlaying(msg),
           position: inMenu ? null : m.voicePosition(msg),
           seconds: msg.voice!.dur,
@@ -1172,7 +1181,7 @@ class _MessageRowState extends State<_MessageRow> {
           else
             // (a group that keeps its members apart: just the picture, nothing to open)
             _authorAvatar(m, msg),
-          const SizedBox(width: 8),
+          SizedBox(width: OcBubbleStyle.besideFace(context.ocLook.shape)),
         ],
         Flexible(
           child: Stack(

@@ -28,7 +28,12 @@ class OcBubbleStyle {
   /// how far a tail reaches out; every bubble of a shape with a tail keeps this room, so a run stays in line. (A comic
   /// bubble keeps room for its shadow.)
   static const tailWidth = 12.0;
-  bool get _hasTail => const {OcBubbleShape.classic, OcBubbleShape.curl, OcBubbleShape.outline, OcBubbleShape.comic}.contains(shape);
+  static const _tailed = {OcBubbleShape.classic, OcBubbleShape.curl, OcBubbleShape.outline, OcBubbleShape.comic};
+  bool get _hasTail => _tailed.contains(shape);
+
+  /// from the picture of who wrote it to the bubble (the room of a tail is already there: it points at the picture)
+  static double besideFace(OcBubbleShape shape) => _tailed.contains(shape) ? 0 : 6;
+
   EdgeInsets get room => _hasTail
       ? EdgeInsets.only(left: mine ? 0 : tailWidth, right: mine ? tailWidth : 0, bottom: shape == OcBubbleShape.comic ? 3 : 0)
       : EdgeInsets.zero;

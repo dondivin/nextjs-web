@@ -181,7 +181,7 @@ The policy says these openly. Each could be changed.
 
 - A message deleted for everyone disappears from the chat, but its content stays on the server.
 - A person who deletes their own account leaves their help chat with the team on the server.
-- Android's own phone backup may include the app's encrypted database (`allowBackup` is not set).
+- On iPhone the phone's own backup may include the app's encrypted database (the policy says so). No message goes into it in plain text. The photos, videos, voice messages and documents of chats are left out since 2027-01-02; on Android the database and the sign-in too.
 
 ## 6. When to come back to this page
 

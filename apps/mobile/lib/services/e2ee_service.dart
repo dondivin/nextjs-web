@@ -28,6 +28,7 @@ import 'e2ee/oc_sealed.dart';
 import 'e2ee/oc_signal_store.dart';
 import 'live_service.dart';
 import 'logger_service.dart';
+import 'oc_no_backup.dart';
 import 'oc_pictures.dart';
 import 'story_service.dart';
 import 'sync_service.dart';
@@ -87,7 +88,7 @@ class E2eeService {
   String _t(String key, [Map<String, Object> vars = const {}]) => locator<ConfigService>().t(key, vars);
 
   /// where opened attachments go (tests: a temporary folder)
-  static Future<Directory> Function() mediaDir = () async => Directory('${(await getApplicationSupportDirectory()).path}/e2ee-media');
+  static Future<Directory> Function() mediaDir = () async => OcNoBackup.keepOut(Directory('${(await getApplicationSupportDirectory()).path}/${OcNoBackup.sealedFiles}'));
 
   /// one-time pre-keys per upload
   static const preKeyBatch = 100;
@@ -1131,7 +1132,18 @@ class E2eeService {
   final _freed = <String>{};
 
   /// the file of [url] (`sealed:<digest>`) was removed to free space: it waits for a tap
-  bool freed(String url) => url.startsWith('sealed:') && _freed.contains(url.substring(7));
+  bool freed(String url) => _freed.contains(_shaOf(url));
+
+  /// the digest in an address of an encrypted file (`sealed:<digest>`, or its file here, which is named by it)
+  static String? _shaOf(String url) => url.startsWith('sealed:') ? url.substring(7) : url.startsWith('file:') ? url.split('/').last : null;
+
+  /// the file of [url] when it is on the phone now (`file:`), whatever the address said when it was made
+  String? openedFile(String url) {
+    final sha = _shaOf(url), dir = _dir;
+    if (sha == null || sha.isEmpty || dir == null) return null;
+    final f = File('${dir.path}/$sha');
+    return f.existsSync() ? f.uri.toString() : null;
+  }
 
   Future<void> free(Set<String> files) async {
     if (files.isEmpty) return;
@@ -1353,10 +1365,9 @@ class E2eeService {
     j['gif'] = env.gif?.toJson();
     if (env.preview?['url'] is String) j['preview'] = env.preview;
     final img = env.image, voice = env.voice, video = env.video, doc = env.doc;
-    // (a photo is downloaded when the chat shows it, as the data settings say: `sealed:` until it is on the phone)
+    // (`sealed:` until it is on the phone: MessageFilesService downloads it, by itself or on a tap, as the data settings say)
     if (img != null) j['image'] = {'url': _lazyUrl(img), 'w': img.w ?? 0, 'h': img.h ?? 0, if (img.thumb != null) 'thumb': img.thumb, if (img.size != null) 'size': img.size};
-    if (voice != null) j['voice'] = {'url': _fileUrl(voice), 'dur': voice.dur ?? 0, 'peaks': [for (final p in voice.peaks ?? const <double>[]) p.round()]};
-    // (a video or a document is big: it is downloaded when it is opened, not when it arrives)
+    if (voice != null) j['voice'] = {'url': _lazyUrl(voice), 'dur': voice.dur ?? 0, 'peaks': [for (final p in voice.peaks ?? const <double>[]) p.round()]};
     if (video != null) j['video'] = {'url': _lazyUrl(video), 'dur': video.dur ?? 0, 'w': video.w ?? 0, 'h': video.h ?? 0, if (video.thumb != null) 'thumb': video.thumb, if (video.size != null) 'size': video.size, 'sha256': video.sha};
     if (doc != null) j['doc'] = {'url': _lazyUrl(doc), 'name': doc.name ?? '', 'mime': doc.mime ?? 'application/octet-stream', if (doc.size != null) 'size': doc.size, 'sha256': doc.sha};
     return _withQuote(m, j, env.quote);
@@ -1486,25 +1497,11 @@ class E2eeService {
 
   // ---- attachments ----
   Directory? _dir;
-  final _fetching = <String>{};
-
-  String _fileUrl(OcSealedFile f) {
-    final dir = _dir;
-    if (dir == null || f.sha.isEmpty) return '';
-    final file = File('${dir.path}/${f.sha}');
-    if (file.existsSync()) return file.uri.toString();
-    if (_freed.contains(f.sha)) {
-      _unopened[f.sha] = f;
-      return 'sealed:${f.sha}';
-    }
-    if (_fetching.add(f.sha)) unawaited(_fetch(f));
-    return '';
-  }
 
   /// the sealed files that wait to be opened (by their digest)
   final _unopened = <String, OcSealedFile>{};
 
-  /// where a big sealed file is: its path on the phone when it is here, else `sealed:<digest>` (open it to download it)
+  /// where a sealed file is: its path on the phone when it is here, else `sealed:<digest>` (open it to download it)
   String _lazyUrl(OcSealedFile f) {
     final dir = _dir;
     if (dir != null && f.sha.isNotEmpty && File('${dir.path}/${f.sha}').existsSync()) return File('${dir.path}/${f.sha}').uri.toString();
@@ -1515,7 +1512,7 @@ class E2eeService {
   /// download, check and decrypt a sealed file that was left for now; the file's address once it is here (null: it
   /// failed)
   Future<String?> openSealed(String sealedUrl, {OcWatch? watch}) async {
-    final sha = sealedUrl.startsWith('sealed:') ? sealedUrl.substring(7) : null;
+    final sha = _shaOf(sealedUrl);
     final f = sha == null ? null : _unopened[sha];
     if (f == null) return null;
     await _fetch(f, watch);
@@ -1541,8 +1538,6 @@ class E2eeService {
       // (I stopped it)
     } catch (e) {
       _log.warn('e2ee: attachment not opened', e);
-    } finally {
-      _fetching.remove(f.sha);
     }
   }
 

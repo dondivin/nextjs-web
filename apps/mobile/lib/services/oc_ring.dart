@@ -5,7 +5,6 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_callkit_incoming/entities/entities.dart';
 import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../constants/oc_brand.dart';
 import '../constants/oc_env.dart';
@@ -15,6 +14,7 @@ import '../utils/patient.dart';
 import 'api/generated/api_client.g.dart';
 import 'api/generated/api_models.g.dart';
 import 'api/http_transport.dart';
+import 'oc_secrets.dart';
 
 /// The phone's own ringing screen for a call (CallKit on iPhones, a full-screen call notification on Android), shown
 /// from a push when the app is closed or in the background. Plain static code: it also runs in the background
@@ -148,7 +148,7 @@ Future<bool> _noticesOn() async => (await FirebaseMessaging.instance.getNotifica
 /// One call to the server without the app's services, with the sign-in kept on the phone.
 Future<void> _whileClosed(String what, Future<String?> Function()? token, OcTransport? transport, Future<Object?> Function(OcApi api) tell) async {
   try {
-    final t = await (token ?? () => const FlutterSecureStorage().read(key: OcStorageKeys.token))();
+    final t = await (token ?? () => OcSecrets.read(OcStorageKeys.token))();
     if (t == null) return;
     final api = OcApi(transport ?? OcHttpTransport(baseUrl: OcEnv.apiBase, token: () => t, locale: () => 'en'));
     await ocPatient(() => tell(api), whileTrue: () => true);   // (a phone just woken by the push has no network yet)

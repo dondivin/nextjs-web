@@ -229,6 +229,17 @@ public). There the phones encrypt with the Signal protocol before anything is se
 On the phone, the chat database is itself encrypted (SQLCipher, a random key kept in the keychain). Details for
 developers: `docs/CHAT-MOBILE-API.md` §8.12.
 
+**The phone's own backup** (Google, iCloud, a computer; 2027-01-02). It is not the app's encrypted backup (`BackupService`), which goes to our server.
+- **Left out:** the files of chats, `message-files` and `e2ee-media` (the second holds the files of encrypted chats, opened). Android: `res/xml/backup_rules.xml`
+  (up to Android 11) and `res/xml/data_extraction_rules.xml` (since 12: Google's backup, and a copy from phone to phone). iPhone: a mark on each
+  folder, put again each time the app asks for it (`OcNoBackup.keepOut`, `NoBackup.swift`). A new folder for files of chats goes through there and in both Android files.
+- **Left out on Android too:** the chat database and the files of secure storage (the sign-in, the keys). The key that opens them never leaves the old install, so brought back
+  elsewhere they are useless, and they kept the app on its first page.
+- **Still in it:** the preferences (settings, recent searches, what was read and who is hidden in a chat; **no messages**: the saved ones are in the encrypted database since 2027-01-02, `SavedService`), wallpapers, and on iPhone the chat database (encrypted). See docs/NEXT-STEPS.md §6.
+- **A secret that doesn't open** (`OcSecrets`, the only way they are read): never kept → none; can never be opened again → deleted, signed out, a new database; can't be read
+  *now* (locked, busy) → `OcSecretsBusy`: nobody is signed out, no new key is made, the database is not touched, and the start shows Try again. The same for the file of the
+  database (`ocReadyFile`, `OcLateDatabase`): deleted only when its content can't be read with the key, never because it is in use or the disk is full.
+
 **Photos and files** (2026-12-30): the file is encrypted in the background (`OcGcm`, about 20 times faster than before) and uploaded
 with `file`. The message carries only its key and a tiny preview (`OcPictures.preview`, at most 8,000 letters): the server refuses
 a sealed message over 96 KB, and the app used to put the whole photo in it. A message kept in the queue in that form is sealed

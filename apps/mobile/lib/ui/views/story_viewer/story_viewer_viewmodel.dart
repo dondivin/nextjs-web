@@ -9,7 +9,9 @@ import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/story_service.dart';
 import '../../../services/page_note_service.dart';
+import '../../../services/transfer_service.dart';
 import '../../common/oc_form_model.dart';
+import '../../widgets/common/oc_moving.dart';
 
 /// The full-screen story viewer: [people] in the order of the stories row, opened at [start]. Everything shown comes
 /// from the phone's copy (StoryService); watching, reactions and answers are sent behind.
@@ -43,7 +45,15 @@ class StoryViewerViewModel extends ReactiveViewModel with OcTexts {
   String? gradient(String uid) => chat.personPicture(uid).gradient;
   String? photo(String uid) => chat.personPicture(uid).photo;
 
-  String? fileUrl(String? u) => stories.fileUrl(u);
+  // ---- their files: on this phone first, then shown ----
+  final _files = <String, ({String? url, String? thumb, String? overlay})>{};
+  ({String? url, String? thumb, String? overlay})? filesOf(ApiStoryItem i) => _files[i.id];
+
+  /// download the files of [i] (when they aren't here); throws when it can't be had
+  Future<String?> bring(ApiStoryItem i) async => (_files[i.id] ??= await stories.bring(i)).url;
+
+  /// its file on its way: a ring
+  OcMoving moving(ApiStoryItem i) => OcMoving(on: locator<TransferService>().of(StoryService.fileKey(i.id)), text: transferText);
 
   /// "14:05", "Yesterday"…
   String ago(ApiStoryItem i) => chat.listTime(i.at);

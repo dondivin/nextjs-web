@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
 import 'oc_change.dart';
 import 'oc_message_parts.dart' show OcPhotoView;
+import 'oc_moving.dart';
 import 'oc_pressable.dart';
 import 'oc_quick_tap.dart';
 import 'oc_skeleton.dart';
@@ -17,6 +19,7 @@ import 'oc_skeleton.dart';
 class _Moving extends StatefulWidget {
   const _Moving({super.key, required this.url, required this.playing, required this.failed});
 
+  /// its file here (`file:`), or its web address (only while picking one)
   final String url;
   final bool playing;
 
@@ -34,8 +37,8 @@ class _MovingState extends State<_Moving> {
   @override
   Widget build(BuildContext context) => TickerMode(
         enabled: widget.playing || !_here,
-        child: Image.network(
-          widget.url,
+        child: Image(
+          image: widget.url.startsWith('file:') ? FileImage(File.fromUri(Uri.parse(widget.url))) as ImageProvider : NetworkImage(widget.url),
           fit: BoxFit.cover,
           gaplessPlayback: true,
           excludeFromSemantics: true,
@@ -53,11 +56,15 @@ class _MovingState extends State<_Moving> {
 }
 
 /// A GIF in a bubble. It plays by itself, and a tap opens it like a photo ([onTap]); when the phone asks for less motion it stands
-/// still here (it plays once opened). [load] given: it waits for a tap to be loaded (the data settings), nothing was asked yet.
+/// still here (it plays once opened). It is shown from its file on this phone ([at]; null: not here). [load] given: a tap downloads it.
 class OcGifView extends StatefulWidget {
-  const OcGifView({super.key, required this.gif, required this.label, this.onTap, this.openLabel = '', this.load, this.loadLabel = ''});
+  const OcGifView({super.key, required this.gif, required this.at, required this.label, this.onTap, this.openLabel = '', this.load, this.loadLabel = '', this.moving});
 
   final OcGif gif;
+  final String? at;
+
+  /// its file is on its way
+  final OcMoving? moving;
 
   /// "GIF"; [openLabel]: what a tap does, for screen readers
   final String label, openLabel;
@@ -76,9 +83,9 @@ class _OcGifViewState extends State<OcGifView> {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.oc, gif = widget.gif, waits = widget.load != null, plays = !context.reduceMotion;
+    final p = context.oc, gif = widget.gif, at = widget.at, waits = at == null && widget.load != null, plays = !context.reduceMotion;
     final w = min(MediaQuery.sizeOf(context).width * .62, 280.0), h = (w / gif.ratio).clamp(110.0, 340.0);
-    final tap = widget.onTap == null ? null : widget.load ?? widget.onTap;
+    final tap = widget.onTap == null ? null : waits ? widget.load : widget.onTap;
     Widget pill(IconData icon, String text) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(color: Colors.black54, borderRadius: OcShapes.r(18)),
@@ -103,9 +110,9 @@ class _OcGifViewState extends State<OcGifView> {
           child: Stack(fit: StackFit.expand, children: [
             if (waits) ColoredBox(color: p.soft) else ...[
               OcSkeleton(child: OcSkeletonBox(height: h, radius: 0)),
-              _Moving(
+              if (at != null) _Moving(
                 key: ValueKey(_try),
-                url: gif.url,
+                url: at,
                 playing: plays,
                 failed: OcQuickTap(
                   key: const Key('gif-again'),
@@ -115,10 +122,13 @@ class _OcGifViewState extends State<OcGifView> {
               ),
             ],
             Center(
-              child: IgnorePointer(
-                child: OcChange.pop(
-                  value: (waits, plays),
-                  child: waits ? pill(Icons.download_rounded, widget.label) : plays ? const SizedBox.shrink() : pill(Icons.play_arrow_rounded, widget.label),
+              child: OcMovingMark(
+                moving: widget.moving,
+                idle: IgnorePointer(
+                  child: OcChange.pop(
+                    value: (waits, plays),
+                    child: waits ? pill(Icons.download_rounded, widget.label) : plays || at == null ? const SizedBox.shrink() : pill(Icons.play_arrow_rounded, widget.label),
+                  ),
                 ),
               ),
             ),

@@ -5,6 +5,7 @@ import 'package:stacked_services/stacked_services.dart';
 import '../../../app/app.locator.dart';
 import '../../../app/app.router.dart';
 import '../../../models/oc_error.dart';
+import '../../../services/saved_service.dart';
 import '../../../services/session_service.dart';
 import '../../../services/start_service.dart';
 import '../../../services/page_note_service.dart';
@@ -31,6 +32,7 @@ class DeleteAccountViewModel extends BaseViewModel with OcTexts {
       locator<PageNoteService>().say(e.message ?? t('auth.err.generic'));
       return;
     }
+    await locator<SavedService>().forget();
     await locator<StartService>().signedOut();
   }
 

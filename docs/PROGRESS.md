@@ -4011,3 +4011,53 @@ Asked by the owner ("group and channel are things that are different right??"; p
 - **One place:** `OcBubbleStyle.frame` (4 points) and `OcBubbleStyle.picture()` (its corners follow the bubble's, in every shape); `OcBubble.wide` now means "a picture or a map, in
   its border, as wide as the bubble". The viewer grows out of the same corners. `OcPlaceCard`: the map fills a bubble made wider by a long name; its name is in line with other words.
 - **Tests:** `time_on_picture_test.dart` measures the border in all 11 shapes. Looked at in light, dark and every shape. Not tried on a real phone. Only the app changed.
+
+### 2027-01-02 (5) — all media is downloaded to the phone first, as WhatsApp does it; less space beside the sender's picture
+- **Owner:** "you just load from url … that is why I didn't see the button to download", "not image only, all media", and "more space between sender and the bubble".
+- **Cause:** in chats without end-to-end encryption photos, GIFs and stickers were shown straight from their web address, voice messages were fetched at each play into the temporary folder,
+  and videos and documents only when opened, with nothing saying they weren't here.
+- **One service:** `MessageFilesService` (see CHAT-MOBILE-API.md, "Downloading"). Three at a time, the last one asked first; a tap goes before them; stopped ones wait for a tap; failed ones are tried
+  again when the network is back. Mine are kept as sent. View-once photos are never kept. `OcRoomMedia` (chat, person's page, viewer), saved messages, forwarding and voice-to-text all use it. Stories: `StoryService.bring`.
+- **Settings:** Data and storage has Photos, Videos and Documents. A choice made before for photos stays. Videos and documents now come by themselves on Wi-Fi.
+- **Space:** the files of these chats are now counted by kind and can be freed (they come back on a tap only). They moved from the temporary folder to `message-files`; what was there is taken along.
+- **The gap:** `OcBubbleStyle.besideFace`: 20 → 12 points with a tail, 8 → 6 without.
+- **Tests:** `message_files_test.dart` (each kind, queue, stop, failure, freeing, mine, view once, stories, the buttons in the chat, the gap in every shape); `file_signin_test.dart` fails if chat media is
+  loaded from the web again. Looked at in light, dark and three other shapes. Not tried on a real phone. Only the app changed; no new texts.
+
+### 2027-01-02 (6) — the files of chats stay out of the phone's own backup
+- **Asked:** downloaded files must not take the member's space at Google or iCloud. Before: nothing was left out, on either platform; iPhone's `e2ee-media` had no mark.
+- **Left out now:** `message-files` and `e2ee-media`, nothing else. Android: `backup_rules.xml` (up to 11) and `data_extraction_rules.xml` (since 12, also phone to phone), named in the
+  manifest. iPhone: `NoBackup.swift` marks the folder. One place in Dart, `OcNoBackup.keepOut`, used by `ExpiryService.openDir` and `E2eeService.mediaDir`; the
+  mark goes when a folder is deleted (signing out), so it is put again each time. No new package. The app's own backup (`BackupService`) doesn't use these folders and didn't change.
+- **Checked:** Android 16 emulator, backup → uninstall → install → restore, in both ways: the database and preferences come back, the two folders don't. iPhone simulator: both folders carry the
+  mark, the database doesn't. All app tests pass (897, 2 skipped); `no_backup_test.dart` (5) fails if a folder is missing from a rule. Android debug and profile builds and the iOS simulator
+  build compile. Not done: Android release build (it needs the upload key), iPhone device build, real phones, a real Google or iCloud backup.
+- **Found, not changed (NEXT-STEPS §6):** the real app stays on its first page on Android after a restore; saved messages are in the backup in plain text; iPhone keys can move to another
+  iPhone. The first one can now happen more often: Google refuses a backup over 25 MB, and without the files it fits.
+
+### 2027-01-02 (7) — after a restore the app opens on Welcome, not stuck on its first page
+- **Owner:** fix it: secrets and the chat database out of Android's backup, unreadable secrets = signed out, but never for something that passes, and never a good database lost for it.
+- **Out of the backup (Android, both rule files):** the database with its parts, the two files of secure storage, and the phone's address for notifications.
+- **`OcSecrets.read`**, now the only way secrets are read: none / lost for ever (deleted, tried once) / `OcSecretsBusy` (3 tries, nothing touched). Also for an iPhone that says "none" while locked.
+- **Start:** whatever goes wrong shows A2 with Try again, and it starts again when the app is opened again. The app lock's setting is read again too, so the app never opens unlocked for it.
+- **Database:** `ocReadyFile` deletes the file only when its content can't be read with the key (before: after any error, also a full disk or a file in use). `OcLateDatabase` tries again
+  after a failed opening (drift's own keeps the failure until the app is closed). Chats come back from the server after signing in, as before; private ones from the app's own backup.
+- **Checked:** `restored_phone_test.dart` (11) and all app tests (908, 2 skipped). The real app on an Android 16 emulator: a backup made now brings back neither database nor secrets; the files of an
+  old backup put in → forgotten, a new database, Welcome. Android debug and iOS simulator builds compile. Not tried: real phones, a real Google backup, a locked iPhone, signing in after a restore.
+- **While testing:** the owner's S21 Ultra was plugged in and the script tried to install the test app on it; the phone refused (another signature), nothing changed there. Scripts name their device since.
+
+### 2027-01-02 (8) — saved messages are in the encrypted database
+- **Owner:** go ahead. Before: in the preferences, in plain text, those of encrypted chats too, so also in Google's and Apple's backup of the phone.
+- **Now:** table `saved_messages` (database version 6), `SavedRepository`, `SavedService`; screens still go through `ChatService`. The old list moves over at the first start with a signed-in account; the
+  plain copy is deleted only once the database has it. A list an old phone backup brings back is added the same way.
+- **Each belongs to an account:** they stay when signing out, as the app says ("Saved messages stay on this phone"), but another account on the same phone no longer sees them. Deleting the account deletes them.
+- **Never lost for a slow start:** the app's own backup, clearing a chat and freeing space wait until they are read; if they can't be, no backup is made that says there are none.
+- **Checked:** `saved_messages_test.dart` (8), all app tests (916, 2 skipped; `message_files_test` "mine are kept" failed once under load, then passed 16 times and in a full run of its group: it waits 1 s for the
+  disk). Android 16 emulator with the real encrypted database: moved, there after a restart, the words in no file. Android debug and iOS simulator builds compile. Not tried on real phones.
+- A backup Google or Apple already holds keeps the old plain copy until the phone makes its next one.
+
+### 2027-01-02 (9) — check before the release
+- All work after `91a6475` together: app only (and docs). Analyzer clean, 916 app tests pass (2 skipped), API and website type-checks pass. `message_files_test` waits longer for a busy disk.
+- **Live API:** has the newest code, but its database got no new text since 2026-12-30 13:15 UTC: 222 texts are absent, so French shows English. The automatic seed works here (scratch database: 224 added;
+  an older production build also seeds at start), so the cause is on the server (`OC_AUTO_SEED`, Redis or an error in its log). To load them: `pnpm seed` in `/srv/oddsclub/current/apps/api`.
+- About 26 English and 66 French live texts keep an older wording (some about football): the seed never overwrites; only `--force-strings` does, and it also replaces texts edited in the back office.

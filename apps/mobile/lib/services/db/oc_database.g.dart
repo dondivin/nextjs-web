@@ -3065,6 +3065,303 @@ class MessageTranslationsCompanion extends UpdateCompanion<OcTranslationRow> {
   }
 }
 
+class $SavedMessagesTable extends SavedMessages
+    with TableInfo<$SavedMessagesTable, OcSavedRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SavedMessagesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _uidMeta = const VerificationMeta('uid');
+  @override
+  late final GeneratedColumn<String> uid = GeneratedColumn<String>(
+    'uid',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _atMeta = const VerificationMeta('at');
+  @override
+  late final GeneratedColumn<int> at = GeneratedColumn<int>(
+    'at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _jsonMeta = const VerificationMeta('json');
+  @override
+  late final GeneratedColumn<String> json = GeneratedColumn<String>(
+    'json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [uid, id, at, json];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'saved_messages';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OcSavedRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('uid')) {
+      context.handle(
+        _uidMeta,
+        uid.isAcceptableOrUnknown(data['uid']!, _uidMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_uidMeta);
+    }
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('at')) {
+      context.handle(_atMeta, at.isAcceptableOrUnknown(data['at']!, _atMeta));
+    } else if (isInserting) {
+      context.missing(_atMeta);
+    }
+    if (data.containsKey('json')) {
+      context.handle(
+        _jsonMeta,
+        json.isAcceptableOrUnknown(data['json']!, _jsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_jsonMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {uid, id};
+  @override
+  OcSavedRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OcSavedRow(
+      uid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}uid'],
+      )!,
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      at: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}at'],
+      )!,
+      json: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}json'],
+      )!,
+    );
+  }
+
+  @override
+  $SavedMessagesTable createAlias(String alias) {
+    return $SavedMessagesTable(attachedDatabase, alias);
+  }
+}
+
+class OcSavedRow extends DataClass implements Insertable<OcSavedRow> {
+  final String uid;
+  final String id;
+  final int at;
+  final String json;
+  const OcSavedRow({
+    required this.uid,
+    required this.id,
+    required this.at,
+    required this.json,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['uid'] = Variable<String>(uid);
+    map['id'] = Variable<String>(id);
+    map['at'] = Variable<int>(at);
+    map['json'] = Variable<String>(json);
+    return map;
+  }
+
+  SavedMessagesCompanion toCompanion(bool nullToAbsent) {
+    return SavedMessagesCompanion(
+      uid: Value(uid),
+      id: Value(id),
+      at: Value(at),
+      json: Value(json),
+    );
+  }
+
+  factory OcSavedRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OcSavedRow(
+      uid: serializer.fromJson<String>(json['uid']),
+      id: serializer.fromJson<String>(json['id']),
+      at: serializer.fromJson<int>(json['at']),
+      json: serializer.fromJson<String>(json['json']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'uid': serializer.toJson<String>(uid),
+      'id': serializer.toJson<String>(id),
+      'at': serializer.toJson<int>(at),
+      'json': serializer.toJson<String>(json),
+    };
+  }
+
+  OcSavedRow copyWith({String? uid, String? id, int? at, String? json}) =>
+      OcSavedRow(
+        uid: uid ?? this.uid,
+        id: id ?? this.id,
+        at: at ?? this.at,
+        json: json ?? this.json,
+      );
+  OcSavedRow copyWithCompanion(SavedMessagesCompanion data) {
+    return OcSavedRow(
+      uid: data.uid.present ? data.uid.value : this.uid,
+      id: data.id.present ? data.id.value : this.id,
+      at: data.at.present ? data.at.value : this.at,
+      json: data.json.present ? data.json.value : this.json,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OcSavedRow(')
+          ..write('uid: $uid, ')
+          ..write('id: $id, ')
+          ..write('at: $at, ')
+          ..write('json: $json')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(uid, id, at, json);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OcSavedRow &&
+          other.uid == this.uid &&
+          other.id == this.id &&
+          other.at == this.at &&
+          other.json == this.json);
+}
+
+class SavedMessagesCompanion extends UpdateCompanion<OcSavedRow> {
+  final Value<String> uid;
+  final Value<String> id;
+  final Value<int> at;
+  final Value<String> json;
+  final Value<int> rowid;
+  const SavedMessagesCompanion({
+    this.uid = const Value.absent(),
+    this.id = const Value.absent(),
+    this.at = const Value.absent(),
+    this.json = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SavedMessagesCompanion.insert({
+    required String uid,
+    required String id,
+    required int at,
+    required String json,
+    this.rowid = const Value.absent(),
+  }) : uid = Value(uid),
+       id = Value(id),
+       at = Value(at),
+       json = Value(json);
+  static Insertable<OcSavedRow> custom({
+    Expression<String>? uid,
+    Expression<String>? id,
+    Expression<int>? at,
+    Expression<String>? json,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (uid != null) 'uid': uid,
+      if (id != null) 'id': id,
+      if (at != null) 'at': at,
+      if (json != null) 'json': json,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SavedMessagesCompanion copyWith({
+    Value<String>? uid,
+    Value<String>? id,
+    Value<int>? at,
+    Value<String>? json,
+    Value<int>? rowid,
+  }) {
+    return SavedMessagesCompanion(
+      uid: uid ?? this.uid,
+      id: id ?? this.id,
+      at: at ?? this.at,
+      json: json ?? this.json,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (uid.present) {
+      map['uid'] = Variable<String>(uid.value);
+    }
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (at.present) {
+      map['at'] = Variable<int>(at.value);
+    }
+    if (json.present) {
+      map['json'] = Variable<String>(json.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavedMessagesCompanion(')
+          ..write('uid: $uid, ')
+          ..write('id: $id, ')
+          ..write('at: $at, ')
+          ..write('json: $json, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$OcDatabase extends GeneratedDatabase {
   _$OcDatabase(QueryExecutor e) : super(e);
   $OcDatabaseManager get managers => $OcDatabaseManager(this);
@@ -3078,6 +3375,7 @@ abstract class _$OcDatabase extends GeneratedDatabase {
   late final $VoiceTextsTable voiceTexts = $VoiceTextsTable(this);
   late final $MessageTranslationsTable messageTranslations =
       $MessageTranslationsTable(this);
+  late final $SavedMessagesTable savedMessages = $SavedMessagesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3092,6 +3390,7 @@ abstract class _$OcDatabase extends GeneratedDatabase {
     e2eePlain,
     voiceTexts,
     messageTranslations,
+    savedMessages,
   ];
 }
 
@@ -4845,6 +5144,187 @@ typedef $$MessageTranslationsTableProcessedTableManager =
       OcTranslationRow,
       PrefetchHooks Function()
     >;
+typedef $$SavedMessagesTableCreateCompanionBuilder =
+    SavedMessagesCompanion Function({
+      required String uid,
+      required String id,
+      required int at,
+      required String json,
+      Value<int> rowid,
+    });
+typedef $$SavedMessagesTableUpdateCompanionBuilder =
+    SavedMessagesCompanion Function({
+      Value<String> uid,
+      Value<String> id,
+      Value<int> at,
+      Value<String> json,
+      Value<int> rowid,
+    });
+
+class $$SavedMessagesTableFilterComposer
+    extends Composer<_$OcDatabase, $SavedMessagesTable> {
+  $$SavedMessagesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get uid => $composableBuilder(
+    column: $table.uid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get json => $composableBuilder(
+    column: $table.json,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SavedMessagesTableOrderingComposer
+    extends Composer<_$OcDatabase, $SavedMessagesTable> {
+  $$SavedMessagesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get uid => $composableBuilder(
+    column: $table.uid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get json => $composableBuilder(
+    column: $table.json,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SavedMessagesTableAnnotationComposer
+    extends Composer<_$OcDatabase, $SavedMessagesTable> {
+  $$SavedMessagesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get uid =>
+      $composableBuilder(column: $table.uid, builder: (column) => column);
+
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => column);
+
+  GeneratedColumn<String> get json =>
+      $composableBuilder(column: $table.json, builder: (column) => column);
+}
+
+class $$SavedMessagesTableTableManager
+    extends
+        RootTableManager<
+          _$OcDatabase,
+          $SavedMessagesTable,
+          OcSavedRow,
+          $$SavedMessagesTableFilterComposer,
+          $$SavedMessagesTableOrderingComposer,
+          $$SavedMessagesTableAnnotationComposer,
+          $$SavedMessagesTableCreateCompanionBuilder,
+          $$SavedMessagesTableUpdateCompanionBuilder,
+          (
+            OcSavedRow,
+            BaseReferences<_$OcDatabase, $SavedMessagesTable, OcSavedRow>,
+          ),
+          OcSavedRow,
+          PrefetchHooks Function()
+        > {
+  $$SavedMessagesTableTableManager(_$OcDatabase db, $SavedMessagesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SavedMessagesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SavedMessagesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SavedMessagesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> uid = const Value.absent(),
+                Value<String> id = const Value.absent(),
+                Value<int> at = const Value.absent(),
+                Value<String> json = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SavedMessagesCompanion(
+                uid: uid,
+                id: id,
+                at: at,
+                json: json,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String uid,
+                required String id,
+                required int at,
+                required String json,
+                Value<int> rowid = const Value.absent(),
+              }) => SavedMessagesCompanion.insert(
+                uid: uid,
+                id: id,
+                at: at,
+                json: json,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SavedMessagesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$OcDatabase,
+      $SavedMessagesTable,
+      OcSavedRow,
+      $$SavedMessagesTableFilterComposer,
+      $$SavedMessagesTableOrderingComposer,
+      $$SavedMessagesTableAnnotationComposer,
+      $$SavedMessagesTableCreateCompanionBuilder,
+      $$SavedMessagesTableUpdateCompanionBuilder,
+      (
+        OcSavedRow,
+        BaseReferences<_$OcDatabase, $SavedMessagesTable, OcSavedRow>,
+      ),
+      OcSavedRow,
+      PrefetchHooks Function()
+    >;
 
 class $OcDatabaseManager {
   final _$OcDatabase _db;
@@ -4867,4 +5347,6 @@ class $OcDatabaseManager {
       $$VoiceTextsTableTableManager(_db, _db.voiceTexts);
   $$MessageTranslationsTableTableManager get messageTranslations =>
       $$MessageTranslationsTableTableManager(_db, _db.messageTranslations);
+  $$SavedMessagesTableTableManager get savedMessages =>
+      $$SavedMessagesTableTableManager(_db, _db.savedMessages);
 }

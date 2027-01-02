@@ -38,7 +38,9 @@ import 'package:talkbie/services/device_service.dart';
 import 'package:talkbie/services/devices_service.dart';
 import 'package:talkbie/services/e2ee_service.dart';
 import 'package:talkbie/services/expiry_service.dart';
+import 'package:talkbie/services/message_files_service.dart';
 import 'package:talkbie/services/room_marks_service.dart';
+import 'package:talkbie/services/saved_service.dart';
 import 'package:talkbie/services/security_service.dart';
 import 'package:talkbie/services/db/oc_database.dart';
 import 'package:talkbie/services/sync_service.dart';
@@ -256,10 +258,10 @@ class FakeData extends DataService {
   void watch() {}
 
   @override
-  Future<int> cacheSize({Set<String> except = const {}}) async => bytes;
+  Future<int> cacheSize() async => bytes;
 
   @override
-  Future<void> clearCache({Set<String> keep = const {}}) async {
+  Future<void> clearCache() async {
     cleared++;
     bytes = 0;
   }
@@ -451,6 +453,7 @@ Future<({FakeServer server, FakeNavigation nav, FakeLive live})> setUpServices({
   });
   WallpaperService.folder = () async => folder('oc-walls');
   E2eeService.mediaDir = () async => folder('oc-e2ee');
+  ExpiryService.openDir = () async => folder('oc-open');
   PictureService.folder = () async => folder('oc-faces');
   await locator.reset();
   SharedPreferences.setMockInitialValues({});
@@ -489,9 +492,11 @@ Future<({FakeServer server, FakeNavigation nav, FakeLive live})> setUpServices({
     ..registerLazySingleton(() => SecurityService())
     ..registerLazySingleton(() => DevicesService())
     ..registerLazySingleton(() => RoomMarksService())
+    ..registerLazySingleton(() => SavedService())
     ..registerLazySingleton(() => WallpaperService())
     ..registerLazySingleton(() => PictureService())
     ..registerLazySingleton(() => ExpiryService(), dispose: (s) => s.dispose())
+    ..registerLazySingleton(() => MessageFilesService())
     ..registerLazySingleton(() => E2eeService())
     ..registerLazySingleton(() => DeepLinkService())
     ..registerLazySingleton(() => SessionService())

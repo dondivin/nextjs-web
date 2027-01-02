@@ -10,11 +10,11 @@ import 'db/oc_repositories.dart';
 import 'e2ee_service.dart';
 import 'expiry_service.dart';
 import 'logger_service.dart';
+import 'message_files_service.dart';
 
 /// J11 The space each chat takes on this phone, and freeing it. What is on the phone: the opened files of encrypted
-/// chats (E2eeService.mediaDir, named by their digest), copies made to open a file (ExpiryService.openDir,
-/// `<message id>-<name>`), the messages, my files waiting to be sent, and temporary files (DataService). Photos of
-/// chats that aren't encrypted are never kept: they are not counted.
+/// chats (E2eeService.mediaDir, named by their digest), the files of the other chats and copies made to open an encrypted one
+/// (ExpiryService.openDir, `<message id>/<name>`), the messages, my files waiting to be sent, and temporary files (DataService).
 class SpaceService {
   final _log = locator<LoggerService>();
   E2eeService get _e2ee => locator<E2eeService>();
@@ -31,15 +31,16 @@ class SpaceService {
   Future<void> free(String room, Set<OcFileKind> kinds) async {
     final all = [for (final f in (await _look()).files) if (f.room == room && kinds.contains(f.kind) && f.canGo) f];
     await _e2ee.free({for (final f in all) ?f.sha});
+    await locator<MessageFilesService>().free({for (final f in all) if (f.sha == null && !f.sealed) f.id});
     for (final f in all) {
-      if (f.sha == null) await _delete(f.file);
+      if (f.sha == null && f.sealed) await _delete(f.file);
     }
   }
 
   /// temporary files, and opened files no message needs any more
   Future<void> clear() async {
     final x = await _look();
-    await _data.clearCache(keep: x.copies);
+    await _data.clearCache();
     for (final f in x.loose) {
       await _delete(f);
     }
@@ -48,6 +49,9 @@ class SpaceService {
   Future<void> _delete(File f) async {
     try {
       if (f.existsSync()) await f.delete();
+      // (each message has a folder for its file)
+      final up = f.parent;
+      if (up.parent.path == (await ExpiryService.openDir()).path && up.listSync().isEmpty) await up.delete();
     } catch (e) {
       _log.warn('space: file not deleted', e);
     }
@@ -68,22 +72,24 @@ class SpaceService {
     return out;
   }
 
-  Future<({OcPhoneSpace space, List<_Found> files, List<File> loose, Set<String> copies})> _look() async {
+  Future<({OcPhoneSpace space, List<_Found> files, List<File> loose})> _look() async {
     final repo = SpaceRepository();
     final media = await E2eeService.mediaDir();
     final here = {for (final (f, s) in await _filesIn(media)) f.uri.pathSegments.last: (f, s)};
     final known = await repo.files();
+    await _chat.savedReady;   // (their files never go)
     final saved = _chat.savedFiles;
     final found = <_Found>[], counted = <String>{}, kindOf = <String, OcFileKind>{};
     for (final k in known) {
       kindOf[k.id] = k.kind;
       final x = here[k.sha];
       if (x == null || !counted.add(k.sha)) continue;   // (an edit names the same file again)
-      found.add((room: k.room, kind: k.kind, file: x.$1, bytes: x.$2.size, sha: k.sha, canGo: !k.gone && !saved.contains(k.sha)));
+      found.add((id: k.id, sealed: true, room: k.room, kind: k.kind, file: x.$1, bytes: x.$2.size, sha: k.sha, canGo: !k.gone && !saved.contains(k.sha)));
     }
 
-    // copies made to open a video or a document
-    final copies = <String>{};
+    // the files of the other chats, and copies made to open an encrypted one
+    final loose = <File>[], keep = {for (final x in _chat.saved) x.message.id};
+    var looseBytes = 0, other = 0;
     Directory? open;
     try {
       open = await ExpiryService.openDir();
@@ -96,15 +102,19 @@ class SpaceService {
       final rooms = await repo.rooms({for (final (f, _) in list) idOf(f)});
       for (final (f, s) in list) {
         final id = idOf(f), m = rooms[id];
-        if (m == null) continue;   // (its message is gone: a temporary file)
-        copies.add(f.path);
-        found.add((room: m.room, kind: kindOf[id] ?? (m.video ? OcFileKind.video : OcFileKind.doc), file: f, bytes: s.size, sha: null, canGo: !m.gone));
+        if (f.uri.pathSegments.last == ExpiryService.freedMark && m != null) continue;
+        if (m == null) {
+          // (its message is gone: nothing needs it, but a saved copy of it)
+          keep.contains(id) ? other += s.size : looseBytes += s.size;
+          if (!keep.contains(id)) loose.add(f);
+          continue;
+        }
+        final sealed = kindOf.containsKey(id);
+        found.add((id: id, sealed: sealed, room: m.room, kind: kindOf[id] ?? m.kind ?? OcFileKind.doc, file: f, bytes: s.size, sha: null, canGo: !m.gone && (sealed || !keep.contains(id))));
       }
     }
 
     // the opened files no message names: old ones can go, the others are arriving, or belong to a saved message
-    final loose = <File>[];
-    var looseBytes = 0, other = 0;
     final old = DateTime.now().subtract(settle);
     for (final e in here.entries) {
       if (counted.contains(e.key)) continue;
@@ -132,10 +142,10 @@ class SpaceService {
       for (final r in {...files.keys, ...texts.keys, ...waiting.keys})
         OcRoomSpace(room: r, files: files[r] ?? const {}, text: texts[r] ?? 0, waiting: waiting[r] ?? 0),
     ]..sort((a, b) => b.bytes.compareTo(a.bytes));
-    final temp = await _data.cacheSize(except: copies).catchError((Object _) => 0);
-    return (space: OcPhoneSpace(rooms: rooms, temp: temp + looseBytes, other: other), files: found, loose: loose, copies: copies);
+    final temp = await _data.cacheSize().catchError((Object _) => 0);
+    return (space: OcPhoneSpace(rooms: rooms, temp: temp + looseBytes, other: other), files: found, loose: loose);
   }
 }
 
-/// a file found on the phone; [sha] null: a copy made to open it
-typedef _Found = ({String room, OcFileKind kind, File file, int bytes, String? sha, bool canGo});
+/// a file found on the phone, of message [id]; [sealed]: of an encrypted one; [sha] null: kept under its message
+typedef _Found = ({String id, bool sealed, String room, OcFileKind kind, File file, int bytes, String? sha, bool canGo});

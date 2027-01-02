@@ -165,7 +165,7 @@ void main() {
       chat = locator<ChatService>();
       await chat.setDraft(pm, 'later');
       await chat.clearChat(pm);
-      final kept = chat.phoneOnly();
+      final kept = await chat.phoneOnly();
       await member();
       chat = locator<ChatService>();
       expect(chat.messages(pm), isNotEmpty);

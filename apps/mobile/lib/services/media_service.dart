@@ -21,7 +21,6 @@ import 'api/oc_watch.dart';
 import 'app_lock_service.dart';
 import 'oc_pictures.dart';
 import 'oc_videos.dart';
-import 'picture_service.dart';
 import 'api_service.dart';
 import 'storage_service.dart';
 import '../constants/oc_storage_keys.dart';
@@ -472,14 +471,7 @@ class MediaService with ListenableServiceMixin {
     _playing.value = url;
     try {
       if (_loaded.value != url) {
-        // (one of our server's is fetched first: the player itself can't say who I am, and it is refused)
-        if (locator<ApiService>().fileHeaders(url).isEmpty) {
-          await _player.setUrl(url);
-        } else {
-          final here = await locator<PictureService>().file(url);
-          if (_playing.value != url) return;   // (paused, or another one, meanwhile)
-          await _player.setFilePath(here.path);
-        }
+        await _player.setUrl(url);   // (always a file of this phone: MessageFilesService)
         _loaded.value = url;
       }
       await applySpeed();

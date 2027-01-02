@@ -16,7 +16,7 @@ import 'logger_service.dart';
 
 /// Pictures of people and groups, kept on the phone: downloaded once, then read from here, so they are there when the
 /// app opens, also offline. A new picture has a new address, so a kept one is never out of date.
-/// Voice messages that aren't end-to-end encrypted too, while they are listened to ([file]).
+/// Stickers too. (Photos, videos and the other files of messages: MessageFilesService.)
 /// In the phone's temporary folder: counted and emptied with "clear cache" (DataService); then downloaded again.
 class PictureService {
   final _log = locator<LoggerService>();
@@ -33,9 +33,7 @@ class PictureService {
 
   Future<File> _file(String url) async {
     final name = SHA256Digest().process(utf8.encode(url)).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-    // (a player tells a sound by its ending)
-    final end = RegExp(r'\.(m4a|mp4|aac|mp3|ogg|webm|wav)$').firstMatch(Uri.tryParse(url)?.path ?? '')?[0] ?? '';
-    return File('${(await folder()).path}/$name$end');
+    return File('${(await folder()).path}/$name');
   }
 
   /// the picture at [url]: from the phone, else downloaded and kept
@@ -57,13 +55,6 @@ class PictureService {
       _log.warn('pictures: not kept', e);   // (the phone is full: it is shown all the same)
     }
     return got;
-  }
-
-  /// what is at [url] as a file of the phone (a player reads that, not bytes)
-  Future<File> file(String url) async {
-    final f = await _file(url);
-    if (!await f.exists()) await bytes(url);
-    return f;
   }
 
   /// a picture that can't be read: the next time it is downloaded again

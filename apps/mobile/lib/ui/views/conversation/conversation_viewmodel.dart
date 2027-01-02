@@ -20,14 +20,12 @@ import '../../../models/poll.dart';
 import '../../../models/translation.dart';
 import '../../../models/voice_text.dart';
 import '../../../services/theme_service.dart';
-import '../../../services/transfer_service.dart';
 import '../../../services/translate_service.dart';
 import '../../../services/voice_text_service.dart';
 import '../../../services/wallpaper_service.dart';
 import '../../common/theme/oc_chat_look.dart';
 import '../../../services/gif_service.dart';
 import '../../../services/api/generated/api_models.g.dart';
-import '../../../services/api/oc_watch.dart';
 import '../../../constants/oc_features.dart';
 import '../../../services/call_service.dart';
 import '../../../services/group_call_service.dart';
@@ -96,7 +94,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
   bool _typingSent = false;
 
   @override
-  List<ListenableServiceMixin> get listenableServices => [chat, _config, _media, _data, _groupCalls, _voice, _translate, _walls, _theme];
+  List<ListenableServiceMixin> get listenableServices => [chat, _config, _media, _data, files, _groupCalls, _voice, _translate, _walls, _theme];
   final _groupCalls = locator<GroupCallService>();
   final _voice = locator<VoiceTextService>();
   final _translate = locator<TranslateService>();
@@ -965,13 +963,14 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
         _ => t('stories.text'),
       };
   /// How the message [m] looks when it is answered: its words in one line, what it is, and its picture (the real one
-  /// when it is on this phone or loads by itself; a quote never starts a download).
+  /// when it is on this phone; a quote never starts a download).
   OcQuoteLook quoteLook(ApiMessage m) {
     final locked = m.locked != null || m.expired != null;
     ImageProvider? image;
-    if (!locked && m.image != null && photoReady(m)) image = OcMediaSource.image(photoUrl(m));
+    if (!locked && (m.image != null || m.gif != null)) {
+      if (files.at(m) case final at?) image = OcMediaSource.image(at);
+    }
     if (!locked && (m.sticker?.isNotEmpty ?? false)) image = OcMediaSource.image(fileUrl(m.sticker!));
-    if (OcGif.of(m) case final gif? when gifLoads(m)) image = OcMediaSource.image(gif.url);
     return OcQuoteLook(
       text: chat.messagePreview(m),
       icon: _quoteIcon(
@@ -1055,7 +1054,6 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
 
   // ---- photos, videos, files: see [OcRoomMedia] ----
   final _data = locator<DataService>();
-  final _transfers = locator<TransferService>();
 
   /// "Didn't send this one · Tap to try again", or why the server refused it
   String failedText(ApiMessage m) => '${chat.whyNot(m) ?? t('app.didntSend')} · ${t('app.tapRetry')}';
@@ -1080,10 +1078,11 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
 
   // ---- C5 voice messages: playing ----
   final _media = locator<MediaService>();
-  bool isPlaying(ApiMessage m) => m.voice != null && m.voice!.url.isNotEmpty && _media.playing == fileUrl(m.voice!.url);
+  bool isPlaying(ApiMessage m) => _heard(m, _media.playing);
+  bool _heard(ApiMessage m, String? now) => m.voice != null && now != null && now == files.at(m);
 
   /// this voice message is the one the player holds (playing, or paused where it stopped): its bubble shows the progress
-  bool isLoaded(ApiMessage m) => m.voice != null && m.voice!.url.isNotEmpty && _media.current == fileUrl(m.voice!.url);
+  bool isLoaded(ApiMessage m) => _heard(m, _media.current);
   Stream<Duration>? voicePosition(ApiMessage m) => isLoaded(m) ? _media.position : null;
 
   /// "1.5×" on the message in the player
@@ -1092,38 +1091,22 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
 
   /// drag or tap on the waveform: go there ([fraction] 0–1)
   Future<void> seekVoice(ApiMessage m, double fraction) async {
-    if (m.voice == null || m.voice!.url.isEmpty || m.voice!.url.startsWith('sealed:')) return;
+    final at = files.at(m);
+    if (m.voice == null || at == null) return;
     try {
-      await _media.seek(fileUrl(m.voice!.url), Duration(milliseconds: (m.voice!.dur * 1000 * fraction.clamp(0.0, 1.0)).round()));
+      await _media.seek(at, Duration(milliseconds: (m.voice!.dur * 1000 * fraction.clamp(0.0, 1.0)).round()));
     } catch (_) {
       say(t('app.voiceFailed'));
     }
   }
 
-  /// voice messages being brought back
-  final _opening = <String>{};
-
   Future<void> playVoice(ApiMessage m) async {
     if (m.voice == null || m.voice!.url.isEmpty) return; // (still sending)
-    var url = m.voice!.url;
-    if (url.startsWith('sealed:')) {
-      // (removed to free space: brought back, then played)
-      if (!_opening.add(m.id)) return;
-      final watch = _transfers.begin(m.id, step: OcStep.moving);
-      try {
-        url = await _e2ee.openSealed(url, watch: watch) ?? '';
-      } on OcStopped {
-        return;
-      } catch (_) {
-        url = '';
-      } finally {
-        _opening.remove(m.id);
-        _transfers.end(m.id, watch);
-      }
-      if (url.isEmpty) return say(t('media.err.download'));
-    }
+    // (not here yet: downloaded, then played)
+    final at = await download(m);
+    if (at == null || disposed) return;
     try {
-      await _media.toggle(fileUrl(url));
+      await _media.toggle(at);
     } catch (_) {
       say(t('app.voiceFailed'));
     }
@@ -1719,9 +1702,11 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
   }
 
   Future<void> openDocument(ApiMessage m) async {
-    if ((m.doc?.url ?? '').isEmpty || isBringing(m)) return;
+    if ((m.doc?.url ?? '').isEmpty) return;
+    // (the first tap downloads it, the next one opens it)
+    if (!here(m)) return unawaited(download(m));
     try {
-      final path = await bring(m);
+      final path = await files.open(m);
       if (path == null) return;
       final r = await OpenFile.open(path);
       if (r.type != ResultType.done) say(t('app.fileNoViewer'));

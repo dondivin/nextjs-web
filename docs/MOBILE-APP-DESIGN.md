@@ -643,7 +643,7 @@ if it ever must react to a specific error, add an `code` field on the server fir
    waveform, delete, send; one player, play / pause in the bubble), C9 Save to phone (picture viewer; not where the room
    turned saving off), J6 permission primer / denied (`PermissionFlow.ensure`: primer once, then the phone; blocked →
    Open Settings), J12 update required (Chat settings → Mobile app: minimum version and store pages; checked at start),
-   J11 data and storage (space used + Clear; photos always / Wi-Fi only / never, else "Tap to load"). Platform:
+   J11 data and storage (space used + Clear; photos, videos and documents each always / Wi-Fi only / never, else a button to download). Platform:
    iOS usage texts + permission_handler switches in the Podfile; Android INTERNET (release builds had none), microphone,
    notifications. **C7 / C7c / C8 done 2026-12-14**: one photo (library or camera) opens the editor:
    crop (Free · Square · 4:5 · 16:9, turn left / right), text in a pill, stickers (the team's from config, mine from

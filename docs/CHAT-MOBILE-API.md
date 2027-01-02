@@ -863,10 +863,15 @@ phone's encrypted database, so a phone that lost its chats has no key and never 
   `thumbB64`), so they wait offline and survive a restart.
 - **Encrypted chats:** the file is encrypted and uploaded with `file` (`kind: video` / `doc`); the sealed envelope has
   `video` / `doc` entries (`url`, `key`, `sha`, `thumb`, `w`, `h`, `dur`, `name`, `mime`, `size`).
-- **Opening:** the phone downloads the file (checking `sha256`), keeps a copy named after the document in the temporary
-  folder, then plays a video in `MediaViewerView` (`video_player`) or hands a document to the phone's viewer
-  (`open_file`). In encrypted chats a big file is **not** downloaded when the message arrives: its address is
-  `sealed:<digest>` until the first tap (`E2eeService.openSealed`). While it comes, the bubble shows a ring that fills.
+- **Downloading (all media: photos, GIFs, videos, voice messages, documents):** nothing of a chat is shown from its web address.
+  `MessageFilesService` brings each file to the phone once (checking `sha256`) and everything reads it from there, offline too:
+  `want(m)` when it arrives or is on the screen (only if its kind downloads by itself: `DataService.loads`), `bring(m)` for a tap,
+  `at(m)` where it is. Encrypted files stay in `E2eeService.mediaDir` (`sealed:<digest>` until then); the others are in
+  `message-files/<message id>/<name>` (`ExpiryService.openDir`), deleted with their message. Not here: an arrow with the size; on its
+  way: a ring that fills, with a cross. Then a video plays in `MediaViewerView` and a document opens in the phone's viewer (`open_file`).
+  Defaults as WhatsApp's: photos and GIFs always, videos and documents on Wi-Fi, voice messages always (no choice).
+  Stories: `StoryService.bring`. Stickers and faces: `PictureService` (`OcKeptPicture`).
+  Both folders stay out of the phone's own backup (Google, iCloud): `OcNoBackup` (docs/ENCRYPTION.md §9b, "The phone's own backup").
 - **Files on their way:** `TransferService` holds how far each one is (a message being sent under its `clientId`, one being
   downloaded under its message's id, a story under `StoryService.postingKey`). `OcMoving` / `OcMovingMark` / `OcMovingText`
   draw it: waiting, preparing 40 %, 2.1 MB of 3.4 MB, almost done; a cross stops it (`OcWatch`), a refusal shows the server's

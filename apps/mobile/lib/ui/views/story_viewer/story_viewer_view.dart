@@ -15,6 +15,7 @@ import '../../common/theme/oc_type.dart';
 import '../../widgets/common/oc_avatar.dart';
 import '../../widgets/common/oc_change.dart';
 import '../../widgets/common/oc_message_menu.dart';
+import '../../widgets/common/oc_moving.dart';
 import '../../widgets/common/oc_page_note.dart';
 import 'story_viewer_viewmodel.dart';
 import '../../widgets/common/oc_pressable.dart';
@@ -204,6 +205,7 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
   VideoPlayerController? _video;
   bool _held = false;
   bool get _waits => _held || widget.held || _replyFocus.hasFocus;
+  String? _failed;   // (the story that couldn't be had)
   int _run = 0;   // (an old load finishing late is ignored)
 
   StoryViewerViewModel get m => widget.m;
@@ -260,7 +262,8 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
     await _disposeVideo();
     if (!mounted) return;
     try {
-      final url = m.fileUrl(item.url);
+      final url = item.kind == ApiMessageStoryKind.text ? null : await m.bring(item);
+      if (!mounted || run != _run) return;
       if (item.kind == ApiMessageStoryKind.photo && url != null) {
         await precacheImage(OcMediaSource.image(url), context);
       } else if (item.kind == ApiMessageStoryKind.video && url != null) {
@@ -273,6 +276,7 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
       }
     } catch (_) {
       // can't load: shown as it is (a broken picture), the timer still runs
+      if (run == _run) _failed = item.id;
     }
     if (!mounted || run != _run || !widget.active) return;
     setState(() {});
@@ -284,8 +288,9 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
   void _preloadNext() {
     final i = _index + 1;
     if (i < _items.length && _items[i].kind == ApiMessageStoryKind.photo) {
-      final u = m.fileUrl(_items[i].url);
-      if (u != null) unawaited(precacheImage(OcMediaSource.image(u), context).catchError((_) {}));
+      unawaited(m.bring(_items[i]).then((u) {
+        if (u != null && mounted) return precacheImage(OcMediaSource.image(u), context);
+      }).catchError((Object _) {}));
     }
   }
 
@@ -412,9 +417,10 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
           child: Semantics(
             label: item.kind == ApiMessageStoryKind.text ? item.text : caption,
             image: item.kind != ApiMessageStoryKind.text,
-            child: _Body(item: item, url: m.fileUrl(item.url), thumb: m.fileUrl(item.thumb), overlay: m.fileUrl(item.overlay), video: _video),
+            child: _Body(item: item, url: m.filesOf(item)?.url, thumb: m.filesOf(item)?.thumb, overlay: m.filesOf(item)?.overlay, video: _video, failed: _failed == item.id),
           ),
         ),
+        Center(child: OcMovingMark(moving: m.moving(item))),
         // the bars and who posted it
         SafeArea(
           bottom: false,
@@ -565,7 +571,10 @@ class _PersonStoriesState extends State<_PersonStories> with SingleTickerProvide
 
 /// The story itself: a photo, a video, or text on its colour.
 class _Body extends StatelessWidget {
-  const _Body({required this.item, required this.url, required this.thumb, required this.video, this.overlay});
+  const _Body({required this.item, required this.url, required this.thumb, required this.video, this.overlay, this.failed = false});
+
+  /// it couldn't be downloaded
+  final bool failed;
 
   final ApiStoryItem item;
   final String? url, thumb, overlay;
@@ -606,12 +615,13 @@ class _Body extends StatelessWidget {
           ),
         );
       case ApiMessageStoryKind.photo:
-        if (url == null) return const SizedBox.shrink();
+        const broken = Center(child: Icon(Icons.broken_image_outlined, color: Colors.white54, size: 48));
+        if (url == null) return failed ? broken : const SizedBox.shrink();
         return Image(
           image: OcMediaSource.image(url!),
           fit: BoxFit.contain,
           gaplessPlayback: true,
-          errorBuilder: (_, _, _) => const Center(child: Icon(Icons.broken_image_outlined, color: Colors.white54, size: 48)),
+          errorBuilder: (_, _, _) => broken,
         );
       case ApiMessageStoryKind.unknown:
         return const SizedBox.shrink();

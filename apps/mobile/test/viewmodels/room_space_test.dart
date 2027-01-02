@@ -103,7 +103,7 @@ void main() {
     await sealed(old, 'doc', 20000);
     // the same message sealed again (an edit) names the same photo: counted once
     await E2eeRepository().putPlain(key: '${p1.id}:again', id: p1.id, ok: true, json: jsonEncode({'text': 'x', 'image': {'sha': p1.sha}}));
-    // a copy of the video, made to open it; one of a message that is no longer here
+    // a copy of the video, made to open it; a file of a message that is no longer here
     File('${open.path}/${v.id}-video.mp4').writeAsBytesSync(Uint8List(5000));
     File('${open.path}/6dffffffffffffffffffffff-x.pdf').writeAsBytesSync(Uint8List(40));
 
@@ -156,13 +156,11 @@ void main() {
     final chat = locator<ChatService>(), c = ConversationViewModel(roomId: app);
     ApiMessage msg(String id) => chat.messages(app).firstWhere((x) => x.id == id);
     expect(msg(photo.id).image!.url, 'sealed:${photo.sha}');
-    expect(c.photoLoads(msg(photo.id)), isFalse);
-    c.photoUrl(msg(photo.id));
-    await settled();
+    expect(c.shown(msg(photo.id)), isNull);
+    expect(c.waits(msg(photo.id)), isTrue);
+    await pumpEventQueue();
     expect(asked, 0);
-    c.loadPhoto(msg(photo.id));
-    c.photoUrl(msg(photo.id));
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(await c.download(msg(photo.id)), startsWith('file:'));
     expect(asked, 1);
     expect(has(photo.sha), isTrue);
     for (var i = 0; i < 100 && !msg(photo.id).image!.url.startsWith('file:'); i++) {

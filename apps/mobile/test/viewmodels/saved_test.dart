@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talkbie/app/app.locator.dart';
 import 'package:talkbie/constants/oc_storage_keys.dart';
 import 'package:talkbie/services/chat_service.dart';
 import 'package:talkbie/services/config_service.dart';
+import 'package:talkbie/services/db/oc_repositories.dart';
 import 'package:talkbie/services/session_service.dart';
 import 'package:talkbie/services/storage_service.dart';
 import 'package:talkbie/ui/common/theme/oc_palettes.g.dart';
@@ -46,7 +49,8 @@ void main() {
     await conv.act(text, 'save');
     await conv.act(pic, 'save');
     expect(conv.actions(text).map((a) => a.id), contains('unsave'));
-    expect(locator<StorageService>().read(OcStorageKeys.saved), contains('Coach leaves'));
+    expect(jsonEncode(await SavedRepository().all(chat.uid!)), contains('Coach leaves'));
+    expect(locator<StorageService>().read(OcStorageKeys.saved), isNull, reason: 'never in the preferences: they are plain text');
 
     final m = SavedViewModel();
     expect(m.items.map((x) => x.message.id), ['s2', 's1']);

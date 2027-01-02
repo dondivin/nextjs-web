@@ -33,7 +33,10 @@
     <application
         android:label="TalkBie"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules">
+        <!-- (the two above: what stays out of Google's backup of the phone; lib/services/oc_no_backup.dart) -->
         <!-- singleTask: there is only ever one TalkBie. With singleTop, Accept on a ringing call (or a link in another app)
              opened a second copy beside the one already running; both answered the call, and the slower one ended it. -->
         <activity

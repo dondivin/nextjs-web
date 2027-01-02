@@ -9,20 +9,26 @@ import 'package:stacked/stacked.dart';
 
 import '../app/app.locator.dart';
 import '../constants/oc_storage_keys.dart';
+import '../models/space.dart';
 import 'storage_service.dart';
 
-/// When photos load by themselves (J11).
+/// When a kind of file downloads by itself (J11).
 enum OcAutoLoad { always, wifi, never }
 
-/// J11 Data and storage: when chat photos load by themselves (always · on Wi-Fi only · never: tap to load), the space
+/// J11 Data and storage: which files of chats download by themselves (always · on Wi-Fi only · never: on a tap), the space
 /// the app's temporary files take, and clearing them.
 class DataService with ListenableServiceMixin {
   DataService() {
-    listenToReactiveValues([_photos, _wifi]);
-    _photos.value = OcAutoLoad.values.where((x) => x.name == locator<StorageService>().read(OcStorageKeys.autoPhotos)).firstOrNull ?? OcAutoLoad.always;
+    listenToReactiveValues([_auto, _wifi]);
+    final kept = locator<StorageService>();
+    _auto.value = {for (final e in _keys.entries) e.key: OcAutoLoad.values.where((x) => x.name == kept.read(e.value)).firstOrNull ?? usual[e.key]!};
   }
 
-  final _photos = ReactiveValue<OcAutoLoad>(OcAutoLoad.always);
+  /// as WhatsApp does it: photos (and GIFs) come anywhere, the big ones on Wi-Fi; voice messages always come, there is nothing to choose
+  static const usual = {OcFileKind.photo: OcAutoLoad.always, OcFileKind.video: OcAutoLoad.wifi, OcFileKind.doc: OcAutoLoad.wifi};
+  static const _keys = {OcFileKind.photo: OcStorageKeys.autoPhotos, OcFileKind.video: OcStorageKeys.autoVideos, OcFileKind.doc: OcStorageKeys.autoDocs};
+
+  final _auto = ReactiveValue<Map<OcFileKind, OcAutoLoad>>(usual);
   final _wifi = ReactiveValue<bool>(true);
 
   /// on Wi-Fi now (tests set it)
@@ -30,11 +36,11 @@ class DataService with ListenableServiceMixin {
   bool get onWifi => _wifi.value;
   StreamSubscription<List<ConnectivityResult>>? _sub;
 
-  OcAutoLoad get photos => _photos.value;
+  OcAutoLoad autoOf(OcFileKind k) => _auto.value[k] ?? OcAutoLoad.always;
 
-  Future<void> setPhotos(OcAutoLoad v) async {
-    _photos.value = v;
-    await locator<StorageService>().write(OcStorageKeys.autoPhotos, v.name);
+  Future<void> setAuto(OcFileKind k, OcAutoLoad v) async {
+    _auto.value = {..._auto.value, k: v};
+    await locator<StorageService>().write(_keys[k]!, v.name);
   }
 
   final _back = StreamController<void>.broadcast();
@@ -63,44 +69,33 @@ class DataService with ListenableServiceMixin {
     _offline = none;
   }
 
-  /// watch the network: Wi-Fi vs mobile data (photos that wait for Wi-Fi) and coming back online (sync)
+  /// watch the network: Wi-Fi vs mobile data (files that wait for Wi-Fi) and coming back online (sync)
   void watch() {
     _sub ??= Connectivity().onConnectivityChanged.listen(_seen, onError: (Object _) {});
     unawaited(Connectivity().checkConnectivity().then(_seen).catchError((Object _) {}));
   }
 
-  /// a chat photo loads by itself now
-  bool get autoLoadPhotos => switch (_photos.value) { OcAutoLoad.always => true, OcAutoLoad.wifi => _wifi.value, OcAutoLoad.never => false };
+  /// a file of this kind downloads by itself now
+  bool loads(OcFileKind k) => switch (autoOf(k)) { OcAutoLoad.always => true, OcAutoLoad.wifi => _wifi.value, OcAutoLoad.never => false };
 
-  /// bytes in the app's temporary folder (recordings, picked photos, downloads); [except]: paths left out (SpaceService
-  /// counts them with their chat)
-  Future<int> cacheSize({Set<String> except = const {}}) async {
+  /// bytes in the app's temporary folder (recordings, picked photos, pictures of people)
+  Future<int> cacheSize() async {
     final dir = await getTemporaryDirectory();
     var n = 0;
     if (!await dir.exists()) return 0;
     await for (final f in dir.list(recursive: true, followLinks: false)) {
-      if (f is File && !except.contains(f.path)) n += await f.length().catchError((Object _) => 0);
+      if (f is File) n += await f.length().catchError((Object _) => 0);
     }
     return n;
   }
 
-  /// empty it but for the files of [keep], and the pictures kept in memory
-  Future<void> clearCache({Set<String> keep = const {}}) async {
+  /// empty it, and the pictures kept in memory
+  Future<void> clearCache() async {
     final dir = await getTemporaryDirectory();
     if (await dir.exists()) {
-      final kept = {for (final k in keep) File(k).parent.path};
-      Future<void> empty(Directory d) async {
-        for (final f in await d.list(followLinks: false).toList()) {
-          if (keep.contains(f.path)) continue;
-          if (f is Directory && kept.any((k) => k == f.path || k.startsWith('${f.path}/'))) {
-            await empty(f);
-          } else {
-            await f.delete(recursive: true).catchError((Object _) => f);
-          }
-        }
+      for (final f in await dir.list(followLinks: false).toList()) {
+        await f.delete(recursive: true).catchError((Object _) => f);
       }
-
-      await empty(dir);
     }
     PaintingBinding.instance.imageCache
       ..clear()
