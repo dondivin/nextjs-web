@@ -65,7 +65,7 @@ describe.skipIf(!/^mongodb:\/\/127\.0\.0\.1:\d+\//.test(db))('a group’s lines'
   }, 30_000)
 
   it('where members can’t see each other, only admins and the person read it, live too', async () => {
-    const id = await make()
+    const id = await make({ contact: false })
     for (const uid of [ben, cleo]) { await chat.roomMember(as(ana), { id, uid, action: 'invite' }); await chat.groupJoin(as(uid), { id }) }
     const got: Record<string, string[]> = { ana: [], ben: [], team: [] }
     const listen = (name: string, kind: string, uid: string) => hub.addClient({ id: 'c-' + name, viewer: { kind, uid }, presence: { room: null, typing: false }, send: (e: any) => { if (e.type === 'msg') got[name].push(short(e.m)) } } as any)

@@ -10,6 +10,7 @@ import 'api/generated/api_client.g.dart';
 import 'api/generated/api_models.g.dart';
 import 'api/oc_watch.dart';
 import 'api_service.dart';
+import 'chat_service.dart';
 import 'config_service.dart';
 import 'db/oc_database.dart';
 import 'db/oc_repositories.dart';
@@ -202,6 +203,7 @@ class SyncService {
     try {
       if (_dropped.contains(q.clientId)) throw const OcStopped();
       if (q.file != null) watch = transfers.begin(q.clientId);
+      q = await _withLink(q);
       final id = await _call(q, watch);
       await _outbox.remove(q.clientId);
       e = OcSent(clientId: q.clientId, room: q.room, id: id, item: q, result: _results.remove(q.opId));
@@ -229,6 +231,28 @@ class SyncService {
     }
     _events.add(e);
     return e;
+  }
+
+  /// how long a message waits for the preview of its link before it goes without
+  static const linkWait = Duration(seconds: 8);
+
+  /// A link sent before its preview was there (pasted and sent at once, or written offline): asked for now, so that it is inside
+  /// the message, sealed with it where the chat is encrypted. Who reads it loads nothing.
+  Future<OcQueued> _withLink(OcQueued q) async {
+    final url = q.payload['link'];
+    if (url is! String || q.payload['preview'] != null || q.payload['sealed'] != null) return q;
+    ApiMessagePreview? p;
+    try {
+      p = await locator<ChatService>().linkPreview(url).timeout(linkWait);
+    } on OcError catch (e) {
+      if (e.offline) return q;   // (the message waits too: asked again with it)
+    } on TimeoutException {
+      // (a slow page: the link goes on its own)
+    }
+    if (locator<ChatService>().isUnsafe(url)) throw OcError(status: 400, message: locator<ConfigService>().t('rule.unsafeLink'));   // (refused here: a sealed message can't be read by the server)
+    final add = <String, Object?>{'link': null, 'preview': ?p?.toJson()};
+    await _outbox.patch(q.opId, add);
+    return q.having(add);
   }
 
   Future<bool> _sealAgain(OcQueued q) async {

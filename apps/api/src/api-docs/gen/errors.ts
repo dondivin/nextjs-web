@@ -61,7 +61,7 @@ function topLevelArgs(s: string) {
   return out
 }
 
-/** keys a helper hands back as its answer (`return t('rule.links')`), for errors thrown from a variable: `throw new ChatError(problem)` */
+/** keys a helper hands back as its answer (`return t('rule.noLinks')`), for errors thrown from a variable: `throw new ChatError(problem)` */
 const returnedKeys = (body: string) => [...body.matchAll(/return\s+(?:ctx\.)?t\('([\w.-]+)'/g)].map((m) => m[1])
 
 function directErrors(body: string, strings: Record<string, string>, calleeKeys: string[] = []) {

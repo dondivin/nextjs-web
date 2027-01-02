@@ -4,6 +4,7 @@ import { actionUser, payloadClient, run } from '@/backoffice/lib/server'
 import { groupSchema, loungeSchema, type GroupForm, type LoungeForm } from '@/backoffice/lib/forms'
 import { clearChatCache } from '@/chat/data'
 import { setMembership, setRoomAdmin } from '@/chat/groups'
+import { tellInvited } from '@/chat/invites'
 import { letIn, roomChanged, roomLine, takeOut } from '@/chat/room-lines'
 import { AvatarError, dropMedia, storeAvatar } from '@/chat/avatar'
 import { isGradient } from '@oddsclub/shared/gradient'
@@ -21,12 +22,13 @@ const QUESTION_ERRORS: Record<QuestionError['code'], string> = {
 export async function saveGroup(id: string | null, input: GroupForm) {
   return run(async () => {
     const me = await actionUser('moderator')
-    const { questions: rawQs, bannedWords, ...rest } = groupSchema.parse(input)
+    const { questions: rawQs, bannedWords, membersPost, membersLink, memberContact, ...rest } = groupSchema.parse(input)
     // the questions, checked like the chat does (empty choices dropped, ids kept so answers stay attached)
     let questions
     try { questions = cleanQuestions(rawQs.map((q) => ({ ...q, options: q.kind === 'choice' ? q.options.map((o) => o.trim()).filter(Boolean) : [] }))) }
     catch (e) { if (e instanceof QuestionError) throw new Error(QUESTION_ERRORS[e.code].replace('{n}', String(e.n ?? ''))); throw e }
-    const data = { ...rest, questions, bannedWords: cleanWords(bannedWords) }
+    const own = rest.kind === 'group' ? { postPolicy: membersPost ? 'everyone' as const : 'admins' as const, linkPolicy: membersLink ? 'everyone' as const : 'admins' as const, memberContact } : {}
+    const data = { ...rest, ...own, questions, bannedWords: cleanWords(bannedWords) }
     const payload = await payloadClient()
     const was = id ? await payload.findByID({ collection: 'chat-rooms', id, depth: 0 }) : null
     const doc = id
@@ -76,7 +78,10 @@ export async function setGroupMember(roomId: string, memberId: string, action: '
       if (await setRoomAdmin(payload, roomId, memberId, action === 'admin')) await roomLine(payload, room, by, { k: 'admin', uid: memberId, ...(action === 'unadmin' ? { off: true } : {}) })
       done(roomId); return
     }
-    if (action === 'invite') await setMembership(payload, roomId, memberId, 'invited', undefined, by.uid)
+    if (action === 'invite') {
+      const { was } = await setMembership(payload, roomId, memberId, 'invited', undefined, by.uid)
+      if (was !== 'invited' && was !== 'member') await tellInvited(payload, room, memberId, by)
+    }
     else if (action === 'accept' || action === 'add') await letIn(payload, room, memberId, by)
     else await takeOut(payload, room, memberId, by)
     done(roomId)

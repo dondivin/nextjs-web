@@ -547,7 +547,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
             _settingSaved(q, e.result);
           } else if (e.item?.kind.isMessage ?? true) {
             _keepMine(e);
-            _sent(e.clientId, e.room, e.id);
+            _sent(e.clientId, e.room, e.id, preview: e.item?.payload['preview']);
           }
         case OcWaiting():
           if (_states.containsKey(e.clientId)) _states[e.clientId] = OcSendState.pending;
@@ -910,6 +910,18 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     return switch (p?.pm) { ApiProfilePm.nobody => OcRelation.closed, ApiProfilePm.everyone => OcRelation.open, _ => OcRelation.askFirst };
   }
 
+  /// Groups and channels I'm invited to whose invitation is in no chat on this phone: from someone I don't chat with, or its
+  /// message is gone. They wait with the requests.
+  List<ApiGroup> get invites {
+    final all = [for (final g in groups) if (OcJoined.invited(g)) g];
+    if (all.isEmpty) return all;
+    final told = {
+      for (final room in [OcRoomIds.support, for (final x in contacts) OcRoomIds.pm(x)])
+        for (final m in messages(room)) if (m.by != uid && m.deleted != true) ?m.invite?.id,
+    };
+    return [for (final g in all) if (!told.contains(g.id)) g];
+  }
+
   /// requests I sent, newest first
   List<ApiPmRel> get sentRequests => rels.values.where((r) => r.status == ApiPmRelStatus.pendingOut).toList()..sort((a, b) => (b.at ?? 0).compareTo(a.at ?? 0));
 
@@ -987,7 +999,8 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     final all = [for (final r in rooms) row(r)];
     final hidden = archived, pins = pinned;
     // (public groups and channels I'm not in are under Find channels / Find groups, not on my lists)
-    bool mine(OcRoom r) => r.group == null || OcJoined.of(r.group!);
+    // (nor those I'm invited to: the invitation is a message from who sent it, or waits with the requests)
+    bool mine(OcRoom r) => r.group == null || OcJoined.of(r.group!) && !OcJoined.invited(r.group!);
     final list = [for (var i = 0; i < all.length; i++) if (!hidden.contains(all[i].room.id) && mine(all[i].room) && _inTab(all[i].room, filter, all[i].isUnread)) (all[i], i)];
     // my pins first (newest pin on top), then help chat, lounge, live matches, the rest
     int rank(OcRoom r) {
@@ -1142,6 +1155,14 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
 
   /// unread messages in match rooms (the Matches tab's badge)
   int get matchUnread => rooms.where((r) => r.isMatch).fold(0, (n, r) => n + unread(r.id));
+
+  /// what waits for me in the Chats tab, for its badge: chats with something new (not the muted or archived ones, nor
+  /// channels, which are in Updates), and people and groups waiting for my answer
+  int get waiting {
+    final hidden = archived;
+    bool mine(OcRoom r) => !r.isMatch && !r.channel && (r.group == null || OcJoined.of(r.group!) && !OcJoined.invited(r.group!));
+    return requests.length + invites.length + rooms.where((r) => mine(r) && !hidden.contains(r.id) && !mutedRooms.contains(r.id) && (unread(r.id) > 0 || _marks.isUnread(r.id))).length;
+  }
 
   /// live matches (the Live tab's count)
   int get liveCount => matches.where((m) => m.status == ApiMatchStatus.live).length;
@@ -1350,13 +1371,30 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   }
 
   // ---- a link's preview ----
-  /// whether I may send links in [room]: in a private chat once it is accepted; the team everywhere
-  bool mayLink(String room) => canEdit || rels[OcRoomIds.pmUid(room)]?.status == ApiPmRelStatus.accepted;
+  /// whether I may send links in [room]: in a private chat once it is accepted, in a group or channel as its admin or when it
+  /// lets everyone; the team everywhere. (`links` missing: a server from before, which takes none in groups.)
+  bool mayLink(String room) {
+    if (canEdit) return true;
+    final g = groupOf(room);
+    if (g != null) return g.links != null && (g.isAdmin || g.links == ApiGroupPost.everyone);
+    return rels[OcRoomIds.pmUid(room)]?.status == ApiPmRelStatus.accepted;
+  }
 
-  /// the preview of [url], fetched by the server; null: none
+  /// why not
+  String linkRule(String room) => groupOf(room)?.kind == ApiGroupKind.group ? 'rule.linksAdmins' : 'rule.noLinks';
+
+  /// addresses the server knows as dangerous (found when their preview was asked): they aren't sent, also not in an
+  /// encrypted chat, where only this phone can refuse them
+  final _unsafe = <String>{};
+  bool isUnsafe(String url) => _unsafe.contains('${OcLinks.uri(url)}');
+
+  /// the preview of [url] (as it was written), fetched by the server; null: none
   Future<ApiMessagePreview?> linkPreview(String url) async {
-    final p = (await locator<ApiService>().api.linkPreview(ApiLinkPreviewInput(url: url))).preview;
-    return p == null ? null : ApiMessagePreview.fromJson(p.toJson());
+    final at = OcLinks.uri(url);
+    if (at == null) return null;
+    final r = await locator<ApiService>().api.linkPreview(ApiLinkPreviewInput(url: '$at')), p = r.preview;
+    if (r.unsafe == true) _unsafe.add('$at');
+    return p == null ? null : ApiMessagePreview.fromJson({...p.toJson(), 'url': '$at'});
   }
 
   // ---- the goal moment: goals as they come in live ----
@@ -1540,6 +1578,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     if (m.poll != null) return '${_config.t('poll.label')}: ${m.text.replaceAll('\n', ' ')}';
     if (OcPlace.of(m) case final p?) return p.name.isEmpty ? _config.t('place.label') : '${_config.t('place.label')}: ${p.name}';
     if (m.contact != null) return '${_config.t('contact.label')}: ${m.text}';
+    if (m.invite case final i?) return '${_config.roomText(i.kind, 'invite.label')}: ${i.name}';
     if (m.gif != null) return _config.t('gif.label');
     if (m.text.isNotEmpty) return m.text.replaceAll('\n', ' ');
     if (m.sticker != null) return _config.t('chat.sticker');
@@ -2048,6 +2087,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
 
   /// The rules (API §10) for [text] in [room]: the problem as a translated text, or null.
   String? problem(String room, String text) {
+    if (_unsafe.isNotEmpty && OcLinks.all(text).any((l) => isUnsafe(l.url))) return _config.t('rule.unsafeLink');
     final g = groupOf(room);
     final r = OcMessageRules.check(
       text,
@@ -2056,6 +2096,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       muted: mutedNow,
       shared: shared(room),
       links: mayLink(room),
+      linkRule: linkRule(room),
       slowLeft: slowLeft(room),
       bannedWords: [...?_config.config?.chat.bannedWords, ...?g?.bannedWords],
       lastText: _last[room]?.$1,
@@ -2087,7 +2128,8 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   /// send queue while there is no network and goes by itself. Throws the server's refusal (the message stays,
   /// marked failed, with Retry).
   /// ([hold]: it is only kept in the send queue, its id added there; [sendHeld] sends them)
-  Future<void> send(String room, String text, {ApiMessage? replyTo, ApiMessagePreview? preview, String? opId, List<String>? hold}) async {
+  /// ([link]: its address whose preview wasn't there yet: the send queue asks for it before the message goes)
+  Future<void> send(String room, String text, {ApiMessage? replyTo, ApiMessagePreview? preview, String? link, String? opId, List<String>? hold}) async {
     final clean = text.trim();
     if (clean.isEmpty) return;
     final clientId = _newClientId();
@@ -2095,7 +2137,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     final reply = replyTo == null ? null : quoteRef(replyTo);
     final local = ApiMessage(id: 'local-$clientId', by: uid, text: clean, ts: now, sentAt: now, room: room, reply: reply, reactions: const {}, clientId: clientId, preview: preview);
     _last[room] = (clean, DateTime.now());
-    await _queue(room, OcOutboxKind.text, local, {'text': clean, 'replyTo': replyTo?.id, 'preview': ?preview?.toJson()}, opId: opId, hold: hold);
+    await _queue(room, OcOutboxKind.text, local, {'text': clean, 'replyTo': replyTo?.id, 'preview': ?preview?.toJson(), if (preview == null) 'link': ?link}, opId: opId, hold: hold);
   }
 
   /// Send a poll: a message whose text is [question] (the server's limits: `OcPoll`).
@@ -2123,8 +2165,8 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     await _queue(room, OcOutboxKind.text, ApiMessage.fromJson({...plain.toJson(), ...shown ?? extra}), {'text': text, 'replyTo': replyTo?.id, ...extra});
   }
 
-  /// a poll, a place or a person: it isn't edited, forwarded or saved
-  static bool isCard(ApiMessage m) => m.poll != null || m.loc != null || m.contact != null;
+  /// a poll, a place, a person or an invitation: it isn't edited, forwarded or saved
+  static bool isCard(ApiMessage m) => m.poll != null || m.loc != null || m.contact != null || m.invite != null;
 
   /// My vote in the poll [id]: the answers [choice], all of them (none: taken back). Shown at once; it waits in the send queue
   /// while offline.
@@ -2224,13 +2266,14 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   }
 
   /// a queued message reached the server: the local copy takes its id until the stream's copy replaces it
-  void _sent(String clientId, String room, String id) {
+  /// ([preview]: the one of its link, found while it waited)
+  void _sent(String clientId, String room, String id, {Object? preview}) {
     _states.remove(clientId);
     _places.remove(clientId);
     final list = _msgs[room];
     final i = list?.indexWhere((x) => x.clientId == clientId && x.id.startsWith('local-')) ?? -1;
     if (i >= 0) {
-      final sent = ApiMessage.fromJson({...list![i].toJson(), 'id': id, 'room': OcRoomIds.stored(room, uid: uid)});
+      final sent = ApiMessage.fromJson({...list![i].toJson(), 'preview': ?preview, 'id': id, 'room': OcRoomIds.stored(room, uid: uid)});
       list[i] = sent;
       // kept on the phone as the server has it, so reading the room back finds it (the server's own copy, with its
       // stamp and the address of its file, replaces it when it comes, or is here already)
@@ -2677,7 +2720,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
     for (final room in to) {
       // (the server can't read a sealed copy: a link stays out of the groups here)
       if (!mayLink(room) && OcLinks.has(m.text)) {
-        failed.add(ApiForwardResultFailedItem(to: room, error: _config.t('rule.links')));
+        failed.add(ApiForwardResultFailedItem(to: room, error: _config.t(linkRule(room))));
         continue;
       }
       try {
@@ -2898,7 +2941,7 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
       if (g.status != ApiGroupStatus.member) return g.join == ApiGroupJoin.open ? OcGate.join : OcGate.ask;
       if (g.canPost) return null;   // (the server's word: admins never have to answer the questions)
       if (!g.answered) return OcGate.answer;
-      return g.kind == ApiGroupKind.channel ? OcGate.channel : OcGate.readOnly;
+      return g.kind == ApiGroupKind.channel ? OcGate.channel : g.post == ApiGroupPost.admins ? OcGate.adminsOnly : OcGate.readOnly;
     }
     return null;
   }

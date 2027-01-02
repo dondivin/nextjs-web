@@ -31,10 +31,10 @@ hard-coded. "Web:" names the matching part of the website (`/<lang>/chat`) so yo
 | B1 | Chat list (home) | Screen | 👤 | Every conversation, tabs, unread counts |
 | B2 | Search | Screen state | 👤 | Find chats and people |
 | B3 | Online now strip | Part of B1 | 👤 | Who is online right now |
-| B4 | Chat requests | Part of B1 / Screen | 🔒 | Incoming private-chat requests |
+| B4 | Chat requests | Part of B1 / Screen | 🔒 | Incoming private-chat requests, and invitations to groups and channels from people I don't chat with |
 | B5 | Notifications card | Part of B1 | 🔒 | Offer to turn on notifications |
 | **C** | **Conversation** | | | |
-| C1 | Conversation | Screen | 👤 | Read and write messages (all kinds of chats); small lines in the middle say who joined, who invited them, who left, a new name… (API §8 `sys`) |
+| C1 | Conversation | Screen | 👤 | Read and write messages (all kinds of chats); small lines in the middle say who joined, who invited them, who left, a new name… (API §8 `sys`). An invitation to a group or channel is a card: a tap anywhere opens its page, Join is under it. A link being looked up shows over the message box |
 | C2 | Message menu | Overlay | 👤 | Reactions + actions on one message |
 | C3 | Reply bar | Part of C1 | 🔒 | Shows the message you are replying to |
 | C4 | Composer | Part of C1 | 🔒 | Type, attach, record, send |
@@ -411,9 +411,12 @@ never becomes the other (the server refuses: `rooms.err.kindFixed`).
 | Step 1 | `NewGroupView`: who is in it, from my contacts (can be skipped) | `ChannelFormView`: picture, name, description |
 | Step 2 | `GroupFormView`: picture and name | – |
 | After Create | `room-create`, `room-photo`, `room-member {invite}` for each chosen person; its chat opens | `room-create`, `room-photo`, `room-invite {get}`; the channel opens with E7 (its link) on top |
-| Ready settings (`ocReadyRooms`) | private: only its members see it, by invitation or link, no reading before joining | everyone finds it, follows directly, reads before following |
-| Only there | encryption (can't be undone), members messaging each other, join questions, rules, blocked words | – (a channel that has rules, questions or blocked words from before keeps them and can change them) |
+| Ready settings (`ocReadyRooms`) | private: only its members see it, by invitation or link, no reading before joining; everyone writes, members see and can message each other, only admins send links | everyone finds it, follows directly, reads before following |
+| Only there | encryption (can't be undone), who writes, who sends links, members seeing and messaging each other, join questions, rules, blocked words | – (a channel that has rules, questions or blocked words from before keeps them and can change them) |
 
+- **An announcement group:** "Members can send messages" off. The others read, react, vote and are in its calls (an admin starts them); a line in place
+  of the message box says only the admins write (`OcGate.adminsOnly`).
+- **Turning "see and message each other" on in a group from before** says that people who joined while it was off will be seen.
 - Each needs its own right (`perms.createGroups`, `perms.createChannels`; the team: both). Without it the button isn't there.
 - **Ready as it is:** a name is enough. One card **Settings** says what it will be; a tap opens everything of E4.
 - It is made once: a picture or an invitation that fails makes no second one. Its chat opens and says what is missing (who could not be invited, by name).

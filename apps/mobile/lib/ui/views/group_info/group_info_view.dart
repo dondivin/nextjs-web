@@ -37,6 +37,7 @@ class GroupInfoView extends StackedView<GroupInfoViewModel> {
       actions: [
         if (!m.member && !m.admin)
           OcButton(label: m.requested ? m.t('groups.requestedShort') : m.joinLabel, busy: m.isBusy, onTap: m.requested ? null : m.join, expand: true),
+        if (m.invited) OcButton(key: const Key('group-decline'), label: m.t('groups.decline'), kind: OcButtonKind.soft, onTap: m.isBusy ? null : m.decline, expand: true),
       ],
       children: [
         OcGroupHead(

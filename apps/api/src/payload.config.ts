@@ -20,6 +20,7 @@ import { Biography } from './globals/Biography'
 import { StorageSettings } from './globals/StorageSettings'
 import { EmailSettings } from './globals/EmailSettings'
 import { holdLock, startCluster } from './chat/cluster'
+import { startLinkSafety } from './chat/link-safety'
 import { startFootballSync } from './football/sync'
 import { Members } from './collections/chat/Members'
 import { ChatMessages } from './collections/chat/ChatMessages'
@@ -96,6 +97,7 @@ export default buildConfig({
     startCluster()   // several processes (only with REDIS_URL, docs/SCALING.md)
     // football matches from API-Football (only with API_FOOTBALL_KEY set; switched on in the back office)
     startFootballSync(payload)
+    startLinkSafety(payload)   // the list of dangerous sites (src/chat/link-safety.ts)
     // local-first sync: the change log's and operations' TTL indexes (src/chat/sync.ts)
     void syncIndexes(payload)
     void authIndexes(payload)   // sign-in challenges go a day after they end

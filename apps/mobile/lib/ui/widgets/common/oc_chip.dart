@@ -28,7 +28,7 @@ class OcChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (icon != null) ...[Icon(icon, size: 17, color: fg), const SizedBox(width: 6)],
-          Text(label, style: OcType.small.copyWith(color: fg)),
+          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.small.copyWith(color: fg))),
         ]),
       ),
     );

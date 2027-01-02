@@ -169,20 +169,23 @@ void main() {
     expect(FindGroupsViewModel(channels: true).hasAny, isFalse);
   });
 
-  test('members can message each other: off unless the creator turns it on; not sent for a channel', () async {
+  test('a new group is open among its members and its admins send the links, unless chosen otherwise; not sent for a channel', () async {
     final server = await member();
     server.on('/chat-api/room-create', (_) => {'ok': true, 'id': 'newroom123newroom123new1'});
     final m = GroupFormViewModel()..field('name').text = 'Kigoma Stars Watch Party';
-    expect(m.contact, isFalse);
+    Map<String, Object?> sent() => server.calls.lastWhere((c) => c.$1 == '/chat-api/room-create').$2;
     await m.save();
-    expect(server.calls.lastWhere((c) => c.$1 == '/chat-api/room-create').$2['contact'], isFalse);
-    final on = GroupFormViewModel()..field('name').text = 'Kigoma Stars Friends';
-    on.set(() => on.contact = true);
-    await on.save();
-    expect(server.calls.lastWhere((c) => c.$1 == '/chat-api/room-create').$2['contact'], isTrue);
+    expect([sent()['contact'], sent()['post'], sent()['links']], [true, 'everyone', 'admins']);
+    final news = GroupFormViewModel()..field('name').text = 'Kigoma Stars Notices';
+    news.set(() => news
+      ..contact = false
+      ..membersPost = false
+      ..membersLink = true);
+    await news.save();
+    expect([sent()['contact'], sent()['post'], sent()['links']], [false, 'admins', 'everyone']);
     final channel = ChannelFormViewModel()..field('name').text = 'Kigoma Stars News';
     await channel.save();
-    expect(server.calls.lastWhere((c) => c.$1 == '/chat-api/room-create').$2.containsKey('contact'), isFalse);
+    expect(sent().keys.toSet().intersection({'contact', 'post', 'links'}), isEmpty);
   });
 
   test('create an encrypted group: only by request / invite and not public; preview off; sent as e2ee', () async {

@@ -7,7 +7,10 @@ import '../../common/theme/oc_type.dart';
 
 /// The unread count (action colour, "99+" over 99). [muted] greys it (muted chats).
 class OcBadge extends StatelessWidget {
-  const OcBadge({super.key, required this.count, this.muted = false, this.inverted = false, this.dot = false});
+  const OcBadge({super.key, required this.count, this.muted = false, this.inverted = false, this.dot = false, this.small = false});
+
+  /// on the corner of an icon (the dock): 17 tall, and it stays so, or it would hide the icon
+  final bool small;
 
   /// marked as unread by me: a dot when there is no number
   final bool dot;
@@ -26,10 +29,10 @@ class OcBadge extends StatelessWidget {
     }
     return Container(
       // (22 tall, taller with the phone's bigger text; no `alignment`, which would stretch it)
-      constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
-      padding: const EdgeInsets.symmetric(horizontal: 6),
+      constraints: BoxConstraints(minWidth: small ? 17 : 22, minHeight: small ? 17 : 22),
+      padding: EdgeInsets.symmetric(horizontal: small ? 4 : 6),
       decoration: BoxDecoration(color: muted ? p.off : (inverted ? p.onAction : p.action), borderRadius: OcShapes.r(11)),
-      child: Center(widthFactor: 1, heightFactor: 1, child: Text(count > 99 ? '99+' : OcFormat.compact(count), style: OcType.label.copyWith(color: muted ? p.ink : (inverted ? p.action : p.onAction)))),
+      child: Center(widthFactor: 1, heightFactor: 1, child: Text(count > 99 ? '99+' : OcFormat.compact(count), textScaler: small ? TextScaler.noScaling : null, style: (small ? OcType.badge : OcType.label).copyWith(color: muted ? p.ink : (inverted ? p.action : p.onAction)))),
     );
   }
 }

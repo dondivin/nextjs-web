@@ -89,9 +89,13 @@ abstract class OcRoomForm extends OcFormModel {
   String? gradient = OcGradient.roomColors.first;
   final questions = <OcQuestionDraft>[];
 
-  /// only a group: end-to-end encrypted, and its members may open each other's profile (null: a channel has neither)
+  /// only a group: end-to-end encrypted, and its members see and may write to each other (null: a channel has neither)
   bool get e2ee => false;
   bool? get contact => null;
+
+  /// only a group: who writes, who sends links (null: a channel's admins do both)
+  ApiGroupPost? get post => null;
+  ApiGroupPost? get links => null;
 
   /// a new one: its settings are folded away, ready as they are; the person who wants it another way opens them
   bool settingsOpen = false;
@@ -225,6 +229,8 @@ abstract class OcRoomForm extends OcFormModel {
         preview: preview,
         forward: forward,
         contact: contact,
+        post: post,
+        links: links,
         questions: _questions,
         bannedWords: _words,
       ));
@@ -252,6 +258,8 @@ abstract class OcRoomForm extends OcFormModel {
         preview: preview,
         forward: forward,
         contact: contact,
+        post: post,
+        links: links,
         gradient: gradient,
         questions: _questions,
         bannedWords: _words,

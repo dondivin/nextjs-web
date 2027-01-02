@@ -61,8 +61,11 @@ class MainActivity : FlutterFragmentActivity() {
     /// a message notification was tapped: its chat opens. Or something was shared from another app (Shares.kt).
     private fun tapped(intent: Intent) {
         Shares.offered(intent)
-        val room = intent.getStringExtra(Notices.ROOM) ?: return
+        // (one the system showed by itself — an invitation, a missed call — has what the server sent as its extras)
+        val shown = intent.hasExtra("google.message_id") && intent.getStringExtra("kind") in setOf("msg", "invite", "request", "missedCall")
+        val room = intent.getStringExtra(Notices.ROOM) ?: (if (shown) intent.getStringExtra("room") else null) ?: return
         intent.removeExtra(Notices.ROOM)
+        intent.removeExtra("room")
         Notices.open(room)
     }
 

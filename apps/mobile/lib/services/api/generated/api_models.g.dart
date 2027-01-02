@@ -98,6 +98,17 @@ enum ApiMessageFileKind {
   static ApiMessageFileKind fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
 }
 
+enum ApiGroupKind {
+  group('group'),
+  channel('channel'),
+  /// A value this app doesn't know yet (sent by a newer server).
+  unknown('');
+
+  const ApiGroupKind(this.wire);
+  final String wire;
+  static ApiGroupKind fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
+}
+
 enum ApiMessageStoryKind {
   photo('photo'),
   video('video'),
@@ -283,17 +294,6 @@ enum ApiRoomMediaView {
   static ApiRoomMediaView fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
 }
 
-enum ApiGroupKind {
-  group('group'),
-  channel('channel'),
-  /// A value this app doesn't know yet (sent by a newer server).
-  unknown('');
-
-  const ApiGroupKind(this.wire);
-  final String wire;
-  static ApiGroupKind fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
-}
-
 enum ApiGroupJoin {
   open('open'),
   request('request'),
@@ -329,6 +329,18 @@ enum ApiGroupVis {
   const ApiGroupVis(this.wire);
   final String wire;
   static ApiGroupVis fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
+}
+
+/// who writes (a channel: its admins)
+enum ApiGroupPost {
+  everyone('everyone'),
+  admins('admins'),
+  /// A value this app doesn't know yet (sent by a newer server).
+  unknown('');
+
+  const ApiGroupPost(this.wire);
+  final String wire;
+  static ApiGroupPost fromJson(String v) => values.firstWhere((e) => e.wire == v, orElse: () => unknown);
 }
 
 enum ApiDevicePlatform {
@@ -1255,6 +1267,33 @@ class ApiGif {
       };
 }
 
+/// an invitation, written by the server for who is invited (also in an encrypted chat): a card with Join. Whether it still works: the room in `groups` has status `invited`. `text` is for older apps
+class ApiMessageInvite {
+  const ApiMessageInvite({required this.id, required this.name, required this.kind, this.gradient});
+
+  factory ApiMessageInvite.fromJson(Map<String, Object?> json) => ApiMessageInvite(
+      id: _req(json, 'id', 'ApiMessageInvite') as String,
+      name: _req(json, 'name', 'ApiMessageInvite') as String,
+      kind: ApiGroupKind.fromJson(_req(json, 'kind', 'ApiMessageInvite') as String),
+      gradient: json['gradient'] == null ? null : json['gradient'] as String,
+      );
+
+  /// the group or channel
+  final String id;
+  /// as it was then
+  final String name;
+  final ApiGroupKind kind;
+  /// CSS gradient "linear-gradient(135deg, #RRGGBB, #RRGGBB)"
+  final String? gradient;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'name': name,
+        'kind': kind.wire,
+        if (gradient != null) 'gradient': gradient,
+      };
+}
+
 /// an answer to a story: show the story above the text
 class ApiMessageStory {
   const ApiMessageStory({required this.id, this.kind, this.thumb, this.sealed});
@@ -1372,7 +1411,7 @@ class ApiMessageSys {
 
 /// A message as the app receives it (stream `msg` and `hello`, `history`, `groups`, `thread`).
 class ApiMessage {
-  const ApiMessage({required this.id, this.by, required this.text, required this.ts, this.sentAt, required this.room, this.reply, required this.reactions, this.image, this.voice, this.video, this.doc, this.preview, this.expired, this.locked, this.nosave, this.mod, this.deleted, this.clientId, this.fwd, this.sticker, this.pin, this.edited, this.up, this.lr, this.ev, this.cipher, this.file, this.exp, this.once, this.poll, this.loc, this.contact, this.gif, this.story, this.call, this.note, this.sys});
+  const ApiMessage({required this.id, this.by, required this.text, required this.ts, this.sentAt, required this.room, this.reply, required this.reactions, this.image, this.voice, this.video, this.doc, this.preview, this.expired, this.locked, this.nosave, this.mod, this.deleted, this.clientId, this.fwd, this.sticker, this.pin, this.edited, this.up, this.lr, this.ev, this.cipher, this.file, this.exp, this.once, this.poll, this.loc, this.contact, this.gif, this.invite, this.story, this.call, this.note, this.sys});
 
   factory ApiMessage.fromJson(Map<String, Object?> json) => ApiMessage(
       id: _req(json, 'id', 'ApiMessage') as String,
@@ -1409,6 +1448,7 @@ class ApiMessage {
       loc: json['loc'] == null ? null : ApiPlace.fromJson(json['loc'] as Map<String, Object?>),
       contact: json['contact'] == null ? null : ApiMessageContact.fromJson(json['contact'] as Map<String, Object?>),
       gif: json['gif'] == null ? null : ApiGif.fromJson(json['gif'] as Map<String, Object?>),
+      invite: json['invite'] == null ? null : ApiMessageInvite.fromJson(json['invite'] as Map<String, Object?>),
       story: json['story'] == null ? null : ApiMessageStory.fromJson(json['story'] as Map<String, Object?>),
       call: json['call'] == null ? null : ApiMessageCall.fromJson(json['call'] as Map<String, Object?>),
       note: json['note'] == null ? null : ApiMessageNote.fromJson(json['note'] as Map<String, Object?>),
@@ -1476,6 +1516,8 @@ class ApiMessage {
   /// someone on TalkBie, sent as a card: show their picture and name (`profiles`), a tap opens their page. `text` is their name, for older apps
   final ApiMessageContact? contact;
   final ApiGif? gif;
+  /// an invitation, written by the server for who is invited (also in an encrypted chat): a card with Join. Whether it still works: the room in `groups` has status `invited`. `text` is for older apps
+  final ApiMessageInvite? invite;
   /// an answer to a story: show the story above the text
   final ApiMessageStory? story;
   /// a call between the two people of this private chat: draw "Voice call · 3:12", "Missed video call"… (`by` is the caller)
@@ -1520,6 +1562,7 @@ class ApiMessage {
         if (loc != null) 'loc': loc!.toJson(),
         if (contact != null) 'contact': contact!.toJson(),
         if (gif != null) 'gif': gif!.toJson(),
+        if (invite != null) 'invite': invite!.toJson(),
         if (story != null) 'story': story!.toJson(),
         if (call != null) 'call': call!.toJson(),
         if (note != null) 'note': note!.toJson(),
@@ -2051,7 +2094,7 @@ class ApiRoomMedia {
 
 /// A group or channel as this viewer sees it.
 class ApiGroup {
-  const ApiGroup({required this.id, required this.name, required this.description, required this.rules, required this.kind, required this.join, this.gradient, this.photo, required this.members, this.requests, required this.status, required this.canRead, required this.canPost, required this.isAdmin, required this.isOwner, required this.owned, required this.media, required this.vis, required this.preview, required this.forward, this.timer, this.contact, required this.questions, required this.answered, this.myAnswers, this.badges, this.bannedWords, this.e2ee, this.since});
+  const ApiGroup({required this.id, required this.name, required this.description, required this.rules, required this.kind, required this.join, this.gradient, this.photo, required this.members, this.requests, required this.status, required this.canRead, required this.canPost, required this.isAdmin, required this.isOwner, required this.owned, required this.media, required this.vis, required this.preview, required this.forward, this.timer, this.contact, this.post, this.links, required this.questions, required this.answered, this.myAnswers, this.invitedBy, this.badges, this.bannedWords, this.e2ee, this.since});
 
   factory ApiGroup.fromJson(Map<String, Object?> json) => ApiGroup(
       id: _req(json, 'id', 'ApiGroup') as String,
@@ -2076,9 +2119,12 @@ class ApiGroup {
       forward: _req(json, 'forward', 'ApiGroup') as bool,
       timer: json['timer'] == null ? null : (json['timer'] as num).toInt(),
       contact: json['contact'] == null ? null : json['contact'] as bool,
+      post: json['post'] == null ? null : ApiGroupPost.fromJson(json['post'] as String),
+      links: json['links'] == null ? null : ApiGroupPost.fromJson(json['links'] as String),
       questions: (_req(json, 'questions', 'ApiGroup') as List<Object?>).map((e) => ApiQuestion.fromJson(e as Map<String, Object?>)).toList(),
       answered: _req(json, 'answered', 'ApiGroup') as bool,
       myAnswers: json['myAnswers'] == null ? null : (json['myAnswers'] as Map<String, Object?>).map((k, v) => MapEntry(k, v as String)),
+      invitedBy: json['invitedBy'] == null ? null : json['invitedBy'] as String,
       badges: json['badges'] == null ? null : (json['badges'] as Map<String, Object?>).map((k, v) => MapEntry(k, (v as List<Object?>).map((e) => e as String).toList())),
       bannedWords: json['bannedWords'] == null ? null : (json['bannedWords'] as List<Object?>).map((e) => e as String).toList(),
       e2ee: json['e2ee'] == null ? null : json['e2ee'] as bool,
@@ -2115,13 +2161,19 @@ class ApiGroup {
   final bool forward;
   /// disappearing messages: new ones go after this many seconds (absent = off)
   final int? timer;
-  /// members can open each other's profile and message each other from the group (off by default)
+  /// members can open each other's profile and message each other from the group (on in a new group)
   final bool? contact;
+  /// who writes (a channel: its admins)
+  final ApiGroupPost? post;
+  /// who can send web links (a channel: its admins)
+  final ApiGroupPost? links;
   final List<ApiQuestion> questions;
   /// false only for a member who still has to answer the required questions
   final bool answered;
   /// question id → my answer
   final Map<String, String>? myAnswers;
+  /// status `invited`: who invites me
+  final String? invitedBy;
   /// member id → badges this viewer sees
   final Map<String, List<String>>? badges;
   /// admins only
@@ -2154,9 +2206,12 @@ class ApiGroup {
         'forward': forward,
         if (timer != null) 'timer': timer,
         if (contact != null) 'contact': contact,
+        if (post != null) 'post': post!.wire,
+        if (links != null) 'links': links!.wire,
         'questions': questions.map((e) => e.toJson()).toList(),
         'answered': answered,
         if (myAnswers != null) 'myAnswers': myAnswers,
+        if (invitedBy != null) 'invitedBy': invitedBy,
         if (badges != null) 'badges': badges,
         if (bannedWords != null) 'bannedWords': bannedWords,
         if (e2ee != null) 'e2ee': e2ee,
@@ -5742,17 +5797,21 @@ class ApiLinkPreviewResultPreview {
 }
 
 class ApiLinkPreviewResult {
-  const ApiLinkPreviewResult({this.preview});
+  const ApiLinkPreviewResult({this.preview, this.unsafe});
 
   factory ApiLinkPreviewResult.fromJson(Map<String, Object?> json) => ApiLinkPreviewResult(
       preview: json['preview'] == null ? null : ApiLinkPreviewResultPreview.fromJson(json['preview'] as Map<String, Object?>),
+      unsafe: json['unsafe'] == null ? null : json['unsafe'] as bool,
       );
 
   final ApiLinkPreviewResultPreview? preview;
+  /// a known dangerous site, or an address that leads to one: don't send it
+  final bool? unsafe;
 
   Map<String, Object?> toJson() => {
         'ok': true,
         'preview': preview?.toJson(),
+        if (unsafe != null) 'unsafe': unsafe,
       };
 }
 
@@ -9096,7 +9155,7 @@ class ApiJoinLookResult {
 }
 
 class ApiRoomCreateInput {
-  const ApiRoomCreateInput({required this.name, this.description, this.rules, this.kind, this.join, this.visibility, this.preview, this.forward, this.contact, this.gradient, this.questions, this.bannedWords, this.e2ee});
+  const ApiRoomCreateInput({required this.name, this.description, this.rules, this.kind, this.join, this.visibility, this.preview, this.forward, this.contact, this.post, this.links, this.gradient, this.questions, this.bannedWords, this.e2ee});
 
   factory ApiRoomCreateInput.fromJson(Map<String, Object?> json) => ApiRoomCreateInput(
       name: _req(json, 'name', 'ApiRoomCreateInput') as String,
@@ -9108,6 +9167,8 @@ class ApiRoomCreateInput {
       preview: json['preview'] == null ? null : json['preview'] as bool,
       forward: json['forward'] == null ? null : json['forward'] as bool,
       contact: json['contact'] == null ? null : json['contact'] as bool,
+      post: json['post'] == null ? null : ApiGroupPost.fromJson(json['post'] as String),
+      links: json['links'] == null ? null : ApiGroupPost.fromJson(json['links'] as String),
       gradient: json['gradient'] == null ? null : json['gradient'] as String,
       questions: json['questions'] == null ? null : (json['questions'] as List<Object?>).map((e) => ApiQuestionInput.fromJson(e as Map<String, Object?>)).toList(),
       bannedWords: json['bannedWords'] == null ? null : (json['bannedWords'] as List<Object?>).map((e) => e as String).toList(),
@@ -9125,8 +9186,12 @@ class ApiRoomCreateInput {
   final bool? preview;
   /// messages can be forwarded
   final bool? forward;
-  /// members can reach each other (off by default)
+  /// members see and can message each other (a new group: on)
   final bool? contact;
+  /// groups: who writes (default everyone)
+  final ApiGroupPost? post;
+  /// groups: who can send web links (default admins)
+  final ApiGroupPost? links;
   /// linear-gradient(135deg, #RRGGBB, #RRGGBB)
   final String? gradient;
   final List<ApiQuestionInput>? questions;
@@ -9144,6 +9209,8 @@ class ApiRoomCreateInput {
         if (preview != null) 'preview': preview,
         if (forward != null) 'forward': forward,
         if (contact != null) 'contact': contact,
+        if (post != null) 'post': post!.wire,
+        if (links != null) 'links': links!.wire,
         if (gradient != null) 'gradient': gradient,
         if (questions != null) 'questions': questions!.map((e) => e.toJson()).toList(),
         if (bannedWords != null) 'bannedWords': bannedWords,
@@ -9167,7 +9234,7 @@ class ApiRoomCreateResult {
 }
 
 class ApiRoomUpdateInput {
-  const ApiRoomUpdateInput({required this.id, required this.name, this.description, this.rules, this.kind, this.join, this.visibility, this.preview, this.forward, this.contact, this.gradient, this.questions, this.bannedWords});
+  const ApiRoomUpdateInput({required this.id, required this.name, this.description, this.rules, this.kind, this.join, this.visibility, this.preview, this.forward, this.contact, this.post, this.links, this.gradient, this.questions, this.bannedWords});
 
   factory ApiRoomUpdateInput.fromJson(Map<String, Object?> json) => ApiRoomUpdateInput(
       id: _req(json, 'id', 'ApiRoomUpdateInput') as String,
@@ -9180,6 +9247,8 @@ class ApiRoomUpdateInput {
       preview: json['preview'] == null ? null : json['preview'] as bool,
       forward: json['forward'] == null ? null : json['forward'] as bool,
       contact: json['contact'] == null ? null : json['contact'] as bool,
+      post: json['post'] == null ? null : ApiGroupPost.fromJson(json['post'] as String),
+      links: json['links'] == null ? null : ApiGroupPost.fromJson(json['links'] as String),
       gradient: json['gradient'] == null ? null : json['gradient'] as String,
       questions: json['questions'] == null ? null : (json['questions'] as List<Object?>).map((e) => ApiQuestionInput.fromJson(e as Map<String, Object?>)).toList(),
       bannedWords: json['bannedWords'] == null ? null : (json['bannedWords'] as List<Object?>).map((e) => e as String).toList(),
@@ -9197,8 +9266,12 @@ class ApiRoomUpdateInput {
   final bool? preview;
   /// messages can be forwarded
   final bool? forward;
-  /// members can reach each other (off by default)
+  /// members see and can message each other (a new group: on)
   final bool? contact;
+  /// groups: who writes (default everyone)
+  final ApiGroupPost? post;
+  /// groups: who can send web links (default admins)
+  final ApiGroupPost? links;
   /// linear-gradient(135deg, #RRGGBB, #RRGGBB)
   final String? gradient;
   final List<ApiQuestionInput>? questions;
@@ -9215,6 +9288,8 @@ class ApiRoomUpdateInput {
         if (preview != null) 'preview': preview,
         if (forward != null) 'forward': forward,
         if (contact != null) 'contact': contact,
+        if (post != null) 'post': post!.wire,
+        if (links != null) 'links': links!.wire,
         if (gradient != null) 'gradient': gradient,
         if (questions != null) 'questions': questions!.map((e) => e.toJson()).toList(),
         if (bannedWords != null) 'bannedWords': bannedWords,
@@ -9413,7 +9488,7 @@ class ApiRoomColorResult {
 }
 
 class ApiPushSubscribeInputNative {
-  const ApiPushSubscribeInputNative({required this.kind, required this.token, this.platform, this.voip, this.draws});
+  const ApiPushSubscribeInputNative({required this.kind, required this.token, this.platform, this.voip, this.draws, this.notes});
 
   factory ApiPushSubscribeInputNative.fromJson(Map<String, Object?> json) => ApiPushSubscribeInputNative(
       kind: ApiPushInfoNativeItem.fromJson(_req(json, 'kind', 'ApiPushSubscribeInputNative') as String),
@@ -9421,6 +9496,7 @@ class ApiPushSubscribeInputNative {
       platform: json['platform'] == null ? null : ApiPushSubscribeInputNativePlatform.fromJson(json['platform'] as String),
       voip: json['voip'] == null ? null : json['voip'] as String,
       draws: json['draws'] == null ? null : json['draws'] as bool,
+      notes: json['notes'] == null ? null : json['notes'] as bool,
       );
 
   final ApiPushInfoNativeItem kind;
@@ -9431,6 +9507,8 @@ class ApiPushSubscribeInputNative {
   final String? voip;
   /// Android: the app draws message notifications itself, with a Reply button: they come as data only (docs/CHAT-MOBILE-API.md §8.7). Without it they come ready-made
   final bool? draws;
+  /// Android: the app also draws the notifications about people (`kind` request and invite), with their picture: they come as data only too
+  final bool? notes;
 
   Map<String, Object?> toJson() => {
         'kind': kind.wire,
@@ -9438,6 +9516,7 @@ class ApiPushSubscribeInputNative {
         if (platform != null) 'platform': platform!.wire,
         if (voip != null) 'voip': voip,
         if (draws != null) 'draws': draws,
+        if (notes != null) 'notes': notes,
       };
 }
 

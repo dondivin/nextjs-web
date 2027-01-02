@@ -24,7 +24,7 @@ class SendRequestSheetModel extends OcFormModel {
   bool get ownNotice => true;
 
   @override
-  Map<String, List<String>> get serverErrors => const {'note': ['rule.links', 'rule.emails', 'rule.phones', 'rule.scams', 'rule.language', 'rule.caps', 'rule.spam', 'rule.codes']};
+  Map<String, List<String>> get serverErrors => const {'note': ['rule.noLinks', 'rule.unsafeLink', 'rule.emails', 'rule.phones', 'rule.scams', 'rule.language', 'rule.caps', 'rule.spam', 'rule.codes']};
 
   @override
   bool check() {

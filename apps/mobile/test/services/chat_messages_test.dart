@@ -147,7 +147,7 @@ void main() {
     }
     expect(x.chat.slowLeft(pm), 0);
     // links: in an accepted private chat only (not to someone I asked, not in the help chat or a group)
-    final no = locator<ConfigService>().t('rule.links');
+    final no = locator<ConfigService>().t('rule.noLinks');
     expect(x.chat.problem(pm, 'visit www.x.com'), isNull);
     expect(x.chat.problem('support', 'visit www.x.com'), no);
     expect(x.chat.problem('pm:6b1e9be452f3730f6bbe9fff', 'visit www.x.com'), no);

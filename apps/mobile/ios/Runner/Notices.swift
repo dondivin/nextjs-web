@@ -103,12 +103,15 @@ final class Notices {
     }
   }
 
-  static func isMessage(_ n: UNNotification) -> Bool { n.request.content.userInfo["kind"] as? String == "msg" }
+  /// a message, an invitation, a chat request: the app shows them itself when it is open, and they go when they are read
+  static func isMessage(_ n: UNNotification) -> Bool { ["msg", "invite", "request"].contains(n.request.content.userInfo["kind"] as? String ?? "") }
 
   /// A message notification was tapped, or answered. False: not one of ours.
   func took(_ response: UNNotificationResponse, done: @escaping () -> Void) -> Bool {
     let content = response.notification.request.content
-    guard Notices.isMessage(response.notification), let room = content.userInfo["room"] as? String else { return false }
+    // (an invitation from someone I don't chat with, a chat request, a missed call: a tap opens their chat, or the requests)
+    let kind = content.userInfo["kind"] as? String ?? ""
+    guard ["msg", "invite", "request", "missedCall"].contains(kind), let room = content.userInfo["room"] as? String else { return false }
     if let r = response as? UNTextInputNotificationResponse, r.actionIdentifier == Notices.replyAction {
       reply(r.userText, room: room, to: content, done: done)
       return true

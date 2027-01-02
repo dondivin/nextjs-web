@@ -3967,3 +3967,47 @@ Asked by the owner ("group and channel are things that are different right??"; p
   from `sync` (before: only the phones connected at that moment).
 - **Who has none:** who did not answer: admins (never asked; they can in "My answers"), and who was in before the question.
 - **Tests:** `question_badges_test.dart` (4), `question-badges.int.spec.ts` (3). Not tried on a real phone.
+
+### 2027-01-02 (2) — invitations come as a message, link previews show while they are looked up
+- **Owner:** no notification when asked into a group, it just showed at the bottom of the list; send it in the private chat like
+  WhatsApp, channels too. And no sign of a link's preview while writing; the receiver must not load it again.
+- **Invitations, server:** `chat/invites.ts` (`tellInvited`, `mayInvite`), called by `room-member` and the back office. A message with an
+  `invite` card in the private chat (help chat for the team), unread and with a notification; without a private chat only a
+  notification. Blocked pairs can't invite each other. `Group.invitedBy`. Push kinds `invite` / `inviteChannel`.
+- **Invitations, app:** `OcInviteCard`; what it offers follows the room's state (`inviteOf`); **the whole bubble can be tapped**
+  (`OcBubble.onTap`, also for places and contacts). Join goes to the questions first. Invited rooms are on no list; those without a
+  message wait on the Requests page (`ChatService.invites`) and on the card over the chat list. Decline on the group's page too. A
+  tap on a notification drawn by the system (invitation, missed call) opens its chat on both phones.
+- **Link previews:** they existed but said nothing while searching, and a link pasted and sent at once went without. Now: looked up at
+  once when pasted, "Looking for a preview…" with a shimmer over the message box, and the send queue adds a late one (up to
+  8 s) before the message goes, sealed with it in encrypted chats. The picture is inside the message. More address endings known.
+- **Generator:** `ENUM_NAMES` in `api-docs/gen/dart.ts` keeps the name `ApiGroupKind` whatever shape uses it first.
+- **Tests:** `invites.int.spec.ts` (7), `invites_test.dart` (9); whole app suite 852. Not tried on a real phone.
+- **Left:** members can't send links in groups and channels (rule `mayLink`), so no preview there. A chat request still sends no notification.
+
+### 2027-01-02 (3) — links in groups, chat requests notify, new groups are open
+- **Owner's decisions:** links in groups and channels for admins only by default, changeable per group, with a check for malicious
+  links; a chat request notifies (name and picture, never the note, limited, once per request) and shows a number in the app; in a new group members message and
+  see each other, an announcement group can leave the writing to its admins; all of it at creation and in the settings.
+- **Who writes, who sends links:** `chat-rooms.postPolicy` / `linkPolicy` (no default in the collection: it would also apply when an older room is
+  read), `postsBy` / `linksBy` / `mayLink` in `chat/groups.ts`; on the wire `Group.post` / `Group.links`. `prepareSend` finds the room first, then checks the
+  words. Who can't write can still go into a call that is on. Back office: three switches ("What members can do").
+- **Groups from before** keep members hidden or not, as they were (people were told so when they joined); their admins can now send links.
+- **Dangerous links:** `chat/link-safety.ts`: Phishing.Database (MIT, about 393,000 sites), downloaded at start and every 12 h, kept in memory as numbers; no link goes to
+  anyone. Big shared hosts (docs.google.com…) are never refused as a whole: the list names some. Refused in `checkText` (everyone, the team too), and
+  `link-preview` answers `unsafe` (also when a short address leads there). `LINK_SAFETY=off` turns it off. URLhaus needs an account: not used.
+- **Links that aren't what they look like:** the app asks before opening one with a hidden site (`x@y`), letters of another alphabet, a number for a site, or a program
+  (`OcLinks.odd`), and shows where it really goes. On the phone only, so in encrypted chats too.
+- **Chat requests:** `chat/request-notice.ts`. Android draws them (and invitations from strangers) with the person's picture (`notes` at `push-subscribe`); a tap opens Requests, and
+  opening Requests takes the notification away. `OcDock`: a number on Chats (`ChatService.waiting`: chats with something new, requests, invitations; not muted
+  ones nor channels), smaller than before so that it doesn't hide the icon.
+- **Limits:** encrypted chats: only the first link, when its preview is asked; in an encrypted group the server can't refuse a member's link (the app does). iPhone
+  notifications can't show the picture yet.
+- **Tests:** `open-groups.int.spec.ts` (7), `open_groups_test.dart` (10), and the real list tried once (17 s, server held up 0.16 s at most). Not tried on a real phone.
+- **To release:** the API first, then the app.
+
+### 2027-01-02 (4) — a thin border of the bubble around maps, photos, videos and GIFs
+- **Seen while showing the owner the location bubble:** the map went up to the edge, so the tail of my own messages looked cut off. Photos, videos and GIFs had the same.
+- **One place:** `OcBubbleStyle.frame` (4 points) and `OcBubbleStyle.picture()` (its corners follow the bubble's, in every shape); `OcBubble.wide` now means "a picture or a map, in
+  its border, as wide as the bubble". The viewer grows out of the same corners. `OcPlaceCard`: the map fills a bubble made wider by a long name; its name is in line with other words.
+- **Tests:** `time_on_picture_test.dart` measures the border in all 11 shapes. Looked at in light, dark and every shape. Not tried on a real phone. Only the app changed.

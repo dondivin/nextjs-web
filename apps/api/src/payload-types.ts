@@ -1256,6 +1256,14 @@ export interface ChatRoom {
    */
   memberContact?: boolean | null;
   /**
+   * Who can send messages in a group (empty: every member). A channel: always its admins.
+   */
+  postPolicy?: ('everyone' | 'admins') | null;
+  /**
+   * Who can send web links in a group (empty: its admins only). A channel: always its admins.
+   */
+  linkPolicy?: ('everyone' | 'admins') | null;
+  /**
    * Allow saving them (screenshots can never be prevented)
    */
   mediaSave?: boolean | null;
@@ -1552,6 +1560,7 @@ export interface PushSubscription {
   voip?: string | null;
   platform?: ('ios' | 'android') | null;
   draws?: boolean | null;
+  notes?: boolean | null;
   locale?: string | null;
   device?: string | null;
   updatedAt: string;
@@ -2749,6 +2758,8 @@ export interface ChatRoomsSelect<T extends boolean = true> {
   mediaView?: T;
   allowForward?: T;
   memberContact?: T;
+  postPolicy?: T;
+  linkPolicy?: T;
   mediaSave?: T;
   timer?: T;
   name?: T;
@@ -2989,6 +3000,7 @@ export interface PushSubscriptionsSelect<T extends boolean = true> {
   voip?: T;
   platform?: T;
   draws?: T;
+  notes?: T;
   locale?: T;
   device?: T;
   updatedAt?: T;

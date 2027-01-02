@@ -302,6 +302,13 @@ class ConversationView extends StackedView<ConversationViewModel> {
                   cancelLabel: m.t('app.removePreview'),
                   child: OcLinkCard(compact: true, title: m.linkTitle(l), text: l.desc, site: m.linkSite(l), image: l.image, width: l.w, height: l.h),
                 )
+              else if (m.linkLooking case final site?)
+                OcComposerTop(
+                  key: const Key('link-looking'),
+                  onCancel: m.removeLink,
+                  cancelLabel: m.t('app.removePreview'),
+                  child: OcLinkCard(compact: true, loading: true, title: m.t('link.looking'), site: site),
+                )
               else
                 null,
             ],
@@ -865,22 +872,18 @@ class _MessageRowState extends State<_MessageRow> {
     final unopened = m.unopened(msg);
     final locked = m.lockedText(msg), poll = OcPoll.of(msg), place = OcPlace.of(msg), gif = OcGif.of(msg);
     Widget? media, foot;
+    VoidCallback? whole;   // a card: a tap anywhere on the bubble
     final moving = inMenu || m.picking ? null : m.moving(msg);
     final named = widget.item.first && (_lines(context) || m.showAuthor(msg));
-    // a photo or a video: the viewer grows out of it and comes back into it, cut like the bubble (at the bottom too when nothing is under it)
+    // a photo or a video: the viewer grows out of it and comes back into it, cut as the bubble cuts it
     Widget spot(Widget child) {
-      final top = OcBubbleStyle(shape: context.ocLook.shape, mine: mine, first: widget.item.first, last: widget.item.last).corners;
+      final style = OcBubbleStyle(shape: context.ocLook.shape, mine: mine, first: widget.item.first, last: widget.item.last);
       final under = named || msg.fwd == true || msg.reply != null || msg.story != null;
       final bare = gif != null || m.shownText(msg).isEmpty && msg.preview == null;
       return OcMediaSpot(
         spots: m.spots,
         id: OcRoomMedia.spotOf(msg),
-        corners: BorderRadius.only(
-          topLeft: under ? Radius.zero : top.topLeft,
-          topRight: under ? Radius.zero : top.topRight,
-          bottomLeft: bare ? top.bottomLeft : Radius.zero,
-          bottomRight: bare ? top.bottomRight : Radius.zero,
-        ),
+        corners: style.picture(above: under, below: !bare),
         child: child,
       );
     }
@@ -922,6 +925,7 @@ class _MessageRowState extends State<_MessageRow> {
       foot = OcBubbleAction(key: const Key('poll-votes'), label: m.pollVotes(poll), mine: mine, onTap: live && poll.people > 0 ? () => m.openVotes(msg) : null);
     } else if (place != null) {
       final open = inMenu || m.picking ? null : () => m.openPlace(msg, place);
+      whole = open;
       media = OcPlaceCard(key: Key('place-${msg.id}'), place: place, source: m.maps, label: m.t('place.label'), mine: mine, onTap: open);
     } else if (gif != null) {
       media = OcGifView(
@@ -936,8 +940,14 @@ class _MessageRowState extends State<_MessageRow> {
       if (!inMenu) media = spot(media);
     } else if (msg.contact != null) {
       final who = m.contactOf(msg), open = inMenu || m.picking ? null : () => m.openContact(msg);
+      whole = open;
       media = Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 0), child: OcContactCard(key: Key('contact-${msg.id}'), name: who.name, handle: who.handle, gradient: who.gradient, photo: who.photo, mine: mine, onTap: open));
       foot = OcBubbleAction(key: const Key('contact-open'), label: m.t('contact.view'), mine: mine, onTap: open);
+    } else if (msg.invite != null) {
+      final i = m.inviteOf(msg), still = inMenu || m.picking;
+      whole = still ? null : i.open;
+      media = Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 0), child: OcInviteCard(key: Key('invite-${msg.id}'), name: i.name, lines: i.lines, gradient: i.gradient, photo: i.photo, mine: mine, onTap: whole));
+      foot = OcBubbleAction(key: Key('invite-do-${msg.id}'), label: i.action, mine: mine, onTap: still || m.isBusy ? null : i.tap);
     } else if (msg.once != null) {
       media = Padding(
         padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
@@ -1015,6 +1025,7 @@ class _MessageRowState extends State<_MessageRow> {
     }
     if (!inMenu) m.autoTranslate(msg);
     final reactions = m.reactions(msg), tr = m.translation(msg);
+    final picture = locked == null && msg.once == null && (msg.image != null || msg.video != null || gif != null);
     final bubble = OcJustShown(on: inMenu || m.picking, child: OcBubble(
       mine: mine,
       text: (foot == null || msg.voice != null) && gif == null && place == null ? m.shownText(msg) : '',   // (the card says it)
@@ -1045,8 +1056,8 @@ class _MessageRowState extends State<_MessageRow> {
                 ))
           : _quote(m, msg, mine, inMenu),
       media: media,
-      wide: msg.once == null && (msg.image != null || msg.video != null),
-      picture: msg.once == null && (msg.image != null || msg.video != null || gif != null),
+      wide: picture || (locked == null && place != null && m.maps != null),
+      picture: picture,
       foot: foot,
       // (only for a link that is in the text: a card can't pretend to be another page)
       link: msg.preview == null || locked != null || !OcLinks.holds(msg.text, msg.preview!.url)
@@ -1073,8 +1084,10 @@ class _MessageRowState extends State<_MessageRow> {
       failed: m.failed(msg) ? m.failedText(msg) : null,
       flag: m.reportsOf(msg) > 0 && !inMenu ? m.t('app.reportedBy', {'n': m.reportsOf(msg)}) : null,
       onRetry: inMenu ? null : () => _failedMenu(context),
+      onTap: whole,
       onLongPress: inMenu ? null : () => _menu(context),
-      onDoubleTap: inMenu || !_reacts ? null : () => _reactWith('love'),
+      // (an invitation opens at the first tap, without waiting for a second one)
+      onDoubleTap: inMenu || !_reacts || msg.invite != null ? null : () => _reactWith('love'),
       semanticsLabel: inMenu ? null : [mine ? m.t('chat.you') : m.author(msg), if (named) ...m.badges(msg.by), m.time(msg)].join(', '),
     ));
     // (lifted over the screen, a line needs something behind its words)

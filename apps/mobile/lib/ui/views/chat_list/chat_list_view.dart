@@ -60,7 +60,7 @@ class ChatListView extends StackedView<ChatListViewModel> {
                 onTap: m.openPerson,
               ),
       ),
-      comes(all && m.requests.isNotEmpty ? _RequestsCard(m) : null),
+      comes(all && m.hasRequests ? _RequestsCard(m) : null),
     ];
 
     /// one chat as a row: the chat list, the Groups tab and the channels of the Updates tab draw it the same way
@@ -219,7 +219,7 @@ class ChatListView extends StackedView<ChatListViewModel> {
         index: m.tabIndex,
         swipe: m.swipe,
         onSelect: m.dock,
-        items: [for (final tab in m.homeTabs) OcDockItem(icon: tabIcon(tab), label: m.t('app.dock.${tab.name}'))],
+        items: [for (final tab in m.homeTabs) OcDockItem(icon: tabIcon(tab), label: m.t('app.dock.${tab.name}'), count: tab == OcHomeTab.chats && !m.onBreak ? m.chat.waiting : 0)],
       ),
     ));
   }
@@ -309,7 +309,7 @@ class _RequestsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.oc;
-    final first = m.requests.take(2).toList();
+    final first = m.requestsFaces;
     return OcPressable(
       onTap: m.openRequests,
       scale: .98,
@@ -328,7 +328,7 @@ class _RequestsCard extends StatelessWidget {
                   left: i * 18.0,
                   child: Container(
                     decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: p.card, width: 2)),
-                    child: OcAvatar(name: m.person(first[i].uid).name, gradient: m.person(first[i].uid).gradient, photo: m.person(first[i].uid).photo, size: 32),
+                    child: OcAvatar(name: first[i].name, gradient: first[i].gradient, photo: first[i].photo, size: 32),
                   ),
                 ),
             ]),
@@ -342,7 +342,7 @@ class _RequestsCard extends StatelessWidget {
               ]),
             ),
           ),
-          OcBadge(count: m.requests.length),
+          OcBadge(count: m.requestsN),
         ]),
       ),
     );

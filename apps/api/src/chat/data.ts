@@ -46,6 +46,7 @@ export type WireMsg = {
   loc?: WirePlace   // a place (src/chat/cards.ts); `text`: its name and a map link, for older apps
   contact?: { uid: string }   // someone on TalkBie; `text`: their name
   gif?: WireGif   // a GIF; `text`: "GIF", for older apps
+  invite?: WireInvite   // an invitation to a group or a channel (src/chat/invites.ts); `text`: words for older apps
 }
 /** A match event message (src/football/events.ts). k: goal · own (own goal) · pen (penalty) · yellow · red · red2 (second yellow). */
 export type MatchEvent = {
@@ -124,7 +125,9 @@ export function wirePoll(doc: { poll?: unknown; pollOptions?: unknown; pollVotes
 export type WirePlace = { lat: number; lng: number; acc?: number; name?: string }
 /** A GIF: its address at KLIPY (src/chat/gifs.ts) */
 export type WireGif = { url: string; w: number; h: number; title?: string }
-export type Card = { loc?: WirePlace; contact?: { uid: string }; gif?: WireGif }
+/** The group or channel someone is invited to. Its name and colours as they were: for when it can't be seen any more. */
+export type WireInvite = { id: string; name: string; kind: 'group' | 'channel'; gradient?: string }
+export type Card = { loc?: WirePlace; contact?: { uid: string }; gif?: WireGif; invite?: WireInvite }
 export function cardOf(doc: { card?: unknown }): Card {
   if (!doc.card) return {}
   try { const c = JSON.parse(String(doc.card)) as Card | null; return c && typeof c === 'object' ? c : {} } catch { return {} }   // unreadable: its text alone

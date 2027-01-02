@@ -97,7 +97,7 @@ async function faceOf(payload: Payload, uid: string): Promise<Face> {
   return { pic: whole(p?.avatarUrl), tint: p?.gradient }
 }
 
-type Msg = { room: string; authorKind: 'member' | 'staff'; authorUid: string; authorName: string; text: string; kind: 'text' | 'photo' | 'voice' | 'video' | 'doc' | 'sticker' | 'poll' | 'location' | 'contact' | 'gif' | 'e2ee' | 'call'; replyTo?: string | null; id: string; expiresAt?: number | null }
+type Msg = { room: string; authorKind: 'member' | 'staff'; authorUid: string; authorName: string; text: string; kind: 'text' | 'photo' | 'voice' | 'video' | 'doc' | 'sticker' | 'poll' | 'location' | 'contact' | 'gif' | 'invite' | 'inviteChannel' | 'e2ee' | 'call'; replyTo?: string | null; id: string; expiresAt?: number | null }
 
 /** The phone services this server can deliver to (for the app's GET /chat-api/config). */
 export function nativePush(): NativeKind[] {
@@ -174,7 +174,7 @@ async function run(payload: Payload, m: Msg) {
     if (gid && !t.reply && pref.muted.includes(m.room)) return   // muted group (a reply to them still gets through)
     const locale = s.locale || 'en', d = await dict(locale)
     // a sealed message: the server can't read it; an Android phone opens it itself and shows its text (Notices.kt)
-    const what = m.kind === 'e2ee' ? (d['push.e2ee'] || 'New message') : m.kind === 'call' ? m.text : m.kind === 'photo' ? (d['push.photo'] || '📷 Photo') : m.kind === 'voice' ? (d['push.voice'] || '🎤 Voice message') : m.kind === 'video' ? (d['push.video'] || '🎬 Video') : m.kind === 'doc' ? (d['push.doc'] || '📄 Document') : m.kind === 'sticker' ? (d['push.sticker'] || 'Sticker') : m.kind === 'poll' ? (d['push.poll'] || '📊 Poll') : m.kind === 'location' ? (d['push.location'] || '📍 Location') : m.kind === 'contact' ? (d['push.contact'] || '👤 Contact') : m.kind === 'gif' ? (d['push.gif'] || '🎞️ GIF') : m.text
+    const what = m.kind === 'e2ee' ? (d['push.e2ee'] || 'New message') : m.kind === 'call' ? m.text : m.kind === 'photo' ? (d['push.photo'] || '📷 Photo') : m.kind === 'voice' ? (d['push.voice'] || '🎤 Voice message') : m.kind === 'video' ? (d['push.video'] || '🎬 Video') : m.kind === 'doc' ? (d['push.doc'] || '📄 Document') : m.kind === 'sticker' ? (d['push.sticker'] || 'Sticker') : m.kind === 'poll' ? (d['push.poll'] || '📊 Poll') : m.kind === 'location' ? (d['push.location'] || '📍 Location') : m.kind === 'contact' ? (d['push.contact'] || '👤 Contact') : m.kind === 'gif' ? (d['push.gif'] || '🎞️ GIF') : m.kind === 'invite' ? (d['push.invite'] || '👥 Group invitation') : m.kind === 'inviteChannel' ? (d['push.invite.channel'] || '📢 Channel invitation') : m.text
     const said = m.kind === 'text' || m.kind === 'e2ee' || m.kind === 'call' ? (m.kind === 'text' ? m.text : what) : what + (m.text ? ' · ' + m.text : '')
     let head = title, body = said
     if (t.reply && !gid && !m.room.startsWith('pm:') && !m.room.startsWith('dm:')) head = fill(d['push.replied'] || '{name} replied to you', { name: m.authorName })
@@ -208,7 +208,8 @@ async function run(payload: Payload, m: Msg) {
 
 /**
  * A note to every device of one member (native and browsers), outside the message rules above: sign-in codes, incoming
- * calls, security alerts. `device`: only that one of their devices. `call`: an incoming call (phones: high priority, data only; iPhones a VoIP push when set up).
+ * calls, security alerts, chat requests, invitations. `face`: whose picture goes with it (an Android app that draws such a
+ * note itself, `notes`, shows it; an iPhone can't yet). `device`: only that one of their devices. `call`: an incoming call (phones: high priority, data only; iPhones a VoIP push when set up).
  * Never throws.
  */
 export async function pushToMember(payload: Payload, uid: string, note0: { title: string; body: string; tag: string; data: Record<string, string>; call?: boolean; face?: string; i18n?: { key: string; vars: Record<string, string> } }, device?: string) {
@@ -217,8 +218,9 @@ export async function pushToMember(payload: Payload, uid: string, note0: { title
     // the ring shows who calls: their photo, else their initials on their colours (a group: its colours, given by group-calls.ts)
     // (`face`: who it is when `from` doesn't say it: somebody adds them to a call)
     const face = note0.face || note0.data.from
-    if (note0.call && isObjectId(face) && subs.docs.length) {
-      const { pic, tint } = await faceOf(payload, face)
+    const drawn = (s: { notes?: boolean | null }) => !note0.call && !!note0.face && !!s.notes
+    const { pic, tint } = isObjectId(face) && (note0.call ? subs.docs.length : subs.docs.some(drawn)) ? await faceOf(payload, face) : {}
+    if (note0.call) {
       note0 = { ...note0, data: { ...note0.data, ...(pic ? { pic } : {}), ...(tint ? { tint } : {}) } }
     }
     await Promise.all(subs.docs.map(async (s) => {
@@ -230,7 +232,9 @@ export async function pushToMember(payload: Payload, uid: string, note0: { title
       if (channel !== 'web') {
         // an iPhone call rings through its VoIP token (CallKit) when it has one and the server sends VoIP pushes
         const voip = !!note.call && channel === 'apns' && !!s.voip && voipOn()
-        const r = await sendNative(channel as NativeKind, voip ? String(s.voip) : String(s.token || ''), { ...note, voip })
+        const d = drawn(s) ? await dict(s.locale || 'en') : null
+        const msg = d ? { who: note.title, said: note.body, reply: false, draws: true, face: { pic, tint }, words: { reply: '', hint: '', me: d['push.me'] || 'You', channel: d['push.channel'] || 'Messages', failed: '' } } : undefined
+        const r = await sendNative(channel as NativeKind, voip ? String(s.voip) : String(s.token || ''), { ...note, voip, ...(msg ? { msg } : {}) })
         if (r === 'gone' && voip) { await payload.update({ collection: 'push-subscriptions', id: s.id, data: { voip: null }, overrideAccess: true }).catch(() => {}); return }
         if (r === 'gone') await payload.delete({ collection: 'push-subscriptions', id: s.id, overrideAccess: true }).catch(() => {})
         return

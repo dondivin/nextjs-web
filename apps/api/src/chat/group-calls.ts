@@ -28,7 +28,7 @@ import { liveCalls, iceServers } from './calls'
 import { holdLock } from './cluster'
 import { isObjectId, profilesFor } from './data'
 import { takenHere } from './devices'
-import { groupIdOf, groupRoom, memberUids, roomAccess } from './groups'
+import { groupIdOf, groupRoom, memberUids, postsBy, roomAccess } from './groups'
 import { broadcast, toUid } from './hub'
 import { joinedGroups } from './media-policy'
 import { pairsOf } from './pm'
@@ -146,10 +146,12 @@ export async function gcallStart(ctx: Ctx, b: Body) {
   needPoster(ctx)
   const { payload } = ctx, me = needMember(ctx), gid = groupIdOf(str(b.room, 60))
   const acc = gid ? await roomAccess(payload, ctx.viewer, gid) : null
-  if (!gid || !acc || acc.status !== 'member' || !acc.canPost || acc.room.kind === 'channel') throw new ChatError(ctx.t('chat.err.notAllowed'), 403)
+  if (!gid || !acc || acc.status !== 'member' || acc.room.kind === 'channel') throw new ChatError(ctx.t('chat.err.notAllowed'), 403)
   const kind = b.kind === 'video' ? 'video' : 'voice'
   const on = await liveIn(payload, gid)
   if (on) return enter(ctx, on, kind === 'video')
+  // (who may not write there doesn't start one either, and is in those the others start)
+  if (!acc.canPost) throw new ChatError(ctx.t(postsBy(acc.room) === 'admins' && !acc.isAdmin ? 'groups.err.adminsOnly' : 'chat.err.notAllowed'), 403)
   await freeMe(ctx, me, null)
 
   const members = (await memberUids(payload, gid)).filter((u) => u !== me)

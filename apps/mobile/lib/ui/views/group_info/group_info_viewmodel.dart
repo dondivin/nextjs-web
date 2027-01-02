@@ -131,6 +131,13 @@ class GroupInfoViewModel extends ReactiveViewModel with OcTexts {
     unawaited(load());
   }
 
+  bool get invited => group != null && OcJoined.invited(group!);
+
+  /// no to the invitation (who sent it isn't told): back to where I came from
+  Future<void> decline() async {
+    if (await _guard(() => chat.leave(groupId))) _nav.back();
+  }
+
   Future<void> openChat() => OcOpenChat.go(OcRoomIds.group(groupId));
   Future<void> searchChat() => OcOpenChat.go(OcRoomIds.group(groupId), searching: true);
 

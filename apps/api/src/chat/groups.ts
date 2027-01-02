@@ -12,6 +12,8 @@ import { roomWords } from './words'
  *   request → everyone sees name + description; members read and post; others can ask to join
  *   invite  → only members and invited people see it at all
  *   channel → only the team posts (members read and react); the team can do everything everywhere
+ * A group may also leave the writing to its admins (`postPolicy` admins: announcements; the others read and react, and stay
+ * in its calls), and its links to everyone (`linkPolicy` everyone; else its admins only).
  */
 export type GroupStatus = 'member' | 'requested' | 'invited' | 'none'
 export type GroupView = {
@@ -23,12 +25,15 @@ export type GroupView = {
   photo: string | null   // the room's picture (else its colours)
   forward: boolean   // its messages can be forwarded
   contact: boolean   // members can open each other's profile and message each other from the group
+  post: 'everyone' | 'admins'   // who writes (a channel: its admins)
+  links: 'everyone' | 'admins'   // who sends web links
   timer?: number   // disappearing messages: new ones go after this many seconds
   e2ee: boolean   // end-to-end encrypted: send only sealed messages (src/chat/e2ee.ts)
   since?: number   // encrypted, and I am a member: when I joined (nothing from before was sealed for me)
   questions: Question[]   // asked when joining (src/chat/questions.ts)
   answered: boolean   // the viewer answered the required ones (false only for a member who still has to: can't post yet)
   myAnswers?: Answers   // the viewer's own answers (members / people who asked to join)
+  invitedBy?: string   // invited: who invites me
   badges?: Record<string, string[]>   // member id → the badges this viewer sees (answers of badge questions)
   bannedWords?: string[]   // the room's own blocked words (admins only: they edit them)
 }
@@ -48,6 +53,13 @@ export function roomVisibility(room: any): { vis: 'public' | 'members' | 'hidden
   return { vis, preview }
 }
 
+/** who writes in a room, who sends links in it (a channel: always its admins; not set: everyone writes, admins send links) */
+type Policies = { kind?: string | null; postPolicy?: string | null; linkPolicy?: string | null }
+export const postsBy = (room: Policies) => (room.kind === 'channel' || room.postPolicy === 'admins' ? 'admins' : 'everyone')
+export const linksBy = (room: Policies) => (room.kind !== 'channel' && room.linkPolicy === 'everyone' ? 'everyone' : 'admins')
+/** may this person send a link there? */
+export const mayLink = (acc: { room: Policies; isAdmin: boolean }) => acc.isAdmin || linksBy(acc.room) === 'everyone'
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function rules(room: any, viewer: Viewer, status: GroupStatus, admin: boolean, answered = true) {
   const staff = viewer.kind === 'staff'
@@ -62,7 +74,7 @@ function rules(room: any, viewer: Viewer, status: GroupStatus, admin: boolean, a
     visible: staff || isOwner || status === 'member' || seesAsGuest,
     canRead: staff || isOwner || status === 'member' || (seesAsGuest && preview),
     // a member who hasn't answered the required questions reads but doesn't post (admins never have to answer)
-    canPost: staff || isOwner || (status === 'member' && (room.kind !== 'channel' || admin) && (admin || answered)),
+    canPost: staff || isOwner || (status === 'member' && (admin || (postsBy(room) === 'everyone' && answered))),
     isAdmin, isOwner,
   }
 }
@@ -72,15 +84,15 @@ export async function roomsFor(payload: Payload, viewer: Viewer, req?: PayloadRe
   const rooms = await payload.find({ collection: 'chat-rooms', where: { active: { equals: true } }, sort: 'order', pagination: false, depth: 0, overrideAccess: true, req })
   if (!rooms.docs.length) return []
   const ids = rooms.docs.map((r) => String(r.id))
-  const all = await payload.find({ collection: 'chat-room-members', where: { room: { in: ids } }, pagination: false, depth: 0, overrideAccess: true, select: { room: true, member: true, status: true, admin: true, answers: true, joinedAt: true, createdAt: true }, req })
+  const all = await payload.find({ collection: 'chat-room-members', where: { room: { in: ids } }, pagination: false, depth: 0, overrideAccess: true, select: { room: true, member: true, status: true, admin: true, answers: true, joinedAt: true, createdAt: true, invitedBy: true }, req })
   const since: Record<string, number> = {}
-  const count: Record<string, number> = {}, requests: Record<string, number> = {}, mine: Record<string, GroupStatus> = {}, adm: Record<string, boolean> = {}, myAns: Record<string, Answers> = {}
+  const count: Record<string, number> = {}, requests: Record<string, number> = {}, mine: Record<string, GroupStatus> = {}, adm: Record<string, boolean> = {}, myAns: Record<string, Answers> = {}, inviter: Record<string, string> = {}
   const answersIn: Record<string, { uid: string; a: Answers }[]> = {}   // members' answers per room (for badges)
   for (const m of all.docs) {
     const r = relId(m.room)
     if (m.status === 'member') { count[r] = (count[r] || 0) + 1; if (m.answers) (answersIn[r] = answersIn[r] || []).push({ uid: relId(m.member), a: answersOf(m) }) }
     if (m.status === 'requested') requests[r] = (requests[r] || 0) + 1
-    if (viewer.uid && relId(m.member) === viewer.uid) { mine[r] = m.status as GroupStatus; adm[r] = !!m.admin; myAns[r] = answersOf(m); if (m.status === 'member') since[r] = Date.parse(m.joinedAt || m.createdAt) || 0 }
+    if (viewer.uid && relId(m.member) === viewer.uid) { mine[r] = m.status as GroupStatus; adm[r] = !!m.admin; myAns[r] = answersOf(m); if (m.status === 'invited' && m.invitedBy) inviter[r] = m.invitedBy; if (m.status === 'member') since[r] = Date.parse(m.joinedAt || m.createdAt) || 0 }
   }
   // room pictures: one look-up for all of them
   const photoIds = rooms.docs.map((r) => relId(r.photo)).filter(Boolean)
@@ -107,11 +119,13 @@ export async function roomsFor(payload: Payload, viewer: Viewer, req?: PayloadRe
       photo: photos[relId(r.photo)] || null,
       forward: r.allowForward !== false,
       contact: r.memberContact === true,
+      post: postsBy(r), links: linksBy(r),
       ...(r.timer ? { timer: Number(r.timer) } : {}),
       e2ee: !!r.e2ee,
       ...(r.e2ee && since[id] ? { since: since[id] } : {}),
       questions: qs, answered: status !== 'member' || !!adm[id] || answered,   // (admins never have to answer)
       ...(status === 'member' || status === 'requested' ? { myAnswers: myAns[id] || {} } : {}),
+      ...(inviter[id] ? { invitedBy: inviter[id] } : {}),
       ...(badges ? { badges } : {}),
       ...(can.isAdmin ? { bannedWords: roomWords(r) } : {}),
     })

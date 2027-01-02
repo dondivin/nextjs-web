@@ -1620,7 +1620,7 @@
                 "link-preview"
               ]
             },
-            "description": "Signed in (member or team).\n\nFetched by the server (never by the people in the chat) and kept a day. Private / local addresses, other ports and non-pages give null. At most 20 a minute. In encrypted chats the phone puts the preview inside the sealed message; elsewhere `send` with `preview: \"<url>\"` attaches it (the address must be in the text; members may send links only in an accepted private chat, the team everywhere).\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+            "description": "Signed in (member or team).\n\nFetched by the server (never by the people in the chat) and kept a day. Private / local addresses, other ports and non-pages give null. At most 20 a minute. In encrypted chats the phone puts the preview inside the sealed message; elsewhere `send` with `preview: \"<url>\"` attaches it (the address must be in the text; members may send links in an accepted private chat, and in a group where they are an admin or `links` is everyone; the team everywhere). An encrypted chat: the phone asks here before it seals a message with a link, and refuses an `unsafe` one; elsewhere `send` refuses it.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
           }
         },
         {

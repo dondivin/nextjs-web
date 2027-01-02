@@ -134,6 +134,7 @@ class PushService with WidgetsBindingObserver {
           platform: iphone ? ApiPushSubscribeInputNativePlatform.ios : ApiPushSubscribeInputNativePlatform.android,
           voip: voip == null || voip.isEmpty ? null : voip,
           draws: iphone ? null : true,   // (Notices.kt draws them, with a Reply button)
+          notes: iphone ? null : true,   // (and those about people, with their picture)
         ),
         locale: locator<ConfigService>().locale,
       ));

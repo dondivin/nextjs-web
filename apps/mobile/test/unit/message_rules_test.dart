@@ -11,8 +11,8 @@ void main() {
     expect(key('⚽🔥' * 10), isNull, reason: 'emoji count as one letter each');
     expect(key('hi', slow: 3), 'rule.slow');
     expect(key('hi', slow: 3, shared: false), isNull, reason: 'no slow mode in one-to-one chats');
-    expect(key('see bet365.com'), 'rule.links');
-    expect(key('www.x'), 'rule.links');
+    expect(key('see bet365.com'), 'rule.noLinks');
+    expect(key('www.x'), 'rule.noLinks');
     expect(key('a@b.co'), 'rule.emails');
     expect(key('+254 712 345 678'), 'rule.phones');
     expect(key('call 2-1 at 20:45'), isNull);

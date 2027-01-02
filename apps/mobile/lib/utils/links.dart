@@ -1,6 +1,21 @@
+/// What is odd about a link (the key of its words, `app.link.<name>`).
+enum OcOddLink {
+  /// "https://mybank.com@other.site": the part before the @ is only decoration
+  hidden,
+
+  /// letters of another alphabet that look like ours, or their coded form (xn--…)
+  letters,
+
+  /// a number instead of a name
+  number,
+
+  /// a program to install
+  file,
+}
+
 /// Web links in a message: found, opened, compared. The same list of endings as the server's (`src/chat/links.ts`).
 abstract final class OcLinks {
-  static const _tlds = 'com|net|org|io|bet|xyz|me|co|ly|app|link|site|online|info|biz|tv|gg';
+  static const _tlds = 'com|net|org|io|bet|xyz|me|co|ly|app|link|site|online|info|biz|tv|gg|fr|bi|rw|cd|ke|tz|ug|za|ng|gh|cm|sn|uk|ch|eu|nl|dev|gov|edu|blog|shop|store';
 
   /// what the rule against links looks for
   static final _any = RegExp(r'(https?://|www\.|t\.me/|wa\.me/|\b[a-z0-9-]{2,}\.(' '$_tlds' r')\b)', caseSensitive: false);
@@ -29,6 +44,80 @@ abstract final class OcLinks {
   static Uri? uri(String url) {
     final u = Uri.tryParse(url.contains('://') ? url : 'https://$url');
     return u != null && const {'http', 'https'}.contains(u.scheme.toLowerCase()) && u.host.isNotEmpty ? u : null;
+  }
+
+  static final _program = RegExp(r'\.(apk|apks|xapk|aab|ipa|mobileconfig|exe|msi|bat|cmd|scr|ps1|vbs|jar|dmg|pkg|deb|rpm)$', caseSensitive: false);
+  static final _number = RegExp(r'^(0x[0-9a-f]+|[0-9]+)(\.(0x[0-9a-f]+|[0-9]+))*$', caseSensitive: false);
+  static final _latin = RegExp('[a-z]', caseSensitive: false);
+
+  /// Greek and Cyrillic: the alphabets with letters that look like ours
+  static final _alike = RegExp('[\u0370-\u03ff\u0400-\u052f\u1f00-\u1fff]');
+
+  /// the letters of those that can't be told from ours
+  static final _twins = RegExp('^[аеорсухіјѕԁԛԝһӏοανυρικτχ0-9-]+\$');
+
+  /// what to warn about before opening [url]; null: nothing. Looked at on the phone only, so also in an encrypted chat.
+  static OcOddLink? odd(String url) {
+    final u = uri(url);
+    if (u == null) return null;
+    if (u.userInfo.isNotEmpty) return OcOddLink.hidden;
+    final host = _readable(u);
+    if (host.contains(':') || _number.hasMatch(host)) return OcOddLink.number;
+    for (final part in host.split('.')) {
+      if (part.startsWith('xn--') || _alike.hasMatch(part) && (_latin.hasMatch(part) || _twins.hasMatch(part))) return OcOddLink.letters;
+    }
+    return _program.hasMatch(u.path) ? OcOddLink.file : null;
+  }
+
+  /// the host with its own letters (Uri writes those of other alphabets as %D0%B0)
+  static String _readable(Uri u) {
+    try {
+      return Uri.decodeComponent(u.host).toLowerCase();
+    } catch (_) {
+      return u.host.toLowerCase();
+    }
+  }
+
+  /// where [u] really goes, in letters that can't fool anyone ("xn--pple-43d.com", as a browser sees it)
+  static String realHost(Uri u) => _readable(u).split('.').map((p) => p.runes.every((c) => c < 128) ? p : 'xn--${_puny(p)}').join('.');
+
+  /// RFC 3492
+  static String _puny(String label) {
+    const base = 36, tMin = 1, tMax = 26;
+    String digit(int d) => String.fromCharCode(d < 26 ? 97 + d : 22 + d);
+    final points = label.runes.toList(), plain = points.where((c) => c < 128).toList();
+    final out = StringBuffer(String.fromCharCodes(plain));
+    if (plain.isNotEmpty) out.write('-');
+    var n = 128, delta = 0, bias = 72, done = plain.length;
+    while (done < points.length) {
+      final next = points.where((c) => c >= n).reduce((a, b) => a < b ? a : b);
+      delta += (next - n) * (done + 1);
+      n = next;
+      for (final c in points) {
+        if (c < n) delta++;
+        if (c != n) continue;
+        var q = delta;
+        for (var k = base;; k += base) {
+          final t = k <= bias ? tMin : k >= bias + tMax ? tMax : k - bias;
+          if (q < t) break;
+          out.write(digit(t + (q - t) % (base - t)));
+          q = (q - t) ~/ (base - t);
+        }
+        out.write(digit(q));
+        // (the next one's bias)
+        var d = done == plain.length ? delta ~/ 700 : delta ~/ 2, k = 0;
+        d += d ~/ (done + 1);
+        for (; d > (base - tMin) * tMax ~/ 2; k += base) {
+          d ~/= base - tMin;
+        }
+        bias = k + (base - tMin + 1) * d ~/ (d + 38);
+        delta = 0;
+        done++;
+      }
+      delta++;
+      n++;
+    }
+    return '$out';
   }
 
   static String _same(String url) {

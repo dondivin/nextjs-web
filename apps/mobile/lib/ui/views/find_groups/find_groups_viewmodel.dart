@@ -25,7 +25,7 @@ class FindGroupsViewModel extends ReactiveViewModel with OcTexts {
 
   List<ApiGroup> get _all => [
         for (final g in chat.groups)
-          if ((g.kind == ApiGroupKind.channel) == channels && !OcJoined.of(g)) g,
+          if ((g.kind == ApiGroupKind.channel) == channels && (!OcJoined.of(g) || OcJoined.invited(g))) g,
       ]..sort((a, b) => b.members.compareTo(a.members));
 
   bool get hasAny => _all.isNotEmpty;

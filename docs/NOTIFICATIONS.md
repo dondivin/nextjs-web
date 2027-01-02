@@ -11,6 +11,8 @@ People who are signed in can get a notification on their phone or computer when 
 | Help chat — a member writes | Every **team account** that turned notifications on |
 | Help chat — the team answers | The member |
 | Group / channel | Its members, unless they **muted** that group (group info → *Mute notifications*) |
+| Chat request (someone I don't chat with) | The person asked: the name (and the picture on Android), never the note. Once per request, and once a day from the same person; at most 10 an hour in all (the rest wait on the Requests page) |
+| Invitation to a group or channel | The person invited: in the private chat it is a message; without one, a notification with who invites |
 | A reply to your message (any room, also the lounge and match rooms) | You — even in a muted group |
 | Lounge and match rooms otherwise | Nobody (too busy) |
 

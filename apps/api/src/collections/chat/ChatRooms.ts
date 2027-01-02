@@ -39,6 +39,9 @@ export const ChatRooms: CollectionConfig = {
     { name: 'mediaView', type: 'select', defaultValue: 'everyone', options: [{ label: 'Everyone', value: 'everyone' }, { label: 'Members only', value: 'members' }, { label: 'The team only', value: 'team' }, { label: 'Nobody (text only)', value: 'none' }], admin: { description: 'Who can see pictures and voice messages (members = people who joined). The team always can.' } },
     { name: 'allowForward', type: 'checkbox', defaultValue: true, admin: { description: 'Its messages can be forwarded to other chats' } },
     { name: 'memberContact', type: 'checkbox', defaultValue: false, admin: { description: 'Members can open each other\'s profile and start a private chat from the group (off: they see only the admins)' } },
+    // (no default here: it is also applied when an older room is read; not set = everyone writes, admins send links: groups.ts)
+    { name: 'postPolicy', type: 'select', options: [{ label: 'Every member', value: 'everyone' }, { label: 'Its admins only', value: 'admins' }], admin: { description: 'Who can send messages in a group (empty: every member). A channel: always its admins.' } },
+    { name: 'linkPolicy', type: 'select', options: [{ label: 'Every member', value: 'everyone' }, { label: 'Its admins only', value: 'admins' }], admin: { description: 'Who can send web links in a group (empty: its admins only). A channel: always its admins.' } },
     { name: 'mediaSave', type: 'checkbox', defaultValue: true, admin: { description: 'Allow saving them (screenshots can never be prevented)' } },
     { name: 'timer', type: 'number', defaultValue: 0, admin: { readOnly: true, description: 'Disappearing messages: new ones go after this many seconds (0 = they stay)' } },
     { name: 'name', type: 'text', required: true, maxLength: 60 },

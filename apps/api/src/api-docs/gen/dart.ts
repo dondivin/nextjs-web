@@ -19,6 +19,9 @@ const enumValue = (v: string) => { const c = camel(v) || 'empty'; const n = /^\d
 const doc = (d?: string, indent = '') => (d ? d.split('\n').map((l) => `${indent}/// ${l}`).join('\n') + '\n' : '')
 const q = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\$/g, '\\$')}'`
 
+/** Lists of values used in several shapes, by the name the app knows them by (else: the first shape that has them). */
+const ENUM_NAMES: Record<string, string> = { 'group|channel': 'GroupKind' }
+
 /** Skip the website-only calls and the stream (the live service reads it with ApiStreamEvent). */
 const SKIP_TAGS = new Set(['Website data'])
 
@@ -49,7 +52,7 @@ export function dartClient(spec: Spec) {
 
   function enumFor(values: string[], hint: string, description?: string) {
     const sig = values.join('|')
-    if (!enums.has(sig)) enums.set(sig, { name: 'Api' + hint, values, description })
+    if (!enums.has(sig)) enums.set(sig, { name: 'Api' + (ENUM_NAMES[sig] ?? hint), values, description })
     return (enums.get(sig) as { name: string }).name
   }
 

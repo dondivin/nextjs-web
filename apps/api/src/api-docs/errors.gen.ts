@@ -88,8 +88,13 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     },
     {
       "status": 400,
-      "key": "rule.links",
-      "text": "Links can only be sent in private chats."
+      "key": "rule.linksAdmins",
+      "text": "Only admins can send links in this group."
+    },
+    {
+      "status": 400,
+      "key": "rule.noLinks",
+      "text": "Links can’t be used here."
     },
     {
       "status": 400,
@@ -105,6 +110,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 400,
       "key": "rule.spam",
       "text": "That looks like spam."
+    },
+    {
+      "status": 400,
+      "key": "rule.unsafeLink",
+      "text": "This link leads to a site known for scams. It can’t be sent."
     },
     {
       "status": 401,
@@ -229,8 +239,13 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     },
     {
       "status": 400,
-      "key": "rule.links",
-      "text": "Links can only be sent in private chats."
+      "key": "rule.linksAdmins",
+      "text": "Only admins can send links in this group."
+    },
+    {
+      "status": 400,
+      "key": "rule.noLinks",
+      "text": "Links can’t be used here."
     },
     {
       "status": 400,
@@ -246,6 +261,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 400,
       "key": "rule.spam",
       "text": "That looks like spam."
+    },
+    {
+      "status": 400,
+      "key": "rule.unsafeLink",
+      "text": "This link leads to a site known for scams. It can’t be sent."
     },
     {
       "status": 401,
@@ -348,8 +368,13 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     },
     {
       "status": 400,
-      "key": "rule.links",
-      "text": "Links can only be sent in private chats."
+      "key": "rule.linksAdmins",
+      "text": "Only admins can send links in this group."
+    },
+    {
+      "status": 400,
+      "key": "rule.noLinks",
+      "text": "Links can’t be used here."
     },
     {
       "status": 400,
@@ -365,6 +390,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 400,
       "key": "rule.spam",
       "text": "That looks like spam."
+    },
+    {
+      "status": 400,
+      "key": "rule.unsafeLink",
+      "text": "This link leads to a site known for scams. It can’t be sent."
     },
     {
       "status": 401,
@@ -430,6 +460,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 403,
       "key": "fwd.err.notAllowed",
       "text": "Messages from this chat can’t be forwarded."
+    },
+    {
+      "status": 403,
+      "key": "groups.err.adminsOnly",
+      "text": "Only the admins write in this group."
     },
     {
       "status": 403,
@@ -664,8 +699,13 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     },
     {
       "status": 400,
-      "key": "rule.links",
-      "text": "Links can only be sent in private chats."
+      "key": "rule.linksAdmins",
+      "text": "Only admins can send links in this group."
+    },
+    {
+      "status": 400,
+      "key": "rule.noLinks",
+      "text": "Links can’t be used here."
     },
     {
       "status": 400,
@@ -681,6 +721,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 400,
       "key": "rule.spam",
       "text": "That looks like spam."
+    },
+    {
+      "status": 400,
+      "key": "rule.unsafeLink",
+      "text": "This link leads to a site known for scams. It can’t be sent."
     },
     {
       "status": 401,
@@ -706,6 +751,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 403,
       "key": "chat.mutedToast",
       "text": "A moderator has muted you in this chat"
+    },
+    {
+      "status": 403,
+      "key": "groups.err.adminsOnly",
+      "text": "Only the admins write in this group."
     },
     {
       "status": 403,
@@ -905,8 +955,13 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     },
     {
       "status": 400,
-      "key": "rule.links",
-      "text": "Links can only be sent in private chats."
+      "key": "rule.linksAdmins",
+      "text": "Only admins can send links in this group."
+    },
+    {
+      "status": 400,
+      "key": "rule.noLinks",
+      "text": "Links can’t be used here."
     },
     {
       "status": 400,
@@ -922,6 +977,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 400,
       "key": "rule.spam",
       "text": "That looks like spam."
+    },
+    {
+      "status": 400,
+      "key": "rule.unsafeLink",
+      "text": "This link leads to a site known for scams. It can’t be sent."
     },
     {
       "status": 401,
@@ -1143,8 +1203,13 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     },
     {
       "status": 400,
-      "key": "rule.links",
-      "text": "Links can only be sent in private chats."
+      "key": "rule.linksAdmins",
+      "text": "Only admins can send links in this group."
+    },
+    {
+      "status": 400,
+      "key": "rule.noLinks",
+      "text": "Links can’t be used here."
     },
     {
       "status": 400,
@@ -1160,6 +1225,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 400,
       "key": "rule.spam",
       "text": "That looks like spam."
+    },
+    {
+      "status": 400,
+      "key": "rule.unsafeLink",
+      "text": "This link leads to a site known for scams. It can’t be sent."
     },
     {
       "status": 401,
@@ -1221,6 +1291,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 403,
       "key": "chat.err.notAllowed",
       "text": "You can’t do that here."
+    },
+    {
+      "status": 403,
+      "key": "pm.err.unavailable",
+      "text": "This person isn’t accepting chat requests."
     },
     {
       "status": 403,
@@ -1347,8 +1422,13 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     },
     {
       "status": 400,
-      "key": "rule.links",
-      "text": "Links can only be sent in private chats."
+      "key": "rule.linksAdmins",
+      "text": "Only admins can send links in this group."
+    },
+    {
+      "status": 400,
+      "key": "rule.noLinks",
+      "text": "Links can’t be used here."
     },
     {
       "status": 400,
@@ -1364,6 +1444,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 400,
       "key": "rule.spam",
       "text": "That looks like spam."
+    },
+    {
+      "status": 400,
+      "key": "rule.unsafeLink",
+      "text": "This link leads to a site known for scams. It can’t be sent."
     },
     {
       "status": 403,
@@ -1426,8 +1511,13 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     },
     {
       "status": 400,
-      "key": "rule.links",
-      "text": "Links can only be sent in private chats."
+      "key": "rule.linksAdmins",
+      "text": "Only admins can send links in this group."
+    },
+    {
+      "status": 400,
+      "key": "rule.noLinks",
+      "text": "Links can’t be used here."
     },
     {
       "status": 400,
@@ -1443,6 +1533,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 400,
       "key": "rule.spam",
       "text": "That looks like spam."
+    },
+    {
+      "status": 400,
+      "key": "rule.unsafeLink",
+      "text": "This link leads to a site known for scams. It can’t be sent."
     },
     {
       "status": 401,
@@ -1468,6 +1563,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 403,
       "key": "chat.mutedToast",
       "text": "A moderator has muted you in this chat"
+    },
+    {
+      "status": 403,
+      "key": "groups.err.adminsOnly",
+      "text": "Only the admins write in this group."
     },
     {
       "status": 403,
@@ -1634,8 +1734,13 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     },
     {
       "status": 400,
-      "key": "rule.links",
-      "text": "Links can only be sent in private chats."
+      "key": "rule.linksAdmins",
+      "text": "Only admins can send links in this group."
+    },
+    {
+      "status": 400,
+      "key": "rule.noLinks",
+      "text": "Links can’t be used here."
     },
     {
       "status": 400,
@@ -1651,6 +1756,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 400,
       "key": "rule.spam",
       "text": "That looks like spam."
+    },
+    {
+      "status": 400,
+      "key": "rule.unsafeLink",
+      "text": "This link leads to a site known for scams. It can’t be sent."
     },
     {
       "status": 401,
@@ -1676,6 +1786,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 403,
       "key": "chat.mutedToast",
       "text": "A moderator has muted you in this chat"
+    },
+    {
+      "status": 403,
+      "key": "groups.err.adminsOnly",
+      "text": "Only the admins write in this group."
     },
     {
       "status": 403,
@@ -1795,8 +1910,13 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
     },
     {
       "status": 400,
-      "key": "rule.links",
-      "text": "Links can only be sent in private chats."
+      "key": "rule.linksAdmins",
+      "text": "Only admins can send links in this group."
+    },
+    {
+      "status": 400,
+      "key": "rule.noLinks",
+      "text": "Links can’t be used here."
     },
     {
       "status": 400,
@@ -1812,6 +1932,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 400,
       "key": "rule.spam",
       "text": "That looks like spam."
+    },
+    {
+      "status": 400,
+      "key": "rule.unsafeLink",
+      "text": "This link leads to a site known for scams. It can’t be sent."
     },
     {
       "status": 401,
@@ -1852,6 +1977,11 @@ export const ACTION_ERRORS: Record<string, DocError[]> = {
       "status": 403,
       "key": "chat.mutedToast",
       "text": "A moderator has muted you in this chat"
+    },
+    {
+      "status": 403,
+      "key": "groups.err.adminsOnly",
+      "text": "Only the admins write in this group."
     },
     {
       "status": 403,

@@ -544,6 +544,9 @@ class OcQueued {
   final int attempts, nextAt;
   final String? lastError;
 
+  /// the same, with [add] in its payload
+  OcQueued having(Map<String, Object?> add) => OcQueued(opId: opId, clientId: clientId, room: room, kind: kind, payload: {...payload, ...add}, file: file, localJson: localJson, failed: failed, attempts: attempts, nextAt: nextAt, lastError: lastError);
+
   String? get text => payload['text'] as String?;
   String? get replyTo => payload['replyTo'] as String?;
 

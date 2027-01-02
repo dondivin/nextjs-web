@@ -85,7 +85,7 @@ void main() {
     await tester.tap(find.byKey(fold));
     await tester.pumpAndSettle();
     await shot(tester, 'group-open');
-    for (final k in ['rooms.e2ee', 'rooms.contact', 'app.questions', 'rooms.words', 'rooms.vis', 'rooms.join']) {
+    for (final k in ['rooms.e2ee', 'rooms.post', 'rooms.links', 'rooms.meet', 'app.questions', 'rooms.words', 'rooms.vis', 'rooms.join']) {
       expect(text(k), findsWidgets, reason: k);
     }
     expect(find.byType(OcSegmented), findsNothing, reason: 'nothing to choose between a group and a channel');
@@ -99,7 +99,7 @@ void main() {
     for (final k in ['rooms.vis.channel', 'rooms.join.channel', 'rooms.forward', 'rooms.preview.channel']) {
       expect(text(k), findsWidgets, reason: k);
     }
-    for (final k in ['rooms.e2ee', 'rooms.contact', 'app.questions', 'app.questions.channel', 'rooms.words', 'rooms.rules.channel', 'rooms.vis', 'rooms.join']) {
+    for (final k in ['rooms.e2ee', 'rooms.post', 'rooms.links', 'rooms.meet', 'app.questions', 'app.questions.channel', 'rooms.words', 'rooms.rules.channel', 'rooms.vis', 'rooms.join']) {
       expect(text(k), findsNothing, reason: k);
     }
   });

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../models/place.dart';
 import '../../../services/api/generated/api_models.g.dart';
+import '../../common/theme/oc_bubble_style.dart';
 import '../../common/theme/oc_theme.dart';
 import '../../common/theme/oc_tokens.dart';
 import '../../common/theme/oc_type.dart';
@@ -32,6 +33,7 @@ class OcPlaceCard extends StatelessWidget {
       );
     }
     final w = min(MediaQuery.sizeOf(context).width * .66, 280.0);
+    final style = OcBubbleStyle(shape: context.ocLook.shape, mine: mine);
     return Semantics(
       button: onTap != null,
       label: named ? '$label, ${place.name}' : label,
@@ -42,9 +44,16 @@ class OcPlaceCard extends StatelessWidget {
         child: SizedBox(
           width: w,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            OcMap.still(source: maps, label: label, pin: place, size: Size(w, 150)),
+            // (as wide as the bubble, which a long name above it makes wider; the bubble cuts its upper corners)
+            LayoutBuilder(
+              builder: (context, c) => ClipRRect(
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(OcBubbleStyle.edge(style.shape))),
+                child: OcMap.still(source: maps, label: label, pin: place, size: Size(c.maxWidth, 150)),
+              ),
+            ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              // (in line with the words of other messages)
+              padding: EdgeInsets.fromLTRB(style.inset - OcBubbleStyle.frame, 8, style.outset - OcBubbleStyle.frame, 0),
               child: Text(named ? place.name : label, maxLines: 2, overflow: TextOverflow.ellipsis, style: OcType.row.copyWith(color: mine ? p.myText : p.ink)),
             ),
           ]),
@@ -71,6 +80,21 @@ class OcContactCard extends StatelessWidget {
         lines: [?handle],
         mine: mine,
       );
+}
+
+/// An invitation to a group or a channel in a bubble: its picture, its name, what it is and how many are in it. Join is under it
+/// (OcBubbleAction).
+class OcInviteCard extends StatelessWidget {
+  const OcInviteCard({super.key, required this.name, required this.lines, this.gradient, this.photo, this.mine = false, this.onTap});
+
+  final String name;
+  final List<String> lines;
+  final String? gradient, photo;
+  final bool mine;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => _Card(onTap: onTap, leading: OcAvatar(name: name, gradient: gradient, photo: photo, size: 52), title: name, lines: lines, mine: mine);
 }
 
 class _Card extends StatelessWidget {

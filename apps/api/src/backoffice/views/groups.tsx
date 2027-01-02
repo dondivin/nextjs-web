@@ -97,7 +97,7 @@ function NewGroup({ kind, onClose }: { kind: 'group' | 'channel'; onClose: () =>
   const [pending, start] = useTransition()
   const { control, register, handleSubmit, formState } = useForm<GroupForm>({
     resolver: zodResolver(groupSchema),
-    defaultValues: { name: '', description: '', rules: '', kind, join: 'open', visibility: 'public', preview: true, autoAdd: false, active: true, order: 0, mediaView: 'everyone', mediaSave: true, allowForward: true, questions: [], bannedWords: '' },
+    defaultValues: { name: '', description: '', rules: '', kind, join: 'open', visibility: 'public', preview: true, autoAdd: false, active: true, order: 0, mediaView: 'everyone', mediaSave: true, allowForward: true, membersPost: true, membersLink: false, memberContact: true, questions: [], bannedWords: '' },
   })
   function onSubmit(d: GroupForm) {
     start(async () => {

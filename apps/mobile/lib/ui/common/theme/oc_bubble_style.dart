@@ -75,6 +75,19 @@ class OcBubbleStyle {
   static BorderRadius _four(double tl, double tr, double br, double bl) =>
       BorderRadius.only(topLeft: Radius.circular(tl), topRight: Radius.circular(tr), bottomRight: Radius.circular(br), bottomLeft: Radius.circular(bl));
 
+  /// the bubble's colour around a photo, a video, a GIF or a map: it holds the picture, and the tail stays part of the bubble
+  static const frame = 4.0;
+
+  /// the corner of a picture where no corner of the bubble is next to it
+  static double edge(OcBubbleShape shape) => shape == OcBubbleShape.square ? 0 : 4;
+
+  /// the corners of a picture inside [frame]: they follow the bubble's, except on a side with words ([above], [below])
+  BorderRadius picture({bool above = false, bool below = false}) {
+    final least = Radius.circular(edge(shape)), c = corners;
+    Radius near(Radius r, bool words) => words || r.x - frame < least.x ? least : Radius.circular(r.x - frame);
+    return BorderRadius.only(topLeft: near(c.topLeft, above), topRight: near(c.topRight, above), bottomLeft: near(c.bottomLeft, below), bottomRight: near(c.bottomRight, below));
+  }
+
   /// the border of the whole bubble, tail included, with a line inside it when [side] has a width
   OutlinedBorder border([BorderSide side = BorderSide.none]) =>
       tail == null ? RoundedRectangleBorder(borderRadius: corners, side: side) : OcBubbleBorder(corners: corners, tail: tail!, onRight: mine, side: side);

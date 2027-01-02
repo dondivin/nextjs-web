@@ -505,33 +505,52 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
   /// the first address in [s], without the full stop or bracket that ends the sentence
   void _onLink() {
     final url = chat.mayLink(roomId) && editing == null ? OcLinks.first(text.text) : null;
+    final pasted = text.text.length - _linkLength > 3;
+    _linkLength = text.text.length;
     if (url == _linkUrl) return;
     _linkUrl = url;
     _linkTimer?.cancel();
-    if (link != null) {
+    if (link != null || linkLooking != null) {
       link = null;
+      linkLooking = null;
       rebuildUi();
     }
     if (url == null || _linkOff.contains(url)) return;
-    _linkTimer = Timer(const Duration(milliseconds: 600), () => unawaited(_loadLink(url)));
+    // (typed letter by letter: once the address seems whole; pasted: at once)
+    _linkTimer = Timer(pasted ? Duration.zero : const Duration(milliseconds: 600), () => unawaited(_loadLink(url)));
   }
 
+  int _linkLength = 0;
+
+  /// the site whose preview is being looked for ("youtube.com"): shown over the message box meanwhile
+  String? linkLooking;
+
+  /// addresses that have none: not asked again when the message goes
+  final _linkNone = <String>{};
+
   Future<void> _loadLink(String url) async {
+    final site = OcLinks.uri(url)?.host;
+    if (disposed || site == null) return;
+    linkLooking = site.replaceFirst(RegExp(r'^www\.'), '');
+    rebuildUi();
+    ApiMessagePreview? p;
     try {
-      final at = OcLinks.uri(url);
-      if (at == null) return;
-      final p = await chat.linkPreview('$at');
-      if (disposed || _linkUrl != url || p == null) return;
-      link = ApiMessagePreview.fromJson({...p.toJson(), 'url': '$at'});
-      rebuildUi();
+      p = await chat.linkPreview(url);
+      if (p == null) _linkNone.add(url);
+      if (!disposed && chat.isUnsafe(url)) say(t('rule.unsafeLink'));
     } on OcError {
-      // (no preview: the link goes on its own)
+      // (not now: asked again when the message goes)
     }
+    if (disposed || _linkUrl != url) return;
+    linkLooking = null;
+    if (!_linkOff.contains(url)) link = p;
+    rebuildUi();
   }
 
   void removeLink() {
     if (_linkUrl case final u?) _linkOff.add(u);
     link = null;
+    linkLooking = null;
     rebuildUi();
   }
 
@@ -547,6 +566,17 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
     if (u == null) return;
     // (an invite to a group of ours opens here, not in the browser)
     if (DeepLinkService.ownInviteOf(u) case final token?) return unawaited(_nav.navigateToJoinLinkView(token: token));
+    // (one that isn't what it looks like: where it really goes, first)
+    if (OcLinks.odd(url) case final why?) {
+      final go = await locator<DialogService>().showCustomDialog(
+        variant: DialogType.confirm,
+        title: t('app.link.title'),
+        description: t('app.link.${why.name}', {'host': OcLinks.realHost(u)}),
+        mainButtonTitle: t('app.link.open'),
+        secondaryButtonTitle: t('search.cancel'),
+      );
+      if (go?.confirmed != true) return;
+    }
     try {
       await launchUrl(u, mode: LaunchMode.externalApplication);
     } catch (_) {
@@ -872,6 +902,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
     if (r?.channel == true) {
       return (title: t('chat.channelEmptyTitle'), body: t(r!.group!.canPost ? 'chat.channelEmptyOwner' : 'chat.channelEmptyBody'));
     }
+    if (gate == OcGate.adminsOnly) return (title: t('chat.groupEmptyTitle'), body: t('chat.groupEmptyBody'));   // (nothing for me to start)
     return (title: t('chat.emptyTitle'), body: t('chat.emptyBody'));
   }
 
@@ -1536,6 +1567,33 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
 
   Future<void> openContact(ApiMessage m) => _nav.navigateToPersonView(uid: m.contact!.uid);
 
+  // ---- an invitation to a group or a channel: the card says what it is, my own list of groups whether it still works ----
+  /// [action]: the words under it; [tap]: what they do (null: only words); [open]: a tap anywhere else on the bubble: the
+  /// group's page (Join and Decline are there), or its chat when I'm in it
+  ({String name, String? gradient, String? photo, List<String> lines, String action, VoidCallback? tap, VoidCallback? open}) inviteOf(ApiMessage m) {
+    final i = m.invite!, kind = i.kind, g = chat.groupOf(OcRoomIds.group(i.id));
+    final into = g != null && (g.status == ApiGroupStatus.member || (g.isAdmin && !mine(m)));
+    void info() => _nav.navigateToGroupInfoView(groupId: i.id).ignore();
+    void chatOf() => OcOpenChat.over(OcRoomIds.group(i.id));
+    final (String action, VoidCallback? tap) = switch (g?.status) {
+      null => (t('invite.over'), null),
+      _ when mine(m) => (roomText(kind, 'invite.view'), info),
+      _ when into => (roomText(kind, 'invite.open'), chatOf),
+      ApiGroupStatus.invited => (groupJoin(g), () => unawaited(acceptInvite(i.id))),
+      ApiGroupStatus.requested => (t('groups.requestedShort'), info),
+      _ => (roomText(kind, 'invite.view'), info),
+    };
+    final size = g == null ? null : groupSize(g.kind, g.members).replaceFirst('${t('groups.kind.${g.kind.wire}')} · ', '');
+    return (name: g?.name ?? i.name, gradient: g?.gradient ?? i.gradient, photo: g?.photo?.isNotEmpty == true ? fileUrl(g!.photo!) : null, lines: [roomText(kind, 'invite.label'), ?size], action: action, tap: tap, open: g == null ? null : into && !mine(m) ? chatOf : info);
+  }
+
+  /// Join, from the invitation: its questions first when it asks some, then its chat
+  Future<void> acceptInvite(String groupId) async {
+    ApiGroupJoinResultStatus? status;
+    await runBusyFuture(_guard(() async => status = await OcJoin.go(groupId)));
+    if (status == ApiGroupJoinResultStatus.member && !disposed) OcOpenChat.over(OcRoomIds.group(groupId));
+  }
+
   // ---- view once ----
   /// what the bubble of a view-once photo says
   String onceText(ApiMessage m) => switch (chat.onceState(m)) {
@@ -1739,13 +1797,15 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
       say(problem);
       return;
     }
-    final quote = replyTo, preview = link;
+    final quote = replyTo, preview = link, url = _linkUrl;
+    // (sent before its preview came: the send queue puts it in)
+    final late = preview == null && url != null && !_linkOff.contains(url) && !_linkNone.contains(url) ? url : null;
     text.clear();
     replyTo = null;
     sends++;
     rebuildUi();
     try {
-      await chat.send(roomId, value, replyTo: quote, preview: preview);
+      await chat.send(roomId, value, replyTo: quote, preview: preview, link: late);
     } on OcError catch (e) {
       say(e.offline ? t('chat.sendFailed') : (e.message ?? t('chat.sendFailed')));
     }
@@ -1759,7 +1819,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
 
   // ---- C2 message menu ----
   /// reacting: whoever may write, and also members of channels / a team-only lounge (they can't write but react)
-  bool get canReact => chat.canEdit || const {null, OcGate.channel, OcGate.teamOnly}.contains(chat.gate(roomId));
+  bool get canReact => chat.canEdit || const {null, OcGate.channel, OcGate.adminsOnly, OcGate.teamOnly}.contains(chat.gate(roomId));
 
   /// those of the row; before them mine, when it is another one
   List<({String key, String emoji, bool mine})> reactionChoices(ApiMessage m) => [
@@ -1790,7 +1850,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
   /// sealed, and nothing of it to show on this phone: it can only go
   OcUnopened? unopened(ApiMessage m) => chat.unopened(m);
 
-  bool _copies(ApiMessage m) => unopened(m) == null && (voiceWords(m) != null || m.text.isNotEmpty && m.call == null && m.gif == null);
+  bool _copies(ApiMessage m) => unopened(m) == null && (voiceWords(m) != null || m.text.isNotEmpty && m.call == null && m.gif == null && m.invite == null);
   String _words(ApiMessage m) => voiceWords(m) ?? shownText(m);   // (what is on screen)
 
   /// whether [m] may leave this chat (its rule, and nothing locked or gone)
@@ -1969,6 +2029,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
         action: null,
         second: null,
       ),
+      OcGate.adminsOnly => (icon: Icons.campaign_outlined, text: t('groups.gate.adminsOnly'), action: null, second: null),
       OcGate.join => (icon: Icons.group_add_outlined, text: roomText(kind, 'groups.gate.open', {'name': name}), action: roomText(kind, 'groups.join'), second: null),
       OcGate.ask => (icon: Icons.group_add_outlined, text: roomText(kind, 'groups.gate.request', {'name': name}), action: roomText(kind, 'groups.requestJoin'), second: null),
       OcGate.requested => (icon: Icons.schedule_rounded, text: roomText(kind, 'groups.gate.requested'), action: null, second: t('groups.cancelRequest')),
@@ -2020,17 +2081,20 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
   /// a private chat with a member: voice and video calls from the header (the server checks we're contacts)
   bool get canCall => OcFeatures.calls && room?.kind == OcRoomKind.pm && room?.uid != null;
 
-  /// a call in this group: its members who may write in it (the team's accounts don't take part)
-  bool get canCallGroup {
+  /// in this group's calls: its members (the team's accounts don't take part)
+  bool get _inGroup {
     final g = room?.group;
-    return OcFeatures.calls && g != null && !room!.channel && g.status == ApiGroupStatus.member && g.canPost && !chat.canEdit;
+    return OcFeatures.calls && g != null && !room!.channel && g.status == ApiGroupStatus.member && !chat.canEdit;
   }
+
+  /// starting one: who may write in it
+  bool get canCallGroup => _inGroup && room!.group!.canPost;
 
   Future<void> voiceCall() => canCallGroup ? _callGroup(false) : locator<CallService>().start(room!.uid!);
   Future<void> videoCall() => canCallGroup ? _callGroup(true) : locator<CallService>().start(room!.uid!, video: true);
 
   /// the call that is on in this group, while I'm not in it
-  ApiGroupCall? get liveCall => canCallGroup && !(_groupCalls.busy && _groupCalls.current!.info.room == roomId) ? _groupCalls.on[roomId] : null;
+  ApiGroupCall? get liveCall => _inGroup && !(_groupCalls.busy && _groupCalls.current!.info.room == roomId) ? _groupCalls.on[roomId] : null;
   Future<void> joinCall() => _groupCalls.join(roomId);
 
   /// who is in it: "Ana Test, Ben and 2 more"-like: their names, as many as fit

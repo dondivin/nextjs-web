@@ -47,6 +47,7 @@ class OcBubble extends StatelessWidget {
     this.failed,
     this.onRetry,
     this.flag,
+    this.onTap,
     this.onLongPress,
     this.onDoubleTap,
     this.wide = false,
@@ -87,7 +88,7 @@ class OcBubble extends StatelessWidget {
   /// the message this one answers (OcReplyQuote)
   final Widget? quote;
 
-  /// a photo or voice message (edge to edge for photos)
+  /// a photo, a voice message, a card…
   final Widget? media;
 
   /// under [media] without a text: on the line of the time, before it
@@ -130,11 +131,15 @@ class OcBubble extends StatelessWidget {
   /// with [quiet]: only the mark for now, the words come softly if it lasts
   final bool mute;
 
-  /// [media] is a photo or a video: as wide as the bubble, whatever is written under it
+  /// [media] is a photo, a video, a GIF or a map: as wide as the bubble, whatever is written under it, with a thin border of the
+  /// bubble's colour around it ([OcBubbleStyle.frame])
   final bool wide;
 
   /// [media] is a picture: with nothing written under it, the time is on it
   final bool picture;
+
+  /// anywhere on it, its edges too: a card that opens something (what has its own tap inside keeps it)
+  final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final VoidCallback? onDoubleTap;
   final String? semanticsLabel;
@@ -144,7 +149,16 @@ class OcBubble extends StatelessWidget {
   /// (with a [foot] the two are one card, as wide as the bubble)
   Widget _above(Widget w) => foot == null && !wide ? w : _Fill(child: w);
 
-  Widget _timeOver(Widget stamp) => Stack(children: [
+  /// a picture in its border (words under it have their own room)
+  Widget _framed(OcBubbleStyle style, Widget w, {required bool below}) {
+    final above = author != null || quote != null || forwarded != null || child != null;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(OcBubbleStyle.frame, above ? 6 : OcBubbleStyle.frame, OcBubbleStyle.frame, below ? 0 : OcBubbleStyle.frame),
+      child: ClipRRect(borderRadius: style.picture(above: above, below: below), child: w),
+    );
+  }
+
+  Widget _timeOver(Widget stamp) => Stack(fit: StackFit.passthrough, children: [
         media!,
         Positioned(
           right: 8,
@@ -202,7 +216,10 @@ class OcBubble extends StatelessWidget {
         ),
       if (quote != null) _Fill(child: Padding(padding: const EdgeInsets.fromLTRB(6, 6, 6, 0), child: quote!)),
       if (child != null) Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 0), child: child!),
-      if (media != null) _above(Padding(padding: EdgeInsets.only(top: author != null || quote != null || forwarded != null ? 6 : 0), child: over && stamp != null ? _timeOver(stamp) : media!)),
+      if (media != null)
+        _above(wide
+            ? _framed(style, over && stamp != null ? _timeOver(stamp) : media!, below: hasText || foot != null || link != null || (stamp != null && !over))
+            : Padding(padding: EdgeInsets.only(top: author != null || quote != null || forwarded != null ? 6 : 0), child: over && stamp != null ? _timeOver(stamp) : media!)),
       if (link != null) _Fill(child: Padding(padding: const EdgeInsets.fromLTRB(6, 6, 6, 0), child: link!)),
       if (hasText && note != null) ...[
         Padding(
@@ -269,7 +286,7 @@ class OcBubble extends StatelessWidget {
           constraints: BoxConstraints(maxWidth: width + style.room.horizontal),
           padding: style.room,
           child: Column(crossAxisAlignment: style.end ? CrossAxisAlignment.end : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            GestureDetector(onLongPress: onLongPress, onDoubleTap: onDoubleTap, child: bubble),
+            GestureDetector(behavior: onTap == null ? null : HitTestBehavior.opaque, onTap: onTap, onLongPress: onLongPress, onDoubleTap: onDoubleTap, child: bubble),
             if (reactions != null) Padding(padding: const EdgeInsets.only(top: 4), child: reactions!),
             if (flag != null)
               Padding(

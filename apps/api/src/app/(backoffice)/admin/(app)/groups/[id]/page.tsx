@@ -1,4 +1,4 @@
-import { roomVisibility } from '@/chat/groups'
+import { linksBy, postsBy, roomVisibility } from '@/chat/groups'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { requireUser, payloadClient } from '@/backoffice/lib/server'
@@ -38,7 +38,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
       photo={room.photo && typeof room.photo === 'object' ? room.photo.url || null : null}
       owner={room.owner && typeof room.owner === 'object' ? room.owner.displayName : room.createdBy && typeof room.createdBy === 'object' && room.createdBy.name ? `${room.createdBy.name} (team)` : null}
       members={members}
-      initial={{ name: room.name, description: room.description || '', rules: room.rules || '', kind: (room.kind || 'group') as 'group' | 'channel', join: (room.join || 'open') as 'open' | 'request' | 'invite', ...roomVisibilityForm(room), autoAdd: !!room.autoAdd, active: room.active !== false, order: room.order ?? 0, mediaView: (room.mediaView || 'everyone') as 'everyone', mediaSave: room.mediaSave !== false, allowForward: room.allowForward !== false, questions, bannedWords: roomWords(room).join('\n') }}
+      initial={{ name: room.name, description: room.description || '', rules: room.rules || '', kind: (room.kind || 'group') as 'group' | 'channel', join: (room.join || 'open') as 'open' | 'request' | 'invite', ...roomVisibilityForm(room), autoAdd: !!room.autoAdd, active: room.active !== false, order: room.order ?? 0, mediaView: (room.mediaView || 'everyone') as 'everyone', mediaSave: room.mediaSave !== false, allowForward: room.allowForward !== false, membersPost: postsBy(room) === 'everyone', membersLink: linksBy(room) === 'everyone', memberContact: room.memberContact === true, questions, bannedWords: roomWords(room).join('\n') }}
     />
   )
 }

@@ -78,6 +78,9 @@ abstract final class OcRoomIds {
 /// The others are only under Find channels / Find groups, not on my lists.
 abstract final class OcJoined {
   static bool of(ApiGroup g) => g.status != ApiGroupStatus.none || g.isAdmin || g.isOwner;
+
+  /// invited and not in it: it isn't one of my chats yet (the invitation is in the chat with who sent it, or a request)
+  static bool invited(ApiGroup g) => g.status == ApiGroupStatus.invited && !g.isAdmin && !g.isOwner;
 }
 
 class OcRoom {
@@ -197,6 +200,9 @@ enum OcGate {
   readOnly,
   teamOnly,
   channel,
+
+  /// a group where only its admins write
+  adminsOnly,
   join,
   ask,
   requested,

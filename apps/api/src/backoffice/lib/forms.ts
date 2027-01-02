@@ -118,6 +118,10 @@ export const groupSchema = z.object({
   mediaView: z.enum(['everyone', 'members', 'team', 'none']),
   mediaSave: z.boolean(),
   allowForward: z.boolean(),   // its messages can be forwarded to other chats
+  // a group's own choices (a channel: its admins write and send links, its followers don't see each other)
+  membersPost: z.boolean(),
+  membersLink: z.boolean(),
+  memberContact: z.boolean(),
   // questions asked when joining (checked again on the server: src/chat/questions.ts)
   questions: z.array(z.object({
     id: z.string().optional(),

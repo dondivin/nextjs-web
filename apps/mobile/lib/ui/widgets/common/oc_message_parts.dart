@@ -15,6 +15,7 @@ import 'oc_pressable.dart';
 import 'oc_edit_motion.dart';
 import 'oc_moving.dart';
 import 'oc_quick_tap.dart';
+import 'oc_skeleton.dart';
 import 'oc_wallpaper.dart';
 
 /// The ticks of my message: ✓ sent, ✓✓ delivered, ✓✓ in the action colour read, a clock while sending.
@@ -976,10 +977,13 @@ class _OcVoiceViewState extends State<OcVoiceView> {
 /// sender's side had it fetched once): this phone loads nothing. A wide picture takes the whole width of the bubble,
 /// a small one sits at the start. [compact]: over the message box, while writing.
 class OcLinkCard extends StatelessWidget {
-  const OcLinkCard({super.key, required this.title, this.text, this.site, this.image, this.width, this.height, this.mine = false, this.compact = false, this.onTap});
+  const OcLinkCard({super.key, required this.title, this.text, this.site, this.image, this.width, this.height, this.mine = false, this.compact = false, this.loading = false, this.onTap});
 
   final String title;
   final String? text;
+
+  /// its page is being fetched: a shimmer where its picture comes
+  final bool loading;
 
   /// "bbc.com"
   final String? site;
@@ -1004,7 +1008,11 @@ class OcLinkCard extends StatelessWidget {
         ? null
         : Image(key: const Key('link-picture'), image: pic, fit: BoxFit.cover, gaplessPlayback: true, excludeFromSemantics: true, errorBuilder: (_, _, _) => const SizedBox.shrink());
     // (no picture: over the message box, the link sign says what this is)
-    if (picture == null && compact) picture = Center(child: Icon(Icons.link_rounded, size: 26, color: soft));
+    if (loading) {
+      picture = OcSkeleton(label: title, child: const OcSkeletonBox(height: double.infinity, radius: 0));
+    } else if (picture == null && compact) {
+      picture = Center(child: Icon(Icons.link_rounded, size: 26, color: soft));
+    }
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.center,

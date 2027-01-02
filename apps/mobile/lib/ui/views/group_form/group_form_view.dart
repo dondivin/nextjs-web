@@ -52,9 +52,20 @@ class GroupFormView extends StackedView<GroupFormViewModel> {
               line,
             ],
             OcComing(child: m.e2ee ? null : Column(children: [OcRoomPreview(m), line])),
-            OcRoomForwarding(m),
+            OcSwitchRow(key: const ValueKey('room.post'), title: m.t('rooms.post'), hint: m.t('rooms.postHint'), value: m.membersPost, onChanged: (v) => m.set(() => m.membersPost = v)),
             line,
-            OcSwitchRow(key: const ValueKey('room.contact'), title: m.t('rooms.contact'), hint: m.t('rooms.contactHint'), value: m.contact, onChanged: (v) => m.set(() => m.contact = v)),
+            // (who can't write can't send a link either)
+            OcComing(
+              child: !m.membersPost
+                  ? null
+                  : Column(children: [
+                      OcSwitchRow(key: const ValueKey('room.links'), title: m.t('rooms.links'), hint: m.t('rooms.linksHint'), value: m.membersLink, onChanged: (v) => m.set(() => m.membersLink = v)),
+                      line,
+                    ]),
+            ),
+            OcSwitchRow(key: const ValueKey('room.contact'), title: m.t('rooms.meet'), hint: m.t(m.shows ? 'rooms.meetShown' : 'rooms.meetHint'), value: m.contact, onChanged: (v) => m.set(() => m.contact = v)),
+            line,
+            OcRoomForwarding(m),
           ]),
         )),
         OcRoomQuestions(m),

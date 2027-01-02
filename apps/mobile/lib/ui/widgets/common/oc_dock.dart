@@ -205,7 +205,7 @@ class _OcDockState extends State<OcDock> with SingleTickerProviderStateMixin {
                               child: OcPressable(
                                 onTap: () => widget.onSelect(i),
                                 selected: i == widget.index,
-                                label: items[i].label,
+                                label: items[i].count > 0 ? '${items[i].label}, ${items[i].count}' : items[i].label,   // (the number is read out too)
                                 child: _Item(
                                   item: items[i],
                                   open: open[i],
@@ -254,9 +254,9 @@ class _Item extends StatelessWidget {
               Icon(item.icon, size: 22, color: Color.lerp(p.ink, p.onAction, onPill)),
               if (item.count > 0)
                 Positioned(
-                  top: -8,
-                  right: -12,
-                  child: OcBadge(count: item.count, inverted: onPill > .5),
+                  top: -7,
+                  left: 14,   // (a longer number grows away from the icon)
+                  child: OcBadge(count: item.count, inverted: onPill > .5, small: true),
                 ),
             ],
           ),

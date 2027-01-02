@@ -284,6 +284,7 @@ type GroupView = {
   vis: 'public' | 'members' | 'hidden'; preview: boolean
   forward: boolean
   questions: Question[]; answered: boolean; myAnswers?: Record<string, string>
+  invitedBy?: string                             // status `invited`: who invites me
   badges?: Record<string /*uid*/, string[]>      // answers shown as badges (only those this viewer may see; changes come with `groups` and `sync`)
   bannedWords?: string[]                         // admins only
 }
@@ -447,14 +448,14 @@ Accept: text/event-stream
 | Action | Body | → | Notes |
 |---|---|---|---|
 | `people` 🔒 | `{ q, room? }` | `{ people: [{ uid, ...Profile }], profiles }` | Username search, ≥ 2 chars, 20 results, banned excluded. A role without private chats gets `[]` — except a room admin passing `room` (to invite). |
-| `chat-request` 🔒 | `{ to, note? }` | `{ status: 'accepted' \| 'pending-out' }` | note ≤ 140 chars (rules apply). Target's policy: `request` → pending · `everyone` → opens at once · `nobody` → refused. If they had already asked me → accepted. Limits: 10 pending, 20/day, 7 days after a decline. |
+| `chat-request` 🔒 | `{ to, note? }` | `{ status: 'accepted' \| 'pending-out' }` | note ≤ 140 chars (rules apply). Target's policy: `request` → pending · `everyone` → opens at once · `nobody` → refused. If they had already asked me → accepted. The other person is notified once (§8.7): the name, never the note. Limits: 10 pending, 20/day, 7 days after a decline. |
 | `chat-respond` 🔒 | `{ uid, action }` | `{}` | `accept` / `decline` (incoming pending) · `cancel` (my pending) · `block` (any state) · `unblock` (only who blocked). A declined request is invisible to both; a block is only visible to the blocker. |
 
 ### 8.5 Groups & channels — members
 
 | Action | Body | → | Notes |
 |---|---|---|---|
-| `groups` | `{ have: string[] }` | `{ groups, gMsgs, profiles }` | Call after a `groups` event. `have`: room ids whose messages you already hold (≤ 200) — those aren't re-sent. Toast when I'm newly `invited` or my request was accepted. |
+| `groups` | `{ have: string[] }` | `{ groups, gMsgs, profiles }` | Call after a `groups` event. `have`: room ids whose messages you already hold (≤ 200) — those aren't re-sent. A room with status `invited` isn't one of my chats: show its invitation (§8 `invite`), or list it with the requests when no message on this phone has it (`invitedBy` says who). |
 | `group-join` | `{ id, answers? }` | `{ status: 'member' \| 'requested' }` | open or invited → member; request → requested; invite-only → refused. `answers`: `{ [questionId]: answer }` (required ones). |
 | `group-answers` | `{ id, answers }` | `{}` | Answer / change my answers (members & people waiting) |
 | `group-leave` | `{ id }` | `{}` | Leave · cancel my request · decline an invite |
@@ -466,11 +467,11 @@ Accept: text/event-stream
 
 | Action | Body | → | Who |
 |---|---|---|---|
-| `room-create` | `{ name, description, rules, kind, join, visibility, preview, forward, gradient?, questions?, bannedWords? }` | `{ id }` | Role rights (§5.2); creator becomes owner + admin |
+| `room-create` | `{ name, description, rules, kind, join, visibility, preview, forward, contact?, post?, links?, gradient?, questions?, bannedWords? }` | `{ id }` | Role rights (§5.2); creator becomes owner + admin. Groups: `contact` members see and can message each other (default on), `post` `everyone` (default) or `admins`, `links` `admins` (default) or `everyone`. `room-update`: left out = kept |
 | `room-update` | `{ id, ...same fields }` | `{}` | Owner / admins / team. **Full replace: send every field** (missing description/rules become empty, `join` open, `visibility` public, `preview` false, `forward` on). `questions` / `bannedWords` are kept when not sent. **`kind` never changes:** another one than it has is refused (`rooms.err.kindFixed`); not sent = kept. |
 | `room-remove` | `{ id, mode: 'delete' \| 'archive' }` | `{}` | Owner / team. delete = room, memberships, messages and its encryption key erased for good; anything else = archive (hidden, kept) |
 | `room-members` | `{ id }` | `{ list: [{ uid, status, admin, owner, team?, answers }], owner, profiles, questions }` | Admins: members, requests, invites + answers |
-| `room-member` | `{ id, uid, action }` | `{}` | `invite` · `accept` · `decline` · `remove` (admins) · `admin` / `unadmin` (owner / team; the person must already be a member). Inviting someone who asked to join accepts them. The owner can't be removed. |
+| `room-member` | `{ id, uid, action }` | `{}` | `invite` · `accept` · `decline` · `remove` (admins) · `admin` / `unadmin` (owner / team; the person must already be a member). Inviting someone who asked to join accepts them; anyone else newly invited is told (§8 `invite`); 403 when one of the two blocked the other. The owner can't be removed. |
 | `room-invite` | `{ id, action: 'peek' \| 'get' \| 'reset' \| 'off' }` | `{ token \| null }` | peek = look only · get = create if missing · reset = new link (old stops) · off = no link. Link: `https://<domain>/<lang>/chat/join-<token>` |
 | `room-photo` (multipart) | `id`, `file` or `remove=1` | `{ photo }` | Square-cropped 512 px |
 | `room-color` | `{ id, gradient }` | `{}` | One of the room colours (strict format `linear-gradient(<deg>deg, #RRGGBB, #RRGGBB)`) |
@@ -483,7 +484,7 @@ split by lines / commas). Room colours offered: `ROOM_COLORS` in `src/chat/gradi
 
 | Action | Body | → | Notes |
 |---|---|---|---|
-| `push-subscribe` 🔒 | browser: `{ sub: { endpoint, keys: { p256dh, auth } }, locale }` · app: `{ native: { kind: 'expo' \| 'fcm' \| 'apns', token, platform: 'ios' \| 'android', draws? }, locale }` | `{}` | Only kinds listed in `config.push.native` (else 503 `push.err.off`); a bad token → `push.err.device`. Re-send on every app start and after sign-in (the phone may have changed account; one row per phone). |
+| `push-subscribe` 🔒 | browser: `{ sub: { endpoint, keys: { p256dh, auth } }, locale }` · app: `{ native: { kind: 'expo' \| 'fcm' \| 'apns', token, platform: 'ios' \| 'android', draws?, notes? }, locale }` | `{}` | Only kinds listed in `config.push.native` (else 503 `push.err.off`); a bad token → `push.err.device`. Re-send on every app start and after sign-in (the phone may have changed account; one row per phone). |
 | `push-unsubscribe` | browser: `{ endpoint }` · app: `{ native: { kind, token } }` | `{}` | Turn off / sign out (before `logout`) |
 | `push-prefs` 🔒 | `{}` to read · `{ preview: bool }` · `{ mute: { room: 'g:<id>', on: bool } }` | `{ preview, muted: string[] }` | `preview:false` → lock screen says only "New message". Mute: groups/channels only (≤ 200). |
 
@@ -503,7 +504,9 @@ in a lounge kept for the team). *iPhone:* the push carries `category: "message"`
 text action. *Android:* a phone that subscribes with `draws: true` gets messages as data only and draws them itself:
 `{ kind: 'msg', room, id, url, title, who, said, reply?, hint?, me, channel, failed, until? }` (`reply` absent = no
 button; `who` empty = text hidden on the lock screen; `until` = when a disappearing message goes, ms). Without `draws` it
-gets a ready-made notification, as before. The reply is an ordinary `send` by the app (`cipher` in encrypted chats).
+gets a ready-made notification, as before. With `notes: true` (app 1.0.9) the same goes for what is about a person, drawn with their
+picture and no Reply: `kind: 'request'` (a chat request: `room: 'requests'` = the Requests page, `id` = who asks) and `kind: 'invite'`
+(from someone I don't chat with: `room` = the group). iPhones get them ready-made, without the picture. The reply is an ordinary `send` by the app (`cipher` in encrypted chats).
 
 ### 8.8 Personal stickers
 
@@ -841,8 +844,11 @@ phone's encrypted database, so a phone that lost its chats has no key and never 
   URL, at most 640 px and 40 KB, `w` × `h`): it travels in the message, so receivers load nothing again. Local / private addresses, ports other than
   80 / 443 and non-pages give `null`; 20 a minute per person. Encrypted chats: put the preview inside the sealed
   message. Plain chats: `send { …, preview: '<url>' }` attaches it as `preview` (the address must be in the text;
-  members may send links only in an accepted private chat, the team everywhere). Show a preview only when its `url`
-  is one of the links of the text.
+  who may send links: §10). `unsafe: true` with `preview: null`: a known dangerous site, or a short address that leads to one.
+  The app says so and doesn't send it; in an encrypted chat only this stops it (the server can't read the message), so there only
+  a link whose preview was asked is checked (the first of a message). Show a preview only when its `url`
+  is one of the links of the text. An answer from the cache doesn't count towards the 20. The app asks while the link is
+  written (at once when pasted) and says so; a message sent before the answer waits up to 8 s for it in the send queue.
 - **Edit history**: every `edit` keeps the version before (encrypted like the message; for a sealed message, its
   earlier sealed form). `message-edits { id }` → `{ versions: [{ at, text? | cipher? }] }`, newest first, at most 20,
   for anyone who can read the message. Deleting the message deletes them.
@@ -898,6 +904,13 @@ admins; channels and the other chats don't have it.
   `removed` (`uid`: the person); `admin` (`uid`, `off`). Who gets them (`apps/api/src/chat/line-rules.ts`): those about people
   only the members, and only the admins and that person where members can't see each other (`contact` off); `admin` only that
   person; the team all. Never someone reading before joining. A channel has none about people. No notification, not unread.
+- **Invitations** (`apps/api/src/chat/invites.ts`): `room-member { action: 'invite' }` writes a message with `invite: { id, name, kind,
+  gradient? }` into the private chat of the two (the help chat when the team invites), by who invites; it is unread and
+  notifies like any message. Plain also in an encrypted chat (the server wrote it). Draw a card: picture, name, what it is, and
+  what can be done now, read from the room in `groups`: `invited` → Join / Follow, `member` → open it, not there → no longer
+  works. `text` is for older apps. It can't be edited or forwarded. The two have no accepted private chat → no message, only a
+  push `{ kind: 'invite', room: 'g:<id>' }` (at most 20 such people a minute per inviter). Invited again within the hour: the
+  first message counts again, no second one.
   They are apart from `note` because app 1.0.6 words every `note` it doesn't know as the disappearing messages being turned off.
 - A change adds a line to the chat: a message with `note: { k: 'timer', s }` (`by` = who did it). Show it in the app's own
   words; `text` is only for older apps. It is never unread, sends no push, and can't be edited, pinned or forwarded.
@@ -1055,7 +1068,7 @@ The server refuses (400) — the app should check first for instant feedback (sa
 | Too long | > Chat settings max length (default 400) | `chat.err.tooLong` |
 | Muted | — | `rule.muted` |
 | Slow mode | shared rooms, members only | `rule.slow` (`{s}` seconds) |
-| Links | `http(s)://`, `www.`, `t.me/`, `wa.me/`, `name.com/.net/.org/.io/.bet/.xyz/.me/.co/.ly/.app/.link/.site/.online/.info/.biz/.tv/.gg` | `rule.links`. **Allowed in an accepted private chat** (since 2026-12-27): the links are taken out, then the rules below check the rest (`wa.me/<number>` still counts as a phone number). Sealed chats: only the phone can check. Same examples for both sides: `apps/mobile/test/fixtures/link_rules.json` |
+| Links | `http(s)://`, `www.`, `t.me/`, `wa.me/`, `name.com/.net/.org/.io/.bet/.xyz/.me/.co/.ly/.app/.link/.site/.online/.info/.biz/.tv/.gg` | **Allowed in an accepted private chat**, and in a group or channel for its admins, or for everyone when `Group.links` is `everyone` (since 2027-01-02). Else `rule.linksAdmins` (a group) or `rule.noLinks`. To a known dangerous site: `rule.unsafeLink`, from anyone (`chat/link-safety.ts`). Where allowed, the links are taken out, then the rules below check the rest (`wa.me/<number>` still counts as a phone number). Sealed chats: only the phone can check. Same examples for both sides: `apps/mobile/test/fixtures/link_rules.json` |
 | Promo codes | "promo code", "bonus code", "ref link", "use my code", "code:"… with no exception since 2026-12-30 | `rule.codes` |
 | Emails | `x@y.z` | `rule.emails` |
 | Phone numbers | ≥ 8 digits in a number-like run | `rule.phones` |
@@ -1235,7 +1248,7 @@ WhatsApp and Telegram are general. Our edge: **we are where the match is**. Ever
 | Archive / pin chats in the list, chat folders | ✗ | [app] (local) |
 | Last-seen privacy, read-receipts off | ✓ | `privacy` (§8), `LastSeenView` |
 | Block from any message / person card | private chats only | [server] global block list |
-| Link previews | private chats and the team | `link-preview` |
+| Link previews | where links may be sent (§10) | `link-preview` |
 | Video messages / files | ✗ | [server] new upload kinds |
 | Multi-device sessions list | ✗ | [server] |
 | Offline send queue | ✗ | [app] queue with `clientId`, retry on reconnect |

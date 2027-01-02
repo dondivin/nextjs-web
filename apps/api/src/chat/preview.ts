@@ -22,6 +22,7 @@ import { BlockList, isIP } from 'net'
 import { lookup as dnsLookup } from 'dns'
 import sharp from 'sharp'
 import type { LinkPreview } from './data'
+import { unsafeHost } from './link-safety'
 import { holdsLink } from './links'
 import { perMinute } from './rate'
 import { ChatError, type Ctx } from './service'
@@ -133,9 +134,12 @@ function getOnce(u: URL, max: number, accept: string, deadline: number, until?: 
     req.end()
   })
 }
+/** the address is, or leads to, a known dangerous site (link-safety.ts) */
+class Unsafe extends Error {}
 async function safeGet(start: URL, max: number, accept: string, deadline: number, until?: string): Promise<Got> {
   let u = start
   for (let i = 0; i <= REDIRECTS; i++) {
+    if (unsafeHost(u.hostname)) throw new Unsafe()
     const r = await getOnce(u, max, accept, deadline, until)
     if (!r.location) return r
     const next = cleanUrl(new URL(r.location, u).toString())
@@ -200,23 +204,26 @@ export async function fetchPreview(u: URL): Promise<LinkPreview | null> {
   return { url: u.toString(), title: h.title, desc: h.desc, site: h.site || r.url.hostname.replace(/^www\./, ''), ...(picture || {}) }
 }
 
-const inflight = new Map<string, Promise<LinkPreview | null>>()
+type Look = { preview: LinkPreview | null; unsafe?: boolean }
+const inflight = new Map<string, Promise<Look>>()
 /** a preview from the day's cache, else fetched now (one fetch per address at a time); null when there is none.
- *  `mayFetch`: asked only when the page must be fetched (one already in the cache costs nothing). */
-export async function previewFor(payload: Payload, u: URL, mayFetch: () => boolean = () => true): Promise<LinkPreview | null> {
+ *  `mayFetch`: asked only when the page must be fetched (one already in the cache costs nothing).
+ *  `unsafe`: a known dangerous site, or an address that leads to one. */
+export async function previewFor(payload: Payload, u: URL, mayFetch: () => boolean = () => true): Promise<Look> {
+  if (unsafeHost(u.hostname)) return { preview: null, unsafe: true }
   const key = u.toString()
   const hit = await payload.find({ collection: 'link-previews', where: { url: { equals: key } }, limit: 1, depth: 0, overrideAccess: true })
   const row = hit.docs[0]
-  if (row && Date.now() - Date.parse(String(row.fetchedAt)) < (row.ok ? KEEP_MS : KEEP_FAILED_MS)) return row.ok ? (row.data as LinkPreview) : null
-  if (!mayFetch()) return null
+  if (row && Date.now() - Date.parse(String(row.fetchedAt)) < (row.ok ? KEEP_MS : KEEP_FAILED_MS)) return row.ok ? { preview: row.data as LinkPreview } : { preview: null, ...((row.data as { unsafe?: boolean } | null)?.unsafe ? { unsafe: true } : {}) }
+  if (!mayFetch()) return { preview: null }
   let p = inflight.get(key)
   if (!p) {
-    p = fetchPreview(u).catch(() => null)
+    p = fetchPreview(u).then((preview): Look => ({ preview }), (e): Look => ({ preview: null, ...(e instanceof Unsafe ? { unsafe: true } : {}) }))
     inflight.set(key, p)
     p.finally(() => inflight.delete(key))
   }
   const got = await p
-  const data = { url: key, ok: !!got, data: (got || null) as never, fetchedAt: new Date().toISOString() }
+  const data = { url: key, ok: !!got.preview, data: (got.preview || (got.unsafe ? { unsafe: true } : null)) as never, fetchedAt: new Date().toISOString() }
   try {
     if (row) await payload.update({ collection: 'link-previews', id: row.id, data, overrideAccess: true })
     else await payload.create({ collection: 'link-previews', data, overrideAccess: true })
@@ -232,13 +239,14 @@ export async function dropOldPreviews(payload: Payload) {
 /* a few previews a minute per person (each one makes the server fetch a page) */
 const allow = perMinute(20)
 
-/** `link-preview` {url} → { preview: {…} | null } */
+/** `link-preview` {url} → { preview: {…} | null, unsafe?: true } */
 export async function linkPreview(ctx: Ctx, b: Record<string, unknown>) {
   if (ctx.viewer.kind !== 'member' && ctx.viewer.kind !== 'staff' || !ctx.viewer.uid) throw new ChatError(ctx.t('chat.signInToJoin'), 401)
   const u = cleanUrl(b.url)
   if (!u) return { preview: null }
-  if (!allow(ctx.viewer.uid)) throw new ChatError(ctx.t('chat.err.previewTooFast'), 429)
-  return { preview: await previewFor(ctx.payload, u) }
+  const uid = ctx.viewer.uid
+  // (one in the cache costs nothing: the phone asks again when the message goes)
+  return await previewFor(ctx.payload, u, () => { if (!allow(uid)) throw new ChatError(ctx.t('chat.err.previewTooFast'), 429); return true })
 }
 
 /** for `send`: the preview of `want` when that address is in the text (else none) */
@@ -248,5 +256,7 @@ export async function previewForSend(ctx: Ctx, text: string, want: unknown): Pro
   const uid = ctx.viewer.uid
   if (!uid) return undefined
   // (the composer already had it fetched: the message takes it from the cache, the page isn't loaded again)
-  return (await previewFor(ctx.payload, u, () => allow(uid))) || undefined
+  const { preview, unsafe } = await previewFor(ctx.payload, u, () => allow(uid))
+  if (unsafe) throw new ChatError(ctx.t('rule.unsafeLink'))
+  return preview || undefined
 }

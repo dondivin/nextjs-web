@@ -24,8 +24,8 @@ abstract final class OcMessageRules {
       .replaceAll(RegExp('[^a-z]'), '');
 
   /// [shared]: a room many people read (slow mode and "repeat" apply); [slowLeft]: seconds of slow mode left;
-  /// [lastText] / [lastAt]: my previous message in this room (repeat check); [links]: web links are allowed there (an
-  /// accepted private chat).
+  /// [lastText] / [lastAt]: my previous message in this room (repeat check); [links]: web links are allowed there
+  /// (`ChatService.mayLink`), and the words when not ([linkRule]).
   static (String, Map<String, Object>)? check(
     String text, {
     required int maxLength,
@@ -33,6 +33,7 @@ abstract final class OcMessageRules {
     bool muted = false,
     bool shared = false,
     bool links = false,
+    String linkRule = 'rule.noLinks',
     int slowLeft = 0,
     List<String> bannedWords = const [],
     String? lastText,
@@ -43,7 +44,7 @@ abstract final class OcMessageRules {
     if (team) return null;
     if (muted) return ('rule.muted', const {});
     if (shared && slowLeft > 0) return ('rule.slow', {'s': slowLeft});
-    if (!links && OcLinks.has(text)) return ('rule.links', const {});
+    if (!links && OcLinks.has(text)) return (linkRule, const {});
     if (links) text = OcLinks.without(text);   // (a link's own numbers aren't a phone number)
     if (_email.hasMatch(text)) return ('rule.emails', const {});
     if (_phone.hasMatch(text) && text.replaceAll(RegExp(r'\D'), '').length >= 8) return ('rule.phones', const {});

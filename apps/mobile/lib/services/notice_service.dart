@@ -118,6 +118,9 @@ class NoticeService {
   }
 
   // ---- a tap ----
+  /// the "chat" of a notification about a chat request
+  static const requests = 'requests';
+
   String? _open;
   bool _home = false;
 
@@ -132,7 +135,8 @@ class NoticeService {
     if (locator<LiveService>().room == room) return;   // (it is the chat on screen)
     final nav = locator<NavigationService>();
     if (!locator<CallService>().busy) nav.popUntil((r) => r.isFirst);   // (a call keeps its screen, under the chat)
-    unawaited(nav.navigateToConversationView(roomId: room));
+    // (somebody asks to chat: their request is with the others)
+    unawaited(room == requests ? nav.navigateToRequestsView() : nav.navigateToConversationView(roomId: room));
   }
 
   /// the chat list is up (StartService)

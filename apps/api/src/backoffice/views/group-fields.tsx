@@ -9,7 +9,7 @@ import type { GroupForm } from '@/backoffice/lib/forms'
 
 /** Labels shared by the list and the editor. */
 export const KIND = {
-  group: { label: 'Group', hint: 'Every member can post', icon: MessagesSquare },
+  group: { label: 'Group', hint: 'Its members talk together', icon: MessagesSquare },
   channel: { label: 'Channel', hint: 'Only its admins post; followers read and react', icon: Megaphone },
 } as const
 export const JOIN = {
@@ -78,6 +78,13 @@ const WORDS = {
   channel: { name: 'e.g. Announcements', about: 'What this channel is about', see: 'Who can find it', preview: 'Can read before following', previewHint: 'People who find the channel can read it without following. Off: they see its name and description, and must follow to read.', join: 'How people follow it', rules: 'Channel rules (optional)' },
 } as const
 
+/** What the members of a group may do (a channel's followers only read and react). */
+const MEMBERS = [
+  { name: 'membersPost', label: 'Members can send messages', on: 'Everyone in the group writes.', off: 'Only its admins write; members read, react and answer polls.' },
+  { name: 'membersLink', label: 'Members can send links', on: 'Everyone who writes here can send web links.', off: 'Only its admins can send web links. Links to known dangerous sites are always refused.' },
+  { name: 'memberContact', label: 'Members can see and message each other', on: 'Members see who is in the group, who joins and who leaves, and can start a private chat.', off: 'Members see only the admins and themselves. Turning this on shows people who joined when it was off.' },
+] as const
+
 /** The settings of a group or of a channel (chosen when it is made, never changed), used by the "new" sheet and its page. */
 export function GroupFields({ kind, control, register, errors }: { kind: 'group' | 'channel'; control: Control<GroupForm>; register: UseFormRegister<GroupForm>; errors: FieldErrors<GroupForm> }) {
   const w = WORDS[kind]
@@ -118,6 +125,19 @@ export function GroupFields({ kind, control, register, errors }: { kind: 'group'
           <span className="leading-tight"><b className="font-medium">Add new members automatically</b><span className="mt-0.5 block text-xs text-muted-foreground">Every account created from now on joins this room. Existing accounts: use “Add all members” on the room page.</span></span>
         </label>
       )} />
+      {kind === 'group' && (
+        <div className="grid gap-2">
+          <Label>What members can do</Label>
+          {MEMBERS.map((s) => (
+            <Controller key={s.name} control={control} name={s.name} render={({ field }) => (
+              <label className="flex items-start gap-3 rounded-lg border p-3 text-sm">
+                <Switch checked={field.value} onCheckedChange={field.onChange} className="mt-0.5" />
+                <span className="leading-tight"><b className="font-medium">{s.label}</b><span className="mt-0.5 block text-xs text-muted-foreground">{field.value ? s.on : s.off}</span></span>
+              </label>
+            )} />
+          ))}
+        </div>
+      )}
       <div className="grid gap-2">
         <Label>Pictures & voice messages</Label>
         <Controller control={control} name="mediaView" render={({ field }) => (

@@ -24,6 +24,8 @@ export const PushSubscriptions: CollectionConfig = {
     { name: 'platform', type: 'select', options: [{ label: 'iOS', value: 'ios' }, { label: 'Android', value: 'android' }] },
     // Android: the app draws message notifications itself (with a Reply button), so they are sent to it as data only
     { name: 'draws', type: 'checkbox' },
+    // ... and the others about people (chat requests, invitations), with the person's picture (app 1.0.9)
+    { name: 'notes', type: 'checkbox' },
     { name: 'locale', type: 'text' },
     { name: 'device', type: 'text' },   // members: the device it belongs to (member-devices), so signing one out stops only its own
   ],

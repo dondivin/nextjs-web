@@ -310,7 +310,9 @@ object Notices {
         val start = c.packageManager.getLaunchIntentForPackage(c.packageName) ?: return null
         start.putExtra(ROOM, room).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val open = PendingIntent.getActivity(c, room.hashCode(), start, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val face = roomFace(c, d)
+        // (not in a chat with them yet: the person's own picture, and the phone isn't told of a chat)
+        val about = d.getString("kind").let { it == "request" || it == "invite" }
+        val face = if (about) Faces.of(c, d.getString("pic"), d.getString("tint"), sender(d)) else roomFace(c, d)
         val b = NotificationCompat.Builder(c, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_talkbie)
             .setColor(Faces.BRAND)
@@ -323,7 +325,7 @@ object Notices {
         // Android 11 and later draw a chat's notification with its picture in front, as other chat apps have it, once the
         // chat is known as one (a long press on the app's icon lists the last ones too)
         val title = d.getString("title").takeUnless { it.isNullOrEmpty() } ?: sender(d)
-        try {
+        if (!about) try {
             val chat = ShortcutInfoCompat.Builder(c, room).setShortLabel(title).setLongLived(true).setIntent(Intent(start).setAction(Intent.ACTION_MAIN))
                 .setIcon(IconCompat.createWithBitmap(face))
             if (!room.startsWith("g:")) chat.setPerson(Person.Builder().setName(title).build())
@@ -362,7 +364,7 @@ class NoticePushReceiver : BroadcastReceiver() {
             if (!MainActivity.inFront) Rings.picture(context.applicationContext, x)
             return
         }
-        if (x.getString("kind") != "msg" || x.getString("said") == null || MainActivity.inFront) return
+        if (x.getString("kind") !in DRAWN || x.getString("said") == null || MainActivity.inFront) return
         // (only the texts of the message, not Firebase's own fields: they are kept with the Reply button)
         val d = Bundle()
         for (k in FIELDS) x.getString(k)?.let { d.putString(k, it) }
@@ -381,7 +383,9 @@ class NoticePushReceiver : BroadcastReceiver() {
     }
 
     private companion object {
-        val FIELDS = listOf("room", "id", "title", "who", "said", "reply", "hint", "until", "me", "channel", "failed", "sealed", "pic", "tint", "roomPic", "roomTint")
+        /// a message, and what is about a person: a chat request, an invitation from someone I don't chat with
+        val DRAWN = setOf("msg", "request", "invite")
+        val FIELDS = listOf("kind", "room", "id", "title", "who", "said", "reply", "hint", "until", "me", "channel", "failed", "sealed", "pic", "tint", "roomPic", "roomTint")
     }
 }
 

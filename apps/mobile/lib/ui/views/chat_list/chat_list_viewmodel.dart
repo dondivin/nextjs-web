@@ -204,8 +204,23 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
 
   // ---- B4 requests ----
   List<ApiPmRel> get requests => chat.requests;
-  String get requestsTitle => requests.length == 1 ? t('app.requests1') : t('app.requests', {'n': requests.length});
+  List<ApiGroup> get invites => chat.invites;
+  bool get hasRequests => requests.isNotEmpty || invites.isNotEmpty;
+  int get requestsN => requests.length + invites.length;
+
+  /// the pictures on the card: people first, then groups
+  List<OcRoomPicture> get requestsFaces => [
+        for (final r in requests.take(2)) person(r.uid),
+        for (final g in invites.take(2)) chat.roomPicture(OcRoom(id: OcRoomIds.group(g.id), kind: OcRoomKind.group, title: g.name, group: g)),
+      ].take(2).toList();
+
+  /// "2 chat requests · 1 invitation"
+  String get requestsTitle => [
+        if (requests.isNotEmpty) requests.length == 1 ? t('app.requests1') : t('app.requests', {'n': requests.length}),
+        if (invites.isNotEmpty) invites.length == 1 ? t('invite.one') : t('invite.many', {'n': invites.length}),
+      ].join(' · ');
   String get requestsWho {
+    if (invites.isNotEmpty) return [for (final r in requests) chat.nameOf(r.uid), for (final g in invites) g.name].join(', ');
     final names = requests.take(2).map((r) => chat.nameOf(r.uid)).join(', ');
     final more = requests.length - 2;
     if (requests.length == 1) return t('app.requestsWho1', {'name': names});
