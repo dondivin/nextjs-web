@@ -8,6 +8,9 @@
  *   callee: call-answer { id, sdp }            → caller gets `callAnswer`
  *   both:   call-ice { id, candidates }        → the other gets `callIce`;  call-update { id, sdp, sdpType } → `callSdp`
  *   either: call-end { id, reason }            → both get `callEnd` { status, duration }
+ *   either: call-add { id, uids, cam?, mic? }  → more people: the call becomes one of several people without a group
+ *                                       (`widen` in group-calls.ts) and the other phone gets `callMoved` { id, to }: it goes into `to`
+ *                                       (`gcall-join`). Only when both apps said they can (`adds` in call-start / call-answer).
  * Not answered in 45 s → missed. A call that ends leaves a line in the private chat ("Missed voice call", "Video call · 3:12").
  *
  * TURN (calls between networks that block direct connections): TURN_URLS (comma-separated, e.g.
@@ -24,7 +27,7 @@ import { isObjectId, profilesFor } from './data'
 import { takenHere } from './devices'
 import { pushToMember } from './push'
 import { ChatError, dictionary, needPoster, type Ctx } from './service'
-import { groupHistory, hideFromHistory, inGroupCall } from './group-calls'
+import { gcallAdd, gcallJoin, groupHistory, hideFromHistory, inGroupCall, widen } from './group-calls'
 
 type Body = Record<string, unknown>
 const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '')
@@ -91,7 +94,7 @@ export async function callStart(ctx: Ctx, b: Body) {
   const grouped = await inGroupCall(ctx.payload, [me, to])   // (src/chat/group-calls.ts)
   if (grouped.has(me)) throw new ChatError(ctx.t('calls.err.inCall'), 409)
   const busy = live.length > 0 || grouped.has(to)   // the other person is in a call
-  const call = (await ctx.payload.create({ collection: 'calls', overrideAccess: true, data: { caller: me, callee: to, kind, status: busy ? 'busy' : 'ringing', ...(busy ? { endedAt: new Date().toISOString() } : { offer: sdp, early: [] }) } })) as Call
+  const call = (await ctx.payload.create({ collection: 'calls', overrideAccess: true, data: { caller: me, callee: to, kind, status: busy ? 'busy' : 'ringing', ...(busy ? { endedAt: new Date().toISOString() } : { offer: sdp, early: [] }), adds: b.adds === true ? [me] : [] } })) as Call
   const id = String(call.id)
   if (busy) {
     await callLine(ctx.payload, call, 'busy')
@@ -125,6 +128,7 @@ export async function callGet(ctx: Ctx, b: Body) {
   const live = c.status === 'ringing' && Date.now() - Date.parse(c.createdAt) < STALE_RING_MS
   return {
     call: { id: String(c.id), with: other, out: isCaller, kind: c.kind, status: c.status === 'ringing' && !live ? 'missed' : c.status, at: Date.parse(c.createdAt), duration: c.duration || 0 },
+    ...(c.moved ? { moved: c.moved } : {}),
     ...(!isCaller && live ? { sdp: c.offer || null, candidates: Array.isArray(c.early) ? c.early : [] } : {}),
     iceServers: iceServers(me),
     profiles: await profilesFor(ctx.payload, [other]),
@@ -147,7 +151,7 @@ export async function callAnswer(ctx: Ctx, b: Body) {
   if (c.status !== 'ringing') throw new ChatError(ctx.t('calls.err.gone'), 410)
   const sdp = sdpOf(ctx, b.sdp)
   const t = timers.get(String(c.id)); if (t) { clearTimeout(t); timers.delete(String(c.id)) }
-  await ctx.payload.update({ collection: 'calls', id: c.id, overrideAccess: true, data: { status: 'accepted', answeredAt: new Date().toISOString(), offer: null, early: null } })
+  await ctx.payload.update({ collection: 'calls', id: c.id, overrideAccess: true, data: { status: 'accepted', answeredAt: new Date().toISOString(), offer: null, early: null, adds: [...appsOf(c), ...(b.adds === true ? [me] : [])] } })
   broadcast({ type: 'callAnswer', id: String(c.id), sdp }, toUid(other))
   await takenHere(ctx, me, String(c.id))
   return { iceServers: iceServers(me) }
@@ -180,6 +184,40 @@ export async function callUpdate(ctx: Ctx, b: Body) {
   if (kind && kind !== c.kind) await ctx.payload.update({ collection: 'calls', id: c.id, overrideAccess: true, data: { kind } })
   broadcast({ type: 'callSdp', id: String(c.id), sdp, sdpType, ...(kind ? { kind } : {}) }, toUid(other))
   return {}
+}
+
+/** whose app can go from this call to one of several people */
+const appsOf = (c: Call) => (Array.isArray(c.adds) ? (c.adds as string[]) : [])
+
+/** `call-add` {id, uids, cam?, mic?}: more people into our call. What it answers is my place in the new one. */
+export async function callAdd(ctx: Ctx, b: Body) {
+  needPoster(ctx)
+  const { payload } = ctx, me = needMember(ctx)
+  const { c, other } = await loadCall(ctx, b.id, me)
+  // (they added someone at the same moment: into that call, and mine ring there too)
+  if (c.moved) {
+    const mine = await gcallJoin(ctx, { id: c.moved, video: b.cam === true })
+    return { ...mine, ...(await gcallAdd(ctx, { id: c.moved, sid: mine.sid, uids: b.uids })) }
+  }
+  if (c.status !== 'accepted' || !c.answeredAt) throw new ChatError(ctx.t('calls.err.gone'), 410)
+  if (!appsOf(c).includes(other)) {
+    const them = (await profilesFor(payload, [other]))[other]
+    throw new ChatError(ctx.t('gcall.err.oldApp', { name: them?.name || '' }), 409)
+  }
+  const end = new Date(), since = new Date(c.answeredAt)
+  const duration = Math.max(0, Math.round((end.getTime() - since.getTime()) / 1000)), id = String(c.id)
+  return widen(ctx, b, {
+    other, starter: relId(c.caller), kind: c.kind, since,
+    claim: async (to) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const r = await (payload.db as any).collections.calls.updateOne({ _id: id, status: 'accepted' }, { $set: { status: 'ended', endedAt: end, duration, moved: to } })
+      if (!r.modifiedCount) return false
+      broadcast({ type: 'callMoved', id, to }, toUid(other))
+      await callLine(payload, { ...c, duration }, 'ended')
+      for (const uid of [me, other]) await logChange(payload, 'u:' + uid, 'calls', id)
+      return true
+    },
+  })
 }
 
 /** Hang up / decline / cancel. */
@@ -235,7 +273,8 @@ export async function calls(ctx: Ctx, b: Body) {
     collection: 'calls', sort: '-createdAt', limit: 50, depth: 0, overrideAccess: true,
     where: { and: [{ or: [{ caller: { equals: me } }, { callee: { equals: me } }] }, ...(before ? [{ createdAt: { less_than: new Date(before).toISOString() } }] : [])] },
   })
-  const list = (res.docs as Call[])
+  // (one that went on with more people is in the list as that call)
+  const list = (res.docs as Call[]).filter((c) => !c.moved)
     .filter((c) => !(Array.isArray(c.hiddenFor) && (c.hiddenFor as string[]).includes(me)))
     .map((c) => {
       const out = relId(c.caller) === me
@@ -246,7 +285,7 @@ export async function calls(ctx: Ctx, b: Body) {
   // group calls of the same stretch of time (all of what is left, on the last page)
   const last = res.docs[res.docs.length - 1] as Call | undefined
   const groups = await groupHistory(ctx.payload, me, before, res.hasNextPage && last ? Date.parse(last.createdAt) : 0, 200)
-  return { calls: list, groups, more: res.hasNextPage, profiles: await profilesFor(ctx.payload, [...list.map((c) => c.with), ...groups.map((c) => c.by)]) }
+  return { calls: list, groups, more: res.hasNextPage, profiles: await profilesFor(ctx.payload, [...list.map((c) => c.with), ...groups.flatMap((c) => [c.by, ...(c.invited || [])])]) }
 }
 
 /** Remove calls from my history (the other person keeps theirs). */

@@ -49,6 +49,31 @@ class OcCallButton extends StatelessWidget {
   }
 }
 
+/// "Add people" at the top right of a call: a bare icon, white on the dark page, dimmed until it can be used.
+class OcCallAdd extends StatelessWidget {
+  const OcCallAdd({super.key, required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => OcPressable(
+        onTap: onTap,
+        label: label,
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(
+            child: AnimatedOpacity(
+              duration: context.motion(OcMotion.swap),
+              opacity: onTap == null ? .4 : 1,
+              child: const Icon(Icons.person_add_alt_1_outlined, color: Colors.white, size: 26),
+            ),
+          ),
+        ),
+      );
+}
+
 /// A quiet line over the call: an icon and what is happening.
 class OcCallPill extends StatelessWidget {
   const OcCallPill({super.key, required this.icon, required this.text, this.iconColor});

@@ -36,7 +36,7 @@ const gid = '6c1e9be452f3730f6bbe9d00', room = 'g:$gid', call = '7c1e9be452f3730
 Map<String, Object?> person(String uid, {String? sid, bool cam = false, bool mic = true}) => {'uid': uid, 'sid': sid ?? 's-$uid', 'cam': cam, 'mic': mic};
 Map<String, Object?> state(List<Map<String, Object?>> people, {String kind = 'voice', String status = 'live', String by = ben}) =>
     {'id': call, 'room': room, 'kind': kind, 'by': by, 'at': DateTime.now().millisecondsSinceEpoch, 'status': status, 'people': people, if (people.length > 1) 'since': DateTime.now().millisecondsSinceEpoch - 65000};
-Map<String, Object?> entry(List<Map<String, Object?>> people, {String sid = 's-$ana', String kind = 'voice'}) => {'call': state(people, kind: kind), 'sid': sid, 'iceServers': [], 'profiles': <String, Object?>{}};
+Map<String, Object?> entry(List<Map<String, Object?>> people, {String sid = 's-$ana', String kind = 'voice', String by = ben}) => {'call': state(people, kind: kind, by: by), 'sid': sid, 'iceServers': [], 'profiles': <String, Object?>{}};
 
 /// The media without phones: records which links were asked for.
 class FakeGroupEngine extends OcGroupEngine {
@@ -351,6 +351,7 @@ void main() {
     await wait(180);
     expect(c.phase, OcGroupPhase.ended);
     expect(x.engines.single.closed, isTrue);
+    expect(sent(x, 'gcall-leave').single['stay'], isTrue, reason: 'nobody hung up: the others go on');
   });
 
   test('alone for long: out by itself; not while someone is there', () async {
@@ -363,7 +364,34 @@ void main() {
     tell(x, state([person(ana)]));
     await wait(120);
     expect(x.calls.current!.phase, OcGroupPhase.ended);
-    expect(sent(x, 'gcall-leave'), hasLength(1));
+    expect(sent(x, 'gcall-leave').single['stay'], isTrue);
+  });
+
+  test('I started it and hang up: over for everybody, said again while there is no network', () async {
+    final until = OcPatience.every;
+    OcPatience.every = const Duration(milliseconds: 20);
+    addTearDown(() => OcPatience.every = until);
+    final x = await phone();
+    x.server.on('/chat-api/gcall-start', (_) => entry([person(ana)], by: ana));
+    await x.calls.start(room, video: false);
+    expect(x.calls.endsForAll, isTrue);
+    var offline = 2;
+    x.server.on('/chat-api/gcall-leave', (_) => offline-- > 0 ? throw const OcError(status: 0, message: 'offline', path: '/chat-api/gcall-leave') : <String, Object?>{});
+    await x.calls.leave();
+    await wait(120);
+    expect(sent(x, 'gcall-leave'), List.filled(3, {'id': call, 'sid': 's-$ana'}), reason: 'a plain hang-up: the server ends it');
+  });
+
+  test('someone else started it: I only leave; when they end it, it is over here at once', () async {
+    final x = await phone(on: state([person(ben)]));
+    x.server.on('/chat-api/gcall-start', (_) => entry([person(ben), person(ana)]));
+    await x.calls.join(room);
+    expect(x.calls.endsForAll, isFalse);
+    tell(x, state(const [], status: 'ended'));
+    expect(x.calls.current!.phase, OcGroupPhase.ended);
+    expect(x.engines.single.closed, isTrue);
+    expect(x.calls.on, isEmpty, reason: 'no Join in the chat any more');
+    expect(sent(x, 'gcall-leave'), isEmpty);
   });
 
   test('camera and microphone: the server is asked before my camera goes on; four on already: it stays off', () async {
@@ -488,8 +516,9 @@ void main() {
     await tester.runAsync(() => wait(50));
     await tester.pump();
     expect(find.byKey(const Key('gcall-tile-$ben')), findsOneWidget);
-    expect(find.text('Ben Test · ${t('calls.connecting')}'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('gcall-tile-$ben')), matching: find.text(t('calls.connecting'))), findsOneWidget);
     expect(find.text(t('gcall.you')), findsOneWidget);
+    expect(find.text(t('gcall.leave')), findsOneWidget, reason: 'Ben started it: I only leave');
     // (my own picture has my initials, not those of "You")
     expect(find.text('YO'), findsNothing);
 
@@ -504,6 +533,15 @@ void main() {
     expect(find.byKey(const Key('picture-$ben')), findsOneWidget);
     expect(find.descendant(of: find.byKey(const Key('gcall-tile-$cleo')), matching: find.byIcon(Icons.mic_off_rounded)), findsOneWidget);
     expect(find.textContaining('1:0'), findsOneWidget, reason: 'the timer');
+
+    // mine: the red button says what it does
+    await tester.runAsync(() async {
+      tell(x, state([person(ben, cam: true), person(cleo, mic: false), person(ana)], kind: 'video', by: ana));
+      await pumpEventQueue();
+    });
+    await tester.pump();
+    expect(find.text(t('gcall.endAll')), findsOneWidget);
+    expect(find.text(t('gcall.leave')), findsNothing);
 
     // eight people on a small phone: nothing overflows
     await tester.runAsync(() async {

@@ -124,11 +124,12 @@ class OcRing {
 
 /// Decline pressed on the ring while the app is closed (Android): nothing of the app runs then but this isolate, so it
 /// tells the server itself, or the caller would hear it ring until the 45 s are over. When the app runs too, both tell
-/// it: the second one changes nothing. A group call only stops ringing here.
+/// it: the second one changes nothing. A call in a group only stops ringing here; who adds me to a call is told.
 Future<void> ocDeclineWhileClosed(CallEvent? e, {Future<String?> Function()? token, OcTransport? transport}) async {
   if (e is! CallEventActionCallDecline) return;
   final call = OcRing.callOf(e.callKitParams.extra);
-  if (call == null || OcRoomIds.isGroup(call.from)) return;
+  if (call == null || OcRoomIds.isGroup(call.from) && !OcRoomIds.isCall(call.from)) return;
+  if (OcRoomIds.isCall(call.from)) return _whileClosed('the decline', token, transport, (api) => api.gcallDecline(ApiGcallDeclineInput(id: call.id)));
   await _whileClosed('the decline', token, transport, (api) => api.callEnd(ApiCallEndInput(id: call.id, reason: ApiCallEndInputReason.decline)));
 }
 

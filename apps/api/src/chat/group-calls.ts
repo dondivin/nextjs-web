@@ -8,11 +8,19 @@
  *   gcall-signal { id, sid, to, … }   offer / answer / candidates for one person → they get `gcallSignal`
  *   gcall-set { id, sid, cam?, mic? } my camera / microphone → the people in the call get `gcall`
  *   gcall-beat { id, sid }            every 20 s; a phone silent for a minute is taken out
- *   gcall-leave { id, sid }           the last one out ends it
+ *   gcall-add { id, sid, uids }       ask more of my contacts into a call without a group: their phones ring
+ *   gcall-decline { id }              I was asked into one and don't come
+ *   gcall-leave { id, sid, stay? }    who started it ends it for everybody (`stay`: their phone dropped out, the others go on);
+ *                                     anyone else only leaves, and the last one out ends it
  *
  * `sid` names one visit: a phone that comes back after a crash gets a new one, and the others drop the old link.
  * Who: members of a group who may write in it (not channels, the lounge or match rooms). Phones ring in small groups
  * (RING_GROUP); in larger ones the call only shows in the chat. It leaves one line there, whose date never changes.
+ *
+ * A call without a group: two people talk (src/chat/calls.ts) and one of them adds a contact (`call-add`, `widen` here).
+ * `people` is then who was asked into it: they alone see it and may come in. `rings`: whose phone rings now, and who asked
+ * them. Its room is a name nobody else has (`g:call-…`: it starts like a group's, so an app that doesn't know these calls
+ * still rings and joins). No line in any chat, and it ends when one person is left and no phone rings.
  */
 import { randomUUID } from 'crypto'
 import type { Payload } from 'payload'
@@ -38,7 +46,9 @@ const SDP_MAX = 20_000
 
 type Body = Record<string, unknown>
 type Person = { uid: string; sid: string; cam: boolean; mic: boolean; beat: number }
+type Ring = { uid: string; by: string; at: number }
 type Doc = {
+  people?: string[] | null; rings?: Ring[] | null
   _id: unknown; room: string; starter?: unknown; kind: 'voice' | 'video'; status: 'live' | 'ended'; live?: Person[]; joined?: string[]; rung?: string[]
   talkedAt?: Date | string | null; endedAt?: Date | string | null; duration?: number; line?: string; hiddenFor?: string[]; createdAt: Date | string
 }
@@ -53,18 +63,26 @@ function needMember(ctx: Ctx) {
   return ctx.viewer.uid
 }
 
+/** the room as the phones name it */
+const roomOf = (c: Doc) => (c.people ? c.room : groupRoom(c.room))
+/** whose phone rings now (a call without a group) */
+const ringing = (c: Doc) => (c.rings || []).filter((r) => r.at > Date.now() - RING_MS)
+/** everybody whose name and picture a phone needs to draw it */
+const facesOf = (payload: Payload, c: Doc) => profilesFor(payload, [...(c.live || []).map((p) => p.uid), ...(c.starter ? [String(c.starter)] : []), ...(c.people || [])])
+
 /** A call as the phones get it. */
 const wire = (c: Doc) => ({
-  id: String(c._id), room: groupRoom(c.room), kind: c.kind, by: c.starter ? String(c.starter) : null, at: ms(c.createdAt), status: c.status,
+  id: String(c._id), room: roomOf(c), kind: c.kind, by: c.starter ? String(c.starter) : null, at: ms(c.createdAt), status: c.status,
   people: (c.live || []).map(({ uid, sid, cam, mic }) => ({ uid, sid, cam, mic })),
   ...(c.talkedAt ? { since: ms(c.talkedAt) } : {}),
   ...(c.status === 'ended' ? { duration: c.duration || 0 } : {}),
+  ...(c.people ? { invited: c.people, ringing: c.status === 'live' ? ringing(c).map(({ uid, by }) => ({ uid, by })) : [] } : {}),
 })
 
-/** Tell the group who is in the call now (or that it is over). `ring`: these phones ring. */
+/** Tell the group (or who was asked in) who is in the call now (or that it is over). `ring`: these phones ring. */
 async function tell(payload: Payload, c: Doc, ring: string[] = []) {
-  const uids = await memberUids(payload, c.room)
-  const profiles = await profilesFor(payload, [...(c.live || []).map((p) => p.uid), ...(c.starter ? [String(c.starter)] : [])])
+  const uids = c.people || (await memberUids(payload, c.room))
+  const profiles = await facesOf(payload, c)
   const rung = new Set(ring), event = { type: 'gcall', call: wire(c), profiles }
   if (ring.length) broadcast({ ...event, ring: true }, { uids: ring })
   broadcast(event, { uids: uids.filter((u) => !rung.has(u)) })
@@ -79,12 +97,13 @@ async function liveIn(payload: Payload, gid: string): Promise<Doc | null> {
 }
 
 /** Take out the phones that stopped checking in. Null: nobody was left and the call is over. */
-async function tidy(payload: Payload, c: Doc): Promise<Doc | null> {
-  const before = Date.now() - SILENT_MS
+async function tidy(payload: Payload, was: Doc): Promise<Doc | null> {
+  const before = Date.now() - SILENT_MS, c = await ringsOver(payload, was)
+  if (!c) return null
   if ((c.live || []).length && !(c.live || []).some((p) => p.beat < before)) return c
   const now = (await model(payload).findOneAndUpdate({ _id: c._id, status: 'live' }, { $pull: { live: { beat: { $lt: before } } } }, lean)) as Doc | null
   if (!now) return null
-  if (!(now.live || []).length && (await closeEmpty(payload, now._id))) return null
+  if (await nobodyLeft(payload, now)) return null
   await tell(payload, now)
   return now
 }
@@ -92,8 +111,8 @@ async function tidy(payload: Payload, c: Doc): Promise<Doc | null> {
 async function load(ctx: Ctx, id: unknown): Promise<Doc> {
   const cid = str(id, 40)
   const c = isObjectId(cid) ? ((await model(ctx.payload).findById(cid).lean()) as Doc | null) : null
-  const acc = c ? await roomAccess(ctx.payload, ctx.viewer, c.room) : null
-  if (!c || acc?.status !== 'member') throw new ChatError(ctx.t('calls.err.gone'), 404)
+  const mayIn = !!c && (c.people ? c.people.includes(ctx.viewer.uid as string) : (await roomAccess(ctx.payload, ctx.viewer, c.room))?.status === 'member')
+  if (!c || !mayIn) throw new ChatError(ctx.t('calls.err.gone'), 404)
   return c
 }
 
@@ -119,7 +138,7 @@ async function takeCamera(payload: Payload, c: Doc, uid: string, sid: string): P
 /** What a phone needs to take part. */
 async function entry(ctx: Ctx, c: Doc, sid: string) {
   const me = ctx.viewer.uid as string
-  return { call: wire(c), sid, iceServers: iceServers(me), profiles: await profilesFor(ctx.payload, (c.live || []).map((p) => p.uid)) }
+  return { call: wire(c), sid, iceServers: iceServers(me), profiles: await facesOf(ctx.payload, c) }
 }
 
 /** `gcall-start` {room, kind}: start a call in a group, or go into the one that is on. */
@@ -184,10 +203,10 @@ async function enter(ctx: Ctx, c: Doc, video: boolean) {
   await freeMe(ctx, me, String(c._id))
   const seat: Person = { uid: me, sid, cam: false, mic: true, beat: Date.now() }
   // already in it (the app was closed and opened again): the same seat, a new visit
-  let now = (await model(payload).findOneAndUpdate({ _id: c._id, status: 'live', 'live.uid': me }, { $set: { 'live.$': seat } }, lean)) as Doc | null
+  let now = (await model(payload).findOneAndUpdate({ _id: c._id, status: 'live', 'live.uid': me }, { $set: { 'live.$': seat }, $pull: { rings: { uid: me } } }, lean)) as Doc | null
   now ||= (await model(payload).findOneAndUpdate(
     { _id: c._id, status: 'live', 'live.uid': { $ne: me }, [`live.${MAX_PEOPLE - 1}`]: { $exists: false } },
-    { $push: { live: seat }, $addToSet: { joined: me } }, lean)) as Doc | null
+    { $push: { live: seat }, $addToSet: { joined: me }, $pull: { rings: { uid: me } } }, lean)) as Doc | null
   if (!now) {
     const still = (await model(payload).findById(c._id).lean()) as Doc | null
     if (still?.status === 'live') throw new ChatError(ctx.t('gcall.err.full', { n: MAX_PEOPLE }), 409)
@@ -203,7 +222,7 @@ async function enter(ctx: Ctx, c: Doc, video: boolean) {
 export async function gcallGet(ctx: Ctx, b: Body) {
   needMember(ctx)
   const c = await load(ctx, b.id)
-  return { call: wire(c), profiles: await profilesFor(ctx.payload, [...(c.live || []).map((p) => p.uid), ...(c.starter ? [String(c.starter)] : [])]) }
+  return { call: wire(c), profiles: await facesOf(ctx.payload, c) }
 }
 
 /** `gcall-beat` {id, sid}: I'm still here. `gone`: this visit is over (come in again if the call is on). */
@@ -243,16 +262,22 @@ export async function gcallSignal(ctx: Ctx, b: Body) {
   return { sent: true }
 }
 
-/** `gcall-leave` {id, sid} */
+/**
+ * `gcall-leave` {id, sid, stay?}: I hang up. Who started the call ends it for everybody, also when the server had just taken
+ * their silent phone out; not from an old visit while they are in it with a new one. `stay`: nobody hung up (no
+ * connection, alone too long), so the call goes on without them. Anyone else only leaves.
+ */
 export async function gcallLeave(ctx: Ctx, b: Body) {
-  const me = needMember(ctx), id = str(b.id, 40)
-  if (isObjectId(id)) await takeOut(ctx.payload, id, { uid: me, sid: str(b.sid, 60) })
+  const me = needMember(ctx), id = str(b.id, 40), sid = str(b.sid, 60)
+  if (!isObjectId(id)) return {}
+  const ends = b.stay !== true && (await close(ctx.payload, id, { starter: me, $or: [{ live: { $elemMatch: { uid: me, sid } } }, { 'live.uid': { $ne: me } }] }))
+  if (!ends) await takeOut(ctx.payload, id, { uid: me, sid })
   return {}
 }
 
 async function takeOut(payload: Payload, id: unknown, who: { uid: string; sid?: string }) {
   const c = (await model(payload).findOneAndUpdate({ _id: id, status: 'live', live: { $elemMatch: who } }, { $pull: { live: who } }, lean)) as Doc | null
-  if (!c || (!(c.live || []).length && (await closeEmpty(payload, c._id)))) return
+  if (!c || (await nobodyLeft(payload, c))) return
   await tell(payload, c)
 }
 
@@ -264,16 +289,24 @@ export async function leaveAll(payload: Payload, uid: string, o: { room?: string
 
 /** The room is gone: its call ends for everybody. */
 export async function endRoomCall(payload: Payload, gid: string) {
-  const c = (await model(payload).findOneAndUpdate({ room: gid, status: 'live' }, { $set: { live: [] } }, lean)) as Doc | null
-  if (c) await closeEmpty(payload, c._id)
+  const c = (await model(payload).findOne({ room: gid, status: 'live' }).lean()) as Doc | null
+  if (c) await close(payload, c._id, {})
 }
 
-/** Nobody is left: the call is over. One step in the database: someone coming in at that moment keeps it alive. */
-async function closeEmpty(payload: Payload, id: unknown): Promise<boolean> {
-  const was = (await model(payload).findOne({ _id: id, status: 'live', live: { $size: 0 } }).lean()) as Doc | null
+/** Nobody is left: the call is over. Someone coming in at that moment keeps it alive. Without a group also when one
+ *  person is left and no phone rings: nobody else can come by themselves. */
+async function nobodyLeft(payload: Payload, c: Doc) {
+  if (!(c.live || []).length) return close(payload, c._id, { live: { $size: 0 } })
+  if (!c.people || (c.live || []).length > 1 || ringing(c).length) return false
+  return close(payload, c._id, { 'live.1': { $exists: false }, rings: { $not: { $elemMatch: { at: { $gt: Date.now() - RING_MS } } } } })
+}
+
+/** The call is over for everybody, if `when` is still true: one step in the database. False: it wasn't, or it was over. */
+async function close(payload: Payload, id: unknown, when: Record<string, unknown>): Promise<boolean> {
+  const was = (await model(payload).findOne({ _id: id, status: 'live', ...when }).lean()) as Doc | null
   if (!was) return false
   const end = Date.now(), duration = was.talkedAt ? Math.max(1, Math.round((end - ms(was.talkedAt)) / 1000)) : 0
-  const c = (await model(payload).findOneAndUpdate({ _id: id, status: 'live', live: { $size: 0 } }, { $set: { status: 'ended', key: `${was.room}:${id}`, endedAt: new Date(end), duration } }, lean)) as Doc | null
+  const c = (await model(payload).findOneAndUpdate({ _id: id, status: 'live', ...when }, { $set: { status: 'ended', live: [], ...(was.people ? { rings: [] } : {}), key: `${was.room}:${id}`, endedAt: new Date(end), duration } }, lean)) as Doc | null
   if (!c) return false
   await tell(payload, c)
   const joined = c.joined || [], missed = (c.rung || []).filter((u) => !joined.includes(u))
@@ -281,7 +314,8 @@ async function closeEmpty(payload: Payload, id: unknown): Promise<boolean> {
     await payload.update({ collection: 'chat-messages', id: c.line, overrideAccess: true, data: { note: { k: 'call', s: duration, id: String(id), kind: c.kind, n: joined.length } } })
   }
   // still ringing somewhere: stop (after that the phone has given up by itself)
-  if (end - ms(c.createdAt) < RING_MS && missed.length) {
+  if (was.people) for (const r of ringing(was)) missedPush(payload, c, r)
+  else if (end - ms(c.createdAt) < RING_MS && missed.length) {
     const room = await payload.findByID({ collection: 'chat-rooms', id: c.room, depth: 0, overrideAccess: true, disableErrors: true, select: { name: true } })
     const key = c.kind === 'video' ? 'calls.push.missedVideo' : 'calls.push.missedVoice'
     for (const uid of missed) void pushToMember(payload, uid, { title: String(room?.name || ''), body: '', i18n: { key, vars: {} }, tag: 'call:' + id, data: { kind: 'missedCall', id: String(id), from: groupRoom(c.room), room: groupRoom(c.room) } })
@@ -290,11 +324,116 @@ async function closeEmpty(payload: Payload, id: unknown): Promise<boolean> {
   return true
 }
 
-/** The calls that are on in my groups (first event of a connection). */
+// ---- a call without a group ----
+/** Who of these can be rung: my contacts only; `busy`: those who are in a call. */
+async function invitable(ctx: Ctx, me: string, b: Body, here: Set<string>) {
+  const { payload } = ctx
+  const uids = [...new Set((Array.isArray(b.uids) ? b.uids : []).map((u) => str(u, 40)).filter(isObjectId))].filter((u) => u !== me && !here.has(u))
+  if (!uids.length) throw new ChatError(ctx.t('chat.err.notAllowed'))
+  if (here.size + uids.length > MAX_PEOPLE) throw new ChatError(ctx.t('gcall.err.full', { n: MAX_PEOPLE }), 409)
+  const { contacts } = await pairsOf(payload, me)
+  const found = await payload.find({ collection: 'members', where: { id: { in: uids } }, pagination: false, depth: 0, overrideAccess: true, select: { status: true, displayName: true } })
+  const people = new Map(found.docs.filter((m) => m.status !== 'banned').map((m) => [String(m.id), String(m.displayName || '')]))
+  if (uids.some((u) => !contacts.has(u) || !people.has(u))) throw new ChatError(ctx.t('calls.err.notContact'), 403)
+  const inOne = (await liveCalls(payload, uids)).flatMap((c) => [c.caller, c.callee].map((x) => String(x && typeof x === 'object' ? x.id : x)))
+  const taken = new Set([...inOne, ...(await inGroupCall(payload, uids))])
+  const free = uids.filter((u) => !taken.has(u)), busy = uids.filter((u) => taken.has(u))
+  if (!free.length) throw new ChatError(ctx.t('gcall.err.busy', { name: busy.map((u) => people.get(u)).join(', ') }), 409)
+  return { free, busy }
+}
+
+/** Ring these people into it. Null: it is over. */
+async function ringThem(ctx: Ctx, id: unknown, uids: string[]): Promise<Doc | null> {
+  const { payload } = ctx, by = ctx.viewer.uid as string, at = Date.now()
+  const c = (await model(payload).findOneAndUpdate(
+    { _id: id, status: 'live', people: { $exists: true } },
+    { $push: { rings: { $each: uids.map((uid) => ({ uid, by, at })) } }, $addToSet: { people: { $each: uids }, rung: { $each: uids } } }, lean)) as Doc | null
+  if (!c) return null
+  await tell(payload, c, uids)
+  setTimeout(() => { void (async () => {
+    const now = (await model(payload).findOne({ _id: id, status: 'live' }).lean()) as Doc | null
+    if (now) await ringsOver(payload, now)
+  })().catch((e) => payload.logger.error({ err: e, msg: '[group-calls] a ring could not be ended' })) }, RING_MS + 100).unref?.()
+  const name = (ctx.member?.displayName || '').slice(0, 40), video = c.kind === 'video', key = video ? 'calls.push.video' : 'calls.push.voice'
+  for (const uid of uids) {
+    void pushToMember(payload, uid, { call: true, face: by, title: name, body: ctx.t(key), i18n: { key, vars: {} }, tag: 'call:' + id, data: { kind: 'call', id: String(id), from: roomOf(c), name, video: video ? '1' : '0' } })
+  }
+  return c
+}
+
+/** Phones that rang long enough stop (this process's timer, or the sweep). Null: the call ended with that. */
+async function ringsOver(payload: Payload, c: Doc): Promise<Doc | null> {
+  const over = (c.rings || []).filter((r) => r.at <= Date.now() - RING_MS)
+  if (!over.length) return c
+  let now: Doc | null = null
+  for (const r of over) {
+    const next = (await model(payload).findOneAndUpdate({ _id: c._id, status: 'live', rings: { $elemMatch: { uid: r.uid, at: r.at } } }, { $pull: { rings: { uid: r.uid, at: r.at } } }, lean)) as Doc | null
+    if (next) { now = next; missedPush(payload, next, r) }
+  }
+  if (!now) return (await model(payload).findOne({ _id: c._id, status: 'live' }).lean()) as Doc | null
+  if (await nobodyLeft(payload, now)) return null
+  await tell(payload, now)
+  return now
+}
+
+/** "Missed voice call" from who asked them in; it opens their private chat. */
+function missedPush(payload: Payload, c: Doc, r: Ring) {
+  void (async () => {
+    const m = await payload.findByID({ collection: 'members', id: r.by, depth: 0, overrideAccess: true, disableErrors: true, select: { displayName: true } })
+    const key = c.kind === 'video' ? 'calls.push.missedVideo' : 'calls.push.missedVoice'
+    await pushToMember(payload, r.uid, { title: String(m?.displayName || ''), body: '', i18n: { key, vars: {} }, tag: 'call:' + c._id, data: { kind: 'missedCall', id: String(c._id), from: roomOf(c), room: 'pm:' + r.by } })
+  })().catch((e) => payload.logger.error({ err: e, msg: '[group-calls] a missed call was not told' }))
+}
+
+/**
+ * A one-to-one call becomes a call of several people (`call-add`): both are in it at once, the new ones ring. The clock
+ * goes on, and who started the first call is who started this one. `claim`: ends the one-to-one call, once.
+ */
+export async function widen(ctx: Ctx, b: Body, o: { other: string; starter: string; kind: 'voice' | 'video'; since: Date; claim: (id: string) => Promise<boolean> }) {
+  const { payload } = ctx, me = needMember(ctx)
+  const { free, busy } = await invitable(ctx, me, b, new Set([me, o.other]))
+  const sid = randomUUID(), room = 'g:call-' + randomUUID(), beat = Date.now()
+  // (the other one's seat is kept until their phone comes over: `gcall-join` gives it a visit of its own)
+  const live: Person[] = [{ uid: me, sid, cam: b.cam === true, mic: b.mic !== false, beat }, { uid: o.other, sid: randomUUID(), cam: false, mic: true, beat }]
+  const made = await payload.create({ collection: 'group-calls', overrideAccess: true, data: { key: room, room, starter: o.starter, kind: o.kind, status: 'live', live: live as never, joined: [me, o.other], rung: [], people: [me, o.other], rings: [], talkedAt: o.since.toISOString() } })
+  const id = String(made.id)
+  if (!(await o.claim(id))) {
+    await payload.delete({ collection: 'group-calls', id, overrideAccess: true })
+    throw new ChatError(ctx.t('calls.err.gone'), 410)
+  }
+  const c = await ringThem(ctx, id, free)
+  if (!c) throw new ChatError(ctx.t('calls.err.gone'), 410)
+  return { ...(await entry(ctx, c, sid)), busy }
+}
+
+/** `gcall-add` {id, sid, uids}: more of my contacts into a call without a group that I'm in. */
+export async function gcallAdd(ctx: Ctx, b: Body) {
+  needPoster(ctx)
+  const me = needMember(ctx), was = await load(ctx, b.id)
+  if (!was.people) throw new ChatError(ctx.t('chat.err.notAllowed'), 403)
+  const on = was.status === 'live' ? await tidy(ctx.payload, was) : null
+  if (!on || !(on.live || []).some((p) => p.uid === me && p.sid === str(b.sid, 60))) throw new ChatError(ctx.t('calls.err.gone'), 410)
+  const { free, busy } = await invitable(ctx, me, b, new Set([...(on.live || []), ...ringing(on)].map((p) => p.uid)))
+  const c = await ringThem(ctx, on._id, free)
+  if (!c) throw new ChatError(ctx.t('calls.err.gone'), 410)
+  return { call: wire(c), busy }
+}
+
+/** `gcall-decline` {id}: I don't come. Who is in it sees it; my other phones stop ringing. In a group: nobody waits for one phone. */
+export async function gcallDecline(ctx: Ctx, b: Body) {
+  const me = needMember(ctx), c = await load(ctx, b.id)
+  if (!c.people) return {}
+  const now = (await model(ctx.payload).findOneAndUpdate({ _id: c._id, status: 'live', 'rings.uid': me }, { $pull: { rings: { uid: me } } }, lean)) as Doc | null
+  if (!now) return {}
+  await takenHere(ctx, me, String(c._id))
+  if (!(await nobodyLeft(ctx.payload, now))) await tell(ctx.payload, now)
+  return {}
+}
+
+/** The calls that are on in my groups, and those I was asked into (first event of a connection). */
 export async function liveGroupCalls(payload: Payload, uid: string) {
   const groups = await joinedGroups(payload, uid)
-  if (![...groups].length) return []
-  const res = (await model(payload).find({ status: 'live', room: { $in: [...groups] }, live: { $elemMatch: { beat: { $gte: Date.now() - SILENT_MS } } } }).lean()) as Doc[]
+  const res = (await model(payload).find({ status: 'live', $or: [{ room: { $in: [...groups] } }, { people: uid }], live: { $elemMatch: { beat: { $gte: Date.now() - SILENT_MS } } } }).lean()) as Doc[]
   return res.map(wire)
 }
 
@@ -304,7 +443,7 @@ export async function groupHistory(payload: Payload, uid: string, before: number
     status: 'ended', hiddenFor: { $ne: uid }, $or: [{ joined: uid }, { rung: uid }],
     ...(before || after ? { createdAt: { ...(before ? { $lt: new Date(before) } : {}), ...(after ? { $gte: new Date(after) } : {}) } } : {}),
   }).sort({ createdAt: -1 }).limit(limit).lean()) as Doc[]
-  return res.map((c) => ({ id: String(c._id), room: groupRoom(c.room), kind: c.kind, by: c.starter ? String(c.starter) : null, at: ms(c.createdAt), duration: c.duration || 0, joined: (c.joined || []).length, missed: !(c.joined || []).includes(uid) }))
+  return res.map((c) => ({ id: String(c._id), room: roomOf(c), ...(c.people ? { invited: c.people } : {}), kind: c.kind, by: c.starter ? String(c.starter) : null, at: ms(c.createdAt), duration: c.duration || 0, joined: (c.joined || []).length, missed: !(c.joined || []).includes(uid) }))
 }
 export async function hideFromHistory(payload: Payload, uid: string, ids: string[]): Promise<number> {
   const r = await model(payload).updateMany({ _id: { $in: ids }, $or: [{ joined: uid }, { rung: uid }] }, { $addToSet: { hiddenFor: uid } })
@@ -313,7 +452,7 @@ export async function hideFromHistory(payload: Payload, uid: string, ids: string
 /** The account goes: out of its calls, and its id out of the old ones. */
 export async function forgetInCalls(payload: Payload, uid: string) {
   await leaveAll(payload, uid)
-  await model(payload).updateMany({ $or: [{ joined: uid }, { rung: uid }, { hiddenFor: uid }] }, { $pull: { joined: uid, rung: uid, hiddenFor: uid } })
+  await model(payload).updateMany({ $or: [{ joined: uid }, { rung: uid }, { hiddenFor: uid }, { people: uid }] }, { $pull: { joined: uid, rung: uid, hiddenFor: uid, people: uid, rings: { uid } } })
   await model(payload).updateMany({ starter: uid }, { $unset: { starter: 1 } })
 }
 

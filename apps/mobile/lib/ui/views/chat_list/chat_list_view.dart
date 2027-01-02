@@ -624,6 +624,16 @@ class _CallsTab extends StatelessWidget {
       SliverToBoxAdapter(
         child: OcCardGroup(children: [_action(context, key: const Key('calls-new'), icon: Icons.add_call, title: m.t('calls.new'), onTap: m.newCall)]),
       ),
+      SliverToBoxAdapter(
+        child: OcComing(
+          child: m.openCalls.isEmpty
+              ? null
+              : Column(children: [
+                  for (final c in m.openCalls)
+                    OcLiveCallBar(key: Key('call-open-${c.id}'), video: m.openCallVideo(c), title: m.t('gcall.on'), people: m.openCallNames(c), join: m.t('gcall.join'), onJoin: () => m.joinCall(c)),
+                ]),
+        ),
+      ),
       if (calls.isEmpty)
         SliverToBoxAdapter(
           child: Padding(
@@ -663,8 +673,8 @@ class _CallsTab extends StatelessWidget {
                   ),
                   OcIconButton(
                     bare: true,
-                    icon: c.group != null ? Icons.chat_bubble_outline_rounded : (c.video ? Icons.videocam_outlined : Icons.call_outlined),
-                    label: c.group != null ? m.t('gcall.openChat') : (c.video ? m.t('calls.videoCall') : m.t('calls.voiceCall')),
+                    icon: c.group != null && c.group!.invited == null ? Icons.chat_bubble_outline_rounded : (c.video ? Icons.videocam_outlined : Icons.call_outlined),
+                    label: c.group != null ? m.t(c.group!.invited == null ? 'gcall.openChat' : 'gcall.again') : (c.video ? m.t('calls.videoCall') : m.t('calls.voiceCall')),
                     onTap: () => m.openCall(c),
                   ),
                 ]),

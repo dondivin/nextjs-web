@@ -746,10 +746,10 @@ WebRTC between the two phones (encrypted by them); the server rings and relays. 
 
 | Who | Action | → | Other phone gets |
 |---|---|---|---|
-| caller | `call-start { to, kind, sdp (offer) }` | `{ id, status: ringing\|busy, iceServers }` | `call` + a ringing push (`call: true`: data-only high priority; iPhone VoIP push with `APNS_VOIP=on`; who calls is `caller` on Android, `from` on iPhones; `pic`: their photo) |
+| caller | `call-start { to, kind, sdp (offer), adds? }` | `{ id, status: ringing\|busy, iceServers }` | `call` + a ringing push (`call: true`: data-only high priority; iPhone VoIP push with `APNS_VOIP=on`; who calls is `caller` on Android, `from` on iPhones; `pic`: their photo) |
 | callee | `call-get { id }` (opened from the push) | `{ call, sdp?, candidates?, iceServers }` | — |
 | callee | `call-ring { id }` (only once it really rings, also from the push while the app is closed) | `{}` | `callState: ringing` (until then the caller shows "Calling…": `status: ringing` in the answer of `call-start` only means the call is on) |
-| callee | `call-answer { id, sdp (answer) }` | `{ iceServers }` | `callAnswer` |
+| callee | `call-answer { id, sdp (answer), adds? }` | `{ iceServers }` | `callAnswer` |
 | both | `call-ice { id, candidates }` · `call-update { id, sdp, sdpType, kind? }` | `{}` | `callIce` · `callSdp` |
 | either | `call-end { id, reason? }` | `{ status, duration }` | `callEnd` |
 
@@ -769,6 +769,7 @@ WebRTC between the two phones (encrypted by them); the server rings and relays. 
   candidates, ICE servers) → answer → `call-answer`. Decline → `call-end { reason: decline }`.
 - **During:** mute, speaker (a video call starts on the speaker, a voice call on the earpiece), camera on / off, flip.
   A `callSdp` offer during the call is answered with `call-update`.
+- **More people:** `call-add`: the call goes on as one of several people without a group (§8.21).
 - **Ending:** End → `call-end { reason: hangup }`; `callEnd` from the server (the other side, 45 s unanswered) ends it
   here. The screen says why ("Call ended", "Busy on another call", "No answer", "Call declined") for 1.2 s, then closes;
   the history refreshes.
@@ -954,7 +955,7 @@ A voice or video call inside a group (not a channel), for anyone who may write t
 so sound and picture are encrypted from phone to phone; the server only keeps who is in and passes the details on. At most **8 people** and
 **4 cameras**. One call at a time per group, and per person (one-to-one calls count).
 
-`GroupCall { id, room, kind, by, at, status: live|ended, people: [{ uid, sid, cam, mic }], since?, duration? }`. A `sid` is one visit: it is given on
+`GroupCall { id, room, kind, by, at, status: live|ended, people: [{ uid, sid, cam, mic }], since?, duration?, invited?, ringing? }`. A `sid` is one visit: it is given on
 the way in and sent with every action. Someone who comes back has a new `sid`, which means a new link.
 
 | Action | → | Notes |
@@ -964,7 +965,9 @@ the way in and sent with every action. Someone who comes back has a new `sid`, w
 | `gcall-signal { id, sid, to, toSid, sdp?, sdpType?, candidates? }` | `{ sent }` | to one person; `false`: that visit is over |
 | `gcall-set { id, sid, cam?, mic? }` | `{ call }` | **409**: 4 cameras are on |
 | `gcall-beat { id, sid }` | `{ gone, call? }` | every 20 s; silent for 60 s = taken out |
-| `gcall-leave { id, sid }` | `{}` | the last one out ends it |
+| `gcall-leave { id, sid, stay? }` | `{}` | who started the call (`by`) ends it for everybody; anyone else only leaves, and the last one out ends it. `stay: true`: nobody hung up (no connection, alone too long), so the call goes on even without who started it |
+| `gcall-add { id, sid, uids }` | `{ call, busy }` | only a call without a group (below) |
+| `gcall-decline { id }` | `{}` | only a call without a group: I don't come |
 | `gcall-get { id }` | `{ call, profiles }` | opened from the push |
 
 - **Events:** `gcall { call, ring?, profiles }` on every change: replace what is held, drop the links to visits no longer in `people`.
@@ -976,6 +979,22 @@ the way in and sent with every action. Someone who comes back has a new `sid`, w
 - **In the chat:** one message with `note { k: "call", id, kind, s, live?, n? }`: `live` while it is on (offer Join), then `s` = seconds talked and
   `n` = how many took part. Its date never changes.
 - **History:** `calls` also answers `groups`; `calls-delete` takes their ids too.
+
+**Without a group: adding people to a one-to-one call** (2027-01-02)
+
+- `call-add { id, uids, cam?, mic? }` → `{ call, sid, busy, iceServers, profiles }`: our one-to-one call becomes a `GroupCall` with `invited` (everybody
+  asked into it) and `ringing: [{ uid, by }]` (whose phone rings now, and who asked them). `since` goes on from the first call, `by` is who started that one.
+  `room` is a name of its own (`g:call-…`), not a room: name the call by its people. There is no line in any chat about it.
+- **The other phone** gets `callMoved { id, to }` and calls `gcall-join { id: to }`; as the newcomer it makes the offers. Both keep the old link sounding
+  until the new one stands. Missed the event: `call-get` answers `moved`. Both apps must have said `adds: true` (in `call-start` / `call-answer`), else **409**.
+- **Who can be added:** my own contacts (**403**), not in another call (they come back in `busy`; **409** when that is everybody), 8 people in all, those
+  who ring counted. Anyone in the call may add, with `gcall-add`.
+- **Ringing:** `gcall { ring: true }` and a call push with `from: g:call-…`, 45 s. No answer: a missed-call push that opens the private chat with who
+  asked. Declining or no answer takes them out of `ringing`.
+- **Who may see it or come in:** only `invited`. They can come in (again) as long as it is on: it is in `hello.gcalls`.
+- **End:** as above, and also when one person is left and no phone rings.
+- **History:** one entry in `groups` with `invited`; the one-to-one call it came from is left out of `calls`. The private chat keeps its line.
+- No screen sharing in a call of several people, so nobody can be added while a screen is shared.
 
 ### 8.22 GIFs (KLIPY)
 

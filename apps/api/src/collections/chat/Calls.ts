@@ -29,6 +29,8 @@ export const Calls: CollectionConfig = {
     // while it rings: the caller's offer and early connection candidates, for a callee whose app opens from the push
     { name: 'offer', type: 'textarea', admin: { hidden: true } },
     { name: 'early', type: 'json', admin: { hidden: true } },
+    { name: 'adds', type: 'json', admin: { hidden: true, description: 'Member ids whose app can add people to the call' } },
+    { name: 'moved', type: 'text', admin: { readOnly: true, description: 'People were added: the group call it went on in' } },
     { name: 'hiddenFor', type: 'json', admin: { hidden: true, description: 'Members who removed it from their history' } },
   ],
 }

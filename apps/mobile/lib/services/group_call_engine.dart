@@ -19,6 +19,9 @@ abstract class OcGroupEngine extends OcSoundEngine {
   /// a picture came or went (draw again)
   VoidCallback? onPictures;
 
+  /// Before [open]: go on with this microphone and camera (a one-to-one call that became this one), not with new ones.
+  void take(MediaStream mine) {}
+
   /// Open the microphone, and the camera when [video].
   Future<void> open({required List<ApiIceServer> ice, required bool video});
 
@@ -79,19 +82,35 @@ class WebrtcGroupEngine extends OcGroupEngine with WebrtcSound {
     return mine;
   }
 
+  MediaStream? _taken;
+  @override
+  void take(MediaStream mine) => _taken = mine;
+
   @override
   Future<void> open({required List<ApiIceServer> ice, required bool video}) async {
     _ice = ice;
     await _mine.initialize();
     _mineReady = true;
-    final local = await navigator.mediaDevices.getUserMedia({'audio': true, 'video': video ? _picture : false});
+    final taken = _taken;
+    _taken = null;
+    final local = taken ?? await navigator.mediaDevices.getUserMedia({'audio': true, 'video': video ? _picture : false});
+    if (taken != null) {
+      for (final t in taken.getVideoTracks()) {
+        if (video) {
+          t.enabled = true;
+        } else {
+          await taken.removeTrack(t);   // (a camera that was only switched off: here it stops)
+          await t.stop();
+        }
+      }
+    }
     if (_closed) return _release(local);
     _local = local;
     _camera = local.getVideoTracks().firstOrNull;
     _mine.srcObject = local;
     navigator.mediaDevices.ondevicechange = (_) => onOutputs?.call();
     setMuted(_muted);
-    await Helper.setSpeakerphoneOn(video);
+    if (taken == null) await Helper.setSpeakerphoneOn(video);
   }
 
   Future<_Peer> _fresh(String uid) async {
@@ -261,8 +280,8 @@ class WebrtcGroupEngine extends OcGroupEngine with WebrtcSound {
     for (final uid in [..._peers.keys]) {
       await _forget(uid);
     }
-    final local = _local;
-    _local = null;
+    final local = _local ?? _taken;
+    _local = _taken = null;
     _camera = null;
     if (local != null) await _release(local);
     if (_mineReady) {

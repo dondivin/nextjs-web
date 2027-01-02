@@ -9,8 +9,9 @@ import '../../common/theme/oc_type.dart';
 import '../../widgets/common/widgets.dart';
 import 'group_call_viewmodel.dart';
 
-/// A call in a group, full screen and dark like a one-to-one call: the group and the time at the top, a tile for
-/// everybody (their camera, or their photo), and the buttons. While it rings: who calls, Decline and Join.
+/// A call of several people, full screen and dark like a one-to-one call: the group (or, without one, the people) and the
+/// time at the top, a tile for everybody (their camera, or their photo), and the buttons. While it rings: who calls,
+/// Decline and Join. Without a group more people can be added, and those whose phone rings have a tile too.
 class GroupCallView extends StackedView<GroupCallViewModel> {
   const GroupCallView({super.key});
 
@@ -19,7 +20,7 @@ class GroupCallView extends StackedView<GroupCallViewModel> {
 
   @override
   Widget builder(BuildContext context, GroupCallViewModel m, Widget? child) {
-    final group = m.group;
+    final title = m.title;
     return OcPageNotes(id: CallService.page, child: AnnotatedRegion<SystemUiOverlayStyle>(value: ocBars(dark: true), child: PopScope(
       canPop: m.over,
       child: Scaffold(
@@ -29,7 +30,7 @@ class GroupCallView extends StackedView<GroupCallViewModel> {
             duration: context.motion(OcMotion.pop),
             reverseDuration: context.motion(OcMotion.leave),
             layoutBuilder: (now, before) => Stack(fit: StackFit.expand, children: [for (final b in before) IgnorePointer(child: ExcludeSemantics(child: b)), ?now]),
-            child: m.ringing ? _Ringing(m, group.name) : _InCall(m, group.name),
+            child: m.ringing ? _Ringing(m, title) : _InCall(m, title),
           ),
         ),
       ),
@@ -132,6 +133,7 @@ class _InCall extends StatelessWidget {
               ),
               const SizedBox(width: OcSpace.m),
               Icon(Icons.lock_outline_rounded, size: 18, color: _dim, semanticLabel: m.t('calls.encrypted')),
+              if (m.mayGrow) ...[const SizedBox(width: OcSpace.s), OcCallAdd(key: const Key('gcall-add'), label: m.t('gcall.add'), onTap: m.addPeople)],
             ],
           ),
         ),
@@ -151,7 +153,7 @@ class _InCall extends StatelessWidget {
               OcCallButton(key: const Key('gcall-camera'), icon: m.cam ? Icons.videocam_rounded : Icons.videocam_off_rounded, label: m.t('calls.camera'), on: m.cam, onTap: m.active ? m.camera : null),
               if (m.cam) OcCallButton(key: const Key('gcall-flip'), icon: Icons.cameraswitch_rounded, label: m.t('calls.flip'), onTap: m.flip),
               OcCallButton(key: const Key('gcall-mute'), icon: m.muted ? Icons.mic_off_rounded : Icons.mic_none_rounded, label: m.muted ? m.t('calls.unmute') : m.t('calls.mute'), on: m.muted, onTap: m.over ? null : m.mute),
-              OcCallButton(key: const Key('gcall-leave'), icon: Icons.call_end_rounded, label: m.t('gcall.leave'), color: ocCallRed, onTap: m.over ? null : m.leave),
+              OcCallButton(key: const Key('gcall-leave'), icon: Icons.call_end_rounded, label: m.leaveLabel, color: ocCallRed, onTap: m.over ? null : m.leave),
             ],
           ),
         ),
@@ -238,7 +240,13 @@ class _Tile extends StatelessWidget {
                 if (picture != null)
                   picture
                 else
-                  Center(child: OcAvatar(name: m.avatarName(x.uid), gradient: x.who.gradient, photo: x.who.photo, size: (box.biggest.shortestSide * .42).clamp(40.0, 120.0))),
+                  Center(
+                    child: AnimatedOpacity(
+                      duration: context.motion(OcMotion.swap),
+                      opacity: x.rings ? .45 : 1,   // (not here yet)
+                      child: OcAvatar(name: m.avatarName(x.uid), gradient: x.who.gradient, photo: x.who.photo, size: (box.biggest.shortestSide * .42).clamp(40.0, 120.0)),
+                    ),
+                  ),
                 Positioned(
                   left: 8,
                   right: 8,
@@ -253,11 +261,14 @@ class _Tile extends StatelessWidget {
                         children: [
                           if (x.muted) ...[const Icon(Icons.mic_off_rounded, size: 15, color: white), const SizedBox(width: 5)],
                           Flexible(
-                            child: Text(
-                              [x.me ? m.t('gcall.you') : x.who.name, if (x.note != null) x.note!].join(' · '),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: OcType.tiny.copyWith(color: white),
+                            // (what there is to say has its own line: a long name or big text never hides it)
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(x.me ? m.t('gcall.you') : x.who.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.tiny.copyWith(color: white)),
+                                if (x.note != null) Text(x.note!, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.tiny.copyWith(color: white.withValues(alpha: .8), fontWeight: FontWeight.w500)),
+                              ],
                             ),
                           ),
                         ],

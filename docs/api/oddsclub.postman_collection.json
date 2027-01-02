@@ -3598,6 +3598,42 @@
           }
         },
         {
+          "name": "Add contacts to our call: it becomes a call of several people without a group (callAdd)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\",\n  \"uids\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/call-add",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "call-add"
+              ]
+            },
+            "description": "Signed-in member.\n\nThe other phone gets `callMoved` and offers to me. 409: full, everybody asked is busy, or the other app is too old. 403: not my contact.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
           "name": "My call history (50 a page) (calls)",
           "request": {
             "method": "POST",
@@ -3886,7 +3922,7 @@
           }
         },
         {
-          "name": "Leave (the last one out ends it) (gcallLeave)",
+          "name": "Hang up: who started the call ends it for everybody, anyone else only leaves (the last one out ends it) (gcallLeave)",
           "request": {
             "method": "POST",
             "header": [
@@ -3919,6 +3955,78 @@
               ]
             },
             "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "Add contacts to a call without a group (gcallAdd)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\",\n  \"sid\": \"<sid>\",\n  \"uids\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/gcall-add",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "gcall-add"
+              ]
+            },
+            "description": "Signed-in member.\n\nTheir phones ring for 45 s. 403: a call in a group.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
+          }
+        },
+        {
+          "name": "I was asked into a call without a group and do not come (gcallDecline)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-oc-locale",
+                "value": "{{locale}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"<id>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/chat-api/gcall-decline",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat-api",
+                "gcall-decline"
+              ]
+            },
+            "description": "Signed-in member.\n\nIn a group it changes nothing.\n\nDetails: docs/CHAT-MOBILE-API.md §8."
           }
         }
       ]

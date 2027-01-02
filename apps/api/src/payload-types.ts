@@ -1961,6 +1961,22 @@ export interface Call {
     | boolean
     | null;
   /**
+   * Member ids whose app can add people to the call
+   */
+  adds?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * People were added: the group call it went on in
+   */
+  moved?: string | null;
+  /**
    * Members who removed it from their history
    */
   hiddenFor?:
@@ -2014,6 +2030,30 @@ export interface GroupCall {
    * Member ids whose phone rang
    */
   rung?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * A call without a group: the member ids asked into it
+   */
+  people?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Without a group, whose phone rings now: [{ uid, by, at }]
+   */
+  rings?:
     | {
         [k: string]: unknown;
       }
@@ -3216,6 +3256,8 @@ export interface CallsSelect<T extends boolean = true> {
   endedBy?: T;
   offer?: T;
   early?: T;
+  adds?: T;
+  moved?: T;
   hiddenFor?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -3233,6 +3275,8 @@ export interface GroupCallsSelect<T extends boolean = true> {
   live?: T;
   joined?: T;
   rung?: T;
+  people?: T;
+  rings?: T;
   talkedAt?: T;
   endedAt?: T;
   duration?: T;

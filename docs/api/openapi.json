@@ -6633,6 +6633,77 @@
         }
       }
     },
+    "/chat-api/call-add": {
+      "post": {
+        "tags": [
+          "Calls"
+        ],
+        "summary": "Add contacts to our call: it becomes a call of several people without a group",
+        "operationId": "callAdd",
+        "description": "Signed-in member.\n\nThe other phone gets `callMoved` and offers to me. 409: full, everybody asked is busy, or the other app is too old. 403: not my contact.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/locale"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallAddInput"
+              },
+              "example": {
+                "id": "<id>",
+                "uids": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallAddResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `Bad request` — the body is not valid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Body is not JSON. `error` is the translated text of one of:\n- `Unsupported content type` — send content-type: application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. `error` is the translated text of one of:\n- `auth.err.generic`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/chat-api/calls": {
       "post": {
         "tags": [
@@ -7202,7 +7273,7 @@
         "tags": [
           "Calls"
         ],
-        "summary": "Leave (the last one out ends it)",
+        "summary": "Hang up: who started the call ends it for everybody, anyone else only leaves (the last one out ends it)",
         "operationId": "gcallLeave",
         "description": "Signed-in member.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
         "parameters": [
@@ -7231,6 +7302,148 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/GcallLeaveResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `Bad request` — the body is not valid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Body is not JSON. `error` is the translated text of one of:\n- `Unsupported content type` — send content-type: application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. `error` is the translated text of one of:\n- `auth.err.generic`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat-api/gcall-add": {
+      "post": {
+        "tags": [
+          "Calls"
+        ],
+        "summary": "Add contacts to a call without a group",
+        "operationId": "gcallAdd",
+        "description": "Signed-in member.\n\nTheir phones ring for 45 s. 403: a call in a group.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/locale"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GcallAddInput"
+              },
+              "example": {
+                "id": "<id>",
+                "sid": "<sid>",
+                "uids": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GcallAddResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused (rules, bad input). `error` is the translated text of one of:\n- `Bad request` — the body is not valid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Body is not JSON. `error` is the translated text of one of:\n- `Unsupported content type` — send content-type: application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error. `error` is the translated text of one of:\n- `auth.err.generic`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat-api/gcall-decline": {
+      "post": {
+        "tags": [
+          "Calls"
+        ],
+        "summary": "I was asked into a call without a group and do not come",
+        "operationId": "gcallDecline",
+        "description": "Signed-in member.\n\nIn a group it changes nothing.\n\nDetails: docs/CHAT-MOBILE-API.md §8.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/locale"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GcallDeclineInput"
+              },
+              "example": {
+                "id": "<id>"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GcallDeclineResult"
                 }
               }
             }
@@ -13026,6 +13239,23 @@
           "mic"
         ]
       },
+      "GroupCallRing": {
+        "type": "object",
+        "properties": {
+          "uid": {
+            "type": "string",
+            "description": "their phone rings"
+          },
+          "by": {
+            "type": "string",
+            "description": "who asked them in"
+          }
+        },
+        "required": [
+          "uid",
+          "by"
+        ]
+      },
       "GroupCall": {
         "type": "object",
         "properties": {
@@ -13034,7 +13264,7 @@
           },
           "room": {
             "type": "string",
-            "description": "g:<roomId>"
+            "description": "g:<roomId>; without a group a name of its own (g:call-…), not a room"
           },
           "kind": {
             "type": "string",
@@ -13075,6 +13305,20 @@
           "duration": {
             "type": "integer",
             "description": "ended: seconds talked"
+          },
+          "invited": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "only for a call without a group: everybody asked into it"
+          },
+          "ringing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupCallRing"
+            },
+            "description": "without a group: whose phone rings now"
           }
         },
         "required": [
@@ -13097,6 +13341,13 @@
           "room": {
             "type": "string",
             "description": "g:<roomId>"
+          },
+          "invited": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "a call without a group: everybody asked into it"
           },
           "kind": {
             "type": "string",
@@ -14615,6 +14866,29 @@
         ],
         "description": "The call ended."
       },
+      "CallMovedEvent": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "callMoved"
+          },
+          "id": {
+            "type": "string",
+            "description": "our one-to-one call"
+          },
+          "to": {
+            "type": "string",
+            "description": "the call it goes on in: gcall-join"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "to"
+        ],
+        "description": "The other one added people to our call: keep its sound until the new links stand."
+      },
       "GroupCallEvent": {
         "type": "object",
         "properties": {
@@ -14800,6 +15074,9 @@
             "$ref": "#/components/schemas/CallEndEvent"
           },
           {
+            "$ref": "#/components/schemas/CallMovedEvent"
+          },
+          {
             "$ref": "#/components/schemas/GroupCallEvent"
           },
           {
@@ -14844,6 +15121,7 @@
             "callIce": "#/components/schemas/CallIceEvent",
             "callSdp": "#/components/schemas/CallSdpEvent",
             "callEnd": "#/components/schemas/CallEndEvent",
+            "callMoved": "#/components/schemas/CallMovedEvent",
             "gcall": "#/components/schemas/GroupCallEvent",
             "gcallSignal": "#/components/schemas/GroupCallSignalEvent",
             "error": "#/components/schemas/ErrorEvent"
@@ -18547,6 +18825,10 @@
             "type": "string",
             "description": "the WebRTC offer"
           },
+          "adds": {
+            "type": "boolean",
+            "description": "my app can go on in a call of several people (callMoved)"
+          },
           "opId": {
             "type": "string",
             "description": "run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running"
@@ -18627,6 +18909,10 @@
               "$ref": "#/components/schemas/IceCandidate"
             }
           },
+          "moved": {
+            "type": "string",
+            "description": "people were added: it goes on in this group call"
+          },
           "iceServers": {
             "type": "array",
             "items": {
@@ -18676,6 +18962,10 @@
           "sdp": {
             "type": "string",
             "description": "the WebRTC answer"
+          },
+          "adds": {
+            "type": "boolean",
+            "description": "my app can go on in a call of several people (callMoved)"
           }
         },
         "required": [
@@ -18814,6 +19104,73 @@
           "ok",
           "status",
           "duration"
+        ]
+      },
+      "CallAddInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "uids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "my contacts; 8 people at most in all"
+          },
+          "cam": {
+            "type": "boolean",
+            "description": "my camera is on"
+          },
+          "mic": {
+            "type": "boolean",
+            "description": "false: I am muted"
+          }
+        },
+        "required": [
+          "id",
+          "uids"
+        ]
+      },
+      "CallAddResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "call": {
+            "$ref": "#/components/schemas/GroupCall"
+          },
+          "sid": {
+            "type": "string",
+            "description": "my visit: send it with every gcall action"
+          },
+          "busy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "not rung: in another call"
+          },
+          "iceServers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IceServer"
+            }
+          },
+          "profiles": {
+            "$ref": "#/components/schemas/Profiles"
+          }
+        },
+        "required": [
+          "ok",
+          "call",
+          "sid",
+          "busy",
+          "iceServers",
+          "profiles"
         ]
       },
       "CallsInput": {
@@ -19158,6 +19515,10 @@
           },
           "sid": {
             "type": "string"
+          },
+          "stay": {
+            "type": "boolean",
+            "description": "nobody hung up (no connection, alone too long): the call goes on for the others, even if I started it"
           }
         },
         "required": [
@@ -19166,6 +19527,75 @@
         ]
       },
       "GcallLeaveResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "GcallAddInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sid": {
+            "type": "string"
+          },
+          "uids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "sid",
+          "uids"
+        ]
+      },
+      "GcallAddResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "call": {
+            "$ref": "#/components/schemas/GroupCall"
+          },
+          "busy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "not rung: in another call"
+          }
+        },
+        "required": [
+          "ok",
+          "call",
+          "busy"
+        ]
+      },
+      "GcallDeclineInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "GcallDeclineResult": {
         "type": "object",
         "properties": {
           "ok": {

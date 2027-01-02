@@ -8,6 +8,7 @@ import '../app/app.locator.dart';
 import '../app/app.router.dart';
 import '../models/chat_room.dart';
 import '../models/oc_error.dart';
+import '../ui/common/oc_transitions.dart';
 import '../utils/patient.dart';
 import 'api/generated/api_client.g.dart';
 import 'api/generated/api_models.g.dart';
@@ -94,6 +95,15 @@ class OcCall with OcCallSound {
 
   /// the other phone's offer (theirs, until I answer)
   String? offer;
+
+  /// I'm adding people: the server is asked
+  bool adding = false;
+
+  /// the call of several people it goes on in, once the other one added somebody
+  String? movedTo;
+
+  /// it went on with more people ([GroupCallService.takeOver]): this one is gone without having ended
+  bool moved = false;
 }
 
 /// Calls (1-to-1 voice and video): placing, ringing, answering and ending through the server, the media through
@@ -227,6 +237,9 @@ class CallService with ListenableServiceMixin, OcCallAudio {
     switch (e) {
       case ApiHelloEvent():
         unawaited(refresh());   // (re)connected: calls missed meanwhile
+        unawaited(_movedMeanwhile());
+      case ApiCallMovedEvent(:final id, :final to):
+        if (current?.id == id) unawaited(_goTo(current!, to));
       case ApiCallEvent():
         unawaited(_incoming(e));
       case ApiCallStateEvent(:final id, :final state):
@@ -294,7 +307,7 @@ class CallService with ListenableServiceMixin, OcCallAudio {
       unawaited(readOutputs());
       final sdp = await e.offer();
       if (current != c) return;   // hung up meanwhile
-      final r = await _api.callStart(ApiCallStartInput(to: peer, kind: video ? ApiMessageCallKind.video : ApiMessageCallKind.voice, sdp: sdp));
+      final r = await _api.callStart(ApiCallStartInput(to: peer, kind: video ? ApiMessageCallKind.video : ApiMessageCallKind.voice, sdp: sdp, adds: true));
       c.id = r.id;
       if (r.status == ApiCallStartResultStatus.busy) return _finish('busy');
       if (_rang == r.id) _ringsThere(r.id);
@@ -476,7 +489,7 @@ class CallService with ListenableServiceMixin, OcCallAudio {
     await ocPatient(() async {
       if (tried && (await _api.callGet(ApiCallGetInput(id: id))).call.status == ApiCallInfoStatus.accepted) return;
       tried = true;
-      await _api.callAnswer(ApiCallAnswerInput(id: id, sdp: sdp));
+      await _api.callAnswer(ApiCallAnswerInput(id: id, sdp: sdp, adds: true));
     }, whileTrue: on);
   }
 
@@ -717,6 +730,121 @@ class CallService with ListenableServiceMixin, OcCallAudio {
         _changed();
       }
     });
+  }
+
+  // ---- more people in the call ----
+  /// somebody can be added now: we talk, and nobody shares a screen (a call of several people has no shared screen)
+  bool get canAdd {
+    final c = current;
+    return c == null || c.moved ? _group.canAdd : c.phase == OcCallPhase.active && !c.adding && !c.sharing && !c.theirShare;
+  }
+
+  /// who can't be added: they are in the call, or their phone rings for it
+  Set<String> get inCall => _group.current != null ? _group.inCall : {?current?.peer};
+
+  /// Adds my contacts [uids] to the call on this phone. A one-to-one call becomes a call of several people without a
+  /// group: it goes on without a break, and the other phone comes along.
+  Future<void> addPeople(List<String> uids) async {
+    final c = current;
+    if (uids.isEmpty) return;
+    if (c == null || c.moved) return _group.add(uids);
+    if (c.id == null || c.phase != OcCallPhase.active || c.adding) return;
+    c.adding = true;
+    _changed();
+    try {
+      Future<ApiCallAddResult> ask() => _api.callAdd(ApiCallAddInput(id: c.id!, uids: uids, cam: c.video && c.cameraOn, mic: !c.muted));
+      ApiCallAddResult r;
+      try {
+        r = await ask();
+      } on OcError catch (err) {
+        if (err.status != 410) rethrow;
+        r = await ask();   // (they added somebody at the same moment: now into that call)
+      }
+      await _moveOver(c, call: r.call, sid: r.sid, ice: r.iceServers, profiles: r.profiles);
+      if (r.busy.isNotEmpty) _say(_config.t('gcall.err.busy', {'name': r.busy.map(_chat.nameOf).join(', ')}));
+    } on OcError catch (err) {
+      if (current == c) _say(err.message ?? _t('calls.failed'));
+    } catch (err, s) {
+      _log.error('calls: nobody could be added', err, s);
+    } finally {
+      c.adding = false;
+      if (current == c) {
+        _changed();
+        if (c.movedTo case final to?) unawaited(_goTo(c, to));
+      }
+    }
+  }
+
+  /// The other one added somebody: our call goes on in [to].
+  Future<void> _goTo(OcCall c, String to) async {
+    c.movedTo = to;
+    if (c.adding || _going) return;   // (my own adding ends up there too)
+    _going = true;
+    bool on() => current == c && c.phase != OcCallPhase.ended;
+    try {
+      final r = await ocPatient(() => _api.gcallJoin(ApiGcallJoinInput(id: to, video: c.video && c.cameraOn)), whileTrue: on);
+      await _moveOver(c, call: r.call, sid: r.sid, ice: r.iceServers, profiles: r.profiles);
+    } on OcError catch (err) {
+      _log.warn('calls: could not go on with more people (${err.message})');
+      if (on()) await _finish(err.status == 410 || err.status == 404 ? 'ended' : 'failed');
+    } catch (err, s) {
+      _log.error('calls: could not go on with more people', err, s);
+      if (on()) await _finish('failed');
+    } finally {
+      _going = false;
+    }
+  }
+
+  bool _going = false;
+
+  /// The stream is back: people were added while it was away?
+  Future<void> _movedMeanwhile() async {
+    final c = current;
+    if (c?.id == null || c!.phase != OcCallPhase.active) return;
+    try {
+      final to = (await _api.callGet(ApiCallGetInput(id: c.id!))).moved;
+      if (to != null && current == c && c.movedTo == null) await _goTo(c, to);
+    } catch (_) {
+      // (no network yet: the next hello asks again)
+    }
+  }
+
+  /// This call ends here without a word and [GroupCallService] goes on with it: same microphone, same clock, same page.
+  Future<void> _moveOver(OcCall c, {required ApiGroupCall call, required String sid, required List<ApiIceServer> ice, required Map<String, ApiProfile> profiles}) async {
+    if (current != c || c.phase == OcCallPhase.ended) return _group.hungUpMeanwhile(call.id, sid);
+    if (c.sharing) await stopShare();
+    if (current != c || c.phase == OcCallPhase.ended) return _group.hungUpMeanwhile(call.id, sid);
+    final e = engine;
+    engine = null;
+    _stopKeeping();
+    _candidateTimer?.cancel();
+    _candidateTimer = null;
+    _outgoing.clear();
+    e
+      ?..onCandidate = null
+      ..onLink = null
+      ..onRemoteVideo = null
+      ..onNote = null
+      ..onShareEnded = null
+      ..onOutputs = null;
+    final sound = outputs;
+    outputs = const [];
+    c.moved = true;
+    final going = _group.takeOver(c, e, call: call, sid: sid, ice: ice, profiles: profiles, sound: sound);
+    current = null;
+    unawaited(screen.pip(on: false));
+    _changed();
+    _group.soundChanged();
+    _showMoved();
+    await going;
+    unawaited(refresh());
+  }
+
+  /// The page of a call of several people takes the place of the call's page (what was open over it closes).
+  void _showMoved() {
+    var found = false;
+    _nav.popUntil((r) => (found = r.settings.name == Routes.callView) || r.isFirst);
+    unawaited(found ? _nav.replaceWithGroupCallView(transition: ocFade) : _nav.navigateToGroupCallView());
   }
 
   // ---- in a call ----

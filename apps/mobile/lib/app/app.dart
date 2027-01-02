@@ -88,6 +88,7 @@ import '../ui/views/media_viewer/media_viewer_view.dart';
 import '../ui/views/story_viewer/story_viewer_view.dart';
 import '../ui/views/story_post/story_post_view.dart';
 import '../ui/views/story_viewers/story_viewers_view.dart';
+import '../ui/views/call_add/call_add_view.dart';
 import '../ui/views/new_call/new_call_view.dart';
 import '../ui/views/new_chat/new_chat_view.dart';
 import '../ui/views/find_groups/find_groups_view.dart';
@@ -190,6 +191,7 @@ import '../ui/views/welcome/welcome_view.dart';
     MaterialRoute(page: StoryPeopleView),
     MaterialRoute(page: StoryPrivacyView),
     MaterialRoute(page: NewCallView),
+    MaterialRoute(page: CallAddView),
     MaterialRoute(page: NewChatView),
     MaterialRoute(page: FindGroupsView),
     CustomRoute(page: GroupCallView, transitionsBuilder: ocSlideUp, durationInMilliseconds: 400, reverseDurationInMilliseconds: 340),

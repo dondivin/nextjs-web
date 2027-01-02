@@ -2,7 +2,7 @@ import type { CollectionConfig } from 'payload'
 import { hasRole } from '../../access'
 
 /*
- * Voice and video calls inside a group (src/chat/group-calls.ts). The sound and the pictures go from phone to phone
+ * Voice and video calls inside a group, or of several people without one (src/chat/group-calls.ts). The sound and the pictures go from phone to phone
  * (WebRTC, encrypted by the phones); the server keeps who is in the call, passes the connection details and keeps this
  * record. Written only there, one step at a time in the database (two people joining at once both count).
  */
@@ -24,6 +24,8 @@ export const GroupCalls: CollectionConfig = {
     { name: 'live', type: 'json', admin: { hidden: true, description: 'Who is in it now: [{ uid, sid, cam, mic, beat }]' } },
     { name: 'joined', type: 'json', admin: { readOnly: true, description: 'Member ids who took part' } },
     { name: 'rung', type: 'json', admin: { hidden: true, description: 'Member ids whose phone rang' } },
+    { name: 'people', type: 'json', admin: { readOnly: true, description: 'A call without a group: the member ids asked into it' } },
+    { name: 'rings', type: 'json', admin: { hidden: true, description: 'Without a group, whose phone rings now: [{ uid, by, at }]' } },
     { name: 'talkedAt', type: 'date', admin: { description: 'When a second person came in' } },
     { name: 'endedAt', type: 'date' },
     { name: 'duration', type: 'number', admin: { description: 'Seconds talked' } },

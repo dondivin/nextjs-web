@@ -12,6 +12,7 @@ import '../../../services/translate_service.dart';
 import '../../../services/api/generated/api_models.g.dart';
 import '../../../services/break_service.dart';
 import '../../../services/call_service.dart';
+import '../../../services/group_call_service.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/menu_service.dart';
 import '../../../services/config_service.dart';
@@ -42,7 +43,7 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
   final _notes = locator<PageNoteService>();
 
   @override
-  List<ListenableServiceMixin> get listenableServices => [chat, _live, _session, _config, _break, stories, calls];
+  List<ListenableServiceMixin> get listenableServices => [chat, _live, _session, _config, _break, stories, calls, _groupCalls];
 
   // ---- stories (the Updates tab: mine first, then people with new ones, then the rest) ----
   final stories = locator<StoryService>();
@@ -428,6 +429,13 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
 
   // ---- Calls tab ----
   final calls = locator<CallService>();
+  final _groupCalls = locator<GroupCallService>();
+
+  /// calls without a group that go on without me (I left, or didn't answer): I can still go in
+  List<ApiGroupCall> get openCalls => _groupCalls.open;
+  String openCallNames(ApiGroupCall c) => _groupCalls.titleOf(c);
+  bool openCallVideo(ApiGroupCall c) => c.kind == ApiMessageCallKind.video;
+  void joinCall(ApiGroupCall c) => _groupCalls.join(c.room);
   List<ApiCallInfo> get callHistory => calls.history;
   bool missedCall(ApiCallInfo c) => CallService.missed(c);
 
@@ -458,15 +466,33 @@ class ChatListViewModel extends ReactiveViewModel with OcTexts {
       ]..sort((a, b) => b.at - a.at);
 
   OcRoom? _roomOf(String id) => chat.rooms.where((r) => r.id == id).firstOrNull;
+  List<String> _peopleOf(ApiGroupCallInfo g) => [for (final u in g.invited ?? const <String>[]) if (u != chat.uid) u];
   OcRoomPicture _groupPicture(ApiGroupCallInfo g) {
+    // (without a group: its people)
+    if (_peopleOf(g) case final who when who.isNotEmpty) {
+      final first = chat.personPicture(who.first);
+      return (name: _groupCalls.namesOf(who), gradient: first.gradient, photo: who.length == 1 ? first.photo : null, online: false);
+    }
     final r = _roomOf(g.room);
     // (a group I left: the call stays in my history, without its name)
     return r == null ? (name: t(g.kind == ApiMessageCallKind.video ? 'gcall.video' : 'gcall.voice'), gradient: null, photo: null, online: false) : chat.roomPicture(r);
   }
 
-  /// a tap on a call: call this person back; a group's call opens its chat (calling again is asked there)
+  /// a tap on a call: call this person back; a group's call opens its chat (calling again is asked there); a call of
+  /// several people without a group: which of them to call (those I have a private chat with)
   Future<void> openCall(OcCallRow c) async {
     if (c.call != null) return callBack(c.call!);
+    if (c.group!.invited != null) {
+      final who = [for (final u in _peopleOf(c.group!)) if (chat.contacts.contains(u)) u];
+      if (who.isEmpty) return callActions(c);
+      final uid = await _menus.show(
+        title: t('gcall.again'),
+        actions: [for (final u in who) OcMenuAction(id: u, label: chat.nameOf(u), icon: c.video ? Icons.videocam_outlined : Icons.call_outlined)],
+        closeLabel: t('md.close'),
+      );
+      if (uid != null) await calls.start(uid, video: c.video);
+      return;
+    }
     final r = _roomOf(c.group!.room);
     if (r != null) await _nav.navigateToConversationView(roomId: r.id);
   }

@@ -251,6 +251,8 @@ Looked at on the live server on 2026-12-30: deployed, texts and the 16 terms see
   free the files of a chat (they come back on a tap). Never removes files of saved messages, or files the server no longer has.
 - [x] **C4k. Group calls** (2026-12-29): voice and video in a group, 8 people, 4 cameras, phone to phone. Server `src/chat/group-calls.ts`
   (`gcall-*`, §8.21); app `GroupCallService`, `OcGroupEngine`, `GroupCallView`, `OcLiveCallBar`. Not tried on phones yet (needs three).
+  2027-01-02: who starts a call ends it for everybody; people can be added to a one-to-one call, which becomes a call without a group
+  (`call-add`, `GroupCallService.takeOver`, `CallAddView`). Try on three phones: no break in the sound when somebody is added, and the camera.
 - [x] **C4l. Calls in the background on Android** (2026-12-29): `CallService.kt` (foreground service, type microphone, notice "Ongoing call" with
   Hang up and a timer), told by `OcCallScreen.notice`; `LiveService.hold` keeps the stream open during a call (iPhone too). Left: try it on real
   phones (Home, screen off, TalkBie swiped away; one-to-one and group); Google Play's foreground service declaration (owner).

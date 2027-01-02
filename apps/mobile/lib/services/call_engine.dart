@@ -135,6 +135,10 @@ abstract class OcCallEngine extends OcSoundEngine {
   Widget localView();
   bool get remoteHasVideo;
 
+  /// My microphone and camera, for the call of several people this one becomes ([OcGroupEngine.take]). From here on
+  /// [close] leaves them on: the link goes on sounding until the new one stands.
+  MediaStream? handOver() => null;
+
   /// Stop the microphone, the camera and the link.
   Future<void> close();
 }
@@ -406,10 +410,20 @@ class WebrtcCallEngine extends OcCallEngine with WebrtcSound {
   @override
   Widget localView() => RTCVideoView(_mine, mirror: true, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover);
 
+  bool _handed = false;
+  @override
+  MediaStream? handOver() {
+    final mine = _local;
+    if (mine == null) return null;
+    _handed = true;
+    _local = null;
+    return mine;
+  }
+
   @override
   Future<void> close() async {
     await stopShare();
-    navigator.mediaDevices.ondevicechange = null;
+    if (!_handed) navigator.mediaDevices.ondevicechange = null;   // (the other call's engine listens now)
     await _notes?.close().catchError((_) {});
     _notes = null;
     _said.clear();

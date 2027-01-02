@@ -3942,3 +3942,15 @@ Asked by the owner ("group and channel are things that are different right??"; p
 - No lines for: everyone added at once by the team, rooms joined automatically by a new account, an invitation declined, a request refused, a deleted account.
 - Tests: `tests/int/room-lines.int.spec.ts` (7), `test/widgets/room_lines_test.dart` (5), one in `e2ee_test.dart`. Not tried on a real phone.
 - To release: the API first (new texts and the lines), then the app.
+
+### 2027-01-02 (calls: end for all, adding people)
+- **Owner:** who starts a group call must end it for everybody; someone who joined only leaves. And a one-to-one call had no way to invite somebody.
+- **End for all:** `gcall-leave` by the starter closes the call in one database step (also when the server had just taken their silent phone out; not from
+  an older visit). An automatic exit (no connection, alone too long) sends `stay: true`: the others go on. The red button says "End for all" for the starter.
+- **Adding people** (`call-add`, `gcall-add`, `gcall-decline`; API §8.21): a one-to-one call becomes a `group-calls` record with `people` and no group. Server:
+  `widen`, `ringThem`, `ringsOver` in `chat/group-calls.ts`, `callAdd` in `chat/calls.ts`; new fields `calls.adds`, `calls.moved`, `group-calls.people`,
+  `group-calls.rings`. Only who was asked may see it or come in. App: "Add people" at the top right of both call pages, `CallAddView`, a dimmed tile "Calling…"
+  for those who ring; `CallService.addPeople` → `GroupCallService.takeOver` moves the microphone and camera to the new call and keeps the old link until the
+  new one stands. The Calls tab shows such a call while it is on (Join), and names it by its people afterwards.
+- Both apps must be new enough (they say `adds` when the call starts); otherwise a line says the other person needs the latest version.
+- Tests: `group-call-end.int.spec.ts` (4), `call-add.int.spec.ts` (8), `call_add_test.dart` (11). **Not tried on real phones.**

@@ -617,6 +617,13 @@ class OcApi {
     return ApiCallEndResult.fromJson(await _t.postJson('/chat-api/call-end', input.toJson()));
   }
 
+  /// Add contacts to our call: it becomes a call of several people without a group
+  /// 
+  /// `POST /chat-api/call-add`
+  Future<ApiCallAddResult> callAdd(ApiCallAddInput input) async {
+    return ApiCallAddResult.fromJson(await _t.postJson('/chat-api/call-add', input.toJson()));
+  }
+
   /// My call history (50 a page)
   /// 
   /// `POST /chat-api/calls`
@@ -673,11 +680,25 @@ class OcApi {
     return ApiGcallBeatResult.fromJson(await _t.postJson('/chat-api/gcall-beat', input.toJson()));
   }
 
-  /// Leave (the last one out ends it)
+  /// Hang up: who started the call ends it for everybody, anyone else only leaves (the last one out ends it)
   /// 
   /// `POST /chat-api/gcall-leave`
   Future<void> gcallLeave(ApiGcallLeaveInput input) async {
     await _t.postJson('/chat-api/gcall-leave', input.toJson());
+  }
+
+  /// Add contacts to a call without a group
+  /// 
+  /// `POST /chat-api/gcall-add`
+  Future<ApiGcallAddResult> gcallAdd(ApiGcallAddInput input) async {
+    return ApiGcallAddResult.fromJson(await _t.postJson('/chat-api/gcall-add', input.toJson()));
+  }
+
+  /// I was asked into a call without a group and do not come
+  /// 
+  /// `POST /chat-api/gcall-decline`
+  Future<void> gcallDecline(ApiGcallDeclineInput input) async {
+    await _t.postJson('/chat-api/gcall-decline', input.toJson());
   }
 
   /// Upload my encrypted backup (replaces the old one)

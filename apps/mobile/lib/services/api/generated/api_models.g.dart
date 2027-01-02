@@ -2758,9 +2758,28 @@ class ApiGroupCallPerson {
       };
 }
 
+class ApiGroupCallRing {
+  const ApiGroupCallRing({required this.uid, required this.by});
+
+  factory ApiGroupCallRing.fromJson(Map<String, Object?> json) => ApiGroupCallRing(
+      uid: _req(json, 'uid', 'ApiGroupCallRing') as String,
+      by: _req(json, 'by', 'ApiGroupCallRing') as String,
+      );
+
+  /// their phone rings
+  final String uid;
+  /// who asked them in
+  final String by;
+
+  Map<String, Object?> toJson() => {
+        'uid': uid,
+        'by': by,
+      };
+}
+
 /// A call in a group.
 class ApiGroupCall {
-  const ApiGroupCall({required this.id, required this.room, required this.kind, this.by, required this.at, required this.status, required this.people, this.since, this.duration});
+  const ApiGroupCall({required this.id, required this.room, required this.kind, this.by, required this.at, required this.status, required this.people, this.since, this.duration, this.invited, this.ringing});
 
   factory ApiGroupCall.fromJson(Map<String, Object?> json) => ApiGroupCall(
       id: _req(json, 'id', 'ApiGroupCall') as String,
@@ -2772,10 +2791,12 @@ class ApiGroupCall {
       people: (_req(json, 'people', 'ApiGroupCall') as List<Object?>).map((e) => ApiGroupCallPerson.fromJson(e as Map<String, Object?>)).toList(),
       since: json['since'] == null ? null : (json['since'] as num).toInt(),
       duration: json['duration'] == null ? null : (json['duration'] as num).toInt(),
+      invited: json['invited'] == null ? null : (json['invited'] as List<Object?>).map((e) => e as String).toList(),
+      ringing: json['ringing'] == null ? null : (json['ringing'] as List<Object?>).map((e) => ApiGroupCallRing.fromJson(e as Map<String, Object?>)).toList(),
       );
 
   final String id;
-  /// g:<roomId>
+  /// g:<roomId>; without a group a name of its own (g:call-…), not a room
   final String room;
   final ApiMessageCallKind kind;
   /// who started it
@@ -2789,6 +2810,10 @@ class ApiGroupCall {
   final int? since;
   /// ended: seconds talked
   final int? duration;
+  /// only for a call without a group: everybody asked into it
+  final List<String>? invited;
+  /// without a group: whose phone rings now
+  final List<ApiGroupCallRing>? ringing;
 
   Map<String, Object?> toJson() => {
         'id': id,
@@ -2800,16 +2825,19 @@ class ApiGroupCall {
         'people': people.map((e) => e.toJson()).toList(),
         if (since != null) 'since': since,
         if (duration != null) 'duration': duration,
+        if (invited != null) 'invited': invited,
+        if (ringing != null) 'ringing': ringing!.map((e) => e.toJson()).toList(),
       };
 }
 
 /// A group call in my history.
 class ApiGroupCallInfo {
-  const ApiGroupCallInfo({required this.id, required this.room, required this.kind, this.by, required this.at, required this.duration, required this.joined, required this.missed});
+  const ApiGroupCallInfo({required this.id, required this.room, this.invited, required this.kind, this.by, required this.at, required this.duration, required this.joined, required this.missed});
 
   factory ApiGroupCallInfo.fromJson(Map<String, Object?> json) => ApiGroupCallInfo(
       id: _req(json, 'id', 'ApiGroupCallInfo') as String,
       room: _req(json, 'room', 'ApiGroupCallInfo') as String,
+      invited: json['invited'] == null ? null : (json['invited'] as List<Object?>).map((e) => e as String).toList(),
       kind: ApiMessageCallKind.fromJson(_req(json, 'kind', 'ApiGroupCallInfo') as String),
       by: json['by'] == null ? null : json['by'] as String,
       at: (_req(json, 'at', 'ApiGroupCallInfo') as num).toInt(),
@@ -2821,6 +2849,8 @@ class ApiGroupCallInfo {
   final String id;
   /// g:<roomId>
   final String room;
+  /// a call without a group: everybody asked into it
+  final List<String>? invited;
   final ApiMessageCallKind kind;
   /// who started it
   final String? by;
@@ -2836,6 +2866,7 @@ class ApiGroupCallInfo {
   Map<String, Object?> toJson() => {
         'id': id,
         'room': room,
+        if (invited != null) 'invited': invited,
         'kind': kind.wire,
         'by': by,
         'at': at,
@@ -4091,6 +4122,28 @@ final class ApiCallEndEvent extends ApiStreamEvent {
       };
 }
 
+/// The other one added people to our call: keep its sound until the new links stand.
+final class ApiCallMovedEvent extends ApiStreamEvent {
+  const ApiCallMovedEvent({required this.id, required this.to});
+
+  factory ApiCallMovedEvent.fromJson(Map<String, Object?> json) => ApiCallMovedEvent(
+      id: _req(json, 'id', 'ApiCallMovedEvent') as String,
+      to: _req(json, 'to', 'ApiCallMovedEvent') as String,
+      );
+
+  /// our one-to-one call
+  final String id;
+  /// the call it goes on in: gcall-join
+  final String to;
+
+  @override
+  Map<String, Object?> toJson() => {
+        'type': 'callMoved',
+        'id': id,
+        'to': to,
+      };
+}
+
 /// A group call started, ended, or someone came in, left, or changed camera or microphone. Replace what I hold; drop links to people (or visits) no longer in it.
 final class ApiGroupCallEvent extends ApiStreamEvent {
   const ApiGroupCallEvent({required this.call, this.ring, required this.profiles});
@@ -4203,6 +4256,7 @@ sealed class ApiStreamEvent {
       'callIce' => ApiCallIceEvent.fromJson(json),
       'callSdp' => ApiCallSdpEvent.fromJson(json),
       'callEnd' => ApiCallEndEvent.fromJson(json),
+      'callMoved' => ApiCallMovedEvent.fromJson(json),
       'gcall' => ApiGroupCallEvent.fromJson(json),
       'gcallSignal' => ApiGroupCallSignalEvent.fromJson(json),
       'error' => ApiErrorEvent.fromJson(json),
@@ -7523,12 +7577,13 @@ class ApiIceResult {
 }
 
 class ApiCallStartInput {
-  const ApiCallStartInput({required this.to, required this.kind, required this.sdp, this.opId});
+  const ApiCallStartInput({required this.to, required this.kind, required this.sdp, this.adds, this.opId});
 
   factory ApiCallStartInput.fromJson(Map<String, Object?> json) => ApiCallStartInput(
       to: _req(json, 'to', 'ApiCallStartInput') as String,
       kind: ApiMessageCallKind.fromJson(_req(json, 'kind', 'ApiCallStartInput') as String),
       sdp: _req(json, 'sdp', 'ApiCallStartInput') as String,
+      adds: json['adds'] == null ? null : json['adds'] as bool,
       opId: json['opId'] == null ? null : json['opId'] as String,
       );
 
@@ -7537,6 +7592,8 @@ class ApiCallStartInput {
   final ApiMessageCallKind kind;
   /// the WebRTC offer
   final String sdp;
+  /// my app can go on in a call of several people (callMoved)
+  final bool? adds;
   /// run-once key, 8–64 of A-Z a-z 0-9 _ -: a retry with the same opId gets the first answer (with `replayed: true`) instead of running again; 409 while the first is still running
   final String? opId;
 
@@ -7544,6 +7601,7 @@ class ApiCallStartInput {
         'to': to,
         'kind': kind.wire,
         'sdp': sdp,
+        if (adds != null) 'adds': adds,
         if (opId != null) 'opId': opId,
       };
 }
@@ -7588,12 +7646,13 @@ class ApiCallGetInput {
 }
 
 class ApiCallGetResult {
-  const ApiCallGetResult({required this.call, this.sdp, this.candidates, required this.iceServers, required this.profiles});
+  const ApiCallGetResult({required this.call, this.sdp, this.candidates, this.moved, required this.iceServers, required this.profiles});
 
   factory ApiCallGetResult.fromJson(Map<String, Object?> json) => ApiCallGetResult(
       call: ApiCallInfo.fromJson(_req(json, 'call', 'ApiCallGetResult') as Map<String, Object?>),
       sdp: json['sdp'] == null ? null : json['sdp'] as String,
       candidates: json['candidates'] == null ? null : (json['candidates'] as List<Object?>).map((e) => ApiIceCandidate.fromJson(e as Map<String, Object?>)).toList(),
+      moved: json['moved'] == null ? null : json['moved'] as String,
       iceServers: (_req(json, 'iceServers', 'ApiCallGetResult') as List<Object?>).map((e) => ApiIceServer.fromJson(e as Map<String, Object?>)).toList(),
       profiles: (_req(json, 'profiles', 'ApiCallGetResult') as Map<String, Object?>).map((k, v) => MapEntry(k, ApiProfile.fromJson(v as Map<String, Object?>))),
       );
@@ -7602,6 +7661,8 @@ class ApiCallGetResult {
   /// the offer, while it rings (callee)
   final String? sdp;
   final List<ApiIceCandidate>? candidates;
+  /// people were added: it goes on in this group call
+  final String? moved;
   final List<ApiIceServer> iceServers;
   final Map<String, ApiProfile> profiles;
 
@@ -7610,6 +7671,7 @@ class ApiCallGetResult {
         'call': call.toJson(),
         if (sdp != null) 'sdp': sdp,
         if (candidates != null) 'candidates': candidates!.map((e) => e.toJson()).toList(),
+        if (moved != null) 'moved': moved,
         'iceServers': iceServers.map((e) => e.toJson()).toList(),
         'profiles': profiles.map((k, e) => MapEntry(k, e.toJson())),
       };
@@ -7643,20 +7705,24 @@ class ApiCallRingResult {
 }
 
 class ApiCallAnswerInput {
-  const ApiCallAnswerInput({required this.id, required this.sdp});
+  const ApiCallAnswerInput({required this.id, required this.sdp, this.adds});
 
   factory ApiCallAnswerInput.fromJson(Map<String, Object?> json) => ApiCallAnswerInput(
       id: _req(json, 'id', 'ApiCallAnswerInput') as String,
       sdp: _req(json, 'sdp', 'ApiCallAnswerInput') as String,
+      adds: json['adds'] == null ? null : json['adds'] as bool,
       );
 
   final String id;
   /// the WebRTC answer
   final String sdp;
+  /// my app can go on in a call of several people (callMoved)
+  final bool? adds;
 
   Map<String, Object?> toJson() => {
         'id': id,
         'sdp': sdp,
+        if (adds != null) 'adds': adds,
       };
 }
 
@@ -7775,6 +7841,61 @@ class ApiCallEndResult {
         'ok': true,
         'status': status,
         'duration': duration,
+      };
+}
+
+class ApiCallAddInput {
+  const ApiCallAddInput({required this.id, required this.uids, this.cam, this.mic});
+
+  factory ApiCallAddInput.fromJson(Map<String, Object?> json) => ApiCallAddInput(
+      id: _req(json, 'id', 'ApiCallAddInput') as String,
+      uids: (_req(json, 'uids', 'ApiCallAddInput') as List<Object?>).map((e) => e as String).toList(),
+      cam: json['cam'] == null ? null : json['cam'] as bool,
+      mic: json['mic'] == null ? null : json['mic'] as bool,
+      );
+
+  final String id;
+  /// my contacts; 8 people at most in all
+  final List<String> uids;
+  /// my camera is on
+  final bool? cam;
+  /// false: I am muted
+  final bool? mic;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'uids': uids,
+        if (cam != null) 'cam': cam,
+        if (mic != null) 'mic': mic,
+      };
+}
+
+class ApiCallAddResult {
+  const ApiCallAddResult({required this.call, required this.sid, required this.busy, required this.iceServers, required this.profiles});
+
+  factory ApiCallAddResult.fromJson(Map<String, Object?> json) => ApiCallAddResult(
+      call: ApiGroupCall.fromJson(_req(json, 'call', 'ApiCallAddResult') as Map<String, Object?>),
+      sid: _req(json, 'sid', 'ApiCallAddResult') as String,
+      busy: (_req(json, 'busy', 'ApiCallAddResult') as List<Object?>).map((e) => e as String).toList(),
+      iceServers: (_req(json, 'iceServers', 'ApiCallAddResult') as List<Object?>).map((e) => ApiIceServer.fromJson(e as Map<String, Object?>)).toList(),
+      profiles: (_req(json, 'profiles', 'ApiCallAddResult') as Map<String, Object?>).map((k, v) => MapEntry(k, ApiProfile.fromJson(v as Map<String, Object?>))),
+      );
+
+  final ApiGroupCall call;
+  /// my visit: send it with every gcall action
+  final String sid;
+  /// not rung: in another call
+  final List<String> busy;
+  final List<ApiIceServer> iceServers;
+  final Map<String, ApiProfile> profiles;
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+        'call': call.toJson(),
+        'sid': sid,
+        'busy': busy,
+        'iceServers': iceServers.map((e) => e.toJson()).toList(),
+        'profiles': profiles.map((k, e) => MapEntry(k, e.toJson())),
       };
 }
 
@@ -8091,19 +8212,23 @@ class ApiGcallBeatResult {
 }
 
 class ApiGcallLeaveInput {
-  const ApiGcallLeaveInput({required this.id, required this.sid});
+  const ApiGcallLeaveInput({required this.id, required this.sid, this.stay});
 
   factory ApiGcallLeaveInput.fromJson(Map<String, Object?> json) => ApiGcallLeaveInput(
       id: _req(json, 'id', 'ApiGcallLeaveInput') as String,
       sid: _req(json, 'sid', 'ApiGcallLeaveInput') as String,
+      stay: json['stay'] == null ? null : json['stay'] as bool,
       );
 
   final String id;
   final String sid;
+  /// nobody hung up (no connection, alone too long): the call goes on for the others, even if I started it
+  final bool? stay;
 
   Map<String, Object?> toJson() => {
         'id': id,
         'sid': sid,
+        if (stay != null) 'stay': stay,
       };
 }
 
@@ -8111,6 +8236,72 @@ class ApiGcallLeaveResult {
   const ApiGcallLeaveResult();
 
   factory ApiGcallLeaveResult.fromJson(Map<String, Object?> json) => ApiGcallLeaveResult(
+
+      );
+
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+      };
+}
+
+class ApiGcallAddInput {
+  const ApiGcallAddInput({required this.id, required this.sid, required this.uids});
+
+  factory ApiGcallAddInput.fromJson(Map<String, Object?> json) => ApiGcallAddInput(
+      id: _req(json, 'id', 'ApiGcallAddInput') as String,
+      sid: _req(json, 'sid', 'ApiGcallAddInput') as String,
+      uids: (_req(json, 'uids', 'ApiGcallAddInput') as List<Object?>).map((e) => e as String).toList(),
+      );
+
+  final String id;
+  final String sid;
+  final List<String> uids;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'sid': sid,
+        'uids': uids,
+      };
+}
+
+class ApiGcallAddResult {
+  const ApiGcallAddResult({required this.call, required this.busy});
+
+  factory ApiGcallAddResult.fromJson(Map<String, Object?> json) => ApiGcallAddResult(
+      call: ApiGroupCall.fromJson(_req(json, 'call', 'ApiGcallAddResult') as Map<String, Object?>),
+      busy: (_req(json, 'busy', 'ApiGcallAddResult') as List<Object?>).map((e) => e as String).toList(),
+      );
+
+  final ApiGroupCall call;
+  /// not rung: in another call
+  final List<String> busy;
+
+  Map<String, Object?> toJson() => {
+        'ok': true,
+        'call': call.toJson(),
+        'busy': busy,
+      };
+}
+
+class ApiGcallDeclineInput {
+  const ApiGcallDeclineInput({required this.id});
+
+  factory ApiGcallDeclineInput.fromJson(Map<String, Object?> json) => ApiGcallDeclineInput(
+      id: _req(json, 'id', 'ApiGcallDeclineInput') as String,
+      );
+
+  final String id;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+      };
+}
+
+class ApiGcallDeclineResult {
+  const ApiGcallDeclineResult();
+
+  factory ApiGcallDeclineResult.fromJson(Map<String, Object?> json) => ApiGcallDeclineResult(
 
       );
 

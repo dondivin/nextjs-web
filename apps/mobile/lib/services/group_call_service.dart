@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:stacked/stacked.dart';
 import 'package:stacked_services/stacked_services.dart';
 
@@ -76,11 +77,17 @@ class OcGroupCall with OcCallSound {
   /// it rang on the phone's own call screen (from a push)
   bool system = false;
 
+  /// the one-to-one call it was before, when the phone's own call screen still counts that one
+  String? ringId;
+
   /// someone else has been in it with me
   bool met = false;
 
   /// no connection: trying to get back in
   bool lost = false;
+
+  /// out without having hung up (no connection, alone too long): the call goes on for the others, even if I started it
+  bool dropped = false;
   final links = <String, OcGroupLink>{};
 
   /// the text of the last moment (why it ended)
@@ -113,10 +120,16 @@ class OcGroupTimes {
 
   /// no connection: out
   Duration lostFor = const Duration(seconds: 90);
+
+  /// a one-to-one call that became this one: its link sounds at most this long while the new one is made
+  Duration keepOld = const Duration(seconds: 20);
 }
 
-/// Voice and video calls inside a group: which are on ([on]), ringing, going in and out, and one direct link to each
+/// Voice and video calls of several people: which are on ([on]), ringing, going in and out, and one direct link to each
 /// person in the call ([OcGroupEngine]). The server keeps who is in it (src/chat/group-calls.ts).
+///
+/// In a group, or without one: a one-to-one call somebody was added to ([takeOver]). Then `info.invited` says who was
+/// asked into it, `info.ringing` whose phone rings, and it is named by its people ([titleOf]).
 ///
 /// Who offers: the one who comes in offers to everybody already there. A link that fails is made again from nothing by
 /// the same side (never repaired), so an offer always means "a new link".
@@ -157,7 +170,7 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
 
 
   bool get busy => current != null && current!.phase != OcGroupPhase.ended;
-  bool has(String id) => current?.info.id == id;
+  bool has(String id) => current != null && (current!.info.id == id || current!.ringId == id);
 
   @override
   OcCallSound? get soundCall => current;
@@ -180,7 +193,7 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
     _calls.away(!live
         ? null
         : (
-            name: _chat.rooms.where((r) => r.id == c.info.room).firstOrNull?.title ?? _t('gcall.short'),
+            name: titleOf(c.info),
             text: _t(talking ? 'gcall.on' : 'calls.connecting'),
             channel: _t('gcall.on'),
             since: talking ? c.info.since ?? 0 : 0,
@@ -217,7 +230,7 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
           ..addAll({for (final c in gcalls ?? const <ApiGroupCall>[]) c.room: c});
         final c = current;
         if (c != null && c.phase == OcGroupPhase.active) unawaited(_sendBeat());   // (what I missed meanwhile)
-        if (c != null && c.phase == OcGroupPhase.ringing && on[c.info.room]?.id != c.info.id) _finish();
+        if (c != null && c.phase == OcGroupPhase.ringing && (on[c.info.room]?.id != c.info.id || !_ringsMe(on[c.info.room]!))) _finish();
         _changed();
       case ApiGroupCallEvent(:final call, :final ring, :final profiles):
         _chat.profiles.addAll(profiles);
@@ -240,8 +253,10 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
     }
     final c = current;
     if (c != null && c.info.id == call.id && c.phase != OcGroupPhase.ended) {
+      final before = c.info;
       c.info = call;
-      if (call.status == ApiGroupCallStatus.ended) {
+      if (call.status == ApiGroupCallStatus.live && c.phase == OcGroupPhase.active) _whoDidNotCome(before, call);
+      if (call.status == ApiGroupCallStatus.ended || c.phase == OcGroupPhase.ringing && !_ringsMe(call)) {
         _finish();
         unawaited(_calls.refresh());
       } else {
@@ -251,9 +266,138 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
     _changed();
   }
 
+  // ---- without a group ----
+  /// my phone is to ring for it (a call in a group rings until I decline)
+  bool _ringsMe(ApiGroupCall call) => call.invited == null || (call.ringing ?? const []).any((r) => r.uid == _chat.uid);
+
+  /// the others: who is in it, then whose phone rings
+  List<String> _peopleOf(ApiGroupCall call) => {
+        for (final p in call.people) p.uid,
+        for (final r in call.ringing ?? const <ApiGroupCallRing>[]) r.uid,
+      }.where((u) => u != _chat.uid).toList();
+
+  /// [uids] as a name: one in full, more by their first names
+  String namesOf(List<String> uids) => uids.length == 1 ? _chat.nameOf(uids.single) : uids.map((u) => _chat.nameOf(u).split(' ').first).join(', ');
+
+  /// What the call is called: its group, or without one the others in it.
+  String titleOf(ApiGroupCall call) {
+    if (call.invited == null) return _chat.rooms.where((r) => r.id == call.room).firstOrNull?.title ?? _t('gcall.short');
+    final who = _peopleOf(call);
+    return who.isEmpty ? _t('gcall.short') : namesOf(who);
+  }
+
+  /// who asked me in, while it rings here
+  String? askedBy(ApiGroupCall call) => (call.ringing ?? const <ApiGroupCallRing>[]).where((r) => r.uid == _chat.uid).firstOrNull?.by;
+
+  /// the calls without a group I was asked into and am not in: I can still go in (the Calls tab)
+  List<ApiGroupCall> get open => [for (final c in on.values) if (c.invited != null && !has(c.id) && c.people.isNotEmpty) c];
+
+  /// whose phones stopped ringing without them coming in: said to who asked them
+  void _whoDidNotCome(ApiGroupCall before, ApiGroupCall now) {
+    final here = _peopleOf(now);
+    final gone = [for (final r in before.ringing ?? const <ApiGroupCallRing>[]) if (r.by == _chat.uid && !here.contains(r.uid)) r.uid];
+    if (gone.isNotEmpty) _note(locator<ConfigService>().t('gcall.notIn', {'name': namesOf(gone)}));
+  }
+
+  Set<String> get inCall => current == null ? const {} : _peopleOf(current!.info).toSet();
+  bool get canAdd => current?.phase == OcGroupPhase.active && current!.info.invited != null;
+
+  /// Rings my contacts [uids] into the call without a group I'm in.
+  Future<void> add(List<String> uids) async {
+    final c = current;
+    if (c == null || !canAdd) return;
+    try {
+      final r = await _api.gcallAdd(ApiGcallAddInput(id: c.info.id, sid: c.sid, uids: uids));
+      if (current != c) return;
+      _heard(r.call);
+      if (r.busy.isNotEmpty) _note(locator<ConfigService>().t('gcall.err.busy', {'name': r.busy.map(_chat.nameOf).join(', ')}));
+    } on OcError catch (err) {
+      if (current == c) _note(err.message ?? _t('calls.failed'));
+    } catch (err, s) {
+      _log.error('group calls: nobody could be added', err, s);
+    }
+  }
+
+  /// I don't come: who asked me sees it at once (a call in a group: the server changes nothing).
+  void _tellNo(String id) => unawaited(ocPatient(() => _api.gcallDecline(ApiGcallDeclineInput(id: id)), whileTrue: () => true).then((_) {}, onError: (Object err) {
+        _log.warn('group calls: declining was not told ($err)');   // (it stops ringing by itself)
+      }));
+
+  /// the link of the one-to-one call this one was: heard until the new link to that person stands
+  ({String uid, OcCallEngine engine})? _old;
+  Timer? _oldTimer;
+
+  /// [uid] is still heard through the one-to-one call's link
+  bool stillOn(String uid) => _old?.uid == uid;
+
+  /// and seen
+  Widget? oldView(String uid) => stillOn(uid) && _old!.engine.remoteHasVideo ? _old!.engine.remoteView() : null;
+
+  void _dropOld() {
+    _oldTimer?.cancel();
+    final was = _old;
+    _old = null;
+    if (was != null) unawaited(was.engine.close().catchError((_) {}));
+  }
+
+  /// while the microphone and camera are handed over: what arrives waits for it
+  Future<void>? _opening;
+
+  /// The one-to-one call [from] goes on as [call], without a break: its microphone and camera move here, and its link
+  /// ([old]) is heard until the new one stands. Who was added to it offers the links, like everybody who comes in later.
+  Future<void> takeOver(OcCall from, OcCallEngine? old, {required ApiGroupCall call, required String sid, required List<ApiIceServer> ice, required Map<String, ApiProfile> profiles, required List<OcAudioOut> sound}) async {
+    _chat.profiles.addAll(profiles);
+    _stop();
+    final c = current = OcGroupCall(call, phase: OcGroupPhase.active)
+      ..sid = sid
+      ..muted = from.muted
+      ..audio = from.audio
+      ..audioName = from.audioName
+      ..met = true
+      ..ringId = from.system ? from.id : null;
+    c.cam = _me(c)?.cam ?? false;
+    on[call.room] = call;
+    outputs = sound;
+    if (old != null) {
+      _old = (uid: from.peer, engine: old);
+      _oldTimer = Timer(times.keepOld, () {
+        _dropOld();
+        _changed();
+      });
+    }
+    final e = _listenTo(_makeEngine()), opened = Completer<void>();
+    _opening = opened.future;
+    try {
+      final mine = old?.handOver();
+      if (mine != null) e.take(mine);
+      await e.open(ice: ice, video: c.cam);
+      if (current != c || c.phase == OcGroupPhase.ended) return await e.close();
+      e.setMuted(c.muted);
+      final to = outputs.where((o) => o.kind == c.audio && (o.name == null || o.name == c.audioName)).firstOrNull;
+      unawaited(to == null ? e.setSpeaker(c.speaker) : e.route(to));
+      _stay();
+      // (who added the others waits for the offer; the one who comes along makes it, as anybody who comes in)
+      if (call.invited?.firstOrNull != _chat.uid) _offerAll(c);
+      if (c.muted) unawaited(_say(c, mic: false));
+      _sync();
+      _changed();
+    } catch (err, s) {
+      _log.error('group calls: a call could not go on with more people', err, s);
+      if (current == c) await leave(say: _t('calls.failed'));
+    } finally {
+      _opening = null;
+      opened.complete();
+    }
+  }
+
+  /// I had hung up before the call of several people was there: out of that one too.
+  void hungUpMeanwhile(String id, String sid) => _tellLeft(id, sid, stay: false);
+
   // ---- ringing ----
-  /// A call started in one of my groups: ring here, unless I'm in a call (it still shows in the chat).
+  /// A call started in one of my groups, or somebody adds me to theirs: ring here, unless I'm in a call (it still shows in
+  /// the chat or on the Calls tab).
   void _rings(ApiGroupCall call) {
+    if (_calls.busy && call.invited != null && !has(call.id)) return _tellNo(call.id);
     if (_calls.busy || call.status != ApiGroupCallStatus.live || locator<E2eeService>().unapproved) return;
     _startRinging(call);
     unawaited(_nav.navigateToGroupCallView());
@@ -283,7 +427,8 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
         final got = answered ? await ocPatient(ask, whileTrue: () => !_calls.busy || has(id)) : await ask();
         _chat.profiles.addAll(got.profiles);
         if (has(id)) return current!.phase == OcGroupPhase.ringing;   // (the stream said it meanwhile)
-        if (got.call.status == ApiGroupCallStatus.live && !_calls.busy) {
+        // (Accept pressed as the ring ended: the call is on, so in)
+        if (got.call.status == ApiGroupCallStatus.live && !_calls.busy && (answered || _ringsMe(got.call))) {
           on[got.call.room] = got.call;
           _startRinging(got.call, system: true);
           return true;
@@ -292,6 +437,8 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
         _log.error('group calls: the rung call could not be read', err, s);
         if (!answered && err is OcError && err.offline) return false;   // (no network yet: it goes on ringing)
       }
+    } else {
+      _tellNo(id);
     }
     unawaited(OcRing.end(id));
     return false;
@@ -314,9 +461,7 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
     await accept();
   }
 
-  void declineRung(String id) {
-    if (has(id)) decline();
-  }
+  void declineRung(String id) => has(id) ? decline() : _tellNo(id);
 
   Future<void> endedOnPhone(String id) async {
     if (!has(id)) return;
@@ -339,8 +484,12 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
     await _enter(c, cam: cam, ask: () => ocPatient(() => _join(c.info.id, cam), whileTrue: () => current == c && c.phase == OcGroupPhase.joining));
   }
 
-  /// Not now: only this phone stops ringing, the call goes on.
-  void decline() => _finish();
+  /// Not now: this phone stops ringing, the call goes on. Without a group my other phones stop too, and the others see it.
+  void decline() {
+    final c = current;
+    _finish();
+    if (c != null && c.info.invited != null) _tellNo(c.info.id);
+  }
 
   // ---- going in ----
   /// Start a call in the group [room], or go into the one that is on.
@@ -362,7 +511,14 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
   /// Go into the call that is on in [room]; with my camera in a video call.
   Future<void> join(String room) async {
     final call = on[room];
-    if (call != null) await start(room, video: call.kind == ApiMessageCallKind.video);
+    if (call == null) return;
+    final video = call.kind == ApiMessageCallKind.video;
+    if (call.invited == null) return start(room, video: video);
+    if (_calls.busy) return _note(_t('calls.err.inCall'));
+    if (!await _calls.allowed(video) || _calls.busy) return;
+    final c = current = OcGroupCall(call, phase: OcGroupPhase.joining);
+    unawaited(_nav.navigateToGroupCallView());
+    await _enter(c, cam: video, ask: () => _join(call.id, video));
   }
 
   Future<({ApiGroupCall call, String sid, List<ApiIceServer> ice, Map<String, ApiProfile> profiles})> _join(String id, bool video) async {
@@ -382,7 +538,7 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
       _chat.profiles.addAll(r.profiles);
       if (current != c || c.phase == OcGroupPhase.ended) {
         // (left while going in: the server is told, or I would stay in it)
-        return _tellLeft(r.call.id, r.sid);
+        return _tellLeft(r.call.id, r.sid, stay: c.dropped);
       }
       c
         ..info = r.call
@@ -396,10 +552,7 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
       e.setMuted(c.muted);
       c.phase = OcGroupPhase.active;
       if (c.system) unawaited(OcRing.connected(c.info.id));
-      unawaited(readOutputs());
-      _beat?.cancel();
-      _beat = Timer.periodic(times.beatEvery, (_) => unawaited(_sendBeat()));
-      _watch();
+      _stay();
       _offerAll(c);
       _sync();
       _changed();
@@ -411,10 +564,18 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
     } catch (err, s) {
       _log.error('group calls: could not go in', err, s);
       if (current == c) {
-        if (c.sid.isNotEmpty) _tellLeft(c.info.id, c.sid);
+        if (c.sid.isNotEmpty) _tellLeft(c.info.id, c.sid, stay: true);
         _finish(_t('calls.failed'));
       }
     }
+  }
+
+  /// I'm in: what runs as long as I am
+  void _stay() {
+    unawaited(readOutputs());
+    _beat?.cancel();
+    _beat = Timer.periodic(times.beatEvery, (_) => unawaited(_sendBeat()));
+    _watch();
   }
 
   ApiGroupCallPerson? _me(OcGroupCall c) {
@@ -496,6 +657,7 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
   }
 
   Future<void> _signal(ApiGroupCallSignalEvent s) async {
+    if (_opening case final wait?) await wait;
     final c = current, e = engine;
     if (c == null || e == null || c.info.id != s.id || s.toSid != c.sid || c.phase != OcGroupPhase.active) return;
     var link = c.links[s.from];
@@ -540,6 +702,7 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
           ..offered = false;
         link.again?.cancel();
         c.met = true;
+        if (stillOn(uid)) _dropOld();
       case OcCallLink.lost || OcCallLink.failed:
         link
           ..connected = false
@@ -576,6 +739,7 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
     final c = current;
     if (c == null || c.phase != OcGroupPhase.active) return;
     final there = {for (final p in others(c)) p.uid: p.sid};
+    if (_old != null && !there.containsKey(_old!.uid)) _dropOld();
     if (there.isNotEmpty) c.met = true;
     for (final uid in [...c.links.keys]) {
       final link = c.links[uid]!;
@@ -637,7 +801,7 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
   /// The server took me out (no connection for a minute): in again, with new links.
   Future<void> _comeBack(OcGroupCall c) async {
     final r = await _join(c.info.id, c.cam);
-    if (current != c || c.phase != OcGroupPhase.active) return _tellLeft(r.call.id, r.sid);
+    if (current != c || c.phase != OcGroupPhase.active) return _tellLeft(r.call.id, r.sid, stay: c.dropped);
     c
       ..sid = r.sid
       ..info = r.call;
@@ -739,17 +903,24 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
 
   Future<void> flip() async => engine?.flip();
 
-  /// Leave; the call goes on for the others.
+  /// I started the call here: when I hang up it is over for everybody
+  bool get endsForAll => current != null && current!.info.by != null && current!.info.by == _chat.uid;
+
+  /// Hang up. Who started the call ends it for everybody; anyone else only leaves it. [say]: nobody hung up, this is why
+  /// I'm out; the others go on.
   Future<void> leave({String? say}) async {
     final c = current;
     if (c == null || c.phase == OcGroupPhase.ended) return;
-    if (c.sid.isNotEmpty) _tellLeft(c.info.id, c.sid);
+    c.dropped = say != null;
+    if (c.sid.isNotEmpty) _tellLeft(c.info.id, c.sid, stay: c.dropped);
     _finish();
     if (say != null) _note(say, over: true);
   }
 
-  void _tellLeft(String id, String sid) {
-    unawaited(_api.gcallLeave(ApiGcallLeaveInput(id: id, sid: sid)).then((_) => _calls.refresh(), onError: (Object err) {
+  void _tellLeft(String id, String sid, {required bool stay}) {
+    final told = _api.gcallLeave;
+    // (hung up just as the network went: said again for a while, or the others would stay in a call that is over)
+    unawaited(ocPatient(() => told(ApiGcallLeaveInput(id: id, sid: sid, stay: stay ? true : null)), whileTrue: () => !stay).then((_) => _calls.refresh(), onError: (Object err) {
       _log.warn('group calls: leaving was not told ($err)');   // (the server takes a silent phone out)
     }));
   }
@@ -760,6 +931,7 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
     }
     _ring = _beat = _alone = _quality = _sendTimer = null;
     _lostSince = null;
+    _dropOld();
     _outgoing.clear();
     outputs = const [];
     for (final l in current?.links.values ?? const <OcGroupLink>[]) {
@@ -779,7 +951,9 @@ class GroupCallService with ListenableServiceMixin, OcCallAudio {
     c
       ..phase = OcGroupPhase.ended
       ..end = why;
-    if (c.info.id.isNotEmpty) unawaited(OcRing.end(c.info.id));
+    for (final id in {c.info.id, ?c.ringId}) {
+      if (id.isNotEmpty) unawaited(OcRing.end(id));
+    }
     _changed();
     void gone() {
       if (current != c) return;

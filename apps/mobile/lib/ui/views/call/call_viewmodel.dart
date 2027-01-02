@@ -5,6 +5,7 @@ import 'package:stacked/stacked.dart';
 import 'package:stacked_services/stacked_services.dart';
 
 import '../../../app/app.locator.dart';
+import '../../../app/app.router.dart';
 import '../../../models/chat_room.dart';
 import '../../../services/call_audio.dart';
 import '../../../services/call_service.dart';
@@ -64,7 +65,13 @@ class CallViewModel extends ReactiveViewModel with OcTexts, OcSoundButton {
   Future<void> turnOnVideo() => calls.turnOnVideo();
   void notNowVideo() => calls.notNowVideo();
 
+  /// more people: the call becomes one of several people, whose page takes the place of this one
+  bool get canAdd => calls.canAdd;
+  void addPeople() => unawaited(_nav.navigateToCallAddView());
+  OcCall? _last;
+
   void start() {
+    _last = call;
     _tick = Timer.periodic(const Duration(seconds: 1), (_) => rebuildUi());
   }
 
@@ -93,9 +100,10 @@ class CallViewModel extends ReactiveViewModel with OcTexts, OcSoundButton {
   @override
   void notifyListeners() {
     // the call is over and its "ended" moment passed: leave (after this frame)
+    _last = call ?? _last;
     if (call == null && !_left) {
       _left = true;
-      scheduleMicrotask(_nav.back);
+      if (!(_last?.moved ?? false)) scheduleMicrotask(_nav.back);
     }
     super.notifyListeners();
   }

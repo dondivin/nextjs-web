@@ -340,8 +340,14 @@ class CallView extends StackedView<CallViewModel> {
                 ],
               ),
             ),
-            // my camera, small in a corner
-            if (mine != null) Positioned(top: MediaQuery.paddingOf(context).top + OcSpace.l, right: OcSpace.m, child: myPicture(104, 148)),
+            if (!m.incoming)
+              Positioned(
+                top: MediaQuery.paddingOf(context).top + 4,
+                right: OcSpace.s,
+                child: OcCallAdd(key: const Key('call-add'), label: m.t('gcall.add'), onTap: m.canAdd ? m.addPeople : null),
+              ),
+            // my camera, small in a corner (under "Add people")
+            if (mine != null) Positioned(top: MediaQuery.paddingOf(context).top + 56, right: OcSpace.m, child: myPicture(104, 148)),
           ],
         ),
       ),

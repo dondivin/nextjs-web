@@ -211,12 +211,14 @@ async function run(payload: Payload, m: Msg) {
  * calls, security alerts. `device`: only that one of their devices. `call`: an incoming call (phones: high priority, data only; iPhones a VoIP push when set up).
  * Never throws.
  */
-export async function pushToMember(payload: Payload, uid: string, note0: { title: string; body: string; tag: string; data: Record<string, string>; call?: boolean; i18n?: { key: string; vars: Record<string, string> } }, device?: string) {
+export async function pushToMember(payload: Payload, uid: string, note0: { title: string; body: string; tag: string; data: Record<string, string>; call?: boolean; face?: string; i18n?: { key: string; vars: Record<string, string> } }, device?: string) {
   try {
     const subs = await payload.find({ collection: 'push-subscriptions', where: { and: [{ kind: { equals: 'member' } }, { uid: { equals: uid } }, ...(device ? [{ or: [{ device: { equals: device } }, { device: { exists: false } }] }] : [])] }, pagination: false, depth: 0, overrideAccess: true })
     // the ring shows who calls: their photo, else their initials on their colours (a group: its colours, given by group-calls.ts)
-    if (note0.call && isObjectId(note0.data.from) && subs.docs.length) {
-      const { pic, tint } = await faceOf(payload, note0.data.from)
+    // (`face`: who it is when `from` doesn't say it: somebody adds them to a call)
+    const face = note0.face || note0.data.from
+    if (note0.call && isObjectId(face) && subs.docs.length) {
+      const { pic, tint } = await faceOf(payload, face)
       note0 = { ...note0, data: { ...note0.data, ...(pic ? { pic } : {}), ...(tint ? { tint } : {}) } }
     }
     await Promise.all(subs.docs.map(async (s) => {

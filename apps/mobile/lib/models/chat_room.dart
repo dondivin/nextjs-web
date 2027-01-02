@@ -55,6 +55,9 @@ abstract final class OcRoomIds {
   static String pm(String other) => 'pm:$other';
   static String group(String id) => 'g:$id';
   static bool isGroup(String app) => app.startsWith('g:');
+
+  /// a call of several people without a group: named like a room of a group, but there is none
+  static bool isCall(String app) => app.startsWith('g:call-');
   static String sup(String member) => 'sup:$member';
 
   /// the other member of `pm:<uid>`, else null

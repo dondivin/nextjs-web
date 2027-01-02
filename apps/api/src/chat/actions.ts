@@ -117,6 +117,7 @@ export const ACTIONS: Record<string, Handler> = {
   'call-ice': calls.callIce,
   'call-update': calls.callUpdate,
   'call-end': calls.callEnd,
+  'call-add': calls.callAdd,
   calls: calls.calls,
   'calls-delete': calls.callsDelete,
   // calls in a group (src/chat/group-calls.ts)
@@ -127,6 +128,8 @@ export const ACTIONS: Record<string, Handler> = {
   'gcall-set': gcalls.gcallSet,
   'gcall-beat': gcalls.gcallBeat,
   'gcall-leave': gcalls.gcallLeave,
+  'gcall-add': gcalls.gcallAdd,
+  'gcall-decline': gcalls.gcallDecline,
   // encrypted backup (src/chat/backup.ts; uploading is multipart)
   'backup-info': backup.backupInfo,
   'backup-delete': backup.backupDelete,
