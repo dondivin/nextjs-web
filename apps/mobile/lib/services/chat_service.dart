@@ -848,6 +848,10 @@ class ChatService with ListenableServiceMixin, WidgetsBindingObserver {
   /// a person's own name, also mine (member lists: "Ana Test" with "You" in the role line)
   String realName(String id) => id == uid ? (profiles[id]?.name ?? me?.name ?? nameOf(id)) : nameOf(id);
 
+  /// what [who] answered to the questions of a group that show as a badge, as I may see them (the server leaves out those
+  /// for its admins only when I'm not one)
+  List<String> badgesOf(String? room, String? who) => room == null || who == null ? const [] : groupOf(room)?.badges?[who] ?? const [];
+
   /// a person's name: me → "You", unknown → asked from the server (shown as "…" meanwhile)
   String nameOf(String? id) {
     if (id == null) return _config.t('chat.guest');

@@ -184,10 +184,14 @@ export const onRoomChange: CollectionAfterChangeHook & CollectionAfterDeleteHook
   if (!nobodyListening()) announceGroups()
   return doc
 }
-export const onRoomMemberChange: CollectionAfterChangeHook & CollectionAfterDeleteHook = async ({ doc, req }) => {
+export const onRoomMemberChange: CollectionAfterChangeHook & CollectionAfterDeleteHook = async ({ doc, req, ...rest }) => {
   // joined, left, removed, made admin…: that member's list of groups changed
   const member = doc.member && typeof doc.member === 'object' ? String(doc.member.id) : doc.member ? String(doc.member) : ''
   if (member) await logChange(req.payload, 'u:' + member, 'groups', relKey(doc.room))
+  // their answers show as badges: who was away reads them when catching up
+  const before = (rest as { previousDoc?: { status?: string; answers?: unknown } }).previousDoc
+  if (doc.status === 'member' && doc.answers && Object.keys(doc.answers).length && 'previousDoc' in rest
+    && (before?.status !== 'member' || JSON.stringify(before.answers ?? null) !== JSON.stringify(doc.answers))) await logChange(req.payload, 'g:' + relKey(doc.room), 'groups', relKey(doc.room))
   if (!nobodyListening()) announceGroups()
   return doc
 }

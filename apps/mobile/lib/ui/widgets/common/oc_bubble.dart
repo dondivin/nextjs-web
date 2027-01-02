@@ -29,7 +29,7 @@ class OcBubble extends StatelessWidget {
     this.time,
     this.author,
     this.authorColor,
-    this.badge,
+    this.tags = const [],
     this.forwarded,
     this.quote,
     this.media,
@@ -78,8 +78,8 @@ class OcBubble extends StatelessWidget {
   final String? author;
   final Color? authorColor;
 
-  /// next to the name: "Mod", a role
-  final Widget? badge;
+  /// next to the name, under it when there is no room: the team's tag, their answers in this group (OcTag)
+  final List<Widget> tags;
 
   /// "Forwarded"
   final String? forwarded;
@@ -186,9 +186,9 @@ class OcBubble extends StatelessWidget {
       if (author != null)
         Padding(
           padding: EdgeInsets.fromLTRB(inset, lines ? 2 : 8, outset, 0),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Flexible(child: Text(author!, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(fontWeight: FontWeight.w700, color: ocLegible(authorColor ?? p.action, on: lines ? p.ground : p.theirBubble, ink: p.ink)))),
-            if (badge != null) ...[const SizedBox(width: 6), badge!],
+          child: Wrap(spacing: 6, runSpacing: 3, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Text(author!, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.meta.copyWith(fontWeight: FontWeight.w700, color: ocLegible(authorColor ?? p.action, on: lines ? p.ground : p.theirBubble, ink: p.ink))),
+            ...tags,
           ]),
         ),
       if (forwarded != null)

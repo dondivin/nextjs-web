@@ -284,7 +284,7 @@ type GroupView = {
   vis: 'public' | 'members' | 'hidden'; preview: boolean
   forward: boolean
   questions: Question[]; answered: boolean; myAnswers?: Record<string, string>
-  badges?: Record<string /*uid*/, string[]>      // answers shown as badges
+  badges?: Record<string /*uid*/, string[]>      // answers shown as badges (only those this viewer may see; changes come with `groups` and `sync`)
   bannedWords?: string[]                         // admins only
 }
 type Question = { id: string; text: string; kind: 'choice' | 'text'; options: string[]; required: boolean; badge: 'none' | 'admins' | 'everyone' }

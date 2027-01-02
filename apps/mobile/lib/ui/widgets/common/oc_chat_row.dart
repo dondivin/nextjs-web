@@ -10,20 +10,36 @@ import 'oc_pressable.dart';
 
 /// A small tag after a title ("Partner", "Channel", "LIVE 2–1").
 class OcTag extends StatelessWidget {
-  const OcTag(this.text, {super.key, this.live = false});
+  const OcTag(this.text, {super.key, this.live = false, this.answer = false});
 
   final String text;
   final bool live;
+
+  /// what someone answered to a group's question: an outline, so that nobody can write themself the team's tag
+  final bool answer;
+
+  /// Somebody's answers in a group, for next to their name. The first [most]; "+2" says there are more.
+  static List<Widget> answers(List<String> all, {int most = 3}) => [
+    for (final a in all.take(most)) OcTag(a, answer: true),
+    if (all.length > most) OcTag('+${all.length - most}', answer: true),
+  ];
 
   @override
   Widget build(BuildContext context) {
     final p = context.oc;
     return Container(
-      height: 20,
+      constraints: const BoxConstraints(minHeight: 20),
       padding: const EdgeInsets.symmetric(horizontal: 6),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(color: live ? p.bad : p.soft, borderRadius: OcShapes.r(6)),
-      child: Text(text, style: OcType.badge.copyWith(color: live ? Colors.white : p.inkSoft)),
+      decoration: BoxDecoration(
+        color: live ? p.bad : answer ? null : p.soft,
+        border: answer ? Border.all(color: p.inkSoft.withValues(alpha: .45)) : null,
+        borderRadius: OcShapes.r(6),
+      ),
+      child: Align(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: OcType.badge.copyWith(color: live ? Colors.white : p.inkSoft)),
+      ),
     );
   }
 }

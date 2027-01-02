@@ -3954,3 +3954,16 @@ Asked by the owner ("group and channel are things that are different right??"; p
   new one stands. The Calls tab shows such a call while it is on (Join), and names it by its people afterwards.
 - Both apps must be new enough (they say `adds` when the call starts); otherwise a line says the other person needs the latest version.
 - Tests: `group-call-end.int.spec.ts` (4), `call-add.int.spec.ts` (8), `call_add_test.dart` (11). **Not tried on real phones.**
+
+### 2027-01-02 — answers to a group's questions show as badges
+- **Owner:** set a question's answer to show as a badge (everyone / admins), nothing showed. **Cause:** the server sent the badges
+  (`Group.badges`), the app never drew them.
+- **App:** one reader, `ChatService.badgesOf(room, uid)`, one look, `OcTag.answers` (an outline, so nobody can write themself the
+  team's filled tag; the first 3, then "+2"). Shown: next to the name in the chat (first message of a run) and in the @ list, in
+  the group page's members, on the person page opened from that group (all of them; not from elsewhere). `OcBubble.tags` and
+  `OcListRow.tags` go under the name when there is no room. The admins' Members list now says every answer, as
+  "Only admins, in the list" promises.
+- **Server:** `onRoomMemberChange` also logs a member's new answers in the group's stream, so a phone that was away gets them
+  from `sync` (before: only the phones connected at that moment).
+- **Who has none:** who did not answer: admins (never asked; they can in "My answers"), and who was in before the question.
+- **Tests:** `question_badges_test.dart` (4), `question-badges.int.spec.ts` (3). Not tried on a real phone.

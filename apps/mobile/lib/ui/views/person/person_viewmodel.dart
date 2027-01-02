@@ -24,9 +24,10 @@ import '../../common/oc_form_model.dart';
 
 /// D1 Person card: someone's name, picture and presence, and what I can do with them (by relation).
 class PersonViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia {
-  PersonViewModel({required this.uid});
+  PersonViewModel({required this.uid, this.room});
 
   final String uid;
+  final String? room;
   @override
   final chat = locator<ChatService>();
   final _e2ee = locator<E2eeService>();
@@ -67,6 +68,9 @@ class PersonViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia {
   bool get online => chat.isOnline(uid);
   OcRelation get relation => chat.relationOf(uid);
   ApiRoleBadge? get badge => profile?.badge;
+
+  /// their answers that show as a badge in the group this was opened from
+  List<String> get answers => chat.badgesOf(room, uid);
 
   /// online now / last seen …
   String get presence {

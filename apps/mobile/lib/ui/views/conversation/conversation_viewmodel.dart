@@ -900,6 +900,9 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
 
   bool staffBadge(ApiMessage m) => chat.profiles[m.by]?.staff == true;
 
+  /// their answers in this group that show as a badge
+  List<String> badges(String? uid) => chat.badgesOf(roomId, uid);
+
   /// my message's ticks (clock while sending)
   OcTick? tick(ApiMessage m) {
     if (!mine(m)) return null;
@@ -2093,7 +2096,7 @@ class ConversationViewModel extends ReactiveViewModel with OcTexts, OcRoomMedia 
   }
 
   Future<void> openPerson(String? uid) async {
-    if (uid != null) await _nav.navigateToPersonView(uid: uid);
+    if (uid != null) await _nav.navigateToPersonView(uid: uid, room: room?.group == null ? null : roomId);
   }
 
   /// header tap: the person (one-to-one) or the group's info

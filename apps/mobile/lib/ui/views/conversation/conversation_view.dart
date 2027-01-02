@@ -459,6 +459,7 @@ class ConversationView extends StackedView<ConversationViewModel> {
                                 size: 36,
                               ),
                               title: m.chat.nameOf(id),
+                              tags: OcTag.answers(m.badges(id)),
                               onTap: () => m.pickMention(id),
                             ),
                         ],
@@ -1026,7 +1027,7 @@ class _MessageRowState extends State<_MessageRow> {
       time: m.timeLabel(msg),
       author: named ? (mine ? m.t('chat.you') : m.author(msg)) : null,
       authorColor: m.authorColor(msg),
-      badge: m.staffBadge(msg) ? OcTag(m.t('chat.partnerTag')) : null,
+      tags: [if (m.staffBadge(msg)) OcTag(m.t('chat.partnerTag')), ...OcTag.answers(m.badges(msg.by))],
       forwarded: msg.fwd == true ? m.t('fwd.label') : null,
       quote: msg.reply == null
           ? (msg.story == null
@@ -1074,7 +1075,7 @@ class _MessageRowState extends State<_MessageRow> {
       onRetry: inMenu ? null : () => _failedMenu(context),
       onLongPress: inMenu ? null : () => _menu(context),
       onDoubleTap: inMenu || !_reacts ? null : () => _reactWith('love'),
-      semanticsLabel: inMenu ? null : '${mine ? m.t('chat.you') : m.author(msg)}, ${m.time(msg)}',
+      semanticsLabel: inMenu ? null : [mine ? m.t('chat.you') : m.author(msg), if (named) ...m.badges(msg.by), m.time(msg)].join(', '),
     ));
     // (lifted over the screen, a line needs something behind its words)
     return inMenu && _lines(context) ? OcOnWall(on: true, child: bubble) : bubble;

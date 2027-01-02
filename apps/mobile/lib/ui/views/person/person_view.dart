@@ -15,9 +15,12 @@ import 'person_viewmodel.dart';
 
 /// D1 Person card (D1t team, D1c chatting, D1s sent, D1r wants to chat, D1b blocked).
 class PersonView extends StackedView<PersonViewModel> {
-  const PersonView({super.key, required this.uid});
+  const PersonView({super.key, required this.uid, this.room});
 
   final String uid;
+
+  /// the group it was opened from: what they answered there shows too
+  final String? room;
 
   @override
   Widget builder(BuildContext context, PersonViewModel m, Widget? child) {
@@ -69,9 +72,9 @@ class PersonView extends StackedView<PersonViewModel> {
                   ),
           ),
           // (someone I chat with needs no "You chat": the page says it)
-          if ((tag != null && !m.chatting) || m.badge != null) ...[
+          if ((tag != null && !m.chatting) || m.badge != null || m.answers.isNotEmpty) ...[
             const SizedBox(height: OcSpace.s),
-            Wrap(spacing: 6, alignment: WrapAlignment.center, children: [
+            OcInset(Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [
               if (tag != null && !m.chatting)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -84,7 +87,13 @@ class PersonView extends StackedView<PersonViewModel> {
                   decoration: BoxDecoration(color: (m.badgeColor() ?? p.action).withValues(alpha: .14), borderRadius: OcShapes.r(12)),
                   child: Text(m.badge!.label, style: OcType.label.copyWith(color: m.badgeColor() ?? p.action)),
                 ),
-            ]),
+              for (final a in m.answers)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(border: Border.all(color: p.inkSoft.withValues(alpha: .45)), borderRadius: OcShapes.r(12)),
+                  child: Text(a, style: OcType.label.copyWith(color: p.inkSoft)),
+                ),
+            ])),
           ],
         ]),
         // ---- what I can do: Message · Voice · Video · Search (someone I chat with), else the relation's buttons ----
@@ -216,7 +225,7 @@ class PersonView extends StackedView<PersonViewModel> {
   }
 
   @override
-  PersonViewModel viewModelBuilder(BuildContext context) => PersonViewModel(uid: uid);
+  PersonViewModel viewModelBuilder(BuildContext context) => PersonViewModel(uid: uid, room: room);
 }
 
 /// One of our photos or videos, small and square (its preview; a play mark on a video).

@@ -82,6 +82,7 @@ class GroupInfoView extends StackedView<GroupInfoViewModel> {
               OcListRow(
                 leading: OcAvatar(name: m.chat.realName(m.members[i].uid), gradient: m.chat.profiles[m.members[i].uid]?.gradient, photo: m.photoOf(m.members[i].uid), online: m.chat.isOnline(m.members[i].uid), size: 40),
                 title: m.chat.realName(m.members[i].uid),
+                tags: OcTag.answers(m.badges(m.members[i].uid)),
                 subtitle: m.roleOf(m.members[i]).isEmpty ? null : m.roleOf(m.members[i]),
                 onTap: m.members[i].uid == m.chat.uid ? null : () => m.openPerson(m.members[i].uid),
               ),

@@ -1003,7 +1003,8 @@ class StackedRouter extends _i1.RouterBase {
     _i53.PersonView: (data) {
       final args = data.getArgs<PersonViewArguments>(nullOk: false);
       return _i85.MaterialPageRoute<dynamic>(
-        builder: (context) => _i53.PersonView(key: args.key, uid: args.uid),
+        builder: (context) =>
+            _i53.PersonView(key: args.key, uid: args.uid, room: args.room),
         settings: data,
       );
     },
@@ -2625,26 +2626,28 @@ class CallViewArguments {
 }
 
 class PersonViewArguments {
-  const PersonViewArguments({this.key, required this.uid});
+  const PersonViewArguments({this.key, required this.uid, this.room});
 
   final _i87.Key? key;
 
   final String uid;
 
+  final String? room;
+
   @override
   String toString() {
-    return '{"key": "$key", "uid": "$uid"}';
+    return '{"key": "$key", "uid": "$uid", "room": "$room"}';
   }
 
   @override
   bool operator ==(covariant PersonViewArguments other) {
     if (identical(this, other)) return true;
-    return other.key == key && other.uid == uid;
+    return other.key == key && other.uid == uid && other.room == room;
   }
 
   @override
   int get hashCode {
-    return key.hashCode ^ uid.hashCode;
+    return key.hashCode ^ uid.hashCode ^ room.hashCode;
   }
 }
 
@@ -4422,6 +4425,7 @@ extension NavigatorStateExtension on _i97.NavigationService {
   Future<dynamic> navigateToPersonView({
     _i87.Key? key,
     required String uid,
+    String? room,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -4430,7 +4434,7 @@ extension NavigatorStateExtension on _i97.NavigationService {
   }) async {
     return navigateTo<dynamic>(
       Routes.personView,
-      arguments: PersonViewArguments(key: key, uid: uid),
+      arguments: PersonViewArguments(key: key, uid: uid, room: room),
       id: routerId,
       preventDuplicates: preventDuplicates,
       parameters: parameters,
@@ -6055,6 +6059,7 @@ extension NavigatorStateExtension on _i97.NavigationService {
   Future<dynamic> replaceWithPersonView({
     _i87.Key? key,
     required String uid,
+    String? room,
     int? routerId,
     bool preventDuplicates = true,
     Map<String, String>? parameters,
@@ -6063,7 +6068,7 @@ extension NavigatorStateExtension on _i97.NavigationService {
   }) async {
     return replaceWith<dynamic>(
       Routes.personView,
-      arguments: PersonViewArguments(key: key, uid: uid),
+      arguments: PersonViewArguments(key: key, uid: uid, room: room),
       id: routerId,
       preventDuplicates: preventDuplicates,
       parameters: parameters,

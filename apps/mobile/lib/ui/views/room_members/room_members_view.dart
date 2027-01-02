@@ -63,7 +63,8 @@ class RoomMembersView extends StackedView<RoomMembersViewModel> {
                   OcListRow(
                     leading: OcAvatar(name: m.name(list[i].uid), gradient: m.gradient(list[i].uid), photo: m.photo(list[i].uid), online: m.chat.isOnline(list[i].uid), size: 44),
                     title: m.name(list[i].uid),
-                    subtitle: m.tab == 0 ? (m.role(list[i]).isEmpty ? null : m.role(list[i])) : (m.answers(list[i]).isEmpty ? null : m.answers(list[i])),
+                    subtitle: m.about(list[i]).isEmpty ? null : m.about(list[i]),
+                    subtitleLines: 4,   // (an admin reads every answer)
                     trailing: trailing(list[i]),
                     onTap: m.tab == 0 ? () => m.options(list[i]) : null,
                   ),

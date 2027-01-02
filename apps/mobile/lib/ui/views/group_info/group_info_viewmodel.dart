@@ -103,6 +103,9 @@ class GroupInfoViewModel extends ReactiveViewModel with OcTexts {
         if (m.uid == chat.uid) t('chat.you'),
       ].join(' · ');
 
+  /// their answers here that show as a badge
+  List<String> badges(String uid) => chat.badgesOf(OcRoomIds.group(groupId), uid);
+
   String? photoOf(String uid) {
     final u = chat.profiles[uid]?.avatarUrl;
     return u == null || u.isEmpty ? null : locator<ApiService>().fileUrl(u);
@@ -190,6 +193,6 @@ class GroupInfoViewModel extends ReactiveViewModel with OcTexts {
     }
   }
 
-  void openPerson(String uid) => _nav.navigateToPersonView(uid: uid);
+  void openPerson(String uid) => _nav.navigateToPersonView(uid: uid, room: OcRoomIds.group(groupId));
   void back() => _nav.back();
 }

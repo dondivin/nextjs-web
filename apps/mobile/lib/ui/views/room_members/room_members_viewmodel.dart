@@ -81,6 +81,9 @@ class RoomMembersViewModel extends BaseViewModel with OcTexts {
     return [for (final q in data?.questions ?? const <ApiQuestion>[]) if ((a[q.id] ?? '').isNotEmpty) a[q.id]!].join(' · ');
   }
 
+  /// under their name: what they are here, and what they answered
+  String about(ApiRoomMemberRow r) => [if (tab == 0 && role(r).isNotEmpty) role(r), if (answers(r).isNotEmpty) answers(r)].join(' · ');
+
   String? busyWith;
 
   Future<void> act(ApiRoomMemberRow r, ApiRoomMemberInputAction action) async {
@@ -112,7 +115,7 @@ class RoomMembersViewModel extends BaseViewModel with OcTexts {
     );
     switch (res) {
       case 'card':
-        await locator<NavigationService>().navigateToPersonView(uid: r.uid);
+        await locator<NavigationService>().navigateToPersonView(uid: r.uid, room: OcRoomIds.group(groupId));
       case 'admin':
         await act(r, ApiRoomMemberInputAction.admin);
       case 'unadmin':
